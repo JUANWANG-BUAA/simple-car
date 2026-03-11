@@ -50,6 +50,7 @@ class MotorController:
         self._running = threading.Event()
         self.motors : Dict[int, Motor] = {}
         self._sim_threads = {}  # 模拟模式下的更新线程
+        self._lock = threading.Lock()  # 线程锁保护 motor 状态
         
         for cfg in motor_configs:
             motor = Motor(cfg.motor_type, cfg.mode, cfg.can_id, cfg.mst_id)
@@ -111,8 +112,8 @@ class MotorController:
                 print('[Damiao ERR] Receive failed')
                 pass
     
-    def _process_frame(self, msg):
-        """处理反馈帧"""
+    def _process_frame(self, msg : Message):
+        """处理反馈帧（线程安全）"""
         can_id = msg.arbitration_id
         if can_id not in self.motors:
             print(f'[Damiao WARN] Unknown CAN ID: 0x{can_id:03X}')
@@ -122,13 +123,13 @@ class MotorController:
         d = msg.data
         
         pos_uint = (d[1] << 8) | d[2]
-        motor.pos = self._uint_to_float(pos_uint, -motor.limit[0], motor.limit[0], 16)
-        
         vel_uint = (d[3] << 4) | (d[4] >> 4)
-        motor.vel = self._uint_to_float(vel_uint, -motor.limit[1], motor.limit[1], 12)
-        
         tau_uint = ((d[4] & 0x0F) << 8) | d[5]
-        motor.tau = self._uint_to_float(tau_uint, -motor.limit[2], motor.limit[2], 12)
+        
+        with self._lock:
+            motor.pos = self._uint_to_float(pos_uint, -motor.limit[0], motor.limit[0], 16)
+            motor.vel = self._uint_to_float(vel_uint, -motor.limit[1], motor.limit[1], 12)
+            motor.tau = self._uint_to_float(tau_uint, -motor.limit[2], motor.limit[2], 12)
     
     def _enable_all(self):
         """使能所有电机"""
@@ -152,7 +153,7 @@ class MotorController:
     
     def set_pos_vel(self, motor_id: int, position: float, velocity: float) -> bool:
         """
-        设置电机位置和速度 - 与原代码control_pos_vel一致
+        设置电机位置和速度 - 与原代码control_pos_vel一致（线程安全）
         
         Args:
             motor_id: 电机CAN ID (如 0x001, 0x002, 0x003)
@@ -161,9 +162,6 @@ class MotorController:
         
         Returns:
             是否发送成功
-        
-        Example:
-            >>> ctrl.set_pos_vel(0x001, 0.5, 0.2)  # yaw 0.5rad @ 0.2rad/s
         """
         motor : Motor = self.motors.get(motor_id)
         if not motor:
@@ -172,11 +170,12 @@ class MotorController:
         position = max(-motor.limit[0], min(motor.limit[0], position))
         velocity = max(-motor.limit[1], min(motor.limit[1], velocity))
         
-        motor._cmd_time = time.time()
-        motor._cmd_pos = position
-        motor._cmd_vel = velocity
+        with self._lock:
+            motor._cmd_time = time.time()
+            motor._cmd_pos = position
+            motor._cmd_vel = velocity
         
-        print(f'[Damiao] Set motor 0x{motor_id:03X} pos={math.degrees(position):.2f} deg vel={math.degrees(velocity):.2f} rad/s')
+        print(f'[Damiao] Set motor 0x{motor_id:03X} pos={math.degrees(position):.2f} deg vel={math.degrees(velocity):.2f} deg/s')
         
         can_id = motor.can_id | CanId.CMD_OFFSET
         pos_bytes = struct.pack('<f', position)
@@ -188,48 +187,57 @@ class MotorController:
         return True
     
     def _sim_loop(self):
-        """模拟模式下的循环"""
+        """模拟模式下的循环（线程安全）"""
         dt = 0.01
         print('[Damiao] Simulation loop thread started')
         while self._running.is_set():
-            for motor in self.motors.values():
-                if math.degrees(abs(motor.pos - motor._cmd_pos)) > 0.01:
-                    direction = 1 if motor._cmd_pos > motor.pos else -1
-                    motor.vel = motor._cmd_vel
-                    motor.pos += motor._cmd_vel * dt * direction  
-                    print(f'[SIM] Motor 0x{motor.can_id:03X} pos={math.degrees(motor.pos):.2f} deg vel={math.degrees(motor.vel):.2f} rad/s')
-                else:
-                    motor.vel = 0.0
-                    motor._cmd_vel = 0.0
-            time.sleep(dt * 0.95)
+            with self._lock:
+                for motor in self.motors.values():
+                    # 跳过 mst_id 副本，只处理 can_id
+                    if motor.can_id not in [m.can_id for m in self.motors.values()]:
+                        continue
+                    error = motor._cmd_pos - motor.pos
+                    step = motor._cmd_vel * dt
+                    
+                    if abs(error) <= step:
+                        # 误差小于步长，直接到达目标
+                        if motor.vel != 0:
+                            print(f'[SIM] Motor 0x{motor.can_id:03X} reached target {math.degrees(motor._cmd_pos):.2f}')
+                        motor.pos = motor._cmd_pos
+                        motor.vel = 0.0
+                    else:
+                        # 继续向目标移动
+                        direction = 1 if error > 0 else -1
+                        motor.vel = motor._cmd_vel
+                        motor.pos += step * direction
+            time.sleep(dt)
             
     def get_status(self, motor_id: int) -> Optional[Dict[str, float]]:
         """
-        获取电机状态
+        获取电机状态（线程安全）
         
         Args:
             motor_id: 电机CAN ID
         
         Returns:
             {'position': float, 'velocity': float, 'torque': float} 或 None
-        
-        Example:
-            >>> status = ctrl.get_status(0x001)
-            >>> print(f"pos={status['position']:.2f} rad")
         """
         motor: Optional[Motor] = self.motors.get(motor_id)
         if not motor:
             print(f'[Damiao ERR] Motor 0x{motor_id:03X} not found')
             return None
         
-        return {'position': motor.pos, 'velocity': motor.vel, 'torque': motor.tau}
+        with self._lock:
+            return {'position': motor.pos, 'velocity': motor.vel, 'torque': motor.tau}
     
     def stop(self):
-        """停止所有电机 (保持当前位置)"""
+        """停止所有电机 (保持当前位置) - 线程安全"""
         for can_id in self.motors:
             motor : Motor = self.motors[can_id]
             if motor.can_id == can_id:
-                self.set_pos_vel(can_id, motor.pos, 0)
+                with self._lock:
+                    current_pos = motor.pos
+                self.set_pos_vel(can_id, current_pos, 0)
     
     def close(self):
         """关闭控制器"""

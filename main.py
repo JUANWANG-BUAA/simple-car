@@ -7,9 +7,18 @@ def main():
         from damiao import motors
         from lift import lift
         
-        motors.set_multi({'yaw': 15, 'pitch': -10}, velocity=5)  # 同时设置yaw和pitch位置和速度
+        motors.set_multi({'yaw': 30, 'pitch': -20}, velocity=5)  # 同时设置yaw和pitch位置和速度
+        time.sleep(10)
+            
+
+        print("Demo Finished")
+        result = motors.get_all_pos()
+        print(result)
+
         motors.close()
-        
+        chassis.close()
+        lift.close()
+
     except ImportError as e:
         print(f"Import error: {e}")
         return

@@ -20,6 +20,7 @@ Usage:
 """
 import platform
 import math
+import threading
 from typing import Dict, Optional, ClassVar
 from .enums import DM_Motor_Type, Control_Mode
 from .config import CanId, Commands, Defaults, LIMIT_PARAMS, CAN_CHANNEL, BITRATE, DmActData
@@ -33,21 +34,25 @@ __all__ = ['DM_Motor_Type', 'Control_Mode', 'CanId', 'Commands', 'Defaults',
 # ==================== 全局单例 ====================
 
 class _MotorsSingleton:
-    """电机控制单例包装器"""
+    """电机控制单例包装器（线程安全）"""
     _instance: Optional[MotorController] = None
+    _lock = threading.Lock()  # 单例创建锁
     _axis_map = {'yaw': 0x001, 'pitch': 0x002, 'roll': 0x003}
     _vel_default = 0.5  # rad/s
     
     @classmethod
     def _get_instance(cls):
         if cls._instance is None:
-            configs = [
-                DmActData(DM_Motor_Type.DM10010L, Control_Mode.POS_VEL_MODE, 0x001, 0x701),
-                DmActData(DM_Motor_Type.DM10010L, Control_Mode.POS_VEL_MODE, 0x002, 0x702),
-                DmActData(DM_Motor_Type.DM10010L, Control_Mode.POS_VEL_MODE, 0x003, 0x703),
-            ]
-            sim = platform.system() == 'Windows'
-            cls._instance = MotorController(configs, simulation=sim)
+            with cls._lock:
+                # 双重检查锁定
+                if cls._instance is None:
+                    configs = [
+                        DmActData(DM_Motor_Type.DM10010L, Control_Mode.POS_VEL_MODE, 0x001, 0x701),
+                        DmActData(DM_Motor_Type.DM10010L, Control_Mode.POS_VEL_MODE, 0x002, 0x702),
+                        DmActData(DM_Motor_Type.DM10010L, Control_Mode.POS_VEL_MODE, 0x003, 0x703),
+                    ]
+                    sim = platform.system() == 'Windows'
+                    cls._instance = MotorController(configs, simulation=sim)
         return cls._instance
     
     @classmethod
@@ -143,10 +148,11 @@ class _MotorsSingleton:
     
     @classmethod
     def close(cls):
-        """关闭控制器"""
-        if cls._instance:
-            cls._instance.close()
-            cls._instance = None
+        """关闭控制器（线程安全）"""
+        with cls._lock:
+            if cls._instance:
+                cls._instance.close()
+                cls._instance = None
 
 
 # 导出全局单例
