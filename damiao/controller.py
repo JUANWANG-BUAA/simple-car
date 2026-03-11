@@ -194,14 +194,15 @@ class MotorController:
         while self._running.is_set():
             for motor in self.motors.values():
                 if math.degrees(abs(motor.pos - motor._cmd_pos)) > 0.01:
+                    direction = 1 if motor._cmd_pos > motor.pos else -1
                     motor.vel = motor._cmd_vel
-                    motor.pos += motor._cmd_vel * dt
+                    motor.pos += motor._cmd_vel * dt * direction  
                     print(f'[SIM] Motor 0x{motor.can_id:03X} pos={math.degrees(motor.pos):.2f} deg vel={math.degrees(motor.vel):.2f} rad/s')
                 else:
                     motor.vel = 0.0
                     motor._cmd_vel = 0.0
             time.sleep(dt * 0.95)
-    
+            
     def get_status(self, motor_id: int) -> Optional[Dict[str, float]]:
         """
         获取电机状态
@@ -234,9 +235,9 @@ class MotorController:
         """关闭控制器"""
         self._running.clear()
         if self.simulation:
-            self._sim_thread.join()
+            self._sim_thread.join(timeout=1.0)
         else:
-            self._recv_thread.join()
+            self._recv_thread.join(timeout=1.0)
         self._disable_all()
         if self.bus:
             self.bus.shutdown()
