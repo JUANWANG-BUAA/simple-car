@@ -1,0 +1,108 @@
+  candump can1 | grep -v " 701 "
+
+  can1  601   [8]  40 64 60 00 00 00 00 00
+  can1  581   [8]  43 64 60 00 CA 42 FD FF
+  can1  601   [8]  23 7A 60 00 90 C3 00 00
+  can1  581   [8]  60 7A 60 00 00 00 00 00
+  can1  081   [8]  10 00 01 00 01 00 00 00
+  can1  081   [8]  10 00 01 00 00 00 00 00
+  can1  601   [8]  23 7A 60 00 90 C3 00 00
+  can1  581   [8]  60 7A 60 00 00 00 00 00
+  can1  081   [8]  10 00 01 00 01 00 00 00
+  can1  081   [8]  10 00 01 00 00 00 00 00
+  can1  601   [8]  23 7A 60 00 90 C3 00 00
+  can1  581   [8]  60 7A 60 00 00 00 00 00
+  can1  081   [8]  10 00 01 00 01 00 00 00
+  can1  081   [8]  10 00 01 00 00 00 00 00
+  can1  601   [8]  40 64 60 00 00 00 00 00
+  can1  581   [8]  43 64 60 00 83 8D FF FF
+  can1  601   [8]  40 64 60 00 00 00 00 00
+  can1  581   [8]  43 64 60 00 83 8D FF FF
+  can1  601   [8]  40 64 60 00 00 00 00 00
+  can1  581   [8]  43 64 60 00 83 8D FF FF
+  can1  601   [8]  40 64 60 00 00 00 00 00
+  can1  581   [8]  43 64 60 00 83 8D FF FF
+  can1  601   [8]  40 64 60 00 00 00 00 00
+  can1  581   [8]  43 64 60 00 83 8D FF FF
+  can1  601   [8]  40 64 60 00 00 00 00 00
+  can1  581   [8]  43 64 60 00 83 8D FF FF
+  can1  601   [8]  23 7A 60 00 90 C3 00 00
+  can1  581   [8]  60 7A 60 00 00 00 00 00
+  can1  081   [8]  10 00 01 00 01 00 00 00
+  can1  081   [8]  10 00 01 00 00 00 00 00
+  can1  601   [8]  40 64 60 00 00 00 00 00
+  can1  581   [8]  43 64 60 00 15 51 00 00
+  can1  601   [8]  23 7A 60 00 A0 86 01 00
+  can1  581   [8]  60 7A 60 00 00 00 00 00
+  can1  081   [8]  10 00 01 00 01 00 00 00
+  can1  081   [8]  10 00 01 00 00 00 00 00
+  can1  081   [8]  10 00 01 00 01 00 00 00
+  can1  081   [8]  10 00 01 00 00 00 00 00
+  can1  081   [8]  10 00 01 00 01 00 00 00
+  can1  081   [8]  10 00 01 00 00 00 00 00
+  can1  601   [8]  40 64 60 00 00 00 00 00
+  can1  581   [8]  43 64 60 00 B6 D7 01 00
+  can1  601   [8]  2B 40 60 00 06 00 00 00
+  can1  581   [8]  60 40 60 00 00 00 00 00
+  can1  601   [8]  2B 40 60 00 07 00 00 00
+  can1  581   [8]  60 40 60 00 00 00 00 00
+  can1  601   [8]  2B 40 60 00 0F 00 00 00
+  can1  581   [8]  60 40 60 00 00 00 00 00
+  can1  601   [8]  23 7A 60 00 10 27 00 00
+  can1  581   [8]  60 7A 60 00 00 00 00 00
+  can1  081   [8]  10 00 01 00 01 00 00 00
+  can1  081   [8]  10 00 01 00 00 00 00 00
+  can1  081   [8]  10 00 01 00 01 00 00 00
+  can1  081   [8]  10 00 01 00 00 00 00 00
+  can1  601   [8]  40 64 60 00 00 00 00 00
+  can1  581   [8]  43 64 60 00 0E 27 00 00
+  can1  601   [8]  23 7A 60 00 F0 D8 FF FF
+  can1  581   [8]  60 7A 60 00 00 00 00 00
+  can1  601   [8]  40 64 60 00 00 00 00 00
+  can1  581   [8]  43 64 60 00 ED D8 FF FF
+  can1  601   [8]  23 7A 60 00 A0 86 01 00
+  can1  581   [8]  60 7A 60 00 00 00 00 00
+  can1  081   [8]  10 00 01 00 01 00 00 00
+  can1  081   [8]  10 00 01 00 00 00 00 00
+  can1  081   [8]  10 00 01 00 01 00 00 00
+  can1  081   [8]  10 00 01 00 00 00 00 00
+  can1  081   [8]  10 00 01 00 01 00 00 00
+  can1  081   [8]  10 00 01 00 00 00 00 00
+  can1  081   [8]  10 00 01 00 01 00 00 00
+  can1  081   [8]  10 00 01 00 00 00 00 00
+  can1  601   [8]  40 64 60 00 00 00 00 00
+  can1  581   [8]  43 64 60 00 A1 86 01 00
+
+
+
+
+(base) nvidia@nvidia-desktop:~/dataCollVeh/integrate$ cansend can1 601#4064600000000000
+(base) nvidia@nvidia-desktop:~/dataCollVeh/integrate$ cansend can1 601#2F60600008000000
+(base) nvidia@nvidia-desktop:~/dataCollVeh/integrate$ cansend can1 601#23806000d0070000
+(base) nvidia@nvidia-desktop:~/dataCollVeh/integrate$ cansend can1 601#2B40600046000000
+(base) nvidia@nvidia-desktop:~/dataCollVeh/integrate$ cansend can1 601#2B40600047000000
+(base) nvidia@nvidia-desktop:~/dataCollVeh/integrate$ cansend can1 601#2B4060004F000000
+(base) nvidia@nvidia-desktop:~/dataCollVeh/integrate$ cansend can1 601#237A600090c30000
+(base) nvidia@nvidia-desktop:~/dataCollVeh/integrate$ cansend can1 601#4064600000000000
+(base) nvidia@nvidia-desktop:~/dataCollVeh/integrate$ cansend can1 601#237A600090c30000
+(base) nvidia@nvidia-desktop:~/dataCollVeh/integrate$ cansend can1 601#237A600090c30000
+(base) nvidia@nvidia-desktop:~/dataCollVeh/integrate$ cansend can1 601#237A600090c30000
+(base) nvidia@nvidia-desktop:~/dataCollVeh/integrate$ cansend can1 601#4064600000000000
+(base) nvidia@nvidia-desktop:~/dataCollVeh/integrate$ cansend can1 601#4064600000000000
+(base) nvidia@nvidia-desktop:~/dataCollVeh/integrate$ cansend can1 601#4064600000000000
+(base) nvidia@nvidia-desktop:~/dataCollVeh/integrate$ cansend can1 601#4064600000000000
+(base) nvidia@nvidia-desktop:~/dataCollVeh/integrate$ cansend can1 601#4064600000000000
+(base) nvidia@nvidia-desktop:~/dataCollVeh/integrate$ cansend can1 601#4064600000000000
+(base) nvidia@nvidia-desktop:~/dataCollVeh/integrate$  cansend can1 601#237A600090c30000
+(base) nvidia@nvidia-desktop:~/dataCollVeh/integrate$ cansend can1 601#4064600000000000
+(base) nvidia@nvidia-desktop:~/dataCollVeh/integrate$ cansend can1 601#237A6000a0860100
+(base) nvidia@nvidia-desktop:~/dataCollVeh/integrate$ cansend can1 601#4064600000000000
+(base) nvidia@nvidia-desktop:~/dataCollVeh/integrate$ cansend can1 601#2B40600006000000
+(base) nvidia@nvidia-desktop:~/dataCollVeh/integrate$ cansend can1 601#2B40600007000000
+(base) nvidia@nvidia-desktop:~/dataCollVeh/integrate$ cansend can1 601#2B4060000F000000
+(base) nvidia@nvidia-desktop:~/dataCollVeh/integrate$ cansend can1 601#237A600010270000
+(base) nvidia@nvidia-desktop:~/dataCollVeh/integrate$ cansend can1 601#4064600000000000
+(base) nvidia@nvidia-desktop:~/dataCollVeh/integrate$ cansend can1 601#237a6000f0d8ffff
+(base) nvidia@nvidia-desktop:~/dataCollVeh/integrate$ cansend can1 601#4064600000000000
+(base) nvidia@nvidia-desktop:~/dataCollVeh/integrate$ cansend can1 601#237A6000a0860100
+(base) nvidia@nvidia-desktop:~/dataCollVeh/integrate$ cansend can1 601#4064600000000000

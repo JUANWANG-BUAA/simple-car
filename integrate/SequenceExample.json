@@ -1,0 +1,103 @@
+{
+  "timeline": [
+    {
+      "time": 0,
+      "car": {
+        "speed": 0.1,
+        "direction": "forward",
+        "steering": 0
+      },
+      "gimbal": {
+        "yaw": 0,
+        "pitch": 0,
+        "roll": 0,
+        "height": -5.5
+      }
+    },
+    {
+      "time": 10,
+      "car": {
+        "speed": 0.1,
+        "direction": "backward",
+        "steering": 0
+      },
+      "gimbal": {
+        "yaw": 25,
+        "pitch": 25,
+        "roll": 20,
+        "height": 0.7
+      }
+    },
+      {
+        "time": 40,
+        "car": {
+          "speed": 0.22,
+          "direction": "forward",
+          "steering": 15
+        },
+        "gimbal": {
+          "yaw": 10,
+          "pitch": -3,
+          "roll": 20,
+          "height": 0.8
+        }
+      },
+      {
+        "time": 60,
+        "car": {
+          "speed": 0.09,
+          "direction": "backward",
+          "steering": -10
+        },
+        "gimbal": {
+          "yaw": -3,
+          "pitch": 28,
+          "roll": 0,
+          "height": -2.2
+        }
+      },
+    {
+      "time": 80,
+      "car": {
+        "speed": 0.2,
+        "direction": "forward",
+        "steering": 25
+      },
+      "gimbal": {
+        "yaw": -15,
+        "pitch": 15,
+        "roll": -15,
+        "height": -1.0
+      }
+    }
+      ,
+      {
+        "time": 100,
+        "car": {
+          "speed": 0.15,
+          "direction": "forward",
+          "steering": -20
+        },
+        "gimbal": {
+          "yaw": 20,
+          "pitch": 0,
+          "roll": 10,
+          "height": 1.2
+        }
+      },
+      {
+        "time": 140,
+        "car": {
+          "speed": 0.05,
+          "direction": "backward",
+          "steering": 10
+        },
+        "gimbal": {
+          "yaw": 0,
+          "pitch": -25,
+          "roll": 0,
+          "height": -2.0
+        }
+      }
+  ]
+}

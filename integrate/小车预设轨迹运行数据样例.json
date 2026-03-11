@@ -1,0 +1,46 @@
+{
+  "timeline": [
+    {
+      "time": 0,
+      "car": {
+        "speed": 2.0,
+        "direction": "forward",
+        "steering": 0
+      },
+      "gimbal": {
+        "yaw": 0,
+        "pitch": 0,
+        "roll": 0,
+        "height": 0.5
+      }
+    },
+    {
+      "time": 3,
+      "car": {
+        "speed": 1.0,
+        "direction": "backward",
+        "steering": 0
+      },
+      "gimbal": {
+        "yaw": 5,
+        "pitch": -2,
+        "roll": 1,
+        "height": 0.7
+      }
+    },
+    {
+      "time": 6,
+      "car": {
+        "speed": 1.8,
+        "direction": "forward",
+        "steering": 25
+      },
+      "gimbal": {
+        "yaw": 12,
+        "pitch": -6,
+        "roll": 2,
+        "height": 1.0
+      }
+    }
+  ]
+}

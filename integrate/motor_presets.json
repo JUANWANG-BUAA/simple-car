@@ -1,0 +1,56 @@
+{
+    "preset1": {
+        "yaw_position": 0.0,
+        "pitch_position": 0.0,
+        "roll_position": 0.0,
+        "lift_position": -5.0,
+        "yaw_velocity": 0.8,
+        "pitch_velocity": 0.8,
+        "roll_velocity": 0.5
+    },
+    "preset2": {
+        "yaw_position": 0.0,
+        "pitch_position": 30.0,
+        "roll_position": 0.0,
+        "lift_position": 5.0,
+        "yaw_velocity": 0.15,
+        "pitch_velocity": 0.12,
+        "roll_velocity": 0.1
+    },
+    "preset3": {
+        "yaw_position": -15.0,
+        "pitch_position": -20.0,
+        "roll_position": -15.0,
+        "lift_position": 1.5,
+        "yaw_velocity": 0.8,
+        "pitch_velocity": 0.8,
+        "roll_velocity": 0.5
+    },
+    "preset4": {
+        "yaw_position": 0.0,
+        "pitch_position": 0.0,
+        "roll_position": 15.0,
+        "lift_position": 2.5,
+        "yaw_velocity": 0.15,
+        "pitch_velocity": 0.12,
+        "roll_velocity": 0.1
+    },
+    "preset5": {
+        "yaw_position": 0.0,
+        "pitch_position": 34.0,
+        "roll_position": 0.0,
+        "lift_position": 0.0,
+        "yaw_velocity": 0.15,
+        "pitch_velocity": 0.12,
+        "roll_velocity": 0.1
+    },
+    "preset6": {
+        "yaw_position": 0.0,
+        "pitch_position": 0.0,
+        "roll_position": 0.0,
+        "lift_position": 3.5,
+        "yaw_velocity": 0.15,
+        "pitch_velocity": 0.12,
+        "roll_velocity": 0.1
+    }
+}
