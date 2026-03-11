@@ -96,9 +96,61 @@ class ChassisController:
         data[7] = checksum
         
         self._send_frame(CanId.TX_CMD_ID, data, extended=True)
+        
+        # 模拟模式：更新状态
+        if self.simulation:
+            self._update_simulation_state(gear, speed, steering_angle, brake)
+        
         self._alive_counter = (self._alive_counter + 1) % (ControlParams.ALIVE_COUNTER_MAX + 1)
         self._last_state = {'gear': gear, 'speed': speed, 'steering': steering_angle}
         return True
+    
+    def _update_simulation_state(self, gear, speed, steering_angle, brake):
+        """模拟模式：根据控制命令更新状态"""
+        # 模拟车轮速度 (速度值转换为轮速脉冲)
+        wheel_speed = int(speed * 100)  # 简单换算
+        if gear == Gear.R:
+            wheel_speed = -wheel_speed
+        
+        # 转向时内外轮速度差
+        if steering_angle > 0:  # 左转
+            self.wheels['FL']['speed'] = int(wheel_speed * 0.9)
+            self.wheels['FR']['speed'] = int(wheel_speed * 1.1)
+            self.wheels['RL']['speed'] = int(wheel_speed * 0.9)
+            self.wheels['RR']['speed'] = int(wheel_speed * 1.1)
+        elif steering_angle < 0:  # 右转
+            self.wheels['FL']['speed'] = int(wheel_speed * 1.1)
+            self.wheels['FR']['speed'] = int(wheel_speed * 0.9)
+            self.wheels['RL']['speed'] = int(wheel_speed * 1.1)
+            self.wheels['RR']['speed'] = int(wheel_speed * 0.9)
+        else:  # 直行
+            self.wheels['FL']['speed'] = wheel_speed
+            self.wheels['FR']['speed'] = wheel_speed
+            self.wheels['RL']['speed'] = wheel_speed
+            self.wheels['RR']['speed'] = wheel_speed
+        
+        # 更新脉冲计数
+        for wheel in self.wheels:
+            self.wheels[wheel]['pulse'] += self.wheels[wheel]['speed']
+        
+        # 模拟电池状态
+        self.battery['voltage'] = 48.0  # 基础电压
+        if gear == Gear.D or gear == Gear.R:
+            self.battery['current'] = -speed * 2  # 放电（负值）
+            self.battery['voltage'] -= speed * 0.5  # 负载电压下降
+        elif brake > 0:
+            self.battery['current'] = speed * 1.5  # 制动能量回收
+        else:
+            self.battery['current'] = 0
+        
+        # SOC根据电流积分（简化）
+        if self.battery['current'] < 0:
+            self.battery['soc'] = min(100, self.battery['soc'] + 1)
+        
+        # 温度随功率上升
+        power = abs(self.battery['voltage'] * self.battery['current'])
+        self.battery['high_temp'] = 30 + power * 0.5
+        self.battery['low_temp'] = 28 + power * 0.3
     
     def _send_frame(self, can_id, data, extended=False):
         """发送CAN帧"""

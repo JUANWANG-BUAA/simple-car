@@ -4,7 +4,9 @@
 """
 import struct
 import time
+import math
 import threading
+from typing import Optional, Dict, List, Any
 from can import Bus, Message
 
 from .enums import DM_Motor_Type, Control_Mode
@@ -13,15 +15,19 @@ from .config import CanId, Commands, Defaults, LIMIT_PARAMS, CAN_CHANNEL, BITRAT
 
 class Motor:
     """单个电机状态"""
-    def __init__(self, motor_type, mode, can_id, master_id):
-        self.motor_type = motor_type
-        self.mode = mode
-        self.can_id = can_id
-        self.master_id = master_id
-        self.limit = LIMIT_PARAMS[motor_type.value] if motor_type.value < len(LIMIT_PARAMS) else [12.5, 25, 200]
-        self.pos = 0.0
-        self.vel = 0.0
-        self.tau = 0.0
+    def __init__(self, motor_type: DM_Motor_Type, mode: Control_Mode, can_id: int, master_id: int):
+        self.motor_type: DM_Motor_Type = motor_type
+        self.mode: Control_Mode = mode
+        self.can_id: int = can_id
+        self.master_id: int = master_id
+        self.limit: List[float] = LIMIT_PARAMS[motor_type.value] if motor_type.value < len(LIMIT_PARAMS) else [12.5, 25, 200]
+        self.pos: float = 0.0
+        self.vel: float = 0.0
+        self.tau: float = 0.0
+        # 模拟模式用
+        self._cmd_time: float = 0.0     # 命令发送时间
+        self._cmd_pos: float = 0.0      # 命令目标位置
+        self._cmd_vel: float = 0.0      # 命令速度
 
 
 class MotorController:
@@ -36,21 +42,29 @@ class MotorController:
     - 数值转换(uint<->float)
     """
     
-    def __init__(self, motor_configs, channel=CAN_CHANNEL, bitrate=BITRATE, simulation=False):
+    def __init__(self, motor_configs: List[DmActData], channel: str = CAN_CHANNEL, 
+                 bitrate: int = BITRATE, simulation: bool = False) -> None:
         self.channel = channel
         self.bitrate = bitrate
         self.simulation = simulation
         self._running = threading.Event()
-        self.motors = {}
+        self.motors : Dict[int, Motor] = {}
+        self._sim_threads = {}  # 模拟模式下的更新线程
         
         for cfg in motor_configs:
             motor = Motor(cfg.motor_type, cfg.mode, cfg.can_id, cfg.mst_id)
             self.motors[cfg.can_id] = motor
             self.motors[cfg.mst_id] = motor
+            
+        self._enable_all()
         
         if simulation:
             self.bus = None
             print(f'[Damiao] Simulation mode')
+            self._running.set()
+            self._sim_thread = threading.Thread(target=self._sim_loop, daemon=True)
+            self._sim_thread.start()
+            
         else:
             import os
             os.system(f'sudo ip link set {channel} down 2>/dev/null')
@@ -62,10 +76,10 @@ class MotorController:
             self.bus = Bus(channel=channel, bitrate=bitrate, bustype='socketcan')
             print(f'[Damiao] CAN {channel} @ {bitrate}bps')
         
-        self._running.set()
-        self._recv_thread = threading.Thread(target=self._recv_loop, daemon=True)
-        self._recv_thread.start()
-        self._enable_all()
+            self._running.set()
+            self._recv_thread = threading.Thread(target=self._recv_loop, daemon=True)
+            self._recv_thread.start()
+
     
     @staticmethod
     def _uint_to_float(x, xmin, xmax, bits):
@@ -94,15 +108,17 @@ class MotorController:
                 if msg:
                     self._process_frame(msg)
             except Exception:
+                print('[Damiao ERR] Receive failed')
                 pass
     
     def _process_frame(self, msg):
         """处理反馈帧"""
         can_id = msg.arbitration_id
         if can_id not in self.motors:
+            print(f'[Damiao WARN] Unknown CAN ID: 0x{can_id:03X}')
             return
         
-        motor = self.motors[can_id]
+        motor : Motor = self.motors[can_id]
         d = msg.data
         
         pos_uint = (d[1] << 8) | d[2]
@@ -134,21 +150,33 @@ class MotorController:
                     time.sleep(0.002)
         print('[Damiao] All motors disabled')
     
-    def set_pos_vel(self, motor_id, position, velocity):
+    def set_pos_vel(self, motor_id: int, position: float, velocity: float) -> bool:
         """
         设置电机位置和速度 - 与原代码control_pos_vel一致
         
         Args:
-            motor_id: 电机CAN ID
-            position: 目标位置(rad)
-            velocity: 目标速度(rad/s)
+            motor_id: 电机CAN ID (如 0x001, 0x002, 0x003)
+            position: 目标位置(rad), 范围 [-12.5, 12.5]
+            velocity: 目标速度(rad/s), 范围 [-25.0, 25.0]
+        
+        Returns:
+            是否发送成功
+        
+        Example:
+            >>> ctrl.set_pos_vel(0x001, 0.5, 0.2)  # yaw 0.5rad @ 0.2rad/s
         """
-        motor = self.motors.get(motor_id)
+        motor : Motor = self.motors.get(motor_id)
         if not motor:
             return False
         
         position = max(-motor.limit[0], min(motor.limit[0], position))
         velocity = max(-motor.limit[1], min(motor.limit[1], velocity))
+        
+        motor._cmd_time = time.time()
+        motor._cmd_pos = position
+        motor._cmd_vel = velocity
+        
+        print(f'[Damiao] Set motor 0x{motor_id:03X} pos={math.degrees(position):.2f} deg vel={math.degrees(velocity):.2f} rad/s')
         
         can_id = motor.can_id | CanId.CMD_OFFSET
         pos_bytes = struct.pack('<f', position)
@@ -157,30 +185,59 @@ class MotorController:
         
         self._send_frame(can_id, data)
         
-        if self.simulation:
-            motor.pos = position
-            motor.vel = velocity
-        
         return True
     
-    def get_status(self, motor_id):
-        """获取电机状态"""
-        motor = self.motors.get(motor_id)
-        if motor:
-            return {'position': motor.pos, 'velocity': motor.vel, 'torque': motor.tau}
-        return None
+    def _sim_loop(self):
+        """模拟模式下的循环"""
+        dt = 0.01
+        print('[Damiao] Simulation loop thread started')
+        while self._running.is_set():
+            for motor in self.motors.values():
+                if math.degrees(abs(motor.pos - motor._cmd_pos)) > 0.01:
+                    motor.vel = motor._cmd_vel
+                    motor.pos += motor._cmd_vel * dt
+                    print(f'[SIM] Motor 0x{motor.can_id:03X} pos={math.degrees(motor.pos):.2f} deg vel={math.degrees(motor.vel):.2f} rad/s')
+                else:
+                    motor.vel = 0.0
+                    motor._cmd_vel = 0.0
+            time.sleep(dt * 0.95)
+    
+    def get_status(self, motor_id: int) -> Optional[Dict[str, float]]:
+        """
+        获取电机状态
+        
+        Args:
+            motor_id: 电机CAN ID
+        
+        Returns:
+            {'position': float, 'velocity': float, 'torque': float} 或 None
+        
+        Example:
+            >>> status = ctrl.get_status(0x001)
+            >>> print(f"pos={status['position']:.2f} rad")
+        """
+        motor: Optional[Motor] = self.motors.get(motor_id)
+        if not motor:
+            print(f'[Damiao ERR] Motor 0x{motor_id:03X} not found')
+            return None
+        
+        return {'position': motor.pos, 'velocity': motor.vel, 'torque': motor.tau}
     
     def stop(self):
         """停止所有电机 (保持当前位置)"""
         for can_id in self.motors:
-            motor = self.motors[can_id]
+            motor : Motor = self.motors[can_id]
             if motor.can_id == can_id:
                 self.set_pos_vel(can_id, motor.pos, 0)
     
     def close(self):
         """关闭控制器"""
-        self._disable_all()
         self._running.clear()
+        if self.simulation:
+            self._sim_thread.join()
+        else:
+            self._recv_thread.join()
+        self._disable_all()
         if self.bus:
             self.bus.shutdown()
         print('[Damiao] Closed')

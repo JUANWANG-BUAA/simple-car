@@ -26,7 +26,47 @@ from .config import CanId, SDOCommands, ControlParams, Units, CAN_CHANNEL, BITRA
 from .controller import LiftController
 
 __all__ = ['ControlMode', 'CanId', 'SDOCommands', 'ControlParams', 'Units', 
-           'CAN_CHANNEL', 'BITRATE', 'LiftController', 'lift']
+           'CAN_CHANNEL', 'BITRATE', 'LiftController', 'lift',
+           # 脉冲/mm 换算辅助函数
+           'mm_to_pulse', 'pulse_to_mm']
+
+
+def mm_to_pulse(mm: float) -> int:
+    """
+    毫米转脉冲
+    
+    Args:
+        mm: 毫米值
+    
+    Returns:
+        脉冲数
+    
+    Example:
+        >>> mm_to_pulse(10)    # 10mm
+        100000
+        >>> mm_to_pulse(5.5)   # 5.5mm
+        55000
+    """
+    return int(mm * Units.PULSES_PER_MM)
+
+
+def pulse_to_mm(pulse: int) -> float:
+    """
+    脉冲转毫米
+    
+    Args:
+        pulse: 脉冲数
+    
+    Returns:
+        毫米值
+    
+    Example:
+        >>> pulse_to_mm(100000)  # 100000脉冲
+        10.0
+        >>> pulse_to_mm(50000)   # 50000脉冲
+        5.0
+    """
+    return pulse * Units.MM_PER_PULSE
 
 
 # ==================== 全局单例 ====================
@@ -143,12 +183,75 @@ class _LiftSingleton:
         cls._get_instance().stop()
     
     @classmethod
+    def set_mode(cls, mode: ControlMode):
+        """
+        切换控制模式（会重新初始化驱动器）
+        
+        Args:
+            mode: ControlMode.RELATIVE 或 ControlMode.ABSOLUTE
+        
+        Note:
+            切换模式会关闭当前连接并重新初始化，所有状态归零
+        """
+        if cls._mode != mode:
+            print(f'[Lift] Switching mode from {cls._mode.name} to {mode.name}')
+            cls.close()
+            cls._mode = mode
+            # 下次 get() 会自动创建新实例
+    
+    @classmethod
+    def get_mode(cls):
+        """获取当前模式"""
+        return cls._mode
+    
+    @classmethod
     def close(cls):
         """关闭控制器"""
         if cls._instance:
             cls._instance.close()
             cls._instance = None
 
+
+"""
+模式切换说明：
+----------------
+升降系统支持两种控制模式，但不能在运行中直接切换：
+
+1. 相对模式 (RELATIVE, mode=0) - 默认
+   - 适用场景：上升/下降固定距离
+   - 示例：lift.up(distance=100000)  # 从当前位置上升10mm
+   - 特点：不需要知道绝对零位，增量运动
+
+2. 绝对模式 (ABSOLUTE, mode=1)
+   - 适用场景：定位到特定高度、回零位
+   - 示例：lift.move_to(200000)  # 移动到20mm位置
+   - 特点：需要预先设定零位，定位精确
+
+为什么不能直接切换？
+- 两种模式需要不同的 CANopen SDO 初始化序列
+- 驱动器状态机需要重新配置（涉及控制字 0x6040 的状态转换）
+- 相对模式不需要零位参考，绝对模式必须知道零位
+
+如何切换模式？
+# 方法1：创建新实例（推荐）
+from lift import LiftController, ControlMode
+lift_abs = LiftController(mode=ControlMode.ABSOLUTE)
+
+# 方法2：使用单例的 set_mode()（会自动重新初始化）
+from lift import lift
+lift.set_mode(ControlMode.ABSOLUTE)  # 会关闭并重新初始化驱动器
+
+脉冲与毫米换算：
+----------------
+10000 脉冲 = 1 mm
+
+常用值：
+- 10000   = 1 mm   (微调)
+- 50000   = 5 mm   (小调整)
+- 100000  = 10 mm  (默认步长)
+- 500000  = 50 mm  (中等距离)
+- 1000000 = 100 mm (长距离)
+"""
 
 # 导出全局单例
 lift = _LiftSingleton

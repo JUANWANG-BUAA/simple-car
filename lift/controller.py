@@ -24,7 +24,7 @@ class LiftController:
     """
     
     def __init__(self, channel=CAN_CHANNEL, bitrate=BITRATE, 
-                 mode=ControlMode.RELATIVE, default_speed=ControlParams.SPEED_DEFAULT,
+                 mode=ControlMode.ABSOLUTE, default_speed=ControlParams.SPEED_DEFAULT,
                  simulation=False):
         self.channel = channel
         self.bitrate = bitrate
@@ -38,6 +38,11 @@ class LiftController:
         self._position = 0
         self._target_position = 0
         self._is_moving = False
+        # 模拟模式用
+        self._cmd_time = 0      # 命令时间
+        self._cmd_start = 0     # 命令起始位置
+        self._cmd_target = 0    # 命令目标位置
+        self._cmd_speed = 0     # 命令速度(pps)
         
         if simulation:
             self.bus = None
@@ -132,7 +137,7 @@ class LiftController:
             当前位置(脉冲)，失败返回None
         """
         if self.simulation:
-            return self._position
+            return self._calc_sim_pos()
         
         self._send_frame(CanId.TX_SDO_ID, SDOCommands.QUERY)
         
@@ -209,6 +214,10 @@ class LiftController:
             
             self._send_move_frame(distance)
             
+            # 模拟模式：记录命令
+            if self.simulation:
+                self._record_cmd(start_pos, target, speed)
+            
             print(f'[Lift] Up: {start_pos} -> {target} (dist: {distance})')
             
             if wait:
@@ -250,6 +259,10 @@ class LiftController:
             
             self._send_move_frame(-distance)
             
+            # 模拟模式：记录命令
+            if self.simulation:
+                self._record_cmd(start_pos, target, speed)
+            
             print(f'[Lift] Down: {start_pos} -> {target} (dist: {distance})')
             
             if wait:
@@ -286,11 +299,39 @@ class LiftController:
         
         self._send_move_frame(position)
         
+        # 模拟模式：记录命令
+        if self.simulation:
+            self._record_cmd(self._position, position, speed or self.default_speed)
+        
         print(f'[Lift] Move to: {position}')
         
         if wait:
             return self._wait_until_position(position, timeout)
         return True
+    
+    def _record_cmd(self, start, target, speed):
+        """模拟模式：记录命令参数"""
+        self._cmd_time = time.time()
+        self._cmd_start = start
+        self._cmd_target = target
+        # 转换速度：参数是1-1200，实际约10000脉冲/秒 @ speed=1000
+        actual_speed = speed if speed else self.default_speed
+        self._cmd_speed = actual_speed * 10  # pps
+    
+    def _calc_sim_pos(self):
+        """模拟模式：计算当前位置"""
+        elapsed = time.time() - self._cmd_time
+        distance = self._cmd_speed * elapsed
+        
+        if self._cmd_target > self._cmd_start:
+            # 上升
+            new_pos = min(self._cmd_target, self._cmd_start + distance)
+        else:
+            # 下降
+            new_pos = max(self._cmd_target, self._cmd_start - distance)
+        
+        self._position = int(new_pos)
+        return self._position
     
     def stop(self):
         """停止运动"""
@@ -310,6 +351,8 @@ class LiftController:
     
     def get_position(self):
         """获取当前位置"""
+        if self.simulation:
+            return self._calc_sim_pos()
         return self._position
     
     def get_target(self):

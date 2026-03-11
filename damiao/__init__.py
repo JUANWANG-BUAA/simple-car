@@ -20,7 +20,7 @@ Usage:
 """
 import platform
 import math
-from typing import Dict, Optional
+from typing import Dict, Optional, ClassVar
 from .enums import DM_Motor_Type, Control_Mode
 from .config import CanId, Commands, Defaults, LIMIT_PARAMS, CAN_CHANNEL, BITRATE, DmActData
 from .controller import MotorController
@@ -51,19 +51,28 @@ class _MotorsSingleton:
         return cls._instance
     
     @classmethod
-    def set_pos(cls, axis: str, degrees: float, velocity: Optional[float] = None):
+    def set_pos(cls, axis: str, degrees: float, velocity: Optional[float] = None) -> bool:
         """
         设置电机位置
         
         Args:
             axis: 'yaw', 'pitch', 或 'roll'
-            degrees: 目标角度(度)
+            degrees: 目标角度(度), 范围由电机限制决定(通常±45°)
             velocity: 速度(度/秒)，None使用默认值
+        
+        Returns:
+            是否设置成功
+        
+        Example:
+            >>> motors.set_pos('yaw', 15)           # 转到15度
+            >>> motors.set_pos('pitch', -10, vel=5)  # -10度，速度5度/秒
         """
         can_id = cls._axis_map.get(axis)
         if not can_id:
             print(f'[Motors ERR] Unknown axis: {axis}')
             return False
+        
+        
         
         pos_rad = math.radians(degrees)
         vel_rad = math.radians(velocity) if velocity else cls._vel_default
@@ -84,9 +93,18 @@ class _MotorsSingleton:
     
     @classmethod
     def get_pos(cls, axis: str) -> Optional[float]:
-        """获取当前角度(度)"""
+        """
+        获取当前角度(度)
+        
+        Args:
+            axis: 'yaw', 'pitch', 或 'roll'
+        
+        Returns:
+            当前角度(度)，失败返回None
+        """
         can_id = cls._axis_map.get(axis)
         if not can_id:
+            print(f'[Motors ERR] Unknown axis: {axis}')
             return None
         
         status = cls._get_instance().get_status(can_id)
