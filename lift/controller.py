@@ -5,6 +5,7 @@
 import struct
 import time
 import threading
+import platform
 from can import Bus, Message
 
 from .enums import ControlMode
@@ -21,39 +22,35 @@ class LiftController:
     - 位置查询
     - 停止控制
     - SDO帧构建
-    - 仿真模式支持后台线程实时更新位置
+    - 仿真模式支持
     """
     
     def __init__(self, channel=CAN_CHANNEL, bitrate=BITRATE, 
-                 mode=ControlMode.ABSOLUTE, default_speed=ControlParams.SPEED_DEFAULT,
-                 simulation=False):
+                 mode=ControlMode.ABSOLUTE, default_speed=ControlParams.SPEED_DEFAULT):
         self.channel = channel
         self.bitrate = bitrate
         self.mode = mode
         self.default_speed = max(ControlParams.SPEED_MIN, 
                                   min(ControlParams.SPEED_MAX, default_speed))
-        self.simulation = simulation
         
         self._running = threading.Event()
         self._stop_event = threading.Event()
-        self._lock = threading.Lock()  # 线程锁保护共享状态
+        self._lock = threading.Lock()
         
-        # 位置状态（受锁保护）
+        # 位置状态
         self._position = 0
         self._target_position = 0
-        self._is_moving = False
+        self._speed = 0  # 实际速度(脉冲/秒)，仿真模式用
         
-        # 仿真模式用 - 运动参数（受锁保护）
-        self._sim_cmd_vel = 0.0      # 当前运动速度(pps)
-        self._sim_target_pos = 0     # 目标位置
+        # 模拟模式开关：Windows下自动启用仿真
+        self.simulation = platform.system() == 'Windows'
         
-        if simulation:
-            self.bus = None
-            print(f'[Lift] Simulation mode')
+        if self.simulation:
             self._running.set()
             self._sim_thread = threading.Thread(target=self._sim_loop, daemon=True)
             self._sim_thread.start()
         else:
+            # 初始化CAN
             import os
             os.system(f'sudo ip link set {channel} down 2>/dev/null')
             time.sleep(0.1)
@@ -67,7 +64,8 @@ class LiftController:
             self._running.set()
             self._recv_thread = threading.Thread(target=self._recv_loop, daemon=True)
             self._recv_thread.start()
-            self._init_driver()
+        
+        self._init_driver()
     
     def _init_driver(self):
         """初始化驱动器"""
@@ -109,7 +107,6 @@ class LiftController:
     def _send_frame(self, can_id, data):
         """发送CAN帧"""
         if self.simulation:
-            print(f'[Lift][SIM TX] ID=0x{can_id:03X} DATA={bytes(data).hex().upper()}')
             return True
         try:
             msg = Message(arbitration_id=can_id, data=data, is_extended_id=False)
@@ -118,36 +115,6 @@ class LiftController:
         except Exception as e:
             print(f'[Lift ERR] Send failed: {e}')
             return False
-    
-    def _sim_loop(self):
-        """仿真模式：后台线程实时更新位置（线程安全）"""
-        dt = 0.01  # 10ms 更新周期
-        print('[Lift] Simulation loop thread started')
-        while self._running.is_set():
-            with self._lock:
-                if self._is_moving and self._sim_cmd_vel != 0:
-                    # 计算位置变化
-                    step = self._sim_cmd_vel * dt
-                    new_pos = self._position + step
-                    
-                    # 检查是否到达目标
-                    if self._sim_cmd_vel > 0:  # 上升
-                        if new_pos >= self._sim_target_pos:
-                            self._position = self._sim_target_pos
-                            self._sim_cmd_vel = 0
-                            self._is_moving = False
-                            print(f'[Lift][SIM] Position reached: {self._position}')
-                        else:
-                            self._position = int(new_pos)
-                    else:  # 下降
-                        if new_pos <= self._sim_target_pos:
-                            self._position = self._sim_target_pos
-                            self._sim_cmd_vel = 0
-                            self._is_moving = False
-                            print(f'[Lift][SIM] Position reached: {self._position}')
-                        else:
-                            self._position = int(new_pos)
-            time.sleep(dt)
     
     def _recv_loop(self):
         """CAN接收线程"""
@@ -159,6 +126,55 @@ class LiftController:
             except Exception:
                 pass
     
+    def _sim_loop(self):
+        """仿真模式：后台线程更新位置
+        
+        速度参数与实际速度关系：
+        - 速度参数 1000 -> 实际速度 100000 脉冲/秒
+        - 即：actual_speed = speed_param * 100 pps
+        """
+        dt = 0.01
+        print('[Lift] Simulation loop started')
+        
+        while self._running.is_set():
+            with self._lock:
+                if self._speed != 0:
+                    # 更新位置
+                    self._position += int(self._speed * dt)
+                    
+                    # 检查是否到达目标
+                    if self._speed > 0 and self._position >= self._target_position:
+                        # 上升到达
+                        self._position = self._target_position
+                        self._speed = 0
+                        print(f'[Lift][SIM] Position reached: {self._position}')
+                    elif self._speed < 0 and self._position <= self._target_position:
+                        # 下降到达
+                        self._position = self._target_position
+                        self._speed = 0
+                        print(f'[Lift][SIM] Position reached: {self._position}')
+            
+            time.sleep(dt)
+    
+    def _start_sim_motion(self, target, speed_param):
+        """启动仿真运动
+        
+        Args:
+            target: 目标位置(脉冲)
+            speed_param: 速度参数(1-1200)
+        """
+        with self._lock:
+            self._target_position = target
+            # 速度参数转实际速度：speed_param * 100 pps
+            actual_speed = speed_param * 100
+            # 根据方向设置速度符号
+            if target > self._position:
+                self._speed = actual_speed  # 上升
+            elif target < self._position:
+                self._speed = -actual_speed  # 下降
+            else:
+                self._speed = 0
+    
     def _process_frame(self, msg):
         """处理反馈帧"""
         d = msg.data
@@ -166,8 +182,7 @@ class LiftController:
             self._position = int.from_bytes(d[4:8], byteorder='little', signed=True)
     
     def query(self, timeout=ControlParams.QUERY_TIMEOUT):
-        """
-        查询当前位置
+        """查询当前位置
         
         Returns:
             当前位置(脉冲)，失败返回None
@@ -187,55 +202,13 @@ class LiftController:
         with self._lock:
             return self._position
     
-    def _wait_until_position(self, target, timeout=ControlParams.MOVE_TIMEOUT, 
-                             tolerance=ControlParams.TOLERANCE_DEFAULT):
-        """
-        等待到达目标位置 - 闭环到位检测
+    def up(self, distance=100000, speed=None):
+        """上升
         
         Args:
-            target: 目标位置
-            timeout: 超时时间
-            tolerance: 到位容差(脉冲)
-        
-        Returns:
-            是否到位
-        """
-        start = time.time()
-        with self._lock:
-            self._is_moving = True
-        
-        try:
-            while time.time() - start < timeout:
-                if self._stop_event.is_set():
-                    return False
-                
-                pos = self.query(timeout=0.5)
-                if pos is not None:
-                    if abs(pos - target) <= tolerance:
-                        print(f'[Lift] Position reached: {pos} (target: {target}, tol: {tolerance})')
-                        return True
-                
-                time.sleep(ControlParams.CONTROL_INTERVAL)
-            
-            with self._lock:
-                print(f'[Lift] Timeout at position: {self._position} (target: {target})')
-            return False
-        finally:
-            with self._lock:
-                self._is_moving = False
-    
-    def up(self, distance=100000, speed=None, timeout=ControlParams.MOVE_TIMEOUT, wait=True):
-        """
-        上升
-        
-        Args:
-            distance: 上升距离(脉冲)
-            speed: 速度(1-1200)，None使用默认值
-            timeout: 超时时间
-            wait: 是否等待到位
-        
-        Returns:
-            是否成功
+            distance: 上升距离(脉冲)，默认100000
+            speed: 速度参数(1-1200)，None使用默认值
+            duration: 超时时间(秒)，默认5.0
         """
         distance = max(ControlParams.DISTANCE_MIN, distance)
         speed = speed if speed else self.default_speed
@@ -244,7 +217,7 @@ class LiftController:
             start_pos = self.query()
             if start_pos is None:
                 print('[Lift ERR] Query failed before up')
-                return False
+                return
             
             target = start_pos + distance
             with self._lock:
@@ -258,46 +231,38 @@ class LiftController:
             
             # 仿真模式：启动运动
             if self.simulation:
-                self._start_sim_motion(start_pos, target, speed)
+                self._start_sim_motion(target, speed)
             
             print(f'[Lift] Up: {start_pos} -> {target} (dist: {distance})')
-            
-            if wait:
-                return self._wait_until_position(target, timeout)
-            return True
         
         else:  # ABSOLUTE
             target = distance
             with self._lock:
                 self._target_position = target
-            return self.move_to(target, speed, timeout, wait)
+            self.move_to(target, speed)
     
-    def down(self, distance=100000, speed=None, timeout=ControlParams.MOVE_TIMEOUT, wait=True):
-        """
-        下降
+    def down(self, distance=100000, speed=None):
+        """下降
         
         Args:
-            distance: 下降距离(脉冲)
-            speed: 速度(1-1200)
-            timeout: 超时时间
-            wait: 是否等待到位
-        
-        Returns:
-            是否成功
+            distance: 下降距离(脉冲)，默认100000
+            speed: 速度参数(1-1200)，None使用默认值
+            duration: 超时时间(秒)，默认5.0
         """
         distance = max(ControlParams.DISTANCE_MIN, distance)
+        speed = speed if speed else self.default_speed
         
         if self.mode == ControlMode.RELATIVE:
             start_pos = self.query()
             if start_pos is None:
                 print('[Lift ERR] Query failed before down')
-                return False
+                return
             
             target = start_pos - distance
             with self._lock:
                 self._target_position = target
             
-            if speed and speed != self.default_speed:
+            if speed != self.default_speed:
                 self._send_speed_frame(speed)
                 time.sleep(0.1)
             
@@ -305,41 +270,34 @@ class LiftController:
             
             # 仿真模式：启动运动
             if self.simulation:
-                self._start_sim_motion(start_pos, target, speed or self.default_speed)
+                self._start_sim_motion(target, speed)
             
             print(f'[Lift] Down: {start_pos} -> {target} (dist: {distance})')
-            
-            if wait:
-                return self._wait_until_position(target, timeout)
-            return True
         
         else:  # ABSOLUTE
             target = -distance
             with self._lock:
                 self._target_position = target
-            return self.move_to(target, speed, timeout, wait)
+            self.move_to(target, speed)
     
-    def move_to(self, position, speed=None, timeout=ControlParams.MOVE_TIMEOUT, wait=True):
-        """
-        移动到绝对位置
+    def move_to(self, position, speed=None):
+        """移动到绝对位置
         
         Args:
             position: 目标位置(脉冲)
-            speed: 速度
-            timeout: 超时时间
-            wait: 是否等待到位
-        
-        Returns:
-            是否成功
+            speed: 速度参数(1-1200)，None使用默认值
+            duration: 超时时间(秒)，默认5.0
         """
         if self.mode != ControlMode.ABSOLUTE:
             print('[Lift ERR] move_to requires absolute mode')
-            return False
+            return
+        
+        speed = speed if speed else self.default_speed
         
         with self._lock:
             self._target_position = position
         
-        if speed and speed != self.default_speed:
+        if speed != self.default_speed:
             self._send_speed_frame(speed)
             time.sleep(0.1)
         
@@ -347,97 +305,41 @@ class LiftController:
         
         # 仿真模式：启动运动
         if self.simulation:
-            with self._lock:
-                start_pos = self._position
-            self._start_sim_motion(start_pos, position, speed or self.default_speed)
+            self._start_sim_motion(position, speed)
         
         print(f'[Lift] Move to: {position}')
-        
-        if wait:
-            return self._wait_until_position(position, timeout)
-        return True
-    
-    def _start_sim_motion(self, start, target, speed):
-        """仿真模式：启动运动（线程安全）
-        
-        Args:
-            start: 起始位置
-            target: 目标位置
-            speed: 速度参数(1-1200)
-        
-        Note:
-            速度参数与实际脉冲速度的换算关系：
-            - 速度参数 1000 -> 实际速度 100000 脉冲/秒
-            - 即：actual_speed = speed * 100 pps
-            - 换算成 mm/s: speed * 100 / 1000 = speed * 0.1 mm/s
-            
-            示例：
-            - speed=1000 -> 100000 pps = 100 mm/s = 0.1 m/s
-            - speed=500  -> 50000 pps = 50 mm/s = 0.05 m/s
-        """
-        # 转换速度：参数1-1200，实际速度 = speed * 100 脉冲/秒
-        actual_speed = speed * 100  # pps
-        
-        with self._lock:
-            self._sim_target_pos = target
-            # 根据方向设置速度符号
-            if target > start:
-                self._sim_cmd_vel = actual_speed  # 上升
-            elif target < start:
-                self._sim_cmd_vel = -actual_speed  # 下降
-            else:
-                self._sim_cmd_vel = 0
-            self._is_moving = self._sim_cmd_vel != 0
     
     def stop(self):
         """停止运动"""
         self._stop_event.set()
         with self._lock:
-            self._sim_cmd_vel = 0
-            self._is_moving = False
+            self._speed = 0
         self._send_frame(CanId.TX_SDO_ID, SDOCommands.QUERY)
         print('[Lift] Stopped')
     
-    def home(self, timeout=ControlParams.MOVE_TIMEOUT):
-        """
-        回零位(仅在绝对模式下有效)
-        """
-        if self.mode != ControlMode.ABSOLUTE:
-            print('[Lift ERR] home() requires absolute mode')
-            return False
-        return self.move_to(0, timeout=timeout)
+    def home(self):
+        """回零位"""
+        print('[Lift] Homing...')
+        self.move_to(0, self.default_speed)
     
     def get_position(self):
-        """获取当前位置（线程安全）"""
+        """获取缓存的当前位置(脉冲)"""
         with self._lock:
             return self._position
     
     def get_target(self):
-        """获取目标位置（线程安全）"""
+        """获取目标位置(脉冲)"""
         with self._lock:
             return self._target_position
     
-    def is_moving(self):
-        """是否正在运动（线程安全）"""
-        with self._lock:
-            return self._is_moving
-    
     def close(self):
         """关闭控制器"""
-        self._stop_event.set()
         self._running.clear()
         if self.simulation:
             if hasattr(self, '_sim_thread'):
                 self._sim_thread.join(timeout=1.0)
         else:
-            if hasattr(self, '_recv_thread'):
-                self._recv_thread.join(timeout=1.0)
-        if self.bus:
-            self.bus.shutdown()
+            self._recv_thread.join(timeout=1.0)
+            if self.bus:
+                self.bus.shutdown()
         print('[Lift] Closed')
-    
-    def __enter__(self):
-        return self
-    
-    def __exit__(self, *args):
-        self.close()

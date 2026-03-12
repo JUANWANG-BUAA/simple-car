@@ -51,7 +51,7 @@ class ControlParams:
     DISTANCE_MIN = 1000
     TOLERANCE_DEFAULT = 50
     QUERY_TIMEOUT = 1.0
-    MOVE_TIMEOUT = 5.0
+    MOVE_TIMEOUT = 60.0    # 增加到60秒，支持长距离移动
     CONTROL_INTERVAL = 0.2
     INIT_FRAME_DELAY = 0.1
 

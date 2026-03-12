@@ -56,8 +56,6 @@ class MotorController:
             motor = Motor(cfg.motor_type, cfg.mode, cfg.can_id, cfg.mst_id)
             self.motors[cfg.can_id] = motor
             self.motors[cfg.mst_id] = motor
-            
-        self._enable_all()
         
         if simulation:
             self.bus = None
@@ -81,6 +79,7 @@ class MotorController:
             self._recv_thread = threading.Thread(target=self._recv_loop, daemon=True)
             self._recv_thread.start()
 
+        self._enable_all()
     
     @staticmethod
     def _uint_to_float(x, xmin, xmax, bits):
@@ -91,7 +90,7 @@ class MotorController:
     def _send_frame(self, can_id, data, extended=False):
         """发送CAN帧"""
         if self.simulation:
-            print(f'[Damiao][SIM TX] ID=0x{can_id:03X} DATA={bytes(data).hex().upper()}')
+            # print(f'[Damiao][SIM TX] ID=0x{can_id:03X} DATA={bytes(data).hex().upper()}')
             return True
         try:
             msg = Message(arbitration_id=can_id, data=data, is_extended_id=extended)

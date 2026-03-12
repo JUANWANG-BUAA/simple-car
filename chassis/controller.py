@@ -141,7 +141,12 @@ class ChassisController:
         return True
     
     def _sim_loop(self):
-        """仿真模式：后台线程实时更新车辆动力学状态（线程安全）"""
+        """仿真模式：后台线程实时更新车辆动力学状态（线程安全）
+        
+        逻辑：
+        - 只要有目标速度就持续更新里程计
+        - 目标速度为0时立即停止（不减速滑行）
+        """
         dt = 0.01  # 10ms 更新周期
         print('[Chassis] Simulation loop thread started')
         
@@ -154,94 +159,54 @@ class ChassisController:
                 target_speed = self._sim_target_speed
                 target_steering = self._sim_target_steering
                 gear = self._sim_target_gear
-                brake = self._sim_target_brake
             
-            # 速度响应延迟模拟（一阶惯性）
-            if brake > 0:
-                # 制动时快速减速
-                decel = brake * 0.5  # 减速度
-                if current_speed > 0:
-                    current_speed = max(0, current_speed - decel * dt)
-                elif current_speed < 0:
-                    current_speed = min(0, current_speed + decel * dt)
-            elif gear == Gear.N:
-                # 空挡滑行减速
-                if current_speed > 0:
-                    current_speed = max(0, current_speed - 0.5 * dt)
-                elif current_speed < 0:
-                    current_speed = min(0, current_speed + 0.5 * dt)
+            # 速度控制：直接跟随目标速度（无惯性延迟）
+            if target_speed == 0:
+                # 目标速度为0，立即停止
+                current_speed = 0.0
+            elif gear == Gear.R:
+                # 后退
+                current_speed = -target_speed
+            elif gear == Gear.D:
+                # 前进
+                current_speed = target_speed
             else:
-                # 正常加速/减速
-                speed_error = target_speed - abs(current_speed)
-                accel = 2.0 if speed_error > 0 else 3.0  # 减速比加速快
-                speed_change = max(-accel * dt, min(accel * dt, speed_error))
-                
-                if gear == Gear.R:
-                    current_speed = -abs(current_speed + speed_change)
-                elif gear == Gear.D:
-                    current_speed = abs(current_speed + speed_change)
+                # 其他档位（N/P），停止
+                current_speed = 0.0
             
-            # 转向角平滑跟踪
-            steering_error = target_steering - current_steering
-            steering_change = max(-60 * dt, min(60 * dt, steering_error))
-            current_steering += steering_change
+            # 转向角直接跟随目标（无平滑）
+            current_steering = target_steering
             
-            # 计算轮速（考虑转向时差速）
-            wheel_speed = int(current_speed * 100)  # 简单换算
-            if current_steering > 0:  # 左转
-                fl_speed = int(wheel_speed * 0.9)
-                fr_speed = int(wheel_speed * 1.1)
-                rl_speed = int(wheel_speed * 0.9)
-                rr_speed = int(wheel_speed * 1.1)
-            elif current_steering < 0:  # 右转
-                fl_speed = int(wheel_speed * 1.1)
-                fr_speed = int(wheel_speed * 0.9)
-                rl_speed = int(wheel_speed * 1.1)
-                rr_speed = int(wheel_speed * 0.9)
-            else:  # 直行
+            # 只要有速度就更新里程计
+            if current_speed != 0 or target_speed == 0:
+                # 计算轮速
+                wheel_speed = int(current_speed * 100)
                 fl_speed = wheel_speed
                 fr_speed = wheel_speed
                 rl_speed = wheel_speed
                 rr_speed = wheel_speed
-            
-            # 更新状态（加锁）
-            with self._lock:
-                self.wheels['FL']['speed'] = fl_speed
-                self.wheels['FR']['speed'] = fr_speed
-                self.wheels['RL']['speed'] = rl_speed
-                self.wheels['RR']['speed'] = rr_speed
                 
-                # 更新脉冲计数
-                self.wheels['FL']['pulse'] += fl_speed
-                self.wheels['FR']['pulse'] += fr_speed
-                self.wheels['RL']['pulse'] += rl_speed
-                self.wheels['RR']['pulse'] += rr_speed
+                # 更新状态（加锁）
+                with self._lock:
+                    self.wheels['FL']['speed'] = fl_speed
+                    self.wheels['FR']['speed'] = fr_speed
+                    self.wheels['RL']['speed'] = rl_speed
+                    self.wheels['RR']['speed'] = rr_speed
+                    
+                    # 更新脉冲计数
+                    self.wheels['FL']['pulse'] += fl_speed
+                    self.wheels['FR']['pulse'] += fr_speed
+                    self.wheels['RL']['pulse'] += rl_speed
+                    self.wheels['RR']['pulse'] += rr_speed
+                    
+                    # 保存仿真轮速用于里程计
+                    self._sim_wheel_speeds['FL'] = fl_speed
+                    self._sim_wheel_speeds['FR'] = fr_speed
+                    self._sim_wheel_speeds['RL'] = rl_speed
+                    self._sim_wheel_speeds['RR'] = rr_speed
                 
-                # 保存仿真轮速用于里程计
-                self._sim_wheel_speeds['FL'] = fl_speed
-                self._sim_wheel_speeds['FR'] = fr_speed
-                self._sim_wheel_speeds['RL'] = rl_speed
-                self._sim_wheel_speeds['RR'] = rr_speed
-                
-                # 更新电池状态
-                self.battery['voltage'] = 48.0
-                if gear == Gear.D or gear == Gear.R:
-                    self.battery['current'] = -abs(current_speed) * 2  # 放电
-                    self.battery['voltage'] -= abs(current_speed) * 0.5
-                elif brake > 0:
-                    self.battery['current'] = abs(current_speed) * 1.5  # 能量回收
-                else:
-                    self.battery['current'] = 0
-                
-                # SOC和温度
-                if self.battery['current'] < 0:
-                    self.battery['soc'] = min(100, self.battery['soc'] + 0.01)
-                power = abs(self.battery['voltage'] * self.battery['current'])
-                self.battery['high_temp'] = 30 + power * 0.5
-                self.battery['low_temp'] = 28 + power * 0.3
-            
-            # 更新里程计（使用仿真数据）
-            self._update_odometry_sim(current_speed, current_steering, dt)
+                # 更新里程计
+                self._update_odometry_sim(current_speed, current_steering, dt)
             
             time.sleep(dt)
     
@@ -255,7 +220,7 @@ class ChassisController:
     def _send_frame(self, can_id, data, extended=False):
         """发送CAN帧"""
         if self.simulation:
-            print(f'[Chassis][SIM TX] ID=0x{can_id:08X} DATA={bytes(data).hex().upper()}')
+            # print(f'[Chassis][SIM TX] ID=0x{can_id:08X} DATA={bytes(data).hex().upper()}')
             return True
         try:
             msg = Message(arbitration_id=can_id, data=data, is_extended_id=extended)
