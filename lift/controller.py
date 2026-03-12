@@ -6,10 +6,25 @@ import struct
 import time
 import threading
 import platform
+from typing import Optional, Any
 from can import Bus, Message
 
 from .enums import ControlMode
 from .config import CanId, SDOCommands, ControlParams, CAN_CHANNEL, BITRATE
+
+
+class _DummyLog:
+    """虚拟日志 - 无日志时使用print"""
+    def info(self, msg): print(f'[Lift] {msg}')
+    def debug(self, msg): pass
+    def warning(self, msg): print(f'[Lift WARN] {msg}')
+    def error(self, msg): print(f'[Lift ERR] {msg}')
+    def state(self, **kwargs): 
+        if 'target_pos' in kwargs:
+            print(f'[Lift] Position reached: {kwargs["target_pos"]:.3f}m')
+    def sensor(self, **kwargs): pass
+    def can_tx(self, can_id, data): pass
+    def can_rx(self, can_id, data): pass
 
 
 class LiftController:
@@ -26,7 +41,8 @@ class LiftController:
     """
     
     def __init__(self, channel=CAN_CHANNEL, bitrate=BITRATE, 
-                 mode=ControlMode.ABSOLUTE, default_speed=ControlParams.SPEED_DEFAULT):
+                 mode=ControlMode.ABSOLUTE, default_speed=ControlParams.SPEED_DEFAULT,
+                 logger: Optional[Any] = None):
         self.channel = channel
         self.bitrate = bitrate
         self.mode = mode
@@ -41,6 +57,9 @@ class LiftController:
         self._position = 0
         self._target_position = 0
         self._speed = 0  # 实际速度(脉冲/秒)，仿真模式用
+        
+        # 日志接口
+        self.log = logger if logger else _DummyLog()
         
         # 模拟模式开关：Windows下自动启用仿真
         self.simulation = platform.system() == 'Windows'
@@ -59,7 +78,7 @@ class LiftController:
             os.system(f'sudo ip link set {channel} up')
             time.sleep(0.3)
             self.bus = Bus(channel=channel, bitrate=bitrate, bustype='socketcan')
-            print(f'[Lift] CAN {channel} @ {bitrate}bps')
+            self.log.info(f'CAN {channel} @ {bitrate}bps')
             
             self._running.set()
             self._recv_thread = threading.Thread(target=self._recv_loop, daemon=True)
@@ -79,7 +98,7 @@ class LiftController:
         self._send_speed_frame(self.default_speed)
         time.sleep(ControlParams.INIT_FRAME_DELAY)
         
-        print(f'[Lift] Initialized (mode={"ABS" if self.mode else "REL"})')
+        self.log.info(f'Initialized (mode={"ABS" if self.mode else "REL"})')
     
     def _build_speed_frame(self, speed):
         """构建速度设置帧"""
@@ -106,6 +125,7 @@ class LiftController:
     
     def _send_frame(self, can_id, data):
         """发送CAN帧"""
+        self.log.can_tx(can_id, bytes(data))
         if self.simulation:
             return True
         try:
@@ -113,7 +133,7 @@ class LiftController:
             self.bus.send(msg)
             return True
         except Exception as e:
-            print(f'[Lift ERR] Send failed: {e}')
+            self.log.error(f'Send failed: {e}')
             return False
     
     def _recv_loop(self):
@@ -122,6 +142,7 @@ class LiftController:
             try:
                 msg = self.bus.recv(0.1) if self.bus else None
                 if msg and msg.arbitration_id == CanId.RX_SDO_ID:
+                    self.log.can_rx(msg.arbitration_id, bytes(msg.data))
                     self._process_frame(msg)
             except Exception:
                 pass
@@ -134,7 +155,7 @@ class LiftController:
         - 即：actual_speed = speed_param * 100 pps
         """
         dt = 0.01
-        print('[Lift] Simulation loop started')
+        self.log.info('Simulation loop started')
         
         while self._running.is_set():
             with self._lock:
@@ -147,12 +168,14 @@ class LiftController:
                         # 上升到达
                         self._position = self._target_position
                         self._speed = 0
-                        print(f'[Lift][SIM] Position reached: {self._position}')
+                        self.log.state(target_pos=self._position)
                     elif self._speed < 0 and self._position <= self._target_position:
                         # 下降到达
                         self._position = self._target_position
                         self._speed = 0
-                        print(f'[Lift][SIM] Position reached: {self._position}')
+                        self.log.state(target_pos=self._position)
+                
+
             
             time.sleep(dt)
     
@@ -215,7 +238,7 @@ class LiftController:
         if self.mode == ControlMode.RELATIVE:
             start_pos = self.query()
             if start_pos is None:
-                print('[Lift ERR] Query failed before up')
+                self.log.error('Query failed before up')
                 return
             
             target = start_pos + distance
@@ -232,7 +255,7 @@ class LiftController:
             if self.simulation:
                 self._start_sim_motion(target, speed)
             
-            print(f'[Lift] Up: {start_pos} -> {target} (dist: {distance})')
+            self.log.info(f'Up: {start_pos} -> {target} (dist: {distance})')
         
         else:  # ABSOLUTE
             target = distance
@@ -253,7 +276,7 @@ class LiftController:
         if self.mode == ControlMode.RELATIVE:
             start_pos = self.query()
             if start_pos is None:
-                print('[Lift ERR] Query failed before down')
+                self.log.error('Query failed before down')
                 return
             
             target = start_pos - distance
@@ -270,7 +293,7 @@ class LiftController:
             if self.simulation:
                 self._start_sim_motion(target, speed)
             
-            print(f'[Lift] Down: {start_pos} -> {target} (dist: {distance})')
+            self.log.info(f'Down: {start_pos} -> {target} (dist: {distance})')
         
         else:  # ABSOLUTE
             target = -distance
@@ -286,7 +309,7 @@ class LiftController:
             speed: 速度参数(1-1200)，None使用默认值
         """
         if self.mode != ControlMode.ABSOLUTE:
-            print('[Lift ERR] move_to requires absolute mode')
+            self.log.error('move_to requires absolute mode')
             return
         
         speed = speed if speed else self.default_speed
@@ -304,7 +327,7 @@ class LiftController:
         if self.simulation:
             self._start_sim_motion(position, speed)
         
-        # print(f'[Lift] Move to: {position} (speed: {speed})')
+        self.log.debug(f'Move to: {position} (speed: {speed})')
     
     def stop(self):
         """停止运动"""
@@ -312,11 +335,11 @@ class LiftController:
         with self._lock:
             self._speed = 0
         self._send_frame(CanId.TX_SDO_ID, SDOCommands.QUERY)
-        print('[Lift] Stopped')
+        self.log.info('Stopped')
     
     def home(self):
         """回零位"""
-        print('[Lift] Homing...')
+        self.log.info('Homing...')
         self.move_to(0, self.default_speed)
     
     def get_position(self):
@@ -339,4 +362,4 @@ class LiftController:
             self._recv_thread.join(timeout=1.0)
             if self.bus:
                 self.bus.shutdown()
-        print('[Lift] Closed')
+        self.log.info('Closed')

@@ -8,10 +8,10 @@ import math
 from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass
 
-from chassis import chassis, Gear
-from damiao import motors
-from lift import lift, ControlMode, m_to_pulse
-from simplelog import get_logger
+from chassis import chassis, Gear, set_chassis_logger
+from damiao import motors, set_damiao_logger
+from lift import lift, ControlMode, m_to_pulse, set_lift_logger
+from log import Logger, ModuleInterface
 
 
 @dataclass
@@ -88,7 +88,7 @@ class Orchestrator:
     THRESHOLD_LIFT = 5000       # pulses = 5mm
     PRINT_INTERVAL = 0.5
     
-    def __init__(self, sequence_file: str = None):
+    def __init__(self, sequence_file: str = None, logger: ModuleInterface = None):
         self.timeline = []
         self.gimbal_ctrls = {
             'yaw': TrajectoryController(alpha=0.25, a_max=10.0),
@@ -96,7 +96,9 @@ class Orchestrator:
             'roll': TrajectoryController(alpha=0.25, a_max=10.0)
         }
         self.lift_ctrl = TrajectoryController(alpha=0.8, a_max=2000.0)
-        self.log = get_logger('orchestrator')
+        
+        # 日志接口
+        self.log = logger
         
         if sequence_file:
             self.load(sequence_file)
@@ -138,7 +140,8 @@ class Orchestrator:
             print("No sequence loaded")
             return
         
-        self.log.info(f"Loaded {len(self.timeline)} points")
+        if self.log:
+            self.log.info(f"Loaded {len(self.timeline)} points")
         lift.set_mode(ControlMode.ABSOLUTE)
         
         start_time = time.time()
@@ -148,14 +151,16 @@ class Orchestrator:
             elapsed = time.time() - start_time
             wait_time = point.time - elapsed
             if wait_time > 0:
-                self.log.info(f"Wait {wait_time:.1f}s for t={point.time}s")
+                if self.log:
+                    self.log.info(f"Wait {wait_time:.1f}s for t={point.time}s")
                 time.sleep(wait_time)
             
             # 计算持续时间
             next_point = self.timeline[i + 1] if i + 1 < len(self.timeline) else None
             duration = (next_point.time - point.time) if next_point else 5.0
             
-            self.log.info(f"Point t={point.time}s, duration={duration:.1f}s")
+            if self.log:
+                self.log.info(f"Point t={point.time}s, duration={duration:.1f}s")
             
             # 重置控制器
             for ctrl in self.gimbal_ctrls.values():
@@ -171,41 +176,35 @@ class Orchestrator:
                 ]
                 wait(futures)
             
-            self.log.info(f"Completed t={point.time}s")
+            if self.log:
+                self.log.info(f"Completed t={point.time}s")
         
-        self.log.info("Sequence finished")
+        if self.log:
+            self.log.info("Sequence finished")
     
     def _move_car(self, point: Point, duration: float):
         """车辆控制"""
         speed = point.car_speed if point.car_direction == 'forward' else -point.car_speed
         start = time.time()
-        last_print = 0
         
-        car_log = get_logger('car')
-        car_log.info(f"Start: speed={speed:.2f}m/s, steer={point.car_steering}°, duration={duration:.1f}s")
+        if self.log:
+            self.log.info(f"[Car] Start: speed={speed:.2f}m/s, duration={duration:.1f}s")
         
         while time.time() - start < duration:
-            elapsed = time.time() - start
             chassis.move(Gear.D, speed, point.car_steering)
-            
-            if elapsed - last_print >= self.PRINT_INTERVAL:
-                odom = chassis.get_odometry()
-                car_log.debug(f"t={elapsed:5.2f}s | odom: x={odom['x']:.3f}m")
-                last_print = elapsed
-            
             time.sleep(0.05)
         
         chassis.stop()
-        car_log.info("Done")
+        if self.log:
+            self.log.info("[Car] Done")
     
     def _move_gimbal(self, point: Point, duration: float):
         """云台控制"""
         targets = {'yaw': point.yaw, 'pitch': point.pitch, 'roll': point.roll}
         start = time.time()
-        last_print = 0
         
-        gimbal_log = get_logger('gimbal')
-        gimbal_log.info(f"Start: target pitch={targets['pitch']:.1f}°")
+        if self.log:
+            self.log.info(f"[Gimbal] Start: target pitch={targets['pitch']:.1f}°")
         
         # 初始化轨迹
         starts = motors.get_all_pos()
@@ -229,23 +228,19 @@ class Orchestrator:
                 v_cmd = self.gimbal_ctrls[axis].update(elapsed, currents[axis])
                 motors.set_pos(axis, targets[axis], velocity=abs(v_cmd))
             
-            if elapsed - last_print >= self.PRINT_INTERVAL:
-                gimbal_log.debug(f"pitch={currents['pitch']:.2f}° err={errors['pitch']:+.2f}°")
-                last_print = elapsed
-            
             time.sleep(0.05)
         
         finals = motors.get_all_pos()
-        gimbal_log.info(f"Done: pitch={finals['pitch']:.2f}°")
+        if self.log:
+            self.log.info(f"[Gimbal] Done: pitch={finals['pitch']:.2f}°")
     
     def _move_lift(self, point: Point, duration: float):
         """升降控制"""
         target = m_to_pulse(point.height)
         start = time.time()
-        last_print = 0
         
-        lift_log = get_logger('lift')
-        lift_log.info(f"Start: target={point.height:.3f}m")
+        if self.log:
+            self.log.info(f"[Lift] Start: target={point.height:.3f}m")
         
         # 初始化轨迹
         start_pos = lift.get_position()
@@ -270,16 +265,11 @@ class Orchestrator:
             v_param = max(1, min(1200, int(abs(v_param))))
             
             lift.move_to(target, speed=v_param)
-            
-            if elapsed - last_print >= self.PRINT_INTERVAL:
-                lift_log.debug(f"pos={current/1e6:.3f}m err={error/1e6:+.3f}m v={v_param}")
-                last_print = elapsed
-            
             time.sleep(0.05)
         
         final = lift.get_position()
-        error = target - final
-        lift_log.info(f"Done: pos={final/1e6:.3f}m err={error/1e6:.3f}m")
+        if self.log:
+            self.log.info(f"[Lift] Done: pos={final/1e6:.3f}m")
     
     def close(self):
         """关闭所有系统"""
@@ -287,6 +277,8 @@ class Orchestrator:
         lift.close()
         chassis.close()
         motors.close()
+        if self.log:
+            self.log.info("Orchestrator closed")
     
     def __enter__(self):
         return self

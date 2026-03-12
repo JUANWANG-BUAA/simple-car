@@ -232,16 +232,6 @@ class MotorController:
                         motor.vel = motor._cmd_vel
                         motor.pos += step * direction
             
-            # 记录状态
-            with self._lock:
-                for motor in self.motors.values():
-                    if motor.can_id in [m.can_id for m in self.motors.values()]:
-                        self.log.sensor(
-                            motor=f'0x{motor.can_id:03X}',
-                            pos=math.degrees(motor.pos),
-                            vel=math.degrees(motor.vel)
-                        )
-            
             time.sleep(dt)
             
     def get_status(self, motor_id: int) -> Optional[Dict[str, float]]:

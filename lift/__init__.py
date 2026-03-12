@@ -28,15 +28,15 @@ Usage:
     - 1,000,000 脉冲 = 1 m
 """
 import threading
-from typing import Optional
+from typing import Optional, Any
 from .enums import ControlMode
 from .config import CanId, SDOCommands, ControlParams, Units, CAN_CHANNEL, BITRATE
 from .controller import LiftController
 
 __all__ = ['ControlMode', 'CanId', 'SDOCommands', 'ControlParams', 'Units', 
            'CAN_CHANNEL', 'BITRATE', 'LiftController', 'lift',
-           # 脉冲/mm/m 换算辅助函数
-           'mm_to_pulse', 'pulse_to_mm', 'm_to_pulse', 'pulse_to_m']
+           'mm_to_pulse', 'pulse_to_mm', 'm_to_pulse', 'pulse_to_m',
+           'set_lift_logger']
 
 
 def mm_to_pulse(mm: float) -> int:
@@ -65,8 +65,16 @@ class _LiftSingleton:
     """升降控制单例包装器（线程安全）"""
     _instance: Optional[LiftController] = None
     _lock = threading.Lock()
+    _logger: Optional[Any] = None
     _mode = ControlMode.RELATIVE
     _default_speed = ControlParams.SPEED_DEFAULT
+    
+    @classmethod
+    def set_logger(cls, logger):
+        """设置日志接口"""
+        cls._logger = logger
+        if cls._instance:
+            cls._instance.log = logger
     
     @classmethod
     def _get_instance(cls):
@@ -75,7 +83,8 @@ class _LiftSingleton:
                 if cls._instance is None:
                     cls._instance = LiftController(
                         mode=cls._mode,
-                        default_speed=cls._default_speed
+                        default_speed=cls._default_speed,
+                        logger=cls._logger
                     )
         return cls._instance
     
@@ -158,3 +167,7 @@ class _LiftSingleton:
 
 # 全局单例
 lift = _LiftSingleton
+
+def set_lift_logger(logger):
+    """设置lift模块的日志接口"""
+    _LiftSingleton.set_logger(logger)

@@ -5,10 +5,23 @@
 import time
 import threading
 import math
+from typing import Optional, Any
 from can import Bus, Message
 
 from .enums import Gear
 from .config import CanId, ControlParams, Defaults, CAN_CHANNEL, BITRATE
+
+
+class _DummyLog:
+    """虚拟日志 - 无日志时使用print"""
+    def info(self, msg): print(f'[Chassis] {msg}')
+    def debug(self, msg): pass
+    def warning(self, msg): print(f'[Chassis WARN] {msg}')
+    def error(self, msg): print(f'[Chassis ERR] {msg}')
+    def state(self, **kwargs): pass
+    def sensor(self, **kwargs): pass
+    def can_tx(self, can_id, data): pass
+    def can_rx(self, can_id, data): pass
 
 
 class ChassisController:
@@ -24,13 +37,17 @@ class ChassisController:
     - 仿真模式支持后台线程实时更新车辆动力学状态
     """
     
-    def __init__(self, channel=CAN_CHANNEL, bitrate=BITRATE, simulation=False):
+    def __init__(self, channel=CAN_CHANNEL, bitrate=BITRATE, simulation=False,
+                 logger: Optional[Any] = None):
         self.channel = channel
         self.bitrate = bitrate
         self.simulation = simulation
         self._running = threading.Event()
         self._lock = threading.Lock()  # 线程锁保护共享状态
         self._alive_counter = 0
+        
+        # 日志接口
+        self.log = logger if logger else _DummyLog()
         
         # 状态数据（受锁保护）
         self.battery = {
@@ -72,7 +89,7 @@ class ChassisController:
         # 初始化CAN
         if simulation:
             self.bus = None
-            print(f'[Chassis] Simulation mode')
+            self.log.info('Simulation mode')
             self._running.set()
             self._sim_thread = threading.Thread(target=self._sim_loop, daemon=True)
             self._sim_thread.start()
@@ -85,7 +102,7 @@ class ChassisController:
             os.system(f'sudo ip link set {channel} up')
             time.sleep(0.3)
             self.bus = Bus(channel=channel, bitrate=bitrate, bustype='socketcan')
-            print(f'[Chassis] CAN {channel} @ {bitrate}bps')
+            self.log.info(f'CAN {channel} @ {bitrate}bps')
             
             self._running.set()
             self._recv_thread = threading.Thread(target=self._recv_loop, daemon=True)
@@ -149,7 +166,7 @@ class ChassisController:
         - 目标速度为0时立即停止（不减速滑行）
         """
         dt = 0.01  # 10ms 更新周期
-        print('[Chassis] Simulation loop thread started')
+        self.log.info('Simulation loop thread started')
         
         # 当前实际状态
         current_speed = 0.0
@@ -221,14 +238,14 @@ class ChassisController:
     def _send_frame(self, can_id, data, extended=False):
         """发送CAN帧"""
         if self.simulation:
-            # print(f'[Chassis][SIM TX] ID=0x{can_id:08X} DATA={bytes(data).hex().upper()}')
+            self.log.can_tx(can_id, bytes(data))
             return True
         try:
             msg = Message(arbitration_id=can_id, data=data, is_extended_id=extended)
             self.bus.send(msg)
             return True
         except Exception as e:
-            print(f'[Chassis ERR] Send failed: {e}')
+            self.log.error(f'Send failed: {e}')
             return False
     
     def _recv_loop(self):
@@ -238,6 +255,7 @@ class ChassisController:
             try:
                 msg = self.bus.recv(0.1) if self.bus else None
                 if msg:
+                    self.log.can_rx(msg.arbitration_id, bytes(msg.data))
                     self._process_frame(msg)
                 
                 # 更新里程计（基于轮速反馈）
@@ -502,7 +520,7 @@ class ChassisController:
             }
             self._odom_initialized = False
             self._odom_last_time = None
-            print('[Chassis] Odometry reset')
+        self.log.info('Odometry reset')
     
     def close(self):
         """关闭控制器"""
@@ -515,7 +533,7 @@ class ChassisController:
                 self._recv_thread.join(timeout=1.0)
         if self.bus:
             self.bus.shutdown()
-        print('[Chassis] Closed')
+        self.log.info('Closed')
     
     def __enter__(self):
         return self

@@ -27,13 +27,13 @@ Usage:
     - 更新频率：50Hz（真实模式）/ 50Hz（仿真模式）
 """
 import platform
-from typing import Optional
+from typing import Optional, Any
 from .enums import Gear
 from .config import CanId, ControlParams, Defaults, CAN_CHANNEL, BITRATE
 from .controller import ChassisController
 
 __all__ = ['Gear', 'CanId', 'ControlParams', 'Defaults', 'CAN_CHANNEL', 'BITRATE', 
-           'ChassisController', 'chassis']
+           'ChassisController', 'chassis', 'set_chassis_logger']
 
 
 # ==================== 全局单例 ====================
@@ -41,12 +41,20 @@ __all__ = ['Gear', 'CanId', 'ControlParams', 'Defaults', 'CAN_CHANNEL', 'BITRATE
 class _ChassisSingleton:
     """底盘控制单例包装器"""
     _instance: Optional[ChassisController] = None
+    _logger: Optional[Any] = None
+    
+    @classmethod
+    def set_logger(cls, logger):
+        """设置日志接口"""
+        cls._logger = logger
+        if cls._instance:
+            cls._instance.log = logger
     
     @classmethod
     def _get_instance(cls):
         if cls._instance is None:
             sim = platform.system() == 'Windows'
-            cls._instance = ChassisController(simulation=sim)
+            cls._instance = ChassisController(simulation=sim, logger=cls._logger)
         return cls._instance
     
     @classmethod
@@ -134,3 +142,7 @@ class _ChassisSingleton:
 
 # 导出全局单例
 chassis = _ChassisSingleton
+
+def set_chassis_logger(logger):
+    """设置chassis模块的日志接口"""
+    _ChassisSingleton.set_logger(logger)
