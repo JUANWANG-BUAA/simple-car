@@ -1,0 +1,4 @@
+ZED official softward commands:
+cd/usr/local/bin
+sudo ./ZED_Depth_Viewer
+

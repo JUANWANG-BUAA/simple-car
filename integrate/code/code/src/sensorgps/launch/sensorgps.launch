@@ -1,0 +1,14 @@
+<launch>
+    <node pkg="sensorgpsstar" type="sensorgpsstar" name="sensorgpsstar" output="screen">
+        <!-- 波特率参数 -->
+        <param name="baudrate" value="230400" />
+        <!-- 串口设备参数 -->
+        <param name="serialport" value="/dev/ttysWK1" />
+        <!-- 是否打印数据 -->
+        <param name="isdebug" value="0" />
+
+    </node>
+
+
+
+</launch>

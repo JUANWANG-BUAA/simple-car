@@ -1,0 +1,22 @@
+<launch>
+    <node name="zed_compressed_splitter" pkg="opencv_camera_publisher" type="zed_compressed_splitter" output="screen">
+        <!-- 相机设备ID -->
+        <param name="cam_id" value="9" type="int"/>
+        
+        <!-- 拼接图像总分辨率 -->
+        <param name="total_width" value="2560" type="int"/>   <!-- 左右拼接总宽 -->
+        <param name="total_height" value="720" type="int"/>  <!-- 总高度 -->
+        
+        <!-- 坐标系ID -->
+        <param name="frame_id" value="zed_camera_frame" type="string"/>
+        
+        <!-- 发布话题名称（可在launch中自定义） -->
+        <param name="left_topic" value="/left/compressed" type="string"/>
+        <param name="right_topic" value="/right/compressed" type="string"/>
+        
+        <!-- 压缩格式（支持jpeg、png） -->
+        <param name="compression_format" value="jpg" type="string"/>
+    </node>
+
+   
+</launch>

@@ -1,0 +1,60 @@
+<?xml version="1.0"?><package>
+  <name>kitti_recorder</name>
+  <version>0.0.0</version>
+  <description>The kitti_recorder package</description>
+
+
+  <maintainer email="your.email@example.com">Your Name</maintainer>
+  <license>BSD</license>
+
+  <author email="your.email@example.com">Your Name</author>
+
+  <buildtool_depend>catkin</buildtool_depend>
+
+  <!-- 构建依赖 -->
+  <build_depend>roscpp</build_depend>
+  <build_depend>rosbag</build_depend>
+  <build_depend>message_filters</build_depend>
+  <build_depend>sensor_msgs</build_depend>
+  <build_depend>nav_msgs</build_depend>
+  <build_depend>cv_bridge</build_depend>
+  <build_depend>pcl_conversions</build_depend>
+  <build_depend>pcl_ros</build_depend>
+  <build_depend>tf2</build_depend>
+  <build_depend>tf2_ros</build_depend>
+  <build_depend>common_msg</build_depend>
+  <build_depend>image_transport</build_depend>
+  <build_depend>compressed_image_transport</build_depend>
+  <build_depend>dynamic_reconfigure</build_depend>
+
+  <!-- 运行依赖 -->
+  <run_depend>roscpp</run_depend>
+  <run_depend>rosbag</run_depend>
+  <run_depend>message_filters</run_depend>
+  <run_depend>sensor_msgs</run_depend>
+  <run_depend>nav_msgs</run_depend>
+  <run_depend>cv_bridge</run_depend>
+  <run_depend>pcl_conversions</run_depend>
+  <run_depend>pcl_ros</run_depend>
+  <run_depend>tf2</run_depend>
+  <run_depend>tf2_ros</run_depend>
+  <run_depend>common_msg</run_depend>
+  <run_depend>image_transport</run_depend>
+  <run_depend>compressed_image_transport</run_depend>
+  <run_depend>dynamic_reconfigure</run_depend>
+
+  <!-- 系统依赖 -->
+  <build_depend>libopencv-dev</build_depend>
+  <run_depend>libopencv-dev</run_depend>
+  <build_depend>libpcl-all-dev</build_depend>
+  <run_depend>libpcl-all</run_depend>
+  <build_depend>libboost-system-dev</build_depend>
+  <run_depend>libboost-system</run_depend>
+  <build_depend>libboost-filesystem-dev</build_depend>
+  <run_depend>libboost-filesystem</run_depend>
+
+  <!-- 导出 -->
+  <export>
+  
+  </export>
+</package>

@@ -1,0 +1,21 @@
+<launch>
+  <!-- 第一个相机的图像处理节点 -->
+  <node name="image_compressor_cam1" pkg="opencv_camera_publisher" type="camera_compress_node" output="screen">
+    <!-- 第一个相机的订阅话题 -->
+    <param name="sub_topic" value="/zed2/zed_node/left/image_rect_color" />
+    <!-- 第一个相机的发布话题 -->
+    <param name="pub_topic" value="/left/compressed" />
+    <!-- 是否发布压缩图像 (true/false) -->
+    <param name="use_compressed" value="true" />
+  </node>
+
+  <!-- 第二个相机的图像处理节点 -->
+  <node name="image_compressor_cam2" pkg="opencv_camera_publisher" type="camera_compress_node" output="screen">
+    <!-- 第二个相机的订阅话题 -->
+    <param name="sub_topic" value="/zed2/zed_node/right/image_rect_color" />
+    <!-- 第二个相机的发布话题 -->
+    <param name="pub_topic" value="/right/compressed" />
+    <!-- 是否发布压缩图像 (true/false) -->
+    <param name="use_compressed" value="true" />
+  </node>
+</launch>

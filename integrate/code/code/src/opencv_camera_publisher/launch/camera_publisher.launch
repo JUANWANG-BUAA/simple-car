@@ -1,0 +1,39 @@
+<launch>
+    <node pkg="opencv_camera_publisher" type="camera_publisher_node" name="camera_publisher" output="screen">
+        <!-- Topic name base for the published images (default: "camera/image") -->
+        <param name="topic_name" type="string" value="camera/image" />
+        
+        <!-- 
+            Video source selection: 0:back 2 front  6right 4 left
+            - For camera device: leave video_source empty and set camera_index
+            - For video file/stream: set video_source to file path or URL
+        -->
+        <param name="video_source" type="string" value="" />
+        <param name="camera_index" type="int" value="9" />
+        <param name="raw_image" type="int" value="0" />
+        <param name="is_show" type="int" value="0" />
+                <!-- 像素格式 (uyvy, yuyv, yvyu, vyuy) -->
+        <param name="pixel_format" type="string" value="yvyu" />
+        <!-- 
+            Capture backend (default: 0 - Auto):
+            0 - Auto (let OpenCV decide)
+            1 - OpenCV native
+            2 - FFmpeg
+            3 - GStreamer
+        -->
+        <param name="backend" type="int" value="1" />
+        
+        <!-- Publishing rate in Hz (default: 30) -->
+        <param name="publish_rate" type="double" value="30.0" />
+        
+        <!-- JPEG compression quality (1-100, default: 95) -->
+        <param name="jpeg_quality" type="int" value="95" />
+    </node>
+    
+    <!-- Optional: Add compressed image viewer for debugging -->
+    <!-- <node name="image_view" pkg="image_view" type="image_view" respawn="false" output="screen">
+        <remap from="image" to="camera/image/compressed" />
+        <param name="autosize" value="true" />
+        <param name="image_transport" value="compressed" />
+    </node> -->
+</launch>

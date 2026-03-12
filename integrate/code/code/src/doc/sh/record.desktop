@@ -1,0 +1,12 @@
+[Desktop Entry]
+Encoding=UTF-8
+Version=1.0
+Type=Application
+Name=nvidia@nx: ~
+Icon=gnome-terminal
+Exec=gnome-terminal -- bash -c "/home/nvidia/record.sh;exec bash"
+StartupNotify=false
+StartupWMClass=Gnome-terminal
+OnlyShowIn=Unity;
+X-BAMFGenerated=true
+Name[en_US]=record.desktop
