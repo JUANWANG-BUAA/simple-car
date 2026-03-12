@@ -27,6 +27,7 @@ Usage:
     - 更新频率：50Hz（真实模式）/ 50Hz（仿真模式）
 """
 import platform
+import threading
 from typing import Optional, Any
 from .enums import Gear
 from .config import CanId, ControlParams, Defaults, CAN_CHANNEL, BITRATE
@@ -39,8 +40,9 @@ __all__ = ['Gear', 'CanId', 'ControlParams', 'Defaults', 'CAN_CHANNEL', 'BITRATE
 # ==================== 全局单例 ====================
 
 class _ChassisSingleton:
-    """底盘控制单例包装器"""
+    """底盘控制单例包装器（线程安全）"""
     _instance: Optional[ChassisController] = None
+    _lock = threading.Lock()
     _logger: Optional[Any] = None
     
     @classmethod
@@ -53,8 +55,10 @@ class _ChassisSingleton:
     @classmethod
     def _get_instance(cls):
         if cls._instance is None:
-            sim = platform.system() == 'Windows'
-            cls._instance = ChassisController(simulation=sim, logger=cls._logger)
+            with cls._lock:
+                if cls._instance is None:
+                    sim = platform.system() == 'Windows'
+                    cls._instance = ChassisController(simulation=sim, logger=cls._logger)
         return cls._instance
     
     @classmethod
