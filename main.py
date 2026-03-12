@@ -2,9 +2,13 @@ import time
 
 def main():
     print("---Starting...")
-    from damiao import motors
+    from damiao import motors, set_damiao_logger
     from lift import lift, ControlMode
     from chassis import chassis
+    from log import Logger
+    
+    session = Logger("damiao", enable_can=True)
+    set_damiao_logger(session.module("damiao"))
     
     lift.set_mode(ControlMode.ABSOLUTE)
     lift.home()
@@ -33,6 +37,7 @@ def main():
     lift.close()
     chassis.close()
     motors.close()
+    session.close()
 
 
 

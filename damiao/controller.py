@@ -13,6 +13,21 @@ from .enums import DM_Motor_Type, Control_Mode
 from .config import CanId, Commands, Defaults, LIMIT_PARAMS, CAN_CHANNEL, BITRATE, DmActData
 
 
+class _DummyLog:
+    """虚拟日志 - 无日志时使用print"""
+    def info(self, msg): print(f'[Damiao] {msg}')
+    def debug(self, msg): pass
+    def warning(self, msg): print(f'[Damiao WARN] {msg}')
+    def error(self, msg): print(f'[Damiao ERR] {msg}')
+    def state(self, **kwargs): 
+        # 模拟模式下打印到达信息
+        if 'target_pos' in kwargs:
+            print(f'[Damiao] Motor {kwargs.get("motor_id", "?")} reached target {kwargs["target_pos"]:.2f}°')
+    def sensor(self, **kwargs): pass
+    def can_tx(self, can_id, data): pass
+    def can_rx(self, can_id, data): pass
+
+
 class Motor:
     """单个电机状态"""
     def __init__(self, motor_type: DM_Motor_Type, mode: Control_Mode, can_id: int, master_id: int):
@@ -43,7 +58,8 @@ class MotorController:
     """
     
     def __init__(self, motor_configs: List[DmActData], channel: str = CAN_CHANNEL, 
-                 bitrate: int = BITRATE, simulation: bool = False) -> None:
+                 bitrate: int = BITRATE, simulation: bool = False,
+                 logger: Optional[Any] = None) -> None:
         self.channel = channel
         self.bitrate = bitrate
         self.simulation = simulation
@@ -52,6 +68,9 @@ class MotorController:
         self._sim_threads = {}  # 模拟模式下的更新线程
         self._lock = threading.Lock()  # 线程锁保护 motor 状态
         
+        # 日志接口
+        self.log = logger if logger else _DummyLog()
+        
         for cfg in motor_configs:
             motor = Motor(cfg.motor_type, cfg.mode, cfg.can_id, cfg.mst_id)
             self.motors[cfg.can_id] = motor
@@ -59,7 +78,7 @@ class MotorController:
         
         if simulation:
             self.bus = None
-            print(f'[Damiao] Simulation mode')
+            self.log.info('Simulation mode')
             self._running.set()
             self._sim_thread = threading.Thread(target=self._sim_loop, daemon=True)
             self._sim_thread.start()
@@ -73,7 +92,7 @@ class MotorController:
             os.system(f'sudo ip link set {channel} up')
             time.sleep(0.3)
             self.bus = Bus(channel=channel, bitrate=bitrate, bustype='socketcan')
-            print(f'[Damiao] CAN {channel} @ {bitrate}bps')
+            self.log.info(f'CAN {channel} @ {bitrate}bps')
         
             self._running.set()
             self._recv_thread = threading.Thread(target=self._recv_loop, daemon=True)
@@ -89,15 +108,16 @@ class MotorController:
     
     def _send_frame(self, can_id, data, extended=False):
         """发送CAN帧"""
+        self.log.can_tx(can_id, bytes(data))
         if self.simulation:
-            # print(f'[Damiao][SIM TX] ID=0x{can_id:03X} DATA={bytes(data).hex().upper()}')
             return True
         try:
             msg = Message(arbitration_id=can_id, data=data, is_extended_id=extended)
             self.bus.send(msg)
             return True
         except Exception as e:
-            print(f'[Damiao ERR] Send failed: {e}')
+            self.log.error(f'Send failed: {e}')
+            return False
             return False
     
     def _recv_loop(self):
@@ -106,9 +126,10 @@ class MotorController:
             try:
                 msg = self.bus.recv(0.1) if self.bus else None
                 if msg:
+                    self.log.can_rx(msg.arbitration_id, bytes(msg.data))
                     self._process_frame(msg)
             except Exception:
-                print('[Damiao ERR] Receive failed')
+                self.log.error('Receive failed')
                 pass
     
     def _process_frame(self, msg : Message):
@@ -138,7 +159,7 @@ class MotorController:
                 for _ in range(5):
                     self._send_frame(can_id, [0xFF] * 7 + [Commands.ENABLE])
                     time.sleep(0.002)
-        print('[Damiao] All motors enabled')
+        self.log.info('All motors enabled')
     
     def _disable_all(self):
         """禁用所有电机"""
@@ -148,7 +169,7 @@ class MotorController:
                 for _ in range(5):
                     self._send_frame(can_id, [0xFF] * 7 + [Commands.DISABLE])
                     time.sleep(0.002)
-        print('[Damiao] All motors disabled')
+        self.log.info('All motors disabled')
     
     def set_pos_vel(self, motor_id: int, position: float, velocity: float) -> bool:
         """
@@ -188,7 +209,7 @@ class MotorController:
     def _sim_loop(self):
         """模拟模式下的循环（线程安全）"""
         dt = 0.01
-        print('[Damiao] Simulation loop thread started')
+        self.log.info('Simulation loop thread started')
         while self._running.is_set():
             with self._lock:
                 for motor in self.motors.values():
@@ -201,7 +222,8 @@ class MotorController:
                     if abs(error) <= step:
                         # 误差小于步长，直接到达目标
                         if motor.vel != 0:
-                            print(f'[SIM] Motor 0x{motor.can_id:03X} reached target {math.degrees(motor._cmd_pos):.2f}')
+                            self.log.state(motor_id=f'0x{motor.can_id:03X}', 
+                                         target_pos=math.degrees(motor._cmd_pos))
                         motor.pos = motor._cmd_pos
                         motor.vel = 0.0
                     else:
@@ -209,6 +231,17 @@ class MotorController:
                         direction = 1 if error > 0 else -1
                         motor.vel = motor._cmd_vel
                         motor.pos += step * direction
+            
+            # 记录状态
+            with self._lock:
+                for motor in self.motors.values():
+                    if motor.can_id in [m.can_id for m in self.motors.values()]:
+                        self.log.sensor(
+                            motor=f'0x{motor.can_id:03X}',
+                            pos=math.degrees(motor.pos),
+                            vel=math.degrees(motor.vel)
+                        )
+            
             time.sleep(dt)
             
     def get_status(self, motor_id: int) -> Optional[Dict[str, float]]:
@@ -248,7 +281,7 @@ class MotorController:
         self._disable_all()
         if self.bus:
             self.bus.shutdown()
-        print('[Damiao] Closed')
+        self.log.info('Closed')
     
     def __enter__(self):
         return self

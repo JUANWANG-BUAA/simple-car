@@ -4,31 +4,32 @@
 Usage:
     from damiao import motors
     
-    # 直接使用单例
-    motors.set_pos('yaw', 15)           # 15度
-    motors.set_pos('pitch', -10, vel=5)  # -10度，速度5度/秒
-    motors.set_multi({'yaw': 15, 'pitch': -10})
+    # 直接使用单例（无日志，使用print）
+    motors.set_pos('yaw', 15)
     
-    pos = motors.get_pos('yaw')         # 获取当前角度
-    all_pos = motors.get_all_pos()      # 获取所有轴角度
+    # 使用外部日志
+    from logger import Logger
+    log = Logger()
+    motors.set_logger(log.module('damiao'))
     
     # 或使用控制器类自定义实例
-    from damiao import MotorController, DmActData, DM_Motor_Type, Control_Mode
-    configs = [DmActData(...)]
-    with MotorController(configs) as ctrl:
+    from damiao import MotorController
+    from logger import Logger
+    log = Logger()
+    with MotorController(configs, logger=log.module('damiao')) as ctrl:
         ctrl.set_pos_vel(0x001, 0.5, 0.2)
 """
 import platform
 import math
 import threading
-from typing import Dict, Optional, ClassVar
+from typing import Dict, Optional, ClassVar, Any
 from .enums import DM_Motor_Type, Control_Mode
 from .config import CanId, Commands, Defaults, LIMIT_PARAMS, CAN_CHANNEL, BITRATE, DmActData
 from .controller import MotorController
 
 __all__ = ['DM_Motor_Type', 'Control_Mode', 'CanId', 'Commands', 'Defaults', 
            'LIMIT_PARAMS', 'CAN_CHANNEL', 'BITRATE', 'DmActData', 
-           'MotorController', 'motors']
+           'MotorController', 'motors', 'set_damiao_logger']
 
 
 # ==================== 全局单例 ====================
@@ -39,6 +40,15 @@ class _MotorsSingleton:
     _lock = threading.Lock()  # 单例创建锁
     _axis_map = {'yaw': 0x001, 'pitch': 0x002, 'roll': 0x003}
     _vel_default = 0.5  # rad/s
+    _logger: Optional[Any] = None  # 外部日志接口
+    
+    @classmethod
+    def set_logger(cls, logger):
+        """设置日志接口"""
+        cls._logger = logger
+        # 如果实例已存在，更新其日志
+        if cls._instance:
+            cls._instance.log = logger
     
     @classmethod
     def _get_instance(cls):
@@ -52,7 +62,7 @@ class _MotorsSingleton:
                         DmActData(DM_Motor_Type.DM10010L, Control_Mode.POS_VEL_MODE, 0x003, 0x703),
                     ]
                     sim = platform.system() == 'Windows'
-                    cls._instance = MotorController(configs, simulation=sim)
+                    cls._instance = MotorController(configs, simulation=sim, logger=cls._logger)
         return cls._instance
     
     @classmethod
@@ -74,7 +84,7 @@ class _MotorsSingleton:
         """
         can_id = cls._axis_map.get(axis)
         if not can_id:
-            print(f'[Motors ERR] Unknown axis: {axis}')
+            cls._get_instance().log.error(f'Unknown axis: {axis}')
             return False
         
         
@@ -109,7 +119,7 @@ class _MotorsSingleton:
         """
         can_id = cls._axis_map.get(axis)
         if not can_id:
-            print(f'[Motors ERR] Unknown axis: {axis}')
+            cls._get_instance().log.error(f'Unknown axis: {axis}')
             return None
         
         status = cls._get_instance().get_status(can_id)
@@ -157,3 +167,18 @@ class _MotorsSingleton:
 
 # 导出全局单例
 motors = _MotorsSingleton
+
+def set_damiao_logger(logger):
+    """设置damiao模块的日志接口
+    
+    Args:
+        logger: 日志接口，需有 info/debug/warning/error/state/sensor/can_tx/can_rx 方法
+        
+    Example:
+        from log import Logger
+        from damiao import set_damiao_logger
+        
+        session = Logger("test")
+        set_damiao_logger(session.module('damiao'))
+    """
+    _MotorsSingleton.set_logger(logger)
