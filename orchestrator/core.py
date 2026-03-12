@@ -103,18 +103,6 @@ class Orchestrator:
         if sequence_file:
             self.load(sequence_file)
     
-    def __init__(self, sequence_file: str = None):
-        self.timeline = []
-        self.gimbal_ctrls = {
-            'yaw': TrajectoryController(alpha=0.25, a_max=10.0),
-            'pitch': TrajectoryController(alpha=0.25, a_max=10.0),
-            'roll': TrajectoryController(alpha=0.25, a_max=10.0)
-        }
-        self.lift_ctrl = TrajectoryController(alpha=0.8, a_max=2000.0)
-        
-        if sequence_file:
-            self.load(sequence_file)
-    
     def load(self, path: str):
         """加载序列文件"""
         with open(path) as f:

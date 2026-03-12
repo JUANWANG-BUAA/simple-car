@@ -15,6 +15,10 @@ import sys
 from typing import Optional
 
 
+# 刷新间隔：每多少条记录flush一次
+FLUSH_INTERVAL = 20
+
+
 class Logger:
     """独立日志会话
     
@@ -126,11 +130,12 @@ class ModuleInterface:
             self._init_can_log()
     
     def _init_app_log(self):
-        """软件日志"""
+        """软件日志 - 使用logging模块自动处理"""
         self.app_log = logging.getLogger(f"{id(self.logger)}.{self.name}")
         self.app_log.setLevel(logging.INFO)
         self.app_log.handlers = []
         
+        # FileHandler: 每20条记录flush一次
         fh = logging.FileHandler(self.module_dir / "app.log")
         fh.setFormatter(logging.Formatter(
             '%(asctime)s %(message)s',
@@ -138,20 +143,27 @@ class ModuleInterface:
         ))
         self.app_log.addHandler(fh)
         
+        # StreamHandler: 实时输出到控制台
         ch = logging.StreamHandler()
         ch.setLevel(logging.INFO)
         ch.setFormatter(logging.Formatter(f'[{self.name}] %(message)s'))
         self.app_log.addHandler(ch)
+        
+        # 记录计数器
+        self._app_count = 0
+        self._app_lock = threading.Lock()
     
     def _init_state_log(self):
         """状态日志"""
         self.state_file = open(self.module_dir / "state.log", 'w')
         self.state_lock = threading.Lock()
+        self._state_count = 0  # 记录计数
     
     def _init_sensor_log(self):
         """传感器日志"""
         self.sensor_file = open(self.module_dir / "sensor.log", 'w')
         self.sensor_lock = threading.Lock()
+        self._sensor_count = 0  # 记录计数
     
     def _init_can_log(self):
         """CAN日志（缓冲+刷盘）"""
@@ -175,16 +187,29 @@ class ModuleInterface:
             self._flush_can()
     
     def _flush_can(self):
-        """刷入CAN日志"""
+        """刷入CAN日志 - 批量写入，每20条flush一次"""
         with self.can_lock:
+            batch_count = 0
             while self.can_buffer:
                 line = self.can_buffer.popleft()
                 self.can_file.write(line + '\n')
-                self.can_file.flush()
-                
+                batch_count += 1
                 self.can_count += 1
+                
+                # 每20条flush一次
+                if batch_count >= FLUSH_INTERVAL:
+                    self.can_file.flush()
+                    batch_count = 0
+                
+                # 文件轮转检查
                 if self.can_count >= 100000:
+                    self.can_file.flush()
                     self._rotate_can()
+                    batch_count = 0
+            
+            # 剩余不足20条的也flush
+            if batch_count > 0:
+                self.can_file.flush()
     
     def _rotate_can(self):
         """轮转CAN日志"""
@@ -202,39 +227,94 @@ class ModuleInterface:
             self.module_dir / "can" / f"can_{self.can_file_idx:04d}.log", 'w'
         )
     
-    def close(self):
-        """关闭模块日志"""
+    def flush(self):
+        """强制刷新所有日志到磁盘"""
+        # flush app log
+        for handler in self.app_log.handlers:
+            if isinstance(handler, logging.FileHandler):
+                handler.flush()
+        
+        # flush state log
+        with self.state_lock:
+            self.state_file.flush()
+        
+        # flush sensor log
+        if self.sensor_enabled:
+            with self.sensor_lock:
+                self.sensor_file.flush()
+        
+        # flush can log
         if self.can_enabled:
             self._flush_can()
+    
+    def close(self):
+        """关闭模块日志 - 强制flush所有剩余数据"""
+        self.flush()
+        
+        if self.can_enabled:
             self.can_file.close()
         
         self.state_file.close()
+        
         if self.sensor_enabled:
             self.sensor_file.close()
     
     def info(self, msg: str):
+        """信息日志 - 每20条flush一次"""
         self.app_log.info(msg)
+        with self._app_lock:
+            self._app_count += 1
+            if self._app_count >= FLUSH_INTERVAL:
+                for handler in self.app_log.handlers:
+                    if isinstance(handler, logging.FileHandler):
+                        handler.flush()
+                self._app_count = 0
     
     def warning(self, msg: str):
+        """警告日志 - 每20条flush一次"""
         self.app_log.warning(msg)
+        with self._app_lock:
+            self._app_count += 1
+            if self._app_count >= FLUSH_INTERVAL:
+                for handler in self.app_log.handlers:
+                    if isinstance(handler, logging.FileHandler):
+                        handler.flush()
+                self._app_count = 0
     
     def error(self, msg: str):
+        """错误日志 - 立即flush"""
         self.app_log.error(msg)
+        # 错误立即flush
+        for handler in self.app_log.handlers:
+            if isinstance(handler, logging.FileHandler):
+                handler.flush()
     
     def debug(self, msg: str):
+        """调试日志 - 每20条flush一次"""
         self.app_log.debug(msg)
+        with self._app_lock:
+            self._app_count += 1
+            if self._app_count >= FLUSH_INTERVAL:
+                for handler in self.app_log.handlers:
+                    if isinstance(handler, logging.FileHandler):
+                        handler.flush()
+                self._app_count = 0
     
     def state(self, **kwargs):
-        """状态日志"""
+        """状态日志 - 每20条flush一次"""
         ts = datetime.now().strftime('%H:%M:%S.%f')[:-3]
         msg = ' '.join(f"{k}={v:.3f}" if isinstance(v, float) else f"{k}={v}"
                       for k, v in kwargs.items())
         
         with self.state_lock:
             self.state_file.write(f"{ts} {msg}\n")
+            self._state_count += 1
+            if self._state_count >= FLUSH_INTERVAL:
+                self.state_file.flush()
+                self._state_count = 0
     
     def sensor(self, **kwargs):
-        """传感器日志"""
+        """传感器日志 - 每20条flush一次"""
         if not self.sensor_enabled:
             return
         
@@ -248,9 +328,13 @@ class ModuleInterface:
         
         with self.sensor_lock:
             self.sensor_file.write(f"{ts} {' '.join(parts)}\n")
+            self._sensor_count += 1
+            if self._sensor_count >= FLUSH_INTERVAL:
+                self.sensor_file.flush()
+                self._sensor_count = 0
     
     def can_tx(self, can_id: int, data: bytes):
-        """CAN发送"""
+        """CAN发送 - 缓冲写入，后台线程每0.5秒或20条flush"""
         if not self.can_enabled:
             return
         ts = datetime.now().strftime('%H:%M:%S.%f')[:-3]
@@ -260,7 +344,7 @@ class ModuleInterface:
             self.can_buffer.append(f"{ts} TX 0x{can_id:03X} {hex_data}")
     
     def can_rx(self, can_id: int, data: bytes):
-        """CAN接收"""
+        """CAN接收 - 缓冲写入，后台线程每0.5秒或20条flush"""
         if not self.can_enabled:
             return
         ts = datetime.now().strftime('%H:%M:%S.%f')[:-3]

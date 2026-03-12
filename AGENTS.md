@@ -55,7 +55,7 @@ Core dependencies are managed via Conda environment (`integrate/environment.yml`
 
 ```
 SimpleCar/
-├── main.py                      # Entry point (demo)
+├── main.py                      # Entry point (demo with logging)
 ├── damiao_cli.py               # CLI tool for gimbal motor control
 │
 ├── chassis/                    # Vehicle movement control package
@@ -75,6 +75,14 @@ SimpleCar/
 │   ├── controller.py          # LiftController class
 │   ├── config.py              # CAN IDs, SDO commands, units
 │   └── enums.py               # ControlMode enum (RELATIVE/ABSOLUTE)
+│
+├── log/                        # Hierarchical logging system (NEW)
+│   ├── __init__.py            # Exports Logger, ModuleInterface
+│   └── core.py                # Logger implementation
+│
+├── orchestrator/               # Sequence execution orchestrator (NEW)
+│   ├── __init__.py            # Exports Orchestrator
+│   └── core.py                # Trajectory tracking controller
 │
 ├── integrate/                  # Legacy code + GUI + utilities
 │   ├── AGENTS.md              # Detailed documentation (600+ lines)
@@ -405,7 +413,67 @@ def set_pos(self, axis: str, position: float, velocity: Optional[float] = None) 
 
 ### Logging Conventions
 
-Use the unified logging system instead of raw print statements:
+#### New Hierarchical Logging System (Recommended)
+
+The new `log` module provides session-based hierarchical logging with automatic directory structure:
+
+```python
+from log import Logger
+from damiao import set_damiao_logger
+from lift import set_lift_logger
+from chassis import set_chassis_logger
+
+# Create logging session (auto-timestamped directory)
+log = Logger(enable_can=True)  # Enable CAN frame logging
+
+# Set loggers for each module (MUST be done before using modules!)
+set_damiao_logger(log.module('damiao'))
+set_lift_logger(log.module('lift'))
+set_chassis_logger(log.module('chassis'))
+
+# Now use modules - all logs go to separate files
+from damiao import motors
+from lift import lift
+from chassis import chassis
+
+motors.set_pos('pitch', 15)  # Logs to log_file/YYYYMMDD_HHMMSS/damiao/
+lift.up(100000)              # Logs to log_file/YYYYMMDD_HHMMSS/lift/
+chassis.forward(0.5)         # Logs to log_file/YYYYMMDD_HHMMSS/chassis/
+
+# Close session
+log.close()
+```
+
+**Directory Structure:**
+```
+log_file/
+└── 20250312_143205/          # Session directory (timestamp)
+    ├── meta.json             # Session metadata
+    ├── damiao/               # Module directory
+    │   ├── app.log           # Application logs (INFO+)
+    │   ├── state.log         # State logs (position, velocity)
+    │   ├── sensor.log        # Sensor data (50Hz)
+    │   └── can/              # CAN frames
+    │       └── can_0001.log  # Raw CAN TX/RX
+    ├── lift/
+    │   └── ...
+    └── chassis/
+        └── ...
+```
+
+**Logger Interface Methods:**
+- `info(msg)` - Application info messages
+- `debug(msg)` - Debug messages
+- `warning(msg)` - Warnings
+- `error(msg)` - Errors
+- `state(**kwargs)` - State variables (timestamped key=value pairs)
+- `sensor(**kwargs)` - High-frequency sensor data
+- `can_tx(can_id, data)` - CAN frame transmission
+- `can_rx(can_id, data)` - CAN frame reception
+
+#### Legacy Logging System
+
+For legacy code in `integrate/`:
 
 ```python
 from integrate.logging_system import (
@@ -413,15 +481,9 @@ from integrate.logging_system import (
     log_error, log_success, log_warning
 )
 
-# System-specific logs
 log_vehicle(f"Moving forward at {speed} m/s")
 log_gimbal(f"Yaw angle set to {angle}°")
-log_lift(f"Height adjusted to {height}m")
-
-# Always-visible logs
 log_error(f"CAN communication failed: {e}")
-log_success("Sequence completed successfully")
-log_warning("Motor approaching limit")
 ```
 
 ---
@@ -496,8 +558,10 @@ python integrate/remoteCtl.py
 |--------------|------------------|
 | Direct imports from legacy modules (`damiao.py`, `upDown.py`, `vehicleCtl.py`) | Use `from damiao import motors`, `from lift import lift`, `from chassis import chassis` |
 | Hardcoded CAN IDs | Use config files in package directories (`config.py`) |
-| Print statements | Use logging system (`integrate/logging_system.py`) |
+| Print statements | Use new logging system (`log.Logger`) or legacy (`integrate/logging_system.py`) |
 | Manual controller lifecycle management | Use singleton pattern or context managers |
+| Setting logger after module initialization | Set logger BEFORE first module use: `set_*_logger()` before `motors.set_pos()` |
+| Duplicate class definitions in singleton | Keep class body clean, avoid copy-paste errors |
 
 ---
 
@@ -599,6 +663,72 @@ The system uses multiple threads:
 
 New modular packages handle thread safety internally via singleton pattern with locks.
 
+### Adding Logging to New Modules
+
+To add logging support to a new hardware module:
+
+1. **Create `_DummyLog` class** in `controller.py`:
+```python
+class _DummyLog:
+    def info(self, msg): print(f'[Module] {msg}')
+    def debug(self, msg): pass
+    def warning(self, msg): print(f'[Module WARN] {msg}')
+    def error(self, msg): print(f'[Module ERR] {msg}')
+    def state(self, **kwargs): pass
+    def sensor(self, **kwargs): pass
+    def can_tx(self, can_id, data): pass
+    def can_rx(self, can_id, data): pass
+```
+
+2. **Accept logger in controller `__init__`**:
+```python
+def __init__(self, ..., logger: Optional[Any] = None):
+    self.log = logger if logger else _DummyLog()
+```
+
+3. **Log CAN frames in `_send_frame`** (both real and simulation mode):
+```python
+def _send_frame(self, can_id, data):
+    self.log.can_tx(can_id, bytes(data))  # Log before simulation check
+    if self.simulation:
+        return True
+    # ... real CAN send
+```
+
+4. **Create singleton with logger support** in `__init__.py`:
+```python
+class _ModuleSingleton:
+    _instance: Optional[ModuleController] = None
+    _logger: Optional[Any] = None
+    
+    @classmethod
+    def set_logger(cls, logger):
+        cls._logger = logger
+        if cls._instance:
+            cls._instance.log = logger
+    
+    @classmethod
+    def _get_instance(cls):
+        if cls._instance is None:
+            cls._instance = ModuleController(logger=cls._logger)
+        return cls._instance
+
+def set_module_logger(logger):
+    _ModuleSingleton.set_logger(logger)
+```
+
+5. **Usage** (logger must be set BEFORE first use):
+```python
+from log import Logger
+from module import set_module_logger
+
+log = Logger(enable_can=True)
+set_module_logger(log.module('module'))  # Set before using module!
+
+from module import module  # Import AFTER setting logger
+module.do_something()  # Logs will be written
+```
+
 ---
 
 ## 15. References
@@ -613,3 +743,30 @@ New modular packages handle thread safety internally via singleton pattern with 
 *Last Updated: 2026-03-12*  
 *Status: Production Ready*  
 *Test Coverage: damiao & lift packages verified 100% CAN frame compatible*
+
+---
+
+## 16. Recent Changes (2026-03-12)
+
+### New Logging System
+- Added `log/` module with hierarchical directory structure
+- Each module gets separate `app.log`, `state.log`, `sensor.log`, `can/*.log`
+- CAN logging with buffered write (0.5s flush interval)
+- Automatic log rotation at 100,000 entries per file
+
+### Bug Fixes
+- **Fixed**: `chassis/__init__.py` and `lift/__init__.py` had duplicate class definitions causing logger to be `None`
+- **Fixed**: `lift/controller.py` wasn't logging CAN frames in simulation mode
+- **Fixed**: `orchestrator/core.py` had duplicate `__init__` methods
+
+### Known Issues
+- **Logger setup order matters**: Logger must be set BEFORE first module use
+  ```python
+  # CORRECT
+  set_damiao_logger(log.module('damiao'))
+  from damiao import motors  # Import after setting logger
+  
+  # WRONG - won't log
+  from damiao import motors  # Creates singleton with _DummyLog
+  set_damiao_logger(log.module('damiao'))  # Too late!
+  ```

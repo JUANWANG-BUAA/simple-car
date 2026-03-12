@@ -55,6 +55,10 @@ def main():
             car_x=chassis.get_odometry()['x']
         )
         
+        # 每1秒强制刷新日志，确保可以实时查看
+        if int(time_line * 10) % 10 == 0:
+            main_log.flush()
+        
         time.sleep(0.1)
         
         if time_line > 30.0:
@@ -62,6 +66,7 @@ def main():
             break
     
     main_log.info('Sequence completed')
+    main_log.flush()  # 最终刷新
     
     # 关闭系统
     lift.close()
