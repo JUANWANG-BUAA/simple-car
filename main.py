@@ -7,7 +7,7 @@ def main():
     from chassis import chassis
     from log import Logger
     
-    session = Logger("damiao", enable_can=True)
+    session = Logger(enable_can=True)
     set_damiao_logger(session.module("damiao"))
     
     lift.set_mode(ControlMode.ABSOLUTE)
