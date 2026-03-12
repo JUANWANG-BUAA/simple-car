@@ -23,6 +23,7 @@ SimpleCar is a Python-based control system for an automated data collection vehi
 - **Simulation mode** for testing without hardware (auto-detected on Windows)
 - **Unified logging system** with configurable verbosity
 - **Modular motor control packages** with thread-safe singletons
+- **Odometer functionality** for tracking vehicle position
 
 ---
 
@@ -215,6 +216,10 @@ battery = chassis.get_battery()  # {'voltage', 'current', 'capacity', 'soc', 'hi
 wheels = chassis.get_wheels()    # {'FL', 'RL', 'RR', 'FR'}
 state = chassis.get_state()      # {'gear', 'speed', 'steering'}
 
+# Odometer functionality
+odom = chassis.get_odometry()    # {'x', 'y', 'theta', 'distance'}
+chassis.reset_odometry()         # Reset to origin
+
 # Cleanup
 chassis.close()
 ```
@@ -227,6 +232,7 @@ from chassis import ChassisController, Gear
 with ChassisController() as ctrl:
     ctrl.send_control(Gear.D, speed=0.5, steering_angle=15.0, brake=0)
     battery = ctrl.get_battery()
+    odom = ctrl.get_odometry()
 ```
 
 ### Damiao (Gimbal Motors)

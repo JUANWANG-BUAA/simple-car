@@ -208,7 +208,6 @@ class LiftController:
         Args:
             distance: 上升距离(脉冲)，默认100000
             speed: 速度参数(1-1200)，None使用默认值
-            duration: 超时时间(秒)，默认5.0
         """
         distance = max(ControlParams.DISTANCE_MIN, distance)
         speed = speed if speed else self.default_speed
@@ -247,7 +246,6 @@ class LiftController:
         Args:
             distance: 下降距离(脉冲)，默认100000
             speed: 速度参数(1-1200)，None使用默认值
-            duration: 超时时间(秒)，默认5.0
         """
         distance = max(ControlParams.DISTANCE_MIN, distance)
         speed = speed if speed else self.default_speed
@@ -286,7 +284,6 @@ class LiftController:
         Args:
             position: 目标位置(脉冲)
             speed: 速度参数(1-1200)，None使用默认值
-            duration: 超时时间(秒)，默认5.0
         """
         if self.mode != ControlMode.ABSOLUTE:
             print('[Lift ERR] move_to requires absolute mode')
@@ -307,7 +304,7 @@ class LiftController:
         if self.simulation:
             self._start_sim_motion(position, speed)
         
-        print(f'[Lift] Move to: {position}')
+        # print(f'[Lift] Move to: {position} (speed: {speed})')
     
     def stop(self):
         """停止运动"""

@@ -152,7 +152,9 @@ class _LiftSingleton:
         if cls._instance:
             cls._instance.close()
             cls._instance = None
+            
+    
 
 
-# 全局单例实例
-lift = _LiftSingleton()
+# 全局单例
+lift = _LiftSingleton

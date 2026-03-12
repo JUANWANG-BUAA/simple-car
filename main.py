@@ -8,19 +8,27 @@ def main():
     
     lift.set_mode(ControlMode.ABSOLUTE)
     lift.home()
-    lift.up(1000000, 1000)
+    lift.down(550000, (int)(550000 / 30 / 100))
+    motors.set_pos('pitch', 22, 22 / 30)
+    chassis.forward(0.1, 0.1)
     
     # 轮询位置直到到达目标或超时
     start = time.time()
-    while time.time() - start < 15:
-        pos = lift.get_position()
-        print(f"Position: {pos}")
-        if pos >= 1000000:
-            print("Target reached!")
+    while True:
+        time_line = time.time() - start
+        time_less = 30.0 - time_line + 1e-9
+        lift_pos = abs(lift.get_position())
+        motor_pos = motors.get_pos('pitch')
+        lift.down(550000, (int)((550000 - lift_pos) / (time_less) / 100))
+        motors.set_pos('pitch', 22, (22 - motor_pos) / (time_less))
+        print(f'[Lift] Position: {lift.get_position()} |'
+              f'[Motors] Position: {motors.get_all_pos()} |'
+              f'[Chassis] Position: {chassis.get_odometry()} (time: {time_line:.2f})')
+        time.sleep(0.1)
+        if time_line > 30.0:
+            chassis.stop()
             break
-        time.sleep(0.2)
-    else:
-        print("Timeout!")
+        
         
     lift.close()
     chassis.close()

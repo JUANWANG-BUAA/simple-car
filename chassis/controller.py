@@ -138,6 +138,7 @@ class ChassisController:
         
         with self._lock:
             self._last_state = {'gear': gear, 'speed': speed, 'steering': steering_angle}
+        
         return True
     
     def _sim_loop(self):

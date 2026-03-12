@@ -174,7 +174,7 @@ class MotorController:
             motor._cmd_pos = position
             motor._cmd_vel = velocity
         
-        print(f'[Damiao] Set motor 0x{motor_id:03X} pos={math.degrees(position):.2f} deg vel={math.degrees(velocity):.2f} deg/s')
+        # print(f'[Damiao] Set motor 0x{motor_id:03X} pos={math.degrees(position):.2f} deg vel={math.degrees(velocity):.2f} deg/s')
         
         can_id = motor.can_id | CanId.CMD_OFFSET
         pos_bytes = struct.pack('<f', position)
