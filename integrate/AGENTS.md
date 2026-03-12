@@ -62,7 +62,7 @@ The system uses three CAN interfaces with different baud rates:
 
 **Lift System:**
 - CAN ID: `0x601` (Command), `0x0581` (Feedback)
-- Position unit: pulses (10000 pulses = 1mm movement)
+- Position unit: pulses (1000 pulses = 1mm, 1,000,000 pulses = 1m)
 - Speed range: 1-1200 (arbitrary units)
 - Control modes: Relative position (mode=0), Absolute position (mode=1)
 - Protocol: Standard CANopen SDO

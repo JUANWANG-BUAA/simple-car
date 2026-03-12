@@ -1,77 +1,609 @@
-# SimpleCar - PROJECT KNOWLEDGE BASE
+# SimpleCar - AI Agent Knowledge Base
 
-**Generated:** 2026-03-11
-**Commit:** 57228e5
-**Branch:** master
+**Project:** Data Collection Vehicle Control System (数据采集车控制系统)  
+**Generated:** 2026-03-12  
+**Language:** Chinese (zh-CN)  
+**Platform:** NVIDIA Jetson (ARM64 Linux) / Windows (Simulation Mode)
 
-## OVERVIEW
+---
 
-Python-based **Data Collection Vehicle Control System** (数据采集车控制系统) for automated data collection using a mobile vehicle platform with gimbal and lift subsystems. Runs on NVIDIA Jetson (ARM64 Linux), communicates via CAN bus.
+## 1. Project Overview
 
-## STRUCTURE
+SimpleCar is a Python-based control system for an automated data collection vehicle platform. It manages three main subsystems via CAN bus communication:
+
+- **Chassis (底盘/车辆控制)**: Vehicle movement, steering, speed control
+- **Damiao (达妙/云台控制)**: 3-axis gimbal stabilization (Yaw/Pitch/Roll) using DM servo motors
+- **Lift (升降控制)**: Vertical height adjustment for sensor platform
+
+### Key Capabilities
+
+- Real-time manual control via remote controller (CAN bus)
+- Automated sequence execution from JSON timeline files
+- PyQt6-based GUI for monitoring and configuration (`integrate/remoteCtl.py`)
+- **Simulation mode** for testing without hardware (auto-detected on Windows)
+- **Unified logging system** with configurable verbosity
+- **Modular motor control packages** with thread-safe singletons
+
+---
+
+## 2. Technology Stack
+
+| Component | Technology | Version |
+|-----------|------------|---------|
+| Language | Python | 3.13+ |
+| GUI Framework | PyQt6 | 6.7.1 |
+| CAN Communication | python-can | 4.6.1 |
+| Environment | Conda (miniconda3) | - |
+| Platform | Linux (NVIDIA Jetson / ARM64) | - |
+
+### Python Dependencies
+
+Core dependencies are managed via Conda environment (`integrate/environment.yml`):
+
+```yaml
+- python=3.13
+- pyqt=6.7.1
+- pip dependencies:
+  - python-can==4.6.1
+  - numpy==2.3.4
+```
+
+---
+
+## 3. Project Structure
 
 ```
 SimpleCar/
-├── main.py                 # Entry point
-├── chassis/                # Vehicle movement control package
-├── damiao/                 # Gimbal motor control package
-├── lift/                   # Lift system control package
-├── integrate/              # Legacy code + GUI + sequences (detailed docs: ./integrate/AGENTS.md)
-├── SimpleCar_COMPARISON.md
-└── FUNCTION_AUDIT.md
+├── main.py                      # Entry point (demo)
+├── damiao_cli.py               # CLI tool for gimbal motor control
+│
+├── chassis/                    # Vehicle movement control package
+│   ├── __init__.py            # Exports chassis singleton + ChassisController
+│   ├── controller.py          # ChassisController class
+│   ├── config.py              # CAN IDs, control params, defaults
+│   └── enums.py               # Gear enum (P/R/N/D)
+│
+├── damiao/                     # Gimbal motor control package (DM servo motors)
+│   ├── __init__.py            # Exports motors singleton + MotorController
+│   ├── controller.py          # MotorController class
+│   ├── config.py              # CAN IDs, limits, DmActData dataclass
+│   └── enums.py               # DM_Motor_Type, Control_Mode enums
+│
+├── lift/                       # Lift system control package
+│   ├── __init__.py            # Exports lift singleton + LiftController
+│   ├── controller.py          # LiftController class
+│   ├── config.py              # CAN IDs, SDO commands, units
+│   └── enums.py               # ControlMode enum (RELATIVE/ABSOLUTE)
+│
+├── integrate/                  # Legacy code + GUI + utilities
+│   ├── AGENTS.md              # Detailed documentation (600+ lines)
+│   ├── remoteCtl.py           # Main GUI application (PyQt6)
+│   ├── sequence_executor.py   # Automated sequence execution engine
+│   ├── sequence_executor_ui.py # Sequence executor GUI
+│   ├── logging_system.py      # Unified logging with category control
+│   ├── motor_speed_coordinator.py # Speed coordination for sync movement
+│   ├── motor_presets.json     # Preset position configurations
+│   ├── motor_control_params.json # Motor velocity/angle limits
+│   ├── environment.yml        # Conda environment specification
+│   ├── setup_can.sh           # CAN interface setup script (requires root)
+│   │
+│   ├── SequenceExample.json   # Example sequence timeline
+│   ├── seq_takeoff.json       # Takeoff sequence preset
+│   ├── seq_landing.json       # Landing sequence preset
+│   │
+│   ├── vehicleCtl.py          # Legacy vehicle control (deprecated)
+│   ├── upDown.py              # Legacy lift control (deprecated)
+│   ├── damiao.py              # Legacy gimbal control (deprecated)
+│   └── test_*.py              # Various test files
+│
+├── AGENTS.md                  # This file (project knowledge base)
+├── FUNCTION_AUDIT.md          # Function audit report (Chinese)
+├── SimpleCar_COMPARISON.md    # Module comparison analysis (Chinese)
+└── .vscode/settings.json      # VS Code settings (conda env)
 ```
 
-## WHERE TO LOOK
+---
 
-| Task | Location | Notes |
-|------|----------|-------|
-| Run GUI | `python main.py` or `integrate/remoteCtl.py` | PyQt6 application |
-| Run sequences | `integrate/sequence_executor.py <json>` | Automated control |
-| Motor control API | `damiao/simple_api.py`, `lift/simple_api.py` | Recommended interfaces |
-| CAN config | `integrate/setup_can.sh` | Requires root |
-| Legacy code | `integrate/vehicleCtl.py`, `integrate/upDown.py`, `integrate/damiao.py` | Deprecated |
-| Detailed docs | `integrate/AGENTS.md` | 600+ lines comprehensive |
+## 4. Hardware Architecture
 
-## CONVENTIONS (THIS PROJECT)
+### CAN Bus Configuration
 
-- **Logging**: Use unified logging system (`integrate/logging_system.py`)
-- **Entry**: `main.py` initializes all subsystems
-- **CAN**: 3 interfaces (can1/lift: 250k, can2/vehicle: 500k, can3/gimbal: 250k)
-- **Simulation**: Auto-detected when CAN hardware unavailable
+The system uses three CAN interfaces with different baud rates:
 
-## ANTI-PATTERNS (THIS PROJECT)
+| Interface | Subsystem | Baud Rate | Purpose |
+|-----------|-----------|-----------|---------|
+| `can1` | Lift System | 250,000 | Vertical actuator control (SDO protocol) |
+| `can2` | Vehicle Control | 500,000 | Vehicle movement commands |
+| `can3` | Gimbal Motors | 250,000 | Yaw/Pitch/Roll servo control |
 
-- Direct imports from legacy modules (`damiao.py`, `upDown.py`) → Use `damiao/simple_api` or `lift/simple_api`
-- Hardcoded CAN IDs → Use config files in `integrate/`
-- Print statements → Use logging system
+### Motor Configuration
 
-## UNIQUE STYLES
+**Gimbal Motors (DM10010L servo motors):**
 
-- Modular packages (`chassis/`, `damiao/`, `lift/`) with `simple_api.py` singletons
-- JSON sequence files for timed automation (`seq_takeoff.json`, `seq_landing.json`)
-- No standard CI/build configs - manual build required
-- Chinese terminology in code comments (云台, 车辆控制, 升降控制)
+| Axis | CAN ID | Master ID | Range |
+|------|--------|-----------|-------|
+| Yaw (偏航角) | 0x001 | 0x701 | ±22.5° |
+| Pitch (俯仰角) | 0x002 | 0x702 | ±15° |
+| Roll (翻滚角) | 0x003 | 0x703 | ±15° |
 
-## COMMANDS
+- Protocol: Custom DM servo protocol (float32 position/velocity commands)
+- Default velocity: 0.5 rad/s (~28.6°/s)
+
+**Lift System:**
+
+- CAN ID: 0x601 (Command), 0x581 (Feedback)
+- Position unit: pulses (1000 pulses = 1mm, 1,000,000 pulses = 1m)
+- Speed range: 1-1200 (arbitrary units)
+- Control modes: Relative position (mode=0), Absolute position (mode=1)
+- Protocol: Standard CANopen SDO
+
+---
+
+## 5. Build and Run Commands
+
+### Environment Setup
 
 ```bash
-# Environment
+# Create conda environment
 conda env create -f integrate/environment.yml
 conda activate py313qt6
+
+# Setup CAN interfaces (requires root, Linux only)
 sudo bash integrate/setup_can.sh
 
-# Run
-python main.py                              # Full system
-python integrate/sequence_executor.py integrate/SequenceExample.json
-
-# Test
-pytest damiao/tests/ lift/tests/ -v
-python integrate/test_lift.py
-python integrate/test_vehicle_movement.py
+# Or manually configure:
+sudo ifconfig can1 down && sudo ip link set can1 type can bitrate 250000 && sudo ifconfig can1 up
+sudo ifconfig can2 down && sudo ip link set can2 type can bitrate 500000 && sudo ifconfig can2 up
+sudo ifconfig can3 down && sudo ip link set can3 type can bitrate 250000 && sudo ifconfig can3 up
 ```
 
-## NOTES
+### Running the Application
 
-- integrate/AGENTS.md has 600+ lines of detailed documentation
-- Legacy code in integrate/ still functional but deprecated
-- All modules support simulation mode for testing without hardware
+```bash
+# Main GUI application
+python integrate/remoteCtl.py
+
+# Run sequence execution (CLI mode)
+python integrate/sequence_executor.py integrate/SequenceExample.json
+
+# Run with minimal logging
+python integrate/sequence_executor.py integrate/SequenceExample.json --log-all-off
+
+# CLI tool for gimbal control
+python damiao_cli.py
+
+# Demo entry point
+python main.py
+```
+
+### Running Tests
+
+```bash
+# Test new modular packages (if tests exist)
+python -m pytest damiao/tests/ -v
+python -m pytest lift/tests/ -v
+
+# Legacy tests
+python integrate/test_lift.py
+python integrate/test_vehicle_movement.py
+python integrate/test_sequence.py
+python integrate/test_logging_system.py
+```
+
+---
+
+## 6. API Usage Guide
+
+### Chassis (Vehicle Control)
+
+**Simple API (Recommended - Singleton Pattern):**
+
+```python
+from chassis import chassis
+
+# Basic movement
+chassis.forward(speed=0.5, duration=2.0)
+chassis.backward(speed=0.3)
+chassis.turn_left(speed=0.3, angle=15.0, duration=1.0)
+chassis.turn_right(speed=0.3, angle=-15.0)
+chassis.turn_left_backward(speed=0.3, angle=15.0)
+chassis.turn_right_backward(speed=0.3, angle=-15.0)
+chassis.stop()
+
+# Get status
+battery = chassis.get_battery()  # {'voltage', 'current', 'capacity', 'soc', 'high_temp', 'low_temp'}
+wheels = chassis.get_wheels()    # {'FL', 'RL', 'RR', 'FR'}
+state = chassis.get_state()      # {'gear', 'speed', 'steering'}
+
+# Cleanup
+chassis.close()
+```
+
+**Full Controller API:**
+
+```python
+from chassis import ChassisController, Gear
+
+with ChassisController() as ctrl:
+    ctrl.send_control(Gear.D, speed=0.5, steering_angle=15.0, brake=0)
+    battery = ctrl.get_battery()
+```
+
+### Damiao (Gimbal Motors)
+
+**Simple API (Recommended - Singleton Pattern):**
+
+```python
+from damiao import motors
+
+# Set single axis
+motors.set_pos('yaw', 15)              # 15 degrees
+motors.set_pos('pitch', -10, velocity=5)  # with velocity (deg/s)
+
+# Batch control
+motors.set_multi({'yaw': 15, 'pitch': -10, 'roll': 5}, velocity=5)
+
+# Query position
+yaw_pos = motors.get_pos('yaw')
+all_pos = motors.get_all_pos()  # {'yaw': x, 'pitch': y, 'roll': z}
+
+# Home position
+motors.home()  # or motors.home(['yaw', 'pitch'])
+
+# Cleanup
+motors.close()
+```
+
+**Full Controller API:**
+
+```python
+from damiao import MotorController, DmActData, DM_Motor_Type, Control_Mode
+
+configs = [
+    DmActData(DM_Motor_Type.DM10010L, Control_Mode.POS_VEL_MODE, 0x001, 0x701),
+    DmActData(DM_Motor_Type.DM10010L, Control_Mode.POS_VEL_MODE, 0x002, 0x702),
+    DmActData(DM_Motor_Type.DM10010L, Control_Mode.POS_VEL_MODE, 0x003, 0x703),
+]
+with MotorController(configs, simulation=True) as ctrl:
+    ctrl.set_pos_vel(0x001, position=0.5, velocity=0.8)  # radians
+```
+
+### Lift (升降系统)
+
+**Simple API (Recommended - Singleton Pattern):**
+
+```python
+from lift import lift, mm_to_pulse, pulse_to_mm
+
+# Relative mode (default)
+lift.up(distance=100000)       # Move up 100000 pulses (~10mm)
+lift.down(distance=50000)      # Move down 50000 pulses (~5mm)
+
+# Absolute mode
+lift.set_mode(ControlMode.ABSOLUTE)
+lift.move_to(position=200000)  # Move to absolute position
+lift.home()                    # Return to zero (absolute mode only)
+
+# Query
+pos = lift.query()             # Query current position from hardware
+cached = lift.get_position()   # Get cached position
+is_moving = lift.is_moving()
+
+# Unit conversion
+pulses = mm_to_pulse(10)       # 100000
+mm = pulse_to_mm(100000)       # 10.0
+
+# Cleanup
+lift.close()
+```
+
+**Full Controller API:**
+
+```python
+from lift import LiftController, ControlMode
+
+with LiftController(mode=ControlMode.RELATIVE, default_speed=1000) as ctrl:
+    ctrl.up(distance=100000)
+    position = ctrl.query()
+```
+
+---
+
+## 7. JSON Sequence Format
+
+Sequence files define control points at specific timestamps:
+
+```json
+{
+  "timeline": [
+    {
+      "time": 0,
+      "car": {
+        "speed": 0.1,
+        "direction": "forward",
+        "steering": 0
+      },
+      "gimbal": {
+        "yaw": 0,
+        "pitch": 0,
+        "roll": 0,
+        "height": -5.5
+      }
+    },
+    {
+      "time": 10,
+      "car": {
+        "speed": 0.1,
+        "direction": "backward",
+        "steering": 0
+      },
+      "gimbal": {
+        "yaw": 25,
+        "pitch": 25,
+        "roll": 20,
+        "height": 0.7
+      }
+    }
+  ]
+}
+```
+
+**Field Descriptions:**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `time` | float | Timestamp in seconds (ascending order required) |
+| `car.speed` | float | Vehicle speed in m/s (0.0 to 2.0) |
+| `car.direction` | string | "forward" or "backward" |
+| `car.steering` | float | Steering angle in degrees (-30 to 30) |
+| `gimbal.yaw` | float | Gimbal yaw angle in degrees |
+| `gimbal.pitch` | float | Gimbal pitch angle in degrees |
+| `gimbal.roll` | float | Gimbal roll angle in degrees |
+| `gimbal.height` | float | Lift height in decimeters |
+
+---
+
+## 8. Code Style Guidelines
+
+### Naming Conventions
+
+- **Classes**: PascalCase (e.g., `MotorController`, `LiftController`)
+- **Functions/Methods**: snake_case (e.g., `send_control`, `move_up`)
+- **Constants**: UPPER_SNAKE_CASE (e.g., `GEAR_D`, `CAN_CHANNEL`)
+- **Private methods**: leading underscore (e.g., `_setup_can_interface`)
+
+### Code Organization
+
+- Use type hints for function parameters and return values
+- Include docstrings for classes and public methods
+- Keep hardware initialization in dedicated methods
+- Use context managers (`with` statements) for resource cleanup
+- Modular packages with clear separation of concerns
+
+### Example:
+
+```python
+def set_pos(self, axis: str, position: float, velocity: Optional[float] = None) -> bool:
+    """
+    Set motor position
+    
+    Args:
+        axis: Motor axis ('yaw', 'pitch', 'roll')
+        position: Target position in degrees
+        velocity: Optional velocity in degrees/second
+    
+    Returns:
+        True if command sent successfully
+    """
+```
+
+### Logging Conventions
+
+Use the unified logging system instead of raw print statements:
+
+```python
+from integrate.logging_system import (
+    log_vehicle, log_gimbal, log_lift,
+    log_error, log_success, log_warning
+)
+
+# System-specific logs
+log_vehicle(f"Moving forward at {speed} m/s")
+log_gimbal(f"Yaw angle set to {angle}°")
+log_lift(f"Height adjusted to {height}m")
+
+# Always-visible logs
+log_error(f"CAN communication failed: {e}")
+log_success("Sequence completed successfully")
+log_warning("Motor approaching limit")
+```
+
+---
+
+## 9. Testing Instructions
+
+### Simulation Mode
+
+All modules support simulation mode when hardware is unavailable:
+
+```python
+# Automatic hardware detection (Windows = simulation mode)
+from chassis import chassis
+from damiao import motors
+from lift import lift
+
+# On Windows or without CAN hardware, automatically uses simulation
+motors.set_pos('yaw', 15)   # Prints instead of sending CAN frames
+lift.up(distance=100000)    # Simulates position changes
+chassis.forward(speed=0.5)  # Simulates vehicle movement
+```
+
+When running without CAN hardware:
+- `damiao`/`lift`/`chassis` packages automatically enable simulation mode
+- Simulated controllers print actions instead of sending CAN frames
+- GUI can be fully tested without physical hardware
+
+### Debug Mode
+
+Enable debug logging for troubleshooting:
+
+```bash
+python integrate/sequence_executor.py integrate/SequenceExample.json --debug
+```
+
+Or set environment variable:
+
+```bash
+export DEBUG=1
+python integrate/remoteCtl.py
+```
+
+---
+
+## 10. Security Considerations
+
+### CAN Bus Security
+
+- CAN interfaces require root privileges to configure
+- Use `sudo` only for setup scripts, not for main application
+- The application uses socketcan which requires appropriate permissions
+
+### Vehicle Safety
+
+- **Emergency stop**: Press Ctrl+C to immediately stop all movement
+- **Angle limits**: Gimbal angles are automatically clamped to safe ranges
+- **Speed limits**: Vehicle speed is limited to safe values (max 2.0 m/s)
+- **Battery monitoring**: System monitors battery voltage, current, and temperature
+
+### Configuration Safety
+
+- Speed parameters are clamped to valid ranges (e.g., lift speed max 1200)
+- Position limits prevent mechanical damage
+- All movements have timeout protection
+- NaN/Inf rejection in motor controllers
+
+---
+
+## 11. Anti-Patterns (AVOID)
+
+| Anti-Pattern | Correct Approach |
+|--------------|------------------|
+| Direct imports from legacy modules (`damiao.py`, `upDown.py`, `vehicleCtl.py`) | Use `from damiao import motors`, `from lift import lift`, `from chassis import chassis` |
+| Hardcoded CAN IDs | Use config files in package directories (`config.py`) |
+| Print statements | Use logging system (`integrate/logging_system.py`) |
+| Manual controller lifecycle management | Use singleton pattern or context managers |
+
+---
+
+## 12. Common Commands Reference
+
+### CAN Commands (for debugging)
+
+```bash
+# Monitor CAN traffic
+candump can1 | grep -v " 701 "
+candump can2
+candump can3
+
+# Send manual commands (Gimbal)
+cansend can3 101#92A60A3E86A60A3E  # Position command example
+
+# Send manual commands (Lift)
+cansend can1 601#23806000d0070000  # Initialize lift
+cansend can1 601#237A600010270000  # Move up (10000)
+cansend can1 601#4064600000000000  # Query position
+```
+
+### Log Control
+
+Control log verbosity via command line:
+
+| Flag | Description |
+|------|-------------|
+| `--log-all-off` | Disable all optional logs |
+| `--log-lift-off` | Disable lift system logs |
+| `--log-gimbal-off` | Disable gimbal logs |
+| `--log-vehicle-off` | Disable vehicle logs |
+| `--log-can-off` | Disable CAN communication logs |
+| `--debug` | Enable debug logs |
+
+---
+
+## 13. Troubleshooting
+
+### CAN Interface Issues
+
+```bash
+# Check interface status
+ip link show can1
+ip link show can2
+ip link show can3
+
+# Restart interfaces
+sudo bash integrate/setup_can.sh
+```
+
+### Permission Issues
+
+The application needs appropriate permissions for CAN access:
+- Run setup script with sudo: `sudo bash integrate/setup_can.sh`
+- Main application can run as regular user (uses configured interfaces)
+
+### Module Import Errors
+
+If modules are not found, ensure:
+1. Conda environment is activated: `conda activate py313qt6`
+2. Working directory is the project root
+3. For new modular packages, use: `from damiao import motors`
+
+### Simulation Mode Issues
+
+If simulation mode doesn't work:
+
+```python
+# Force simulation mode
+from chassis import ChassisController
+ctrl = ChassisController(simulation=True)
+
+from damiao import MotorController
+ctrl = MotorController(configs, simulation=True)
+
+from lift import LiftController
+ctrl = LiftController(mode=ControlMode.RELATIVE, simulation=True)
+```
+
+---
+
+## 14. Development Notes
+
+### Adding New Features
+
+1. **New motor types**: Add to `DM_Motor_Type` enum in `damiao/enums.py`
+2. **New sequence actions**: Extend `SequenceExecutor` in `integrate/sequence_executor.py`
+3. **New UI components**: Add to `MotorControlGUI` in `integrate/remoteCtl.py`
+4. **New motor control logic**: Extend respective controller classes
+
+### Thread Safety
+
+The system uses multiple threads:
+- Main thread: GUI updates
+- `MotorControlThread`: CAN message processing
+- `MotorStatusThread`: Status polling
+- CAN receive threads: Frame processing
+
+New modular packages handle thread safety internally via singleton pattern with locks.
+
+---
+
+## 15. References
+
+- Detailed documentation: `integrate/AGENTS.md` (600+ lines)
+- Function audit report: `FUNCTION_AUDIT.md`
+- Module comparison: `SimpleCar_COMPARISON.md`
+- Sequence format docs: `integrate/README_sequence.md`
+
+---
+
+*Last Updated: 2026-03-12*  
+*Status: Production Ready*  
+*Test Coverage: damiao & lift packages verified 100% CAN frame compatible*

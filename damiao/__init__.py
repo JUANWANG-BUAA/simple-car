@@ -139,7 +139,7 @@ class _MotorsSingleton:
         """回零位"""
         axes = axes or ['yaw', 'pitch', 'roll']
         for axis in axes:
-            cls.set_pos(axis, 0)
+            cls.set_pos(axis, degrees=0, velocity=20)
     
     @classmethod
     def stop(cls):

@@ -91,7 +91,7 @@ class MotorController:
     def _send_frame(self, can_id, data, extended=False):
         """发送CAN帧"""
         if self.simulation:
-            print(f'[SIM TX] ID=0x{can_id:03X} DATA={bytes(data).hex().upper()}')
+            print(f'[Damiao][SIM TX] ID=0x{can_id:03X} DATA={bytes(data).hex().upper()}')
             return True
         try:
             msg = Message(arbitration_id=can_id, data=data, is_extended_id=extended)

@@ -9,10 +9,22 @@ Usage:
     chassis.turn_left(angle=15, duration=1.0)
     battery = chassis.get_battery()
     
+    # 里程计功能
+    odom = chassis.get_odometry()  # 获取当前位置
+    print(f"Position: x={odom['x']:.2f}m, y={odom['y']:.2f}m")
+    chassis.reset_odometry()       # 重置里程计
+    
     # 或使用控制器类自定义实例
     from chassis import ChassisController
     with ChassisController() as ctrl:
         ctrl.forward(speed=0.5)
+        odom = ctrl.get_odometry()
+
+里程计说明:
+    - 坐标系：X轴向前为正，Y轴向左为正
+    - 原点：初始化时的位置
+    - 航向角：相对于初始化时的方向（弧度）
+    - 更新频率：50Hz（真实模式）/ 50Hz（仿真模式）
 """
 import platform
 from typing import Optional
@@ -91,6 +103,26 @@ class _ChassisSingleton:
     def get_state(cls):
         """获取当前状态"""
         return cls._get_instance().get_state()
+    
+    @classmethod
+    def get_odometry(cls):
+        """
+        获取里程计数据
+        
+        Returns:
+            dict: {
+                'x': X坐标 (m), 前进方向为正,
+                'y': Y坐标 (m), 左移方向为正,
+                'theta': 航向角 (rad), 相对于初始方向,
+                'distance': 总行驶距离 (m)
+            }
+        """
+        return cls._get_instance().get_odometry()
+    
+    @classmethod
+    def reset_odometry(cls):
+        """重置里程计"""
+        cls._get_instance().reset_odometry()
     
     @classmethod
     def close(cls):
