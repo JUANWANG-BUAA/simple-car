@@ -26,9 +26,10 @@ class Logger:
         log_file/
         └── 20250113_143205/          # 时间戳目录
             ├── damiao/               # 模块目录
-            │   ├── app.log
-            │   ├── state.log
-            │   └── can/
+            │   ├── app.log           # 应用日志
+            │   ├── state.log         # 状态日志
+            │   ├── sensor.log        # 传感器日志
+            │   └── can.log           # CAN日志 (与app.log同级)
             └── meta.json
     """
     
@@ -166,22 +167,18 @@ class ModuleInterface:
         self._sensor_count = 0  # 记录计数
     
     def _init_can_log(self):
-        """CAN日志（缓冲+刷盘）"""
-        (self.module_dir / "can").mkdir(exist_ok=True)
-        
+        """CAN日志（缓冲+刷盘）- 与app.log同级"""
         self.can_buffer = deque(maxlen=10000)
         self.can_lock = threading.Lock()
-        self.can_file_idx = 1
         self.can_count = 0
-        self.can_file = open(
-            self.module_dir / "can" / f"can_{self.can_file_idx:04d}.log", 'w'
-        )
+        self._can_flush_count = 0
+        self.can_file = open(self.module_dir / "can.log", 'w')
         
         self._can_thread = threading.Thread(target=self._can_flush_loop, daemon=True)
         self._can_thread.start()
     
     def _can_flush_loop(self):
-        """CAN日志刷盘"""
+        """CAN日志刷盘 - 每0.5秒检查一次"""
         while self.logger._running:
             time.sleep(0.5)
             self._flush_can()
@@ -194,17 +191,11 @@ class ModuleInterface:
                 line = self.can_buffer.popleft()
                 self.can_file.write(line + '\n')
                 batch_count += 1
-                self.can_count += 1
+                self._can_flush_count += 1
                 
                 # 每20条flush一次
                 if batch_count >= FLUSH_INTERVAL:
                     self.can_file.flush()
-                    batch_count = 0
-                
-                # 文件轮转检查
-                if self.can_count >= 100000:
-                    self.can_file.flush()
-                    self._rotate_can()
                     batch_count = 0
             
             # 剩余不足20条的也flush
@@ -212,20 +203,10 @@ class ModuleInterface:
                 self.can_file.flush()
     
     def _rotate_can(self):
-        """轮转CAN日志"""
+        """轮转CAN日志 - 简化版本，直接清空文件"""
         self.can_file.close()
-        
-        old_path = self.module_dir / "can" / f"can_{self.can_file_idx:04d}.log"
-        with open(old_path, 'rb') as f_in:
-            with gzip.open(f"{old_path}.gz", 'wb') as f_out:
-                shutil.copyfileobj(f_in, f_out)
-        old_path.unlink()
-        
-        self.can_file_idx += 1
-        self.can_count = 0
-        self.can_file = open(
-            self.module_dir / "can" / f"can_{self.can_file_idx:04d}.log", 'w'
-        )
+        self.can_file = open(self.module_dir / "can.log", 'w')
+        self._can_flush_count = 0
     
     def flush(self):
         """强制刷新所有日志到磁盘"""

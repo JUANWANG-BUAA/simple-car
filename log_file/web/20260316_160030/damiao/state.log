@@ -1,0 +1,10 @@
+16:00:48.031 motor_id=0x001 target_pos=60.000
+16:00:48.031 motor_id=0x002 target_pos=-60.000
+16:00:48.032 motor_id=0x003 target_pos=-60.000
+16:01:03.243 motor_id=0x001 target_pos=0.000
+16:01:03.243 motor_id=0x002 target_pos=0.000
+16:01:03.243 motor_id=0x003 target_pos=0.000
+16:01:08.161 motor_id=0x001 target_pos=0.000
+16:01:14.142 motor_id=0x001 target_pos=45.000
+16:01:40.196 motor_id=0x001 target_pos=0.000
+16:06:01.530 motor_id=0x002 target_pos=45.000

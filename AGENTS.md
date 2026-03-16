@@ -2,7 +2,7 @@
 
 **Project:** Data Collection Vehicle Control System (数据采集车控制系统)  
 **Language:** Chinese (zh-CN)  
-**Platform:** NVIDIA Jetson (ARM64 Linux) / Windows (Simulation Mode)
+**Platform:** NVIDIA Jetson (ARM64 Linux) / Ubuntu 18.04+ / Windows (Simulation Mode)
 
 ---
 
@@ -211,6 +211,27 @@ The system uses three CAN interfaces with different baud rates:
 ---
 
 ## 5. Build and Run Commands
+
+### Ubuntu 18.04 Deployment
+
+Ubuntu 18.04 默认 Node.js 版本过低，需要手动安装 Node.js 16+：
+
+```bash
+# 1. 使用 NodeSource 安装 Node.js 16
+curl -fsSL https://deb.nodesource.com/setup_16.x | sudo -E bash -
+sudo apt-get install -y nodejs
+
+# 2. 安装 Python 3.10
+sudo add-apt-repository ppa:deadsnakes/ppa
+sudo apt update
+sudo apt install -y python3.10 python3.10-venv python3.10-dev
+curl -sS https://bootstrap.pypa.io/get-pip.py | python3.10
+
+# 3. 或使用自动部署脚本
+bash scripts/setup_ubuntu1804.sh
+```
+
+详细说明见 `docs/UBUNTU_1804_SETUP.md`
 
 ### Environment Setup
 

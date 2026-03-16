@@ -1,0 +1,26 @@
+# SimpleCar - Data Collection Vehicle Control System
+# Python 3.10+ required
+# For ARM64 Linux (NVIDIA Jetson) / Windows (Simulation Mode)
+
+# ========== Web Backend ==========
+fastapi==0.109.0
+uvicorn[standard]==0.27.0
+python-multipart==0.0.6
+websockets==12.0
+
+# ========== CAN Communication ==========
+python-can==4.6.1
+
+# ========== Data Processing ==========
+numpy==2.3.4
+
+# ========== GUI (Optional - for integrate/remoteCtl.py) ==========
+# PyQt6 is recommended to install via conda:
+# conda install pyqt=6.7.1
+# Or use pip (may require additional system dependencies):
+# PyQt6==6.7.1
+
+# ========== Development Tools (Optional) ==========
+# pytest>=7.0.0
+# black>=23.0.0
+# flake8>=6.0.0

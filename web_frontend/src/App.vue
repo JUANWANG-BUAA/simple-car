@@ -1,31 +1,49 @@
 <template>
   <div class="app">
-    <HeaderBar />
-    <main class="main-grid">
-      <GimbalPanel />
-      <LiftPanel />
-      <ChassisPanel />
-      <SequencePanel />
-      <LogPanel />
+    <nav class="sidebar">
+      <div class="logo">
+        <span class="logo-icon">🚗</span>
+        <span class="logo-text">SimpleCar</span>
+      </div>
+      
+      <div class="nav-links">
+        <router-link 
+          v-for="route in routes" 
+          :key="route.path"
+          :to="route.path"
+          class="nav-link"
+          :class="{ active: $route.path === route.path }"
+        >
+          <span class="nav-icon">{{ route.meta.icon }}</span>
+          <span class="nav-text">{{ route.meta.title }}</span>
+        </router-link>
+      </div>
+      
+      <div class="nav-footer">
+        <div class="connection-status" :class="{ connected: hardware.connected }">
+          <span class="status-dot"></span>
+          <span class="status-text">{{ hardware.connected ? '已连接' : '未连接' }}</span>
+        </div>
+      </div>
+    </nav>
+    
+    <main class="main-content">
+      <router-view />
     </main>
   </div>
 </template>
 
 <script setup>
 import { onMounted, onUnmounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { useHardwareStore } from './stores/hardware'
-import { useSettingsStore } from './stores/settings'
 import wsClient from './utils/websocket'
+import router from './router'
 
-import HeaderBar from './components/HeaderBar.vue'
-import GimbalPanel from './components/GimbalPanel.vue'
-import LiftPanel from './components/LiftPanel.vue'
-import ChassisPanel from './components/ChassisPanel.vue'
-import SequencePanel from './components/SequencePanel.vue'
-import LogPanel from './components/LogPanel.vue'
-
+const route = useRoute()
 const hardware = useHardwareStore()
-const settings = useSettingsStore()
+
+const routes = router.getRoutes().filter(r => r.meta?.title)
 
 onMounted(() => {
   // Setup WebSocket handlers
@@ -71,23 +89,180 @@ onUnmounted(() => {
 })
 </script>
 
-<style scoped>
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+  background: #0a0e17;
+  color: #e0e6ed;
+}
+
 .app {
-  padding: 20px;
-  max-width: 1600px;
-  margin: 0 auto;
+  display: flex;
   min-height: 100vh;
 }
 
-.main-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
+/* 侧边栏 */
+.sidebar {
+  width: 220px;
+  background: linear-gradient(180deg, #1a2332 0%, #0f1419 100%);
+  border-right: 1px solid #2a3441;
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 100;
 }
 
-@media (max-width: 1200px) {
-  .main-grid {
-    grid-template-columns: 1fr;
-  }
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px;
+  border-bottom: 1px solid #2a3441;
+}
+
+.logo-icon {
+  font-size: 28px;
+}
+
+.logo-text {
+  font-size: 20px;
+  font-weight: 700;
+  background: linear-gradient(135deg, #00d4ff, #00d4aa);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.nav-links {
+  flex: 1;
+  padding: 15px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.nav-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 15px;
+  border-radius: 8px;
+  color: #8899a6;
+  text-decoration: none;
+  transition: all 0.2s;
+}
+
+.nav-link:hover {
+  background: #2a3441;
+  color: #e0e6ed;
+}
+
+.nav-link.active {
+  background: linear-gradient(135deg, #00d4ff20, #00d4aa20);
+  color: #00d4ff;
+  border-left: 3px solid #00d4ff;
+}
+
+.nav-icon {
+  font-size: 20px;
+}
+
+.nav-text {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.nav-footer {
+  padding: 15px;
+  border-top: 1px solid #2a3441;
+}
+
+.connection-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  background: #0a0e17;
+  border-radius: 8px;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff4444;
+  transition: background 0.3s;
+}
+
+.connection-status.connected .status-dot {
+  background: #00d4aa;
+  box-shadow: 0 0 8px #00d4aa;
+}
+
+.status-text {
+  font-size: 12px;
+  color: #8899a6;
+}
+
+.connection-status.connected .status-text {
+  color: #00d4aa;
+}
+
+/* 主内容区 */
+.main-content {
+  flex: 1;
+  margin-left: 220px;
+  min-height: 100vh;
+  overflow-y: auto;
+}
+
+/* 滚动条样式 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0a0e17;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2a3441;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #3a4451;
+}
+
+/* Range input 样式 */
+input[type="range"] {
+  -webkit-appearance: none;
+  height: 6px;
+  background: #2a3441;
+  border-radius: 3px;
+  outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  background: #00d4ff;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+
+input[type="range"]::-webkit-slider-thumb:hover {
+  transform: scale(1.2);
 }
 </style>
