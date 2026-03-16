@@ -18,6 +18,7 @@ async def lifespan(app: FastAPI):
     print("Initializing hardware manager...")
     hardware = get_hardware_manager()
     hardware.setup_logging()
+    
     await hardware.initialize()
     print("Hardware manager ready")
     

@@ -31,6 +31,7 @@ class GimbalState:
     yaw: float = 0.0
     pitch: float = 0.0
     roll: float = 0.0
+    enabled: bool = False  # 电机使能状态
     
     def to_dict(self): return asdict(self)
 
@@ -40,6 +41,7 @@ class LiftState:
     position_mm: float = 0.0
     target_mm: float = 0.0
     speed: int = 0
+    enabled: bool = False  # 驱动器使能状态
     
     def to_dict(self): return asdict(self)
 
@@ -201,6 +203,18 @@ class HardwareManager:
             loop = asyncio.get_event_loop()
             await loop.run_in_executor(None, self._motors.stop)
     
+    async def gimbal_enable(self):
+        """使能云台电机（不关闭CAN连接，用于手动重启）"""
+        async with self._operation_lock:
+            loop = asyncio.get_event_loop()
+            await loop.run_in_executor(None, self._motors.enable)
+    
+    async def gimbal_disable(self):
+        """禁用云台电机（不关闭CAN连接，用于手动停止）"""
+        async with self._operation_lock:
+            loop = asyncio.get_event_loop()
+            await loop.run_in_executor(None, self._motors.disable)
+    
     # ==================== 升降控制 (mm, 0-1200) ====================
     async def lift_move_to(self, position_mm: float, speed: Optional[int] = None) -> bool:
         position_mm = max(0, min(1000, position_mm))
@@ -223,6 +237,24 @@ class HardwareManager:
         async with self._operation_lock:
             loop = asyncio.get_event_loop()
             await loop.run_in_executor(None, self._lift.stop)
+    
+    async def lift_enable(self):
+        """使能升降驱动器（不关闭CAN连接，用于手动重启）"""
+        async with self._operation_lock:
+            loop = asyncio.get_event_loop()
+            await loop.run_in_executor(None, self._lift.enable)
+    
+    async def lift_is_enabled(self) -> bool:
+        """获取升降驱动器使能状态"""
+        async with self._operation_lock:
+            loop = asyncio.get_event_loop()
+            return await loop.run_in_executor(None, self._lift.is_enabled)
+    
+    async def lift_disable(self):
+        """禁用升降驱动器（不关闭CAN连接，用于手动停止）"""
+        async with self._operation_lock:
+            loop = asyncio.get_event_loop()
+            await loop.run_in_executor(None, self._lift.disable)
     
     # ==================== 底盘控制 ====================
     async def chassis_move(self, direction: str, speed: float, steering: float = 0.0):
@@ -294,17 +326,21 @@ class HardwareManager:
     
     def _do_get_state(self) -> SystemState:
         gimbal_pos = self._motors.get_all_pos()
+        gimbal_enabled = self._motors.is_enabled()
         gimbal = GimbalState(
             yaw=gimbal_pos.get('yaw', 0.0) or 0.0,
             pitch=gimbal_pos.get('pitch', 0.0) or 0.0,
-            roll=gimbal_pos.get('roll', 0.0) or 0.0
+            roll=gimbal_pos.get('roll', 0.0) or 0.0,
+            enabled=gimbal_enabled
         )
         
         lift_pos = self._lift.get_position()
         lift_target = self._lift.get_target()
+        lift_enabled = self._lift.is_enabled()
         lift = LiftState(
             position_mm=pulse_to_mm(lift_pos),
-            target_mm=pulse_to_mm(lift_target)
+            target_mm=pulse_to_mm(lift_target),
+            enabled=lift_enabled
         )
         
         battery = self._chassis.get_battery() or {}

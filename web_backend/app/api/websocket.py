@@ -69,6 +69,20 @@ async def handle_command(websocket: WebSocket, message: dict):
                 'data': {'success': True}
             })
         
+        elif cmd_type == 'gimbal.enable':
+            await hardware.gimbal_enable()
+            await manager.send_personal(websocket, {
+                'type': 'gimbal.enable.result',
+                'data': {'success': True}
+            })
+        
+        elif cmd_type == 'gimbal.disable':
+            await hardware.gimbal_disable()
+            await manager.send_personal(websocket, {
+                'type': 'gimbal.disable.result',
+                'data': {'success': True}
+            })
+        
         # 升降控制
         elif cmd_type == 'lift.move_to':
             result = await hardware.lift_move_to(
@@ -91,6 +105,20 @@ async def handle_command(websocket: WebSocket, message: dict):
             await hardware.lift_stop()
             await manager.send_personal(websocket, {
                 'type': 'lift.stop.result',
+                'data': {'success': True}
+            })
+        
+        elif cmd_type == 'lift.enable':
+            await hardware.lift_enable()
+            await manager.send_personal(websocket, {
+                'type': 'lift.enable.result',
+                'data': {'success': True}
+            })
+        
+        elif cmd_type == 'lift.disable':
+            await hardware.lift_disable()
+            await manager.send_personal(websocket, {
+                'type': 'lift.disable.result',
                 'data': {'success': True}
             })
         
