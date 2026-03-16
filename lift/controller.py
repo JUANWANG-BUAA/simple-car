@@ -69,20 +69,42 @@ class LiftController:
             self._sim_thread = threading.Thread(target=self._sim_loop, daemon=True)
             self._sim_thread.start()
         else:
-            # 初始化CAN
-            import os
-            os.system(f'sudo ip link set {channel} down 2>/dev/null')
-            time.sleep(0.1)
-            os.system(f'sudo ip link set {channel} type can bitrate {bitrate}')
-            time.sleep(0.1)
-            os.system(f'sudo ip link set {channel} up')
-            time.sleep(0.3)
-            self.bus = Bus(channel=channel, bitrate=bitrate, bustype='socketcan')
-            self.log.info(f'CAN {channel} @ {bitrate}bps')
-            
-            self._running.set()
-            self._recv_thread = threading.Thread(target=self._recv_loop, daemon=True)
-            self._recv_thread.start()
+            try:
+                # 初始化CAN
+                import os
+                import subprocess
+                
+                # 检查CAN接口是否存在
+                result = subprocess.run(['ip', 'link', 'show', channel], 
+                                      capture_output=True, text=True)
+                if result.returncode != 0:
+                    raise RuntimeError(f'CAN interface {channel} not found')
+                
+                # 配置CAN接口
+                os.system(f'sudo ip link set {channel} down 2>/dev/null')
+                time.sleep(0.1)
+                os.system(f'sudo ip link set {channel} type can bitrate {bitrate}')
+                time.sleep(0.1)
+                os.system(f'sudo ip link set {channel} up')
+                time.sleep(0.3)
+                
+                # 尝试创建CAN总线连接
+                self.bus = Bus(channel=channel, bitrate=bitrate, bustype='socketcan')
+                self.log.info(f'CAN {channel} @ {bitrate}bps')
+                
+                self._running.set()
+                self._recv_thread = threading.Thread(target=self._recv_loop, daemon=True)
+                self._recv_thread.start()
+                
+            except Exception as e:
+                # CAN初始化失败，自动切换到仿真模式
+                self.log.warning(f'CAN initialization failed: {e}')
+                self.log.info('Auto-switching to simulation mode')
+                self.simulation = True
+                self.bus = None
+                self._running.set()
+                self._sim_thread = threading.Thread(target=self._sim_loop, daemon=True)
+                self._sim_thread.start()
         
         self._init_driver()
     
