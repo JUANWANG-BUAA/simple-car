@@ -130,7 +130,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onUnmounted } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
 import wsClient from '../utils/websocket'
 
@@ -192,6 +192,11 @@ function stopMove() {
   }
   wsClient.send('lift.stop')
 }
+
+// 组件卸载时清理定时器，防止内存泄漏
+onUnmounted(() => {
+  stopMove()
+})
 </script>
 
 <style scoped>

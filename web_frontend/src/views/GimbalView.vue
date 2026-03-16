@@ -143,10 +143,16 @@ const pitchValue = ref(0)
 const rollValue = ref(0)
 const velocity = ref(5)
 
-// 同步当前值
-watch(() => hardware.gimbal.yaw, (v) => { yawValue.value = Number(v).toFixed(2) }, { immediate: true })
-watch(() => hardware.gimbal.pitch, (v) => { pitchValue.value = Number(v).toFixed(2) }, { immediate: true })
-watch(() => hardware.gimbal.roll, (v) => { rollValue.value = Number(v).toFixed(2) }, { immediate: true })
+// 同步当前值（保持数字类型，避免toFixed返回字符串）
+watch(() => hardware.gimbal.yaw, (v) => { 
+  yawValue.value = Math.round(Number(v) * 100) / 100 
+}, { immediate: true })
+watch(() => hardware.gimbal.pitch, (v) => { 
+  pitchValue.value = Math.round(Number(v) * 100) / 100 
+}, { immediate: true })
+watch(() => hardware.gimbal.roll, (v) => { 
+  rollValue.value = Math.round(Number(v) * 100) / 100 
+}, { immediate: true })
 
 function sendBatch() {
   // 限幅检查

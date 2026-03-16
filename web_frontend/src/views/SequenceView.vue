@@ -120,7 +120,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
 import wsClient from '../utils/websocket'
 
@@ -132,11 +132,14 @@ const sequencePreview = ref([])
 
 const isRunning = computed(() => hardware.sequenceRunning)
 
+// 保存事件处理器引用以便清理
+let sequenceUpdateHandler = null
+
 onMounted(() => {
   fetchSequences()
   
-  // 监听序列更新
-  wsClient.on('sequence.update', (data) => {
+  // 保存处理器引用
+  sequenceUpdateHandler = (data) => {
     if (data.status === 'completed') {
       hardware.setSequenceRunning(false)
       hardware.addLog(`Sequence completed`, 'info')
@@ -144,7 +147,18 @@ onMounted(() => {
       hardware.setSequenceRunning(false)
       hardware.addLog(`Sequence error: ${data.error}`, 'error')
     }
-  })
+  }
+  
+  // 监听序列更新
+  wsClient.on('sequence.update', sequenceUpdateHandler)
+})
+
+onUnmounted(() => {
+  // 清理事件处理器，防止内存泄漏
+  if (sequenceUpdateHandler) {
+    wsClient.off('sequence.update', sequenceUpdateHandler)
+    sequenceUpdateHandler = null
+  }
 })
 
 async function fetchSequences() {

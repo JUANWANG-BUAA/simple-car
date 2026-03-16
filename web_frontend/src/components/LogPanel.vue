@@ -56,7 +56,7 @@
 </template>
 
 <script setup>
-import { ref, watch, nextTick, onMounted } from 'vue'
+import { ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
 
 const hardware = useHardwareStore()
@@ -65,6 +65,9 @@ const logContainer = ref(null)
 const logFiles = ref([])
 const selectedFile = ref('')
 const fileContent = ref([])
+
+// 保存定时器引用以便清理
+let fetchInterval = null
 
 // Auto-scroll to bottom
 watch(() => hardware.logs.length, () => {
@@ -79,7 +82,15 @@ watch(() => hardware.logs.length, () => {
 
 onMounted(() => {
   fetchLogFiles()
-  setInterval(fetchLogFiles, 10000)
+  fetchInterval = setInterval(fetchLogFiles, 10000)
+})
+
+onUnmounted(() => {
+  // 清理定时器，防止内存泄漏
+  if (fetchInterval) {
+    clearInterval(fetchInterval)
+    fetchInterval = null
+  }
 })
 
 async function fetchLogFiles() {
