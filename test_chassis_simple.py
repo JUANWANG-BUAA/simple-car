@@ -11,7 +11,7 @@ from log import Logger
 from chassis import set_chassis_logger
 
 # 创建日志
-log = Logger(enable_can=True)
+log = Logger(log_dir="log_file/test", enable_can=True)
 set_chassis_logger(log.module('chassis'))
 
 from chassis import chassis

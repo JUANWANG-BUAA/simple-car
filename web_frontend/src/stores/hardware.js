@@ -5,8 +5,8 @@ export const useHardwareStore = defineStore('hardware', () => {
   // ==================== State ====================
   const connected = ref(false)
   const state = ref({
-    gimbal: { yaw: 0, pitch: 0, roll: 0 },
-    lift: { position_mm: 0, target_mm: 0, speed: 0 },
+    gimbal: { yaw: 0, pitch: 0, roll: 0, enabled: false },
+    lift: { position_mm: 0, target_mm: 0, speed: 0, enabled: false },
     chassis: { 
       speed: 0, steering: 0, gear: 'P',
       battery_voltage: 0, battery_soc: 0,

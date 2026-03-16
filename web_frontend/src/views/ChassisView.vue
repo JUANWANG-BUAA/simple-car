@@ -1,137 +1,127 @@
 <template>
   <div class="chassis-view">
-    <h2 class="page-title">🚗 底盘控制</h2>
+    <h1 class="page-title">底盘控制</h1>
     
     <div class="control-grid">
       <!-- 状态显示 -->
-      <div class="info-card">
-        <h3>车辆状态</h3>
-        <div class="status-grid">
-          <div class="status-box">
-            <span class="box-label">档位</span>
-            <span class="box-value gear">{{ hardware.chassis.gear }}</span>
-          </div>
-          <div class="status-box">
-            <span class="box-label">速度</span>
-            <span class="box-value">{{ hardware.chassis.speed.toFixed(2) }} m/s</span>
-          </div>
-          <div class="status-box">
-            <span class="box-label">转向角</span>
-            <span class="box-value">{{ hardware.chassis.steering.toFixed(1) }}°</span>
-          </div>
-          <div class="status-box">
-            <span class="box-label">电池电压</span>
-            <span class="box-value">{{ hardware.chassis.battery_voltage.toFixed(1) }}V</span>
-          </div>
-          <div class="status-box">
-            <span class="box-label">电池电量</span>
-            <span class="box-value" :class="batteryClass">{{ hardware.chassis.battery_soc.toFixed(1) }}%</span>
-          </div>
+      <div class="card">
+        <div class="card-header">
+          <h3>车辆状态</h3>
         </div>
-        
-        <!-- 里程计 -->
-        <div class="odometry">
-          <h4>里程计</h4>
-          <div class="odom-grid">
-            <div class="odom-item">
-              <span class="odom-label">X</span>
-              <span class="odom-value">{{ hardware.chassis.odom_x.toFixed(3) }} m</span>
+        <div class="card-body">
+          <div class="status-grid">
+            <div class="status-item">
+              <span class="status-label">档位</span>
+              <span class="status-value gear">{{ hardware.chassis.gear }}</span>
             </div>
-            <div class="odom-item">
-              <span class="odom-label">Y</span>
-              <span class="odom-value">{{ hardware.chassis.odom_y.toFixed(3) }} m</span>
+            <div class="status-item">
+              <span class="status-label">速度</span>
+              <span class="status-value">{{ hardware.chassis.speed.toFixed(2) }} m/s</span>
             </div>
-            <div class="odom-item">
-              <span class="odom-label">θ</span>
-              <span class="odom-value">{{ hardware.chassis.odom_theta.toFixed(2) }}°</span>
+            <div class="status-item">
+              <span class="status-label">转向角</span>
+              <span class="status-value">{{ hardware.chassis.steering.toFixed(1) }}°</span>
             </div>
           </div>
-          <button class="btn-reset" @click="resetOdometry">重置里程计</button>
+          <div class="odom-section">
+            <span class="odom-label">里程计</span>
+            <span class="odom-value">
+              X: {{ hardware.chassis.odom_x.toFixed(3) }} 
+              Y: {{ hardware.chassis.odom_y.toFixed(3) }} 
+              θ: {{ hardware.chassis.odom_theta.toFixed(2) }}°
+            </span>
+            <button class="btn-text" @click="resetOdometry">重置</button>
+          </div>
         </div>
       </div>
-      
+
       <!-- 方向控制 -->
-      <div class="control-card">
-        <h3>方向控制</h3>
-        <div class="direction-pad">
-          <div class="dpad-row">
-            <button 
-              class="dpad-btn"
-              :class="{ active: activeDirection === 'forward' }"
-              @mousedown="startMove('forward')"
-              @mouseup="stopMove"
-              @mouseleave="stopMove"
-            >
-              ⬆️
-            </button>
-          </div>
-          <div class="dpad-row">
-            <button 
-              class="dpad-btn"
-              :class="{ active: activeDirection === 'left' }"
-              @mousedown="startMove('left')"
-              @mouseup="stopMove"
-              @mouseleave="stopMove"
-            >
-              ⬅️
-            </button>
-            <button class="dpad-btn stop" @click="stopMove">⏹️</button>
-            <button 
-              class="dpad-btn"
-              :class="{ active: activeDirection === 'right' }"
-              @mousedown="startMove('right')"
-              @mouseup="stopMove"
-              @mouseleave="stopMove"
-            >
-              ➡️
-            </button>
-          </div>
-          <div class="dpad-row">
-            <button 
-              class="dpad-btn"
-              :class="{ active: activeDirection === 'backward' }"
-              @mousedown="startMove('backward')"
-              @mouseup="stopMove"
-              @mouseleave="stopMove"
-            >
-              ⬇️
-            </button>
-          </div>
+      <div class="card">
+        <div class="card-header">
+          <h3>方向控制</h3>
         </div>
-        
-        <!-- 参数设置 -->
-        <div class="params">
-          <div class="param-row">
-            <label>速度 (0-2 m/s)</label>
-            <input type="range" min="0" max="2" step="0.1" v-model="speed" />
-            <span class="param-value">{{ speed }} m/s</span>
-          </div>
-          <div class="param-row">
-            <label>转向角 (±30°)</label>
-            <input type="range" min="-30" max="30" step="1" v-model="steering" />
-            <span class="param-value">{{ steering }}°</span>
+        <div class="card-body">
+          <div class="dpad">
+            <div class="dpad-row">
+              <button 
+                class="dpad-btn"
+                :class="{ active: activeDirection === 'forward' }"
+                @mousedown="startMove('forward')"
+                @mouseup="stopMove"
+                @mouseleave="stopMove"
+              >
+                ▲
+              </button>
+            </div>
+            <div class="dpad-row">
+              <button 
+                class="dpad-btn"
+                :class="{ active: activeDirection === 'left' }"
+                @mousedown="startMove('left')"
+                @mouseup="stopMove"
+                @mouseleave="stopMove"
+              >
+                ◀
+              </button>
+              <button class="dpad-btn stop" @click="stopMove">■</button>
+              <button 
+                class="dpad-btn"
+                :class="{ active: activeDirection === 'right' }"
+                @mousedown="startMove('right')"
+                @mouseup="stopMove"
+                @mouseleave="stopMove"
+              >
+                ▶
+              </button>
+            </div>
+            <div class="dpad-row">
+              <button 
+                class="dpad-btn"
+                :class="{ active: activeDirection === 'backward' }"
+                @mousedown="startMove('backward')"
+                @mouseup="stopMove"
+                @mouseleave="stopMove"
+              >
+                ▼
+              </button>
+            </div>
           </div>
         </div>
       </div>
-      
-      <!-- 快捷操作 -->
-      <div class="control-card">
-        <h3>快捷操作</h3>
-        <div class="quick-actions">
-          <button class="btn-quick" @click="setSpeed(0.1)">🐢 低速 (0.1)</button>
-          <button class="btn-quick" @click="setSpeed(0.5)">🚶 中速 (0.5)</button>
-          <button class="btn-quick" @click="setSpeed(1.0)">🏃 高速 (1.0)</button>
-          <button class="btn-quick" @click="setSpeed(2.0)">🚀 极速 (2.0)</button>
+
+      <!-- 参数设置 -->
+      <div class="card">
+        <div class="card-header">
+          <h3>参数设置</h3>
         </div>
-        
-        <div class="steering-presets">
-          <h4>转向预设</h4>
-          <div class="steering-buttons">
-            <button class="btn-steer" @click="setSteering(-30)">左30°</button>
-            <button class="btn-steer" @click="setSteering(-15)">左15°</button>
-            <button class="btn-steer" @click="setSteering(0)">直行</button>
-            <button class="btn-steer" @click="setSteering(15)">右15°</button>
-            <button class="btn-steer" @click="setSteering(30)">右30°</button>
+        <div class="card-body">
+          <div class="control-group">
+            <label>速度 (0-2 m/s)</label>
+            <div class="input-row">
+              <input type="range" min="0" max="2" step="0.1" v-model.number="speed" />
+              <span class="unit">{{ speed.toFixed(1) }} m/s</span>
+            </div>
+          </div>
+          <div class="control-group">
+            <label>转向角 (±30°)</label>
+            <div class="input-row">
+              <input type="range" min="-30" max="30" step="1" v-model.number="steering" />
+              <span class="unit">{{ steering }}°</span>
+            </div>
+          </div>
+          <div class="preset-row">
+            <button class="btn-preset" @click="setSpeed(0.1)">低速</button>
+            <button class="btn-preset" @click="setSpeed(0.5)">中速</button>
+            <button class="btn-preset" @click="setSpeed(1.0)">高速</button>
+            <button class="btn-preset" @click="setSpeed(2.0)">极速</button>
+          </div>
+          <div class="steering-presets">
+            <span class="preset-label">转向:</span>
+            <button class="btn-steer" @click="setSteering(-30)">-30°</button>
+            <button class="btn-steer" @click="setSteering(-15)">-15°</button>
+            <button class="btn-steer" @click="setSteering(0)">0°</button>
+            <button class="btn-steer" @click="setSteering(15)">+15°</button>
+            <button class="btn-steer" @click="setSteering(30)">+30°</button>
           </div>
         </div>
       </div>
@@ -140,22 +130,66 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, watch } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
 import wsClient from '../utils/websocket'
 
 const hardware = useHardwareStore()
 
-const speed = ref(0.5)
-const steering = ref(0)
+// 使用localStorage缓存设置值
+const STORAGE_KEY = 'chassis_settings'
+
+function loadCachedValues() {
+  try {
+    const cached = localStorage.getItem(STORAGE_KEY)
+    if (cached) {
+      const values = JSON.parse(cached)
+      return {
+        speed: values.speed ?? 0.5,
+        steering: values.steering ?? 0
+      }
+    }
+  } catch (e) {
+    console.error('Failed to load cached values:', e)
+  }
+  return { speed: 0.5, steering: 0 }
+}
+
+function saveCachedValues(values) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(values))
+  } catch (e) {
+    console.error('Failed to save cached values:', e)
+  }
+}
+
+const cached = loadCachedValues()
+const speed = ref(cached.speed)
+const steering = ref(cached.steering)
 const activeDirection = ref(null)
 
-const batteryClass = computed(() => {
-  const soc = hardware.chassis.battery_soc
-  if (soc > 50) return 'good'
-  if (soc > 20) return 'warning'
-  return 'danger'
-})
+watch([speed, steering], ([spd, str]) => {
+  saveCachedValues({ speed: spd, steering: str })
+}, { deep: true })
+
+function startMove(direction) {
+  activeDirection.value = direction
+  let moveSteering = 0
+  
+  if (direction === 'left') moveSteering = -steering.value
+  else if (direction === 'right') moveSteering = steering.value
+  
+  wsClient.send('chassis.move', {
+    direction: direction === 'forward' ? 'forward' : direction === 'backward' ? 'backward' : 'forward',
+    speed: speed.value,
+    steering: moveSteering
+  })
+}
+
+function stopMove() {
+  activeDirection.value = null
+  wsClient.send('chassis.stop')
+}
 
 function setSpeed(val) {
   speed.value = val
@@ -165,32 +199,6 @@ function setSteering(val) {
   steering.value = val
 }
 
-function startMove(direction) {
-  activeDirection.value = direction
-  
-  let dir = direction
-  let steer = parseFloat(steering.value)
-  
-  if (direction === 'left') {
-    dir = 'forward'
-    steer = -Math.abs(steer || 15)
-  } else if (direction === 'right') {
-    dir = 'forward'
-    steer = Math.abs(steer || 15)
-  }
-  
-  wsClient.send('chassis.move', {
-    direction: dir,
-    speed: parseFloat(speed.value),
-    steering: steer
-  })
-}
-
-function stopMove() {
-  activeDirection.value = null
-  wsClient.send('chassis.stop')
-}
-
 function resetOdometry() {
   wsClient.send('chassis.reset_odometry')
 }
@@ -198,249 +206,218 @@ function resetOdometry() {
 
 <style scoped>
 .chassis-view {
-  padding: 20px;
+  max-width: 1200px;
+  margin: 0 auto;
 }
 
 .page-title {
-  margin: 0 0 20px 0;
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 600;
-  color: #e0e6ed;
+  color: #2c3e50;
+  margin-bottom: 20px;
 }
 
 .control-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
 }
 
-.info-card, .control-card {
-  background: linear-gradient(135deg, #1a2332 0%, #0f1419 100%);
-  border-radius: 12px;
-  padding: 20px;
-  border: 1px solid #2a3441;
+.card {
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  border: 1px solid #e0e0e0;
 }
 
-.info-card h3, .control-card h3 {
-  margin: 0 0 15px 0;
-  font-size: 16px;
+.card-header {
+  padding: 12px 16px;
+  border-bottom: 1px solid #eee;
+}
+
+.card-header h3 {
+  font-size: 14px;
   font-weight: 600;
-  color: #e0e6ed;
-  padding-bottom: 10px;
-  border-bottom: 1px solid #2a3441;
+  color: #555;
 }
 
-/* 状态网格 */
+.card-body {
+  padding: 16px;
+}
+
 .status-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-  margin-bottom: 20px;
+  gap: 12px;
+  margin-bottom: 16px;
 }
 
-.status-box {
-  background: #0a0e17;
-  border-radius: 8px;
-  padding: 15px;
+.status-item {
   text-align: center;
+  padding: 12px;
+  background: #f8f9fa;
+  border-radius: 4px;
 }
 
-.box-label {
+.status-label {
   display: block;
-  font-size: 12px;
-  color: #8899a6;
-  margin-bottom: 5px;
+  font-size: 11px;
+  color: #999;
+  margin-bottom: 6px;
 }
 
-.box-value {
+.status-value {
   display: block;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 600;
-  color: #e0e6ed;
+  color: #333;
   font-family: 'Consolas', monospace;
 }
 
-.box-value.gear {
-  color: #00d4ff;
-  font-size: 24px;
+.gear {
+  font-size: 20px;
 }
 
-.box-value.good { color: #00d4aa; }
-.box-value.warning { color: #ffaa00; }
-.box-value.danger { color: #ff4444; }
-
-/* 里程计 */
-.odometry {
-  background: #0a0e17;
-  border-radius: 8px;
-  padding: 15px;
-}
-
-.odometry h4 {
-  margin: 0 0 10px 0;
-  font-size: 14px;
-  color: #8899a6;
-}
-
-.odom-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-  margin-bottom: 15px;
-}
-
-.odom-item {
-  text-align: center;
+.odom-section {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: #f8f9fa;
+  border-radius: 4px;
+  font-size: 12px;
 }
 
 .odom-label {
-  display: block;
-  font-size: 12px;
-  color: #8899a6;
+  color: #999;
 }
 
 .odom-value {
-  display: block;
-  font-size: 16px;
-  font-weight: 500;
-  color: #00d4ff;
+  color: #666;
   font-family: 'Consolas', monospace;
+  flex: 1;
 }
 
-.btn-reset {
-  width: 100%;
-  padding: 10px;
-  background: #2a3441;
-  border: none;
-  border-radius: 4px;
-  color: #e0e6ed;
+.btn-text {
+  padding: 4px 8px;
+  background: transparent;
+  color: #3498db;
   font-size: 12px;
-  cursor: pointer;
-  transition: background 0.2s;
 }
 
-.btn-reset:hover {
-  background: #3a4451;
+.btn-text:hover {
+  text-decoration: underline;
 }
 
-/* 方向控制 */
-.direction-pad {
+.dpad {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 20px;
+  gap: 8px;
 }
 
 .dpad-row {
   display: flex;
-  gap: 10px;
-}
-
-.dpad-btn {
-  width: 80px;
-  height: 80px;
-  background: #2a3441;
-  border: none;
-  border-radius: 12px;
-  font-size: 24px;
-  cursor: pointer;
-  transition: all 0.2s;
-  user-select: none;
-}
-
-.dpad-btn:hover {
-  background: #3a4451;
-}
-
-.dpad-btn:active, .dpad-btn.active {
-  background: #00d4ff;
-  transform: scale(0.95);
-}
-
-.dpad-btn.stop {
-  background: #ff4444;
-}
-
-.dpad-btn.stop:hover {
-  background: #ff6666;
-}
-
-/* 参数 */
-.params {
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
-}
-
-.param-row {
-  display: flex;
-  flex-direction: column;
   gap: 8px;
 }
 
-.param-row label {
+.dpad-btn {
+  width: 60px;
+  height: 60px;
+  background: #f8f9fa;
+  border: 1px solid #e0e0e0;
+  border-radius: 4px;
+  font-size: 20px;
+  color: #555;
+}
+
+.dpad-btn:hover {
+  background: #e9ecef;
+}
+
+.dpad-btn.active {
+  background: #3498db;
+  color: #fff;
+  border-color: #3498db;
+}
+
+.dpad-btn.stop {
+  background: #fff3cd;
+  color: #856404;
+  border-color: #ffeeba;
+}
+
+.dpad-btn.stop:hover {
+  background: #ffeeba;
+}
+
+.control-group {
+  margin-bottom: 16px;
+}
+
+.control-group label {
+  display: block;
   font-size: 12px;
-  color: #8899a6;
+  color: #666;
+  margin-bottom: 6px;
 }
 
-.param-row input[type="range"] {
-  width: 100%;
-}
-
-.param-value {
-  text-align: right;
-  font-family: 'Consolas', monospace;
-  color: #00d4ff;
-}
-
-/* 快捷操作 */
-.quick-actions {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
-  margin-bottom: 20px;
-}
-
-.btn-quick {
-  padding: 15px;
-  background: #2a3441;
-  border: none;
-  border-radius: 8px;
-  color: #e0e6ed;
-  font-size: 14px;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.btn-quick:hover {
-  background: #3a4451;
-}
-
-.steering-presets h4 {
-  margin: 0 0 10px 0;
-  font-size: 14px;
-  color: #8899a6;
-}
-
-.steering-buttons {
+.input-row {
   display: flex;
-  gap: 5px;
+  align-items: center;
+  gap: 10px;
+}
+
+.input-row input[type="range"] {
+  flex: 1;
+}
+
+.unit {
+  font-size: 12px;
+  color: #666;
+  min-width: 80px;
+  text-align: right;
+}
+
+.preset-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.btn-preset {
+  flex: 1;
+  padding: 8px;
+  background: #f8f9fa;
+  border: 1px solid #e0e0e0;
+  color: #555;
+  font-size: 12px;
+}
+
+.btn-preset:hover {
+  background: #e9ecef;
+}
+
+.steering-presets {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.preset-label {
+  font-size: 12px;
+  color: #666;
 }
 
 .btn-steer {
-  flex: 1;
-  padding: 10px 5px;
-  background: #2a3441;
-  border: none;
-  border-radius: 4px;
-  color: #e0e6ed;
+  padding: 6px 10px;
+  background: #f8f9fa;
+  border: 1px solid #e0e0e0;
+  color: #555;
   font-size: 12px;
-  cursor: pointer;
-  transition: background 0.2s;
 }
 
 .btn-steer:hover {
-  background: #3a4451;
+  background: #e9ecef;
 }
 </style>

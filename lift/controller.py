@@ -14,17 +14,35 @@ from .config import CanId, SDOCommands, ControlParams, CAN_CHANNEL, BITRATE
 
 
 class _DummyLog:
-    """虚拟日志 - 无日志时使用print"""
-    def info(self, msg): print(f'[Lift] {msg}')
-    def debug(self, msg): pass
-    def warning(self, msg): print(f'[Lift WARN] {msg}')
-    def error(self, msg): print(f'[Lift ERR] {msg}')
+    """虚拟日志 - 无日志时使用彩色print"""
+    # ANSI 颜色代码
+    CYAN = '\033[96m'
+    GREEN = '\033[92m'
+    YELLOW = '\033[93m'
+    RED = '\033[91m'
+    BLUE = '\033[94m'
+    DIM = '\033[2m'
+    RESET = '\033[0m'
+    
+    def info(self, msg): 
+        print(f'{self.CYAN}[Lift] {self.RESET}{msg}')
+    def debug(self, msg): 
+        print(f'{self.DIM}[Lift] {msg}{self.RESET}')
+    def warning(self, msg): 
+        print(f'{self.YELLOW}[Lift WARN] {self.RESET}{msg}')
+    def error(self, msg): 
+        print(f'{self.RED}[Lift ERR] {self.RESET}{msg}')
     def state(self, **kwargs): 
         if 'target_pos' in kwargs:
-            print(f'[Lift] Position reached: {kwargs["target_pos"]:.3f}m')
-    def sensor(self, **kwargs): pass
-    def can_tx(self, can_id, data): pass
-    def can_rx(self, can_id, data): pass
+            print(f'{self.GREEN}[Lift] Position reached: {kwargs["target_pos"]/1000000:.3f}m ({kwargs["target_pos"]} pulses){self.RESET}')
+        elif 'position' in kwargs:
+            print(f'{self.BLUE}[Lift] Pos: {kwargs["position"]/1000000:.3f}m Speed: {kwargs.get("speed", 0)} pps{self.RESET}')
+    def sensor(self, **kwargs): 
+        pass
+    def can_tx(self, can_id, data): 
+        print(f'{self.DIM}[Lift] TX 0x{can_id:03X} {data.hex().upper()}{self.RESET}')
+    def can_rx(self, can_id, data): 
+        print(f'{self.DIM}[Lift] RX 0x{can_id:03X} {data.hex().upper()}{self.RESET}')
 
 
 class LiftController:
@@ -57,6 +75,9 @@ class LiftController:
         self._position = 0
         self._target_position = 0
         self._speed = 0  # 实际速度(脉冲/秒)，仿真模式用
+        
+        # 驱动器状态
+        self._enabled = False  # True: 使能, False: 失能
         
         # 日志接口
         self.log = logger if logger else _DummyLog()
@@ -120,6 +141,9 @@ class LiftController:
         self._send_speed_frame(self.default_speed)
         time.sleep(ControlParams.INIT_FRAME_DELAY)
         
+        with self._lock:
+            self._enabled = True
+        
         self.log.info(f'Initialized (mode={"ABS" if self.mode else "REL"})')
     
     def _build_speed_frame(self, speed):
@@ -159,9 +183,20 @@ class LiftController:
             return False
     
     def _recv_loop(self):
-        """CAN接收线程"""
+        """CAN接收线程 - 同时处理定时查询"""
+        last_query_time = 0
+        query_interval = 0.5  # 每500ms查询一次
+        
         while self._running.is_set():
             try:
+                # 定时发送查询命令
+                current_time = time.time()
+                if current_time - last_query_time >= query_interval:
+                    if self.bus:
+                        self._send_frame(CanId.TX_SDO_ID, SDOCommands.QUERY)
+                    last_query_time = current_time
+                
+                # 接收反馈（非阻塞，超时100ms）
                 msg = self.bus.recv(0.1) if self.bus else None
                 if msg and msg.arbitration_id == CanId.RX_SDO_ID:
                     self.log.can_rx(msg.arbitration_id, bytes(msg.data))
@@ -170,34 +205,54 @@ class LiftController:
                 pass
     
     def _sim_loop(self):
-        """仿真模式：后台线程更新位置
-        
-        速度参数与实际速度关系：
-        - 速度参数 1000 -> 实际速度 100000 脉冲/秒
-        - 即：actual_speed = speed_param * 100 pps
-        """
+        """仿真模式：后台线程更新位置"""
         dt = 0.01
-        self.log.info('Simulation loop started')
+        self.log.info('Simulation mode active')
+        
+        last_status_time = time.time()
         
         while self._running.is_set():
             with self._lock:
                 if self._speed != 0:
-                    # 更新位置
+                    old_pos = self._position
                     self._position += int(self._speed * dt)
                     
                     # 检查是否到达目标
                     if self._speed > 0 and self._position >= self._target_position:
-                        # 上升到达
                         self._position = self._target_position
                         self._speed = 0
-                        self.log.state(target_pos=self._position)
+                        self.log.state(
+                            position_mm=self._position/10000,
+                            position_m=self._position/10000000,
+                            status='ARRIVED_UP'
+                        )
+                        self.log.info(f'Arrived at target: {self._position/10000000:.3f}m (UP)')
                     elif self._speed < 0 and self._position <= self._target_position:
-                        # 下降到达
                         self._position = self._target_position
                         self._speed = 0
-                        self.log.state(target_pos=self._position)
-                
-
+                        self.log.state(
+                            position_mm=self._position/10000,
+                            position_m=self._position/10000000,
+                            status='ARRIVED_DOWN'
+                        )
+                        self.log.info(f'Arrived at target: {self._position/10000000:.3f}m (DOWN)')
+            
+            # 每2秒记录一次状态（降低频率）
+            current_time = time.time()
+            if current_time - last_status_time >= 2.0:
+                with self._lock:
+                    status = 'MOVING' if self._speed != 0 else 'IDLE'
+                    direction = 'UP' if self._speed > 0 else ('DOWN' if self._speed < 0 else 'STOP')
+                    self.log.state(
+                        position_mm=self._position/10000,
+                        position_m=self._position/10000000,
+                        speed_pps=int(self._speed),
+                        direction=direction,
+                        status=status
+                    )
+                    if self._speed != 0:
+                        self.log.info(f'Moving {direction}: {self._position/10000000:.3f}m')
+                last_status_time = current_time
             
             time.sleep(dt)
     
@@ -208,6 +263,9 @@ class LiftController:
             target: 目标位置(脉冲)
             speed_param: 速度参数(1-1200)
         """
+        # 清除停止事件，允许运动
+        self._stop_event.clear()
+        
         with self._lock:
             self._target_position = target
             # 速度参数转实际速度：speed_param * 100 pps
@@ -257,6 +315,9 @@ class LiftController:
         distance = max(ControlParams.DISTANCE_MIN, distance)
         speed = speed if speed else self.default_speed
         
+        # 清除停止事件，允许运动
+        self._stop_event.clear()
+        
         # 先查询当前位置
         start_pos = self.query()
         if start_pos is None:
@@ -291,6 +352,9 @@ class LiftController:
         """
         distance = max(ControlParams.DISTANCE_MIN, distance)
         speed = speed if speed else self.default_speed
+        
+        # 清除停止事件，允许运动
+        self._stop_event.clear()
         
         # 先查询当前位置
         start_pos = self.query()
@@ -330,6 +394,9 @@ class LiftController:
         
         speed = speed if speed else self.default_speed
         
+        # 清除停止事件，允许运动
+        self._stop_event.clear()
+        
         with self._lock:
             self._target_position = position
         
@@ -347,11 +414,21 @@ class LiftController:
     
     def stop(self):
         """停止运动"""
-        self._stop_event.set()
         with self._lock:
             self._speed = 0
         self._send_frame(CanId.TX_SDO_ID, SDOCommands.QUERY)
         self.log.info('Stopped')
+    
+    def enable(self):
+        """使能驱动器（重新初始化，不关闭CAN连接）
+        
+        用于CAN失效后手动重启驱动器。
+        """
+        self._stop_event.clear()
+        self._init_driver()
+        with self._lock:
+            self._enabled = True
+        self.log.info('Driver enabled (reinitialized)')
     
     def disable(self):
         """禁用驱动器（切断电机电流，消除嗡嗡声）
@@ -362,6 +439,8 @@ class LiftController:
         # 发送控制字 0x6040 = 0x0000 禁用驱动器
         disable_frame = [0x2B, 0x40, 0x60, 0x00, 0x00, 0x00, 0x00, 0x00]
         self._send_frame(CanId.TX_SDO_ID, disable_frame)
+        with self._lock:
+            self._enabled = False
         self.log.info('Driver disabled (current off)')
     
     def home(self):
@@ -393,6 +472,16 @@ class LiftController:
         """获取目标位置(脉冲)"""
         with self._lock:
             return self._target_position
+    
+    def is_enabled(self):
+        """获取驱动器使能状态
+        
+        Returns:
+            True: 驱动器已使能
+            False: 驱动器已失能
+        """
+        with self._lock:
+            return self._enabled
     
     def close(self, disable_on_close=True):
         """关闭控制器

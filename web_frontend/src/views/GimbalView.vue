@@ -1,129 +1,104 @@
 <template>
   <div class="gimbal-view">
-    <h2 class="page-title">🎥 云台控制</h2>
+    <h1 class="page-title">云台控制</h1>
     
     <div class="control-grid">
-      <!-- 当前位置显示 -->
-      <div class="info-card">
-        <h3>当前位置</h3>
-        <div class="position-display">
-          <div class="pos-item">
-            <span class="pos-label">偏航角 (Yaw)</span>
-            <span class="pos-value">{{ hardware.gimbal.yaw.toFixed(2) }}°</span>
-          </div>
-          <div class="pos-item">
-            <span class="pos-label">俯仰角 (Pitch)</span>
-            <span class="pos-value">{{ hardware.gimbal.pitch.toFixed(2) }}°</span>
-          </div>
-          <div class="pos-item">
-            <span class="pos-label">翻滚角 (Roll)</span>
-            <span class="pos-value">{{ hardware.gimbal.roll.toFixed(2) }}°</span>
+      <!-- 状态显示 -->
+      <div class="card">
+        <div class="card-header">
+          <h3>当前状态</h3>
+          <span class="status-badge" :class="hardware.gimbal.enabled ? 'badge-on' : 'badge-off'">
+            {{ hardware.gimbal.enabled ? '已使能' : '已失能' }}
+          </span>
+        </div>
+        <div class="card-body">
+          <div class="readout">
+            <div class="readout-item">
+              <span class="readout-label">Yaw</span>
+              <span class="readout-value">{{ hardware.gimbal.yaw.toFixed(2) }}°</span>
+            </div>
+            <div class="readout-item">
+              <span class="readout-label">Pitch</span>
+              <span class="readout-value">{{ hardware.gimbal.pitch.toFixed(2) }}°</span>
+            </div>
+            <div class="readout-item">
+              <span class="readout-label">Roll</span>
+              <span class="readout-value">{{ hardware.gimbal.roll.toFixed(2) }}°</span>
+            </div>
           </div>
         </div>
       </div>
-      
-      <!-- 三轴控制 -->
-      <div class="control-card">
-        <h3>位置控制</h3>
-        <div class="axis-control">
-          <div class="axis-row">
-            <label>Yaw (±60°)</label>
-            <input 
-              type="range" 
-              min="-60" 
-              max="60" 
-              step="0.1"
-              v-model="yawValue"
-            />
-            <input 
-              type="number" 
-              v-model="yawValue"
-              class="num-input"
-              step="0.1"
-              min="-60"
-              max="60"
-            />
+
+      <!-- 位置控制 -->
+      <div class="card">
+        <div class="card-header">
+          <h3>位置设置</h3>
+        </div>
+        <div class="card-body">
+          <div class="control-group">
+            <label>Yaw (±22.5°)</label>
+            <div class="input-row">
+              <input type="range" min="-22.5" max="22.5" step="0.1" v-model.number="yawValue" />
+              <input type="number" v-model.number="yawValue" step="0.1" class="num-input" />
+            </div>
           </div>
           
-          <div class="axis-row">
-            <label>Pitch (±60°)</label>
-            <input 
-              type="range" 
-              min="-60" 
-              max="60" 
-              step="0.1"
-              v-model="pitchValue"
-            />
-            <input 
-              type="number" 
-              v-model="pitchValue"
-              class="num-input"
-              step="0.1"
-              min="-60"
-              max="60"
-            />
+          <div class="control-group">
+            <label>Pitch (±15°)</label>
+            <div class="input-row">
+              <input type="range" min="-15" max="15" step="0.1" v-model.number="pitchValue" />
+              <input type="number" v-model.number="pitchValue" step="0.1" class="num-input" />
+            </div>
           </div>
           
-          <div class="axis-row">
-            <label>Roll (±60°)</label>
-            <input 
-              type="range" 
-              min="-60" 
-              max="60" 
-              step="0.1"
-              v-model="rollValue"
-            />
-            <input 
-              type="number" 
-              v-model="rollValue"
-              class="num-input"
-              step="0.1"
-              min="-60"
-              max="60"
-            />
+          <div class="control-group">
+            <label>Roll (±15°)</label>
+            <div class="input-row">
+              <input type="range" min="-15" max="15" step="0.1" v-model.number="rollValue" />
+              <input type="number" v-model.number="rollValue" step="0.1" class="num-input" />
+            </div>
           </div>
           
-          <div class="velocity-row">
+          <div class="control-group">
             <label>速度 (°/s)</label>
-            <input 
-              type="range" 
-              min="0.1" 
-              max="20" 
-              step="0.1"
-              v-model="velocity"
-            />
-            <span class="vel-value">{{ velocity }}°/s</span>
+            <div class="input-row">
+              <input type="range" min="0.1" max="20" step="0.1" v-model.number="velocity" />
+              <span class="unit">{{ velocity }}°/s</span>
+            </div>
           </div>
           
-          <button class="btn-primary" @click="sendBatch">
-            执行位置设置
-          </button>
+          <button class="btn-primary" @click="sendBatch">执行位置设置</button>
         </div>
       </div>
-      
+
       <!-- 预设位置 -->
-      <div class="control-card">
-        <h3>预设位置</h3>
-        <div class="presets">
-          <button class="btn-preset" @click="goHome">🏠 归零 (0,0,0)</button>
-          <button class="btn-preset" @click="setPreset('level')">📐 水平 (0,0,0)</button>
-          <button class="btn-preset" @click="setPreset('look_up')">⬆️ 仰视 (0,-45,0)</button>
-          <button class="btn-preset" @click="setPreset('look_down')">⬇️ 俯视 (0,45,0)</button>
-          <button class="btn-preset" @click="setPreset('look_left')">⬅️ 左转 (-45,0,0)</button>
-          <button class="btn-preset" @click="setPreset('look_right')">➡️ 右转 (45,0,0)</button>
+      <div class="card">
+        <div class="card-header">
+          <h3>预设位置</h3>
+        </div>
+        <div class="card-body">
+          <div class="preset-grid">
+            <button class="btn-preset" @click="goHome">归零</button>
+            <button class="btn-preset" @click="setPreset('level')">水平</button>
+            <button class="btn-preset" @click="setPreset('look_up')">仰视</button>
+            <button class="btn-preset" @click="setPreset('look_down')">俯视</button>
+            <button class="btn-preset" @click="setPreset('look_left')">左转</button>
+            <button class="btn-preset" @click="setPreset('look_right')">右转</button>
+          </div>
         </div>
       </div>
-      
-      <!-- 快捷操作 -->
-      <div class="control-card">
-        <h3>快捷操作</h3>
-        <div class="quick-actions">
-          <button class="btn-action btn-stop" @click="stopAll">
-            ⏹️ 停止运动
-          </button>
-          <button class="btn-action btn-emergency" @click="emergencyStop">
-            🚨 紧急停止
-          </button>
+
+      <!-- 操作 -->
+      <div class="card">
+        <div class="card-header">
+          <h3>操作</h3>
+        </div>
+        <div class="card-body">
+          <div class="action-row">
+            <button class="btn-secondary" @click="stopAll">停止运动</button>
+            <button class="btn-secondary" @click="enableMotors">使能电机</button>
+            <button class="btn-secondary" @click="disableMotors">失能电机</button>
+          </div>
         </div>
       </div>
     </div>
@@ -137,28 +112,49 @@ import wsClient from '../utils/websocket'
 
 const hardware = useHardwareStore()
 
-// 控制值
-const yawValue = ref(0)
-const pitchValue = ref(0)
-const rollValue = ref(0)
-const velocity = ref(5)
+// 使用localStorage缓存设置值
+const STORAGE_KEY = 'gimbal_settings'
 
-// 同步当前值（保持数字类型，避免toFixed返回字符串）
-watch(() => hardware.gimbal.yaw, (v) => { 
-  yawValue.value = Math.round(Number(v) * 100) / 100 
-}, { immediate: true })
-watch(() => hardware.gimbal.pitch, (v) => { 
-  pitchValue.value = Math.round(Number(v) * 100) / 100 
-}, { immediate: true })
-watch(() => hardware.gimbal.roll, (v) => { 
-  rollValue.value = Math.round(Number(v) * 100) / 100 
-}, { immediate: true })
+function loadCachedValues() {
+  try {
+    const cached = localStorage.getItem(STORAGE_KEY)
+    if (cached) {
+      const values = JSON.parse(cached)
+      return {
+        yaw: values.yaw ?? 0,
+        pitch: values.pitch ?? 0,
+        roll: values.roll ?? 0,
+        velocity: values.velocity ?? 5
+      }
+    }
+  } catch (e) {
+    console.error('Failed to load cached values:', e)
+  }
+  return { yaw: 0, pitch: 0, roll: 0, velocity: 5 }
+}
+
+function saveCachedValues(values) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(values))
+  } catch (e) {
+    console.error('Failed to save cached values:', e)
+  }
+}
+
+const cached = loadCachedValues()
+const yawValue = ref(cached.yaw)
+const pitchValue = ref(cached.pitch)
+const rollValue = ref(cached.roll)
+const velocity = ref(cached.velocity)
+
+watch([yawValue, pitchValue, rollValue, velocity], ([yaw, pitch, roll, vel]) => {
+  saveCachedValues({ yaw, pitch, roll, velocity: vel })
+}, { deep: true })
 
 function sendBatch() {
-  // 限幅检查
-  const yaw = Math.max(-60, Math.min(60, parseFloat(yawValue.value) || 0))
-  const pitch = Math.max(-60, Math.min(60, parseFloat(pitchValue.value) || 0))
-  const roll = Math.max(-60, Math.min(60, parseFloat(rollValue.value) || 0))
+  const yaw = Math.max(-22.5, Math.min(22.5, parseFloat(yawValue.value) || 0))
+  const pitch = Math.max(-15, Math.min(15, parseFloat(pitchValue.value) || 0))
+  const roll = Math.max(-15, Math.min(15, parseFloat(rollValue.value) || 0))
   
   wsClient.send('gimbal.set_multi', {
     positions: { yaw, pitch, roll },
@@ -176,10 +172,10 @@ function goHome() {
 function setPreset(type) {
   const presets = {
     level: { yaw: 0, pitch: 0, roll: 0 },
-    look_up: { yaw: 0, pitch: -45, roll: 0 },
-    look_down: { yaw: 0, pitch: 45, roll: 0 },
-    look_left: { yaw: -45, pitch: 0, roll: 0 },
-    look_right: { yaw: 45, pitch: 0, roll: 0 }
+    look_up: { yaw: 0, pitch: -15, roll: 0 },
+    look_down: { yaw: 0, pitch: 15, roll: 0 },
+    look_left: { yaw: -22.5, pitch: 0, roll: 0 },
+    look_right: { yaw: 22.5, pitch: 0, roll: 0 }
   }
   const preset = presets[type]
   if (preset) {
@@ -197,199 +193,180 @@ function stopAll() {
   wsClient.send('gimbal.stop')
 }
 
-function emergencyStop() {
-  wsClient.send('emergency_stop')
+function enableMotors() {
+  wsClient.send('gimbal.enable')
+}
+
+function disableMotors() {
+  wsClient.send('gimbal.disable')
 }
 </script>
 
 <style scoped>
 .gimbal-view {
-  padding: 20px;
+  max-width: 1200px;
+  margin: 0 auto;
 }
 
 .page-title {
-  margin: 0 0 20px 0;
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 600;
-  color: #e0e6ed;
+  color: #2c3e50;
+  margin-bottom: 20px;
 }
 
 .control-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
 }
 
-.info-card, .control-card {
-  background: linear-gradient(135deg, #1a2332 0%, #0f1419 100%);
-  border-radius: 12px;
-  padding: 20px;
-  border: 1px solid #2a3441;
+.card {
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  border: 1px solid #e0e0e0;
 }
 
-.info-card h3, .control-card h3 {
-  margin: 0 0 15px 0;
-  font-size: 16px;
-  font-weight: 600;
-  color: #e0e6ed;
-  padding-bottom: 10px;
-  border-bottom: 1px solid #2a3441;
-}
-
-/* 位置显示 */
-.position-display {
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
-}
-
-.pos-item {
+.card-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 15px;
-  background: #0a0e17;
-  border-radius: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #eee;
 }
 
-.pos-label {
-  color: #8899a6;
+.card-header h3 {
   font-size: 14px;
+  font-weight: 600;
+  color: #555;
 }
 
-.pos-value {
-  font-size: 24px;
+.status-badge {
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.badge-on {
+  background: #d4edda;
+  color: #155724;
+}
+
+.badge-off {
+  background: #f8d7da;
+  color: #721c24;
+}
+
+.card-body {
+  padding: 16px;
+}
+
+.readout {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.readout-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 12px;
+  background: #f8f9fa;
+  border-radius: 4px;
+}
+
+.readout-label {
+  font-size: 13px;
+  color: #666;
+}
+
+.readout-value {
+  font-size: 16px;
   font-weight: 600;
-  color: #00d4ff;
+  color: #333;
   font-family: 'Consolas', monospace;
 }
 
-/* 轴控制 */
-.axis-control {
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
+.control-group {
+  margin-bottom: 16px;
 }
 
-.axis-row {
+.control-group label {
+  display: block;
+  font-size: 12px;
+  color: #666;
+  margin-bottom: 6px;
+}
+
+.input-row {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
-.axis-row label {
-  width: 90px;
-  font-size: 12px;
-  color: #8899a6;
-}
-
-.axis-row input[type="range"] {
+.input-row input[type="range"] {
   flex: 1;
 }
 
 .num-input {
   width: 70px;
-  padding: 6px 10px;
-  background: #0a0e17;
-  border: 1px solid #2a3441;
-  border-radius: 4px;
-  color: #e0e6ed;
-  font-family: 'Consolas', monospace;
-}
-
-.velocity-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-top: 15px;
-  border-top: 1px solid #2a3441;
-  margin-top: 5px;
-}
-
-.velocity-row label {
-  width: 90px;
-  font-size: 12px;
-  color: #8899a6;
-}
-
-.velocity-row input[type="range"] {
-  flex: 1;
-}
-
-.vel-value {
-  width: 70px;
   text-align: right;
-  font-family: 'Consolas', monospace;
-  color: #00d4ff;
+}
+
+.unit {
+  font-size: 12px;
+  color: #999;
+  min-width: 50px;
 }
 
 .btn-primary {
-  margin-top: 10px;
-  padding: 15px;
-  background: linear-gradient(135deg, #00d4ff, #0099cc);
-  border: none;
-  border-radius: 8px;
+  width: 100%;
+  padding: 10px;
+  background: #3498db;
   color: #fff;
-  font-size: 16px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: opacity 0.2s;
+  font-size: 13px;
 }
 
 .btn-primary:hover {
-  opacity: 0.9;
+  background: #2980b9;
 }
 
-/* 预设 */
-.presets {
+.preset-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
 }
 
 .btn-preset {
-  padding: 15px;
-  background: #2a3441;
-  border: none;
-  border-radius: 8px;
-  color: #e0e6ed;
-  font-size: 14px;
-  cursor: pointer;
-  transition: all 0.2s;
+  padding: 10px;
+  background: #f8f9fa;
+  border: 1px solid #e0e0e0;
+  color: #555;
+  font-size: 12px;
 }
 
 .btn-preset:hover {
-  background: #3a4451;
+  background: #e9ecef;
 }
 
-/* 快捷操作 */
-.quick-actions {
+.action-row {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
-.btn-action {
-  padding: 15px;
-  border: none;
-  border-radius: 8px;
-  font-size: 16px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: opacity 0.2s;
+.btn-secondary {
+  padding: 10px;
+  background: #f8f9fa;
+  border: 1px solid #e0e0e0;
+  color: #555;
+  font-size: 13px;
 }
 
-.btn-stop {
-  background: linear-gradient(135deg, #ffaa00, #ff8800);
-  color: #fff;
-}
-
-.btn-emergency {
-  background: linear-gradient(135deg, #ff4444, #cc0000);
-  color: #fff;
-}
-
-.btn-action:hover {
-  opacity: 0.9;
+.btn-secondary:hover {
+  background: #e9ecef;
 }
 </style>

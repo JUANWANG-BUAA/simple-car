@@ -1,117 +1,83 @@
 <template>
   <div class="sequence-view">
-    <h2 class="page-title">▶️ 序列执行</h2>
+    <h1 class="page-title">序列执行</h1>
     
     <div class="control-grid">
       <!-- 序列列表 -->
-      <div class="list-card">
-        <h3>可用序列</h3>
-        <div class="sequence-list">
-          <div 
-            v-for="seq in sequences" 
-            :key="seq.file"
-            class="sequence-item"
-            :class="{ selected: selectedSequence?.file === seq.file, running: isRunning && selectedSequence?.file === seq.file }"
-            @click="selectSequence(seq)"
-          >
-            <div class="seq-info">
-              <span class="seq-name">{{ seq.name }}</span>
-              <span class="seq-size">{{ formatSize(seq.size) }}</span>
-            </div>
-            <div class="seq-status">
-              <span v-if="isRunning && selectedSequence?.file === seq.file" class="running-badge">运行中</span>
-            </div>
-          </div>
-          <div v-if="sequences.length === 0" class="list-empty">
+      <div class="card">
+        <div class="card-header">
+          <h3>可用序列</h3>
+        </div>
+        <div class="card-body">
+          <div v-if="sequences.length === 0" class="empty-state">
             暂无序列文件
           </div>
-        </div>
-        <button class="btn-refresh" @click="fetchSequences">🔄 刷新列表</button>
-      </div>
-      
-      <!-- 序列详情 -->
-      <div class="detail-card">
-        <h3>序列详情</h3>
-        <div v-if="selectedSequence" class="sequence-detail">
-          <div class="detail-row">
-            <span class="detail-label">文件名</span>
-            <span class="detail-value">{{ selectedSequence.name }}</span>
-          </div>
-          <div class="detail-row">
-            <span class="detail-label">文件大小</span>
-            <span class="detail-value">{{ formatSize(selectedSequence.size) }}</span>
-          </div>
-          <div class="detail-row">
-            <span class="detail-label">文件路径</span>
-            <span class="detail-value file-path">{{ selectedSequence.file }}</span>
-          </div>
-          
-          <div class="preview-section" v-if="sequencePreview.length > 0">
-            <h4>时间线预览 (前5个节点)</h4>
-            <div class="timeline">
-              <div 
-                v-for="(point, i) in sequencePreview" 
-                :key="i"
-                class="timeline-item"
-              >
-                <span class="time">{{ point.time }}s</span>
-                <div class="point-data">
-                  <span v-if="point.car" class="tag car">🚗 {{ point.car.speed }}m/s {{ point.car.direction }}</span>
-                  <span v-if="point.gimbal" class="tag gimbal">
-                    🎥 Y{{ point.gimbal.yaw }} P{{ point.gimbal.pitch }} R{{ point.gimbal.roll }}
-                  </span>
-                  <span v-if="point.gimbal?.height !== undefined" class="tag lift">
-                    ⬆️ {{ point.gimbal.height }}m
-                  </span>
-                </div>
-              </div>
+          <div v-else class="sequence-list">
+            <div 
+              v-for="seq in sequences" 
+              :key="seq.file"
+              class="sequence-item"
+              :class="{ active: selectedSequence?.file === seq.file }"
+              @click="selectSequence(seq)"
+            >
+              <span class="seq-name">{{ seq.name }}</span>
+              <span v-if="isRunning && selectedSequence?.file === seq.file" class="seq-status">
+                运行中
+              </span>
             </div>
           </div>
-          
-          <div class="action-section">
+        </div>
+      </div>
+
+      <!-- 序列详情 -->
+      <div class="card">
+        <div class="card-header">
+          <h3>序列详情</h3>
+        </div>
+        <div class="card-body">
+          <div v-if="!selectedSequence" class="empty-state">
+            请选择序列
+          </div>
+          <div v-else>
+            <div class="info-row">
+              <span class="info-label">文件名</span>
+              <span class="info-value">{{ selectedSequence.file }}</span>
+            </div>
+            <div class="info-row">
+              <span class="info-label">步骤数</span>
+              <span class="info-value">{{ selectedSequence.steps }} 步</span>
+            </div>
+            <div class="info-row">
+              <span class="info-label">预计时长</span>
+              <span class="info-value">{{ selectedSequence.duration }} 秒</span>
+            </div>
             <button 
-              class="btn-run"
+              class="btn-primary"
               :disabled="isRunning"
               @click="runSequence"
             >
-              {{ isRunning ? '运行中...' : '▶️ 执行序列' }}
+              {{ isRunning ? '运行中...' : '执行序列' }}
             </button>
           </div>
-        </div>
-        <div v-else class="detail-empty">
-          请从左侧选择一个序列文件
         </div>
       </div>
-      
+
       <!-- 执行状态 -->
-      <div class="status-card">
-        <h3>执行状态</h3>
-        <div class="status-display">
-          <div class="status-indicator" :class="{ running: isRunning }">
-            <div class="indicator-light"></div>
-            <span class="indicator-text">
-              {{ isRunning ? '序列运行中' : '系统空闲' }}
-            </span>
-          </div>
-          
-          <div v-if="isRunning" class="progress-section">
-            <div class="progress-bar">
-              <div class="progress-fill indeterminate"></div>
+      <div class="card">
+        <div class="card-header">
+          <h3>执行状态</h3>
+        </div>
+        <div class="card-body">
+          <div class="status-display">
+            <div class="status-indicator" :class="{ running: isRunning }">
+              <span class="indicator-dot"></span>
+              <span class="indicator-text">
+                {{ isRunning ? '序列运行中' : '系统空闲' }}
+              </span>
             </div>
-            <p class="progress-text">正在执行序列...</p>
-          </div>
-          
-          <div class="action-buttons">
-            <button 
-              class="btn-stop"
-              :disabled="!isRunning"
-              @click="stopSequence"
-            >
-              ⏹️ 停止序列
-            </button>
-            <button class="btn-emergency" @click="emergencyStop">
-              🚨 紧急停止
-            </button>
+            <div v-if="progress > 0" class="progress-bar">
+              <div class="progress-fill" :style="{ width: progress + '%' }"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -120,7 +86,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, computed } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
 import wsClient from '../utils/websocket'
 
@@ -128,44 +94,15 @@ const hardware = useHardwareStore()
 
 const sequences = ref([])
 const selectedSequence = ref(null)
-const sequencePreview = ref([])
+const isRunning = ref(false)
+const progress = ref(0)
 
-const isRunning = computed(() => hardware.sequenceRunning)
-
-// 保存事件处理器引用以便清理
 let sequenceUpdateHandler = null
-
-onMounted(() => {
-  fetchSequences()
-  
-  // 保存处理器引用
-  sequenceUpdateHandler = (data) => {
-    if (data.status === 'completed') {
-      hardware.setSequenceRunning(false)
-      hardware.addLog(`Sequence completed`, 'info')
-    } else if (data.status === 'error') {
-      hardware.setSequenceRunning(false)
-      hardware.addLog(`Sequence error: ${data.error}`, 'error')
-    }
-  }
-  
-  // 监听序列更新
-  wsClient.on('sequence.update', sequenceUpdateHandler)
-})
-
-onUnmounted(() => {
-  // 清理事件处理器，防止内存泄漏
-  if (sequenceUpdateHandler) {
-    wsClient.off('sequence.update', sequenceUpdateHandler)
-    sequenceUpdateHandler = null
-  }
-})
 
 async function fetchSequences() {
   try {
-    const res = await fetch('/api/sequences')
-    if (!res.ok) throw new Error('Failed to fetch')
-    sequences.value = await res.json()
+    const response = await fetch('/api/sequences')
+    sequences.value = await response.json()
   } catch (e) {
     console.error('Failed to fetch sequences:', e)
   }
@@ -173,394 +110,217 @@ async function fetchSequences() {
 
 function selectSequence(seq) {
   selectedSequence.value = seq
-  loadSequencePreview(seq.file)
-}
-
-async function loadSequencePreview(file) {
-  try {
-    // 使用相对于项目根目录的路径获取文件
-    const res = await fetch(`/${file}`)
-    if (!res.ok) throw new Error('Failed to load')
-    const data = await res.json()
-    sequencePreview.value = data.timeline?.slice(0, 5) || []
-  } catch (e) {
-    console.error('Failed to load sequence preview:', e)
-    sequencePreview.value = []
-  }
 }
 
 function runSequence() {
-  if (isRunning.value || !selectedSequence.value) return
+  if (!selectedSequence.value || isRunning.value) return
   
-  hardware.setSequenceRunning(true)
   wsClient.send('sequence.run', { file: selectedSequence.value.file })
+  isRunning.value = true
+  progress.value = 0
 }
 
-function stopSequence() {
-  wsClient.send('emergency_stop')
-  hardware.setSequenceRunning(false)
-}
+onMounted(() => {
+  fetchSequences()
+  
+  sequenceUpdateHandler = (data) => {
+    if (data.status === 'progress') {
+      progress.value = data.progress
+    } else if (data.status === 'completed') {
+      isRunning.value = false
+      progress.value = 100
+      hardware.addLog('Sequence completed', 'info')
+    } else if (data.status === 'error') {
+      isRunning.value = false
+      hardware.addLog(`Sequence error: ${data.error}`, 'error')
+    }
+  }
+  
+  wsClient.on('sequence.update', sequenceUpdateHandler)
+})
 
-function emergencyStop() {
-  wsClient.send('emergency_stop')
-  hardware.setSequenceRunning(false)
-}
-
-function formatSize(bytes) {
-  if (bytes < 1024) return bytes + ' B'
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB'
-  return (bytes / (1024 * 1024)).toFixed(1) + ' MB'
-}
+onUnmounted(() => {
+  if (sequenceUpdateHandler) {
+    wsClient.off('sequence.update', sequenceUpdateHandler)
+  }
+})
 </script>
 
 <style scoped>
 .sequence-view {
-  padding: 20px;
+  max-width: 1200px;
+  margin: 0 auto;
 }
 
 .page-title {
-  margin: 0 0 20px 0;
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 600;
-  color: #e0e6ed;
+  color: #2c3e50;
+  margin-bottom: 20px;
 }
 
 .control-grid {
   display: grid;
-  grid-template-columns: 350px 1fr 300px;
-  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
 }
 
-@media (max-width: 1200px) {
-  .control-grid {
-    grid-template-columns: 1fr;
-  }
+.card {
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  border: 1px solid #e0e0e0;
 }
 
-.list-card, .detail-card, .status-card {
-  background: linear-gradient(135deg, #1a2332 0%, #0f1419 100%);
-  border-radius: 12px;
-  padding: 20px;
-  border: 1px solid #2a3441;
+.card-header {
+  padding: 12px 16px;
+  border-bottom: 1px solid #eee;
 }
 
-.list-card h3, .detail-card h3, .status-card h3 {
-  margin: 0 0 15px 0;
-  font-size: 16px;
+.card-header h3 {
+  font-size: 14px;
   font-weight: 600;
-  color: #e0e6ed;
-  padding-bottom: 10px;
-  border-bottom: 1px solid #2a3441;
+  color: #555;
 }
 
-/* 序列列表 */
+.card-body {
+  padding: 16px;
+}
+
+.empty-state {
+  padding: 32px;
+  text-align: center;
+  color: #999;
+  font-size: 13px;
+}
+
 .sequence-list {
-  max-height: 300px;
-  overflow-y: auto;
-  margin-bottom: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .sequence-item {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 12px;
-  background: #0a0e17;
-  border-radius: 8px;
-  margin-bottom: 8px;
-  cursor: pointer;
-  transition: all 0.2s;
-  border: 1px solid transparent;
-}
-
-.sequence-item:hover {
-  background: #1a2332;
-}
-
-.sequence-item.selected {
-  border-color: #00d4ff;
-  background: #0a1f2e;
-}
-
-.sequence-item.running {
-  border-color: #00d4aa;
-  animation: pulse 2s infinite;
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.8; }
-}
-
-.seq-info {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.seq-name {
-  font-weight: 500;
-  color: #e0e6ed;
-}
-
-.seq-size {
-  font-size: 12px;
-  color: #8899a6;
-}
-
-.running-badge {
-  padding: 2px 8px;
-  background: #00d4aa;
-  color: #0a0e17;
+  padding: 10px 12px;
   border-radius: 4px;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.list-empty {
-  text-align: center;
-  padding: 40px;
-  color: #8899a6;
-}
-
-.btn-refresh {
-  width: 100%;
-  padding: 10px;
-  background: #2a3441;
-  border: none;
-  border-radius: 8px;
-  color: #e0e6ed;
-  font-size: 14px;
   cursor: pointer;
   transition: background 0.2s;
 }
 
-.btn-refresh:hover {
-  background: #3a4451;
+.sequence-item:hover {
+  background: #f8f9fa;
 }
 
-/* 详情 */
-.sequence-detail {
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
+.sequence-item.active {
+  background: #e3f2fd;
 }
 
-.detail-row {
+.seq-name {
+  font-size: 13px;
+  color: #333;
+}
+
+.seq-status {
+  font-size: 11px;
+  color: #3498db;
+  font-weight: 500;
+}
+
+.info-row {
   display: flex;
   justify-content: space-between;
-  padding: 10px 0;
-  border-bottom: 1px solid #1a2332;
+  padding: 8px 0;
+  border-bottom: 1px solid #eee;
 }
 
-.detail-label {
-  color: #8899a6;
-  font-size: 14px;
+.info-row:last-of-type {
+  border-bottom: none;
+  margin-bottom: 16px;
 }
 
-.detail-value {
-  color: #e0e6ed;
-  font-weight: 500;
-}
-
-.detail-value.file-path {
+.info-label {
   font-size: 12px;
+  color: #666;
+}
+
+.info-value {
+  font-size: 13px;
+  color: #333;
   font-family: 'Consolas', monospace;
-  color: #8899a6;
-  max-width: 300px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.detail-empty {
-  text-align: center;
-  padding: 40px;
-  color: #8899a6;
-}
-
-/* 预览 */
-.preview-section h4 {
-  margin: 10px 0;
-  font-size: 14px;
-  color: #8899a6;
-}
-
-.timeline {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.timeline-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px;
-  background: #0a0e17;
-  border-radius: 4px;
-}
-
-.time {
-  font-size: 12px;
-  color: #00d4ff;
-  font-family: 'Consolas', monospace;
-  min-width: 50px;
-}
-
-.point-data {
-  display: flex;
-  gap: 5px;
-  flex-wrap: wrap;
-}
-
-.tag {
-  padding: 2px 8px;
-  border-radius: 4px;
-  font-size: 11px;
-}
-
-.tag.car { background: #1a3a5c; color: #00d4ff; }
-.tag.gimbal { background: #1a5c3a; color: #00d4aa; }
-.tag.lift { background: #5c3a1a; color: #ffaa00; }
-
-/* 操作区 */
-.action-section {
-  margin-top: 10px;
-}
-
-.btn-run {
+.btn-primary {
   width: 100%;
-  padding: 15px;
-  background: linear-gradient(135deg, #00d4aa, #00aa88);
-  border: none;
-  border-radius: 8px;
+  padding: 10px;
+  background: #3498db;
   color: #fff;
-  font-size: 16px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: opacity 0.2s;
+  font-size: 13px;
 }
 
-.btn-run:hover:not(:disabled) {
-  opacity: 0.9;
+.btn-primary:hover:not(:disabled) {
+  background: #2980b9;
 }
 
-.btn-run:disabled {
-  background: #2a3441;
+.btn-primary:disabled {
+  opacity: 0.6;
   cursor: not-allowed;
 }
 
-/* 状态 */
 .status-display {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
 }
 
 .status-indicator {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 15px;
-  background: #0a0e17;
-  border-radius: 8px;
+  padding: 12px;
+  background: #f8f9fa;
+  border-radius: 4px;
 }
 
-.indicator-light {
-  width: 12px;
-  height: 12px;
+.indicator-dot {
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
-  background: #8899a6;
-  transition: all 0.3s;
+  background: #95a5a6;
 }
 
-.status-indicator.running .indicator-light {
-  background: #00d4aa;
-  box-shadow: 0 0 8px #00d4aa;
-  animation: blink 1s infinite;
+.status-indicator.running .indicator-dot {
+  background: #27ae60;
+  animation: pulse 1s infinite;
 }
 
-@keyframes blink {
+@keyframes pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.5; }
 }
 
 .indicator-text {
-  font-weight: 500;
-  color: #e0e6ed;
+  font-size: 13px;
+  color: #666;
 }
 
-.progress-section {
-  text-align: center;
+.status-indicator.running .indicator-text {
+  color: #27ae60;
+  font-weight: 500;
 }
 
 .progress-bar {
-  height: 8px;
-  background: #0a0e17;
-  border-radius: 4px;
+  height: 6px;
+  background: #eee;
+  border-radius: 3px;
   overflow: hidden;
-  margin-bottom: 10px;
 }
 
 .progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #00d4aa, #00aa88);
+  background: #27ae60;
   transition: width 0.3s;
-}
-
-.progress-fill.indeterminate {
-  width: 30%;
-  animation: slide 1s infinite linear;
-}
-
-@keyframes slide {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(400%); }
-}
-
-.progress-text {
-  color: #8899a6;
-  font-size: 14px;
-  margin: 0;
-}
-
-.action-buttons {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.btn-stop, .btn-emergency {
-  padding: 15px;
-  border: none;
-  border-radius: 8px;
-  font-size: 16px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: opacity 0.2s;
-}
-
-.btn-stop {
-  background: linear-gradient(135deg, #ffaa00, #ff8800);
-  color: #fff;
-}
-
-.btn-stop:hover:not(:disabled) {
-  opacity: 0.9;
-}
-
-.btn-stop:disabled {
-  background: #2a3441;
-  cursor: not-allowed;
-}
-
-.btn-emergency {
-  background: linear-gradient(135deg, #ff4444, #cc0000);
-  color: #fff;
-}
-
-.btn-emergency:hover {
-  opacity: 0.9;
 }
 </style>

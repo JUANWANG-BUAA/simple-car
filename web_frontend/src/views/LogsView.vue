@@ -1,112 +1,188 @@
 <template>
   <div class="logs-view">
-    <h2 class="page-title">📜 日志查看</h2>
+    <h1 class="page-title">日志浏览器</h1>
     
     <div class="logs-layout">
-      <!-- 顶部文件选择栏 -->
-      <div class="file-selector-bar">
-        <div class="selector-group">
-          <label>会话:</label>
-          <select v-model="selectedSession" @change="onSessionChange">
-            <option value="">选择会话...</option>
-            <option v-for="session in sessions" :key="session" :value="session">
-              {{ session }}
-            </option>
-          </select>
-        </div>
-        
-        <div class="selector-group">
-          <label>模块:</label>
-          <select v-model="selectedModule" @change="onModuleChange" :disabled="!selectedSession">
-            <option value="">选择模块...</option>
-            <option v-for="mod in availableModules" :key="mod" :value="mod">
-              {{ mod }}
-            </option>
-          </select>
-        </div>
-        
-        <div class="selector-group">
-          <label>日志类型:</label>
-          <select v-model="selectedFile" @change="onFileChange" :disabled="!selectedModule">
-            <option value="">选择文件...</option>
-            <option v-for="file in availableFiles" :key="file.path" :value="file">
-              {{ file.file }} ({{ formatSize(file.size) }})
-            </option>
-          </select>
-        </div>
-        
-        <div class="selector-actions">
-          <button class="btn-icon" @click="fetchLogFiles" title="刷新">🔄</button>
-          <button class="btn-icon" @click="restoreLastSelection" title="恢复上次选择" :disabled="!logsStore.lastSession">📌</button>
-          <label class="auto-refresh">
-            <input type="checkbox" v-model="autoRefresh" />
-            自动刷新
-          </label>
-          <button class="btn-download" :disabled="!currentFile" @click="downloadFile">
-            ⬇️ 下载
+      <!-- 左侧：日志文件浏览器 -->
+      <div class="sidebar">
+        <!-- 筛选器 -->
+        <div class="filter-section">
+          <div class="filter-group">
+            <label>时间范围</label>
+            <select v-model="selectedDate" class="filter-select">
+              <option value="">全部日期</option>
+              <option v-for="date in availableDates" :key="date" :value="date">
+                {{ formatDate(date) }}
+              </option>
+            </select>
+          </div>
+          
+          <div class="filter-group">
+            <label>模块</label>
+            <select v-model="selectedModule" class="filter-select">
+              <option value="">全部模块</option>
+              <option value="chassis">底盘 (Chassis)</option>
+              <option value="damiao">云台 (Damiao)</option>
+              <option value="lift">升降 (Lift)</option>
+              <option value="orchestrator">序列 (Orchestrator)</option>
+              <option value="can">CAN总线</option>
+            </select>
+          </div>
+          
+          <div class="filter-group">
+            <label>日志类型</label>
+            <select v-model="selectedType" class="filter-select">
+              <option value="">全部类型</option>
+              <option value="app">应用日志 (app.log)</option>
+              <option value="state">状态日志 (state.log)</option>
+              <option value="sensor">传感器日志 (sensor.log)</option>
+              <option value="can">CAN日志 (can/)</option>
+            </select>
+          </div>
+          
+          <button class="btn-refresh" @click="fetchLogFiles">
+            <span class="icon">↻</span> 刷新
           </button>
         </div>
-      </div>
-      
-      <!-- 缓存提示 -->
-      <div v-if="logsStore.lastSession && !selectedSession" class="cache-hint">
-        <span>💡 上次查看: {{ logsStore.lastSession }} / {{ logsStore.lastModule }} / {{ logsStore.lastFilePath?.split('/').pop() }}</span>
-        <button class="btn-restore" @click="restoreLastSelection">恢复查看</button>
-      </div>
-      
-      <!-- 内容区 -->
-      <div class="content-area">
-        <!-- 文件日志 -->
-        <div class="file-log-panel">
-          <div class="panel-header">
-            <h3>{{ currentFile ? `${currentFile.module}/${currentFile.file}` : '文件日志' }}</h3>
-            <span v-if="logLines.length > 0" class="line-count">{{ logLines.length }} 行</span>
+        
+        <!-- 文件列表 -->
+        <div class="file-list">
+          <div class="list-header">
+            <span class="header-text">日志文件 ({{ filteredFiles.length }})</span>
           </div>
-          <div class="log-content" ref="logContainer">
-            <div v-if="loading" class="loading">加载中...</div>
-            <div v-else-if="!currentFile" class="empty">
-              <div v-if="logsStore.lastSession">
-                <p>请从上方选择日志文件</p>
-                <button class="btn-restore-inline" @click="restoreLastSelection">
-                  恢复上次: {{ logsStore.lastSession }}
-                </button>
-              </div>
-              <p v-else>请从上方选择日志文件</p>
+          <div class="list-body">
+            <div v-if="filteredFiles.length === 0" class="empty-state">
+              无匹配的日志文件
             </div>
-            <div v-else-if="logLines.length === 0" class="empty">文件为空</div>
-            <div v-else class="log-lines">
+            <div v-else class="file-tree">
+              <!-- 按日期分组 -->
               <div 
-                v-for="(line, i) in logLines" 
-                :key="i"
-                class="log-line"
-                :class="getLineClass(line)"
+                v-for="group in groupedFiles" 
+                :key="group.date"
+                class="date-group"
               >
-                <span class="line-num">{{ i + 1 }}</span>
-                <span class="line-content">{{ line }}</span>
+                <div class="date-header" @click="toggleDate(group.date)">
+                  <span class="toggle-icon">{{ expandedDates[group.date] ? '▼' : '▶' }}</span>
+                  <span class="date-label">{{ formatDate(group.date) }}</span>
+                  <span class="date-count">({{ group.files.length }})</span>
+                </div>
+                
+                <div v-show="expandedDates[group.date]" class="date-files">
+                  <div 
+                    v-for="file in group.files" 
+                    :key="file.path"
+                    class="file-item"
+                    :class="{ 
+                      active: selectedFile?.path === file.path,
+                      'has-error': file.hasError,
+                      'has-warn': file.hasWarn 
+                    }"
+                    @click="selectFile(file)"
+                  >
+                    <div class="file-icon" :class="'icon-' + file.type">
+                      {{ getFileIcon(file.type) }}
+                    </div>
+                    <div class="file-info">
+                      <div class="file-name">{{ file.displayName }}</div>
+                      <div class="file-meta">
+                        <span class="meta-module">{{ file.module }}</span>
+                        <span class="meta-size">{{ formatSize(file.size) }}</span>
+                        <span class="meta-time">{{ formatTime(file.mtime) }}</span>
+                      </div>
+                    </div>
+                    <div v-if="file.hasError" class="status-dot error"></div>
+                    <div v-else-if="file.hasWarn" class="status-dot warn"></div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
         </div>
-        
-        <!-- 实时日志 -->
-        <div class="realtime-panel">
-          <div class="panel-header">
-            <h3>实时日志</h3>
-            <button class="btn-clear" @click="clearRealtimeLogs">清空</button>
+      </div>
+
+      <!-- 右侧：日志内容 -->
+      <div class="content-area">
+        <div class="content-header">
+          <div class="file-path" v-if="selectedFile">
+            <span class="path-label">当前文件:</span>
+            <span class="path-value">{{ selectedFile.path }}</span>
           </div>
-          <div class="realtime-logs" ref="realtimeContainer">
+          <div class="content-actions">
+            <div class="search-box">
+              <input 
+                type="text" 
+                v-model="searchKeyword"
+                placeholder="搜索日志内容..."
+                @keyup.enter="searchInFile"
+              />
+              <button class="btn-search" @click="searchInFile">搜索</button>
+            </div>
+            <div class="view-options">
+              <label class="checkbox">
+                <input type="checkbox" v-model="autoScroll" />
+                自动滚动
+              </label>
+              <label class="checkbox">
+                <input type="checkbox" v-model="showTimestamp" />
+                显示时间戳
+              </label>
+            </div>
+          </div>
+        </div>
+        
+        <div class="log-viewer" ref="logViewer">
+          <div v-if="!selectedFile" class="empty-viewer">
+            <div class="empty-icon">📄</div>
+            <div class="empty-text">请选择左侧日志文件查看内容</div>
+          </div>
+          <div v-else-if="loading" class="loading-state">
+            加载中...
+          </div>
+          <div v-else-if="logLines.length === 0" class="empty-viewer">
+            <div class="empty-text">日志文件为空</div>
+          </div>
+          <div v-else class="log-content">
             <div 
-              v-for="(log, i) in realtimeLogs" 
-              :key="i"
+              v-for="(line, index) in displayedLines" 
+              :key="index"
               class="log-line"
-              :class="log.level"
+              :class="[getLineLevel(line), { highlight: isHighlighted(line) }]"
+              @click="selectLine(index)"
             >
-              <span class="log-time">{{ log.time }}</span>
-              <span class="log-message">{{ log.message }}</span>
+              <span class="line-num">{{ line.number }}</span>
+              <span class="line-time" v-if="showTimestamp && line.timestamp">
+                {{ line.timestamp }}
+              </span>
+              <span class="line-level" v-if="line.level">
+                {{ line.level }}
+              </span>
+              <span class="line-text">{{ line.text }}</span>
             </div>
-            <div v-if="realtimeLogs.length === 0" class="log-empty">
-              等待日志...
+            
+            <div v-if="hasMoreLines" class="load-more">
+              <button class="btn-load-more" @click="loadMoreLines">
+                加载更多 (还有 {{ logLines.length - displayedLines.length }} 行)
+              </button>
             </div>
+          </div>
+        </div>
+        
+        <div class="content-footer">
+          <div class="footer-stats">
+            <span v-if="selectedFile">
+              共 {{ logLines.length }} 行 | 
+              显示 {{ displayedLines.length }} 行 |
+              错误: {{ errorCount }} |
+              警告: {{ warnCount }}
+            </span>
+          </div>
+          <div class="footer-actions">
+            <button class="btn-footer" @click="downloadLog" :disabled="!selectedFile">
+              下载日志
+            </button>
+            <button class="btn-footer" @click="clearFilters">
+              清除筛选
+            </button>
           </div>
         </div>
       </div>
@@ -115,546 +191,844 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
+import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
-import { useLogsStore } from '../stores/logs'
 
 const hardware = useHardwareStore()
-const logsStore = useLogsStore()
 
-// 状态
-const loading = ref(false)
+// localStorage 缓存键
+const STORAGE_KEYS = {
+  filters: 'logs_view_filters',
+  expandedDates: 'logs_view_expanded',
+  lastFile: 'logs_view_last_file'
+}
+
+// 从 localStorage 加载状态
+function loadCachedState() {
+  try {
+    const filters = JSON.parse(localStorage.getItem(STORAGE_KEYS.filters) || '{}')
+    const expanded = JSON.parse(localStorage.getItem(STORAGE_KEYS.expandedDates) || '{}')
+    const lastFile = localStorage.getItem(STORAGE_KEYS.lastFile)
+    return { filters, expanded, lastFile }
+  } catch (e) {
+    return { filters: {}, expanded: {}, lastFile: null }
+  }
+}
+
+// 保存状态到 localStorage
+function saveCachedState() {
+  try {
+    localStorage.setItem(STORAGE_KEYS.filters, JSON.stringify({
+      date: selectedDate.value,
+      module: selectedModule.value,
+      type: selectedType.value
+    }))
+    localStorage.setItem(STORAGE_KEYS.expandedDates, JSON.stringify(expandedDates.value))
+    if (selectedFile.value) {
+      localStorage.setItem(STORAGE_KEYS.lastFile, selectedFile.value.path)
+    }
+  } catch (e) {
+    console.error('Failed to save cached state:', e)
+  }
+}
+
+const cached = loadCachedState()
+
+// 筛选状态
+const selectedDate = ref(cached.filters.date || '')
+const selectedModule = ref(cached.filters.module || '')
+const selectedType = ref(cached.filters.type || '')
+const searchKeyword = ref('')
+const autoScroll = ref(false)
+const showTimestamp = ref(true)
+
+// 文件列表
 const logFiles = ref([])
-const selectedSession = ref('')
-const selectedModule = ref('')
-const selectedFile = ref('')
-const currentFile = ref(null)
+const expandedDates = ref(cached.expanded || {})
+const selectedFile = ref(null)
+
+// 日志内容
 const logLines = ref([])
-const autoRefresh = ref(false)
-const autoRefreshInterval = ref(null)
-const logContainer = ref(null)
-const realtimeContainer = ref(null)
-const isRestoring = ref(false)
+const displayedCount = ref(200)
+const loading = ref(false)
+const logViewer = ref(null)
 
-// 计算属性 - 按session分组
-const sessions = computed(() => {
-  const set = new Set(logFiles.value.map(f => f.session))
-  return Array.from(set).sort().reverse()
+// 可用的日期列表
+const availableDates = computed(() => {
+  const dates = new Set(logFiles.value.map(f => f.date))
+  return Array.from(dates).sort().reverse()
 })
 
-const availableModules = computed(() => {
-  if (!selectedSession.value) return []
-  const set = new Set(
-    logFiles.value
-      .filter(f => f.session === selectedSession.value)
-      .map(f => f.module)
-  )
-  return Array.from(set).sort()
-})
-
-const availableFiles = computed(() => {
-  if (!selectedSession.value || !selectedModule.value) return []
-  return logFiles.value.filter(
-    f => f.session === selectedSession.value && f.module === selectedModule.value
-  )
-})
-
-const realtimeLogs = computed(() => hardware.logs.slice(-50))
-
-// 自动滚动实时日志
-watch(() => hardware.logs.length, () => {
-  nextTick(() => {
-    if (realtimeContainer.value) {
-      realtimeContainer.value.scrollTop = realtimeContainer.value.scrollHeight
-    }
+// 筛选后的文件列表
+const filteredFiles = computed(() => {
+  return logFiles.value.filter(file => {
+    if (selectedDate.value && file.date !== selectedDate.value) return false
+    if (selectedModule.value && file.module !== selectedModule.value) return false
+    if (selectedType.value && file.type !== selectedType.value) return false
+    return true
   })
 })
 
-onMounted(() => {
-  fetchLogFiles().then(() => {
-    // 如果有缓存的选择，自动恢复
-    if (logsStore.lastSession && logsStore.lastModule && logsStore.lastFilePath) {
-      restoreLastSelection()
+// 按日期分组的文件
+const groupedFiles = computed(() => {
+  const groups = {}
+  filteredFiles.value.forEach(file => {
+    if (!groups[file.date]) {
+      groups[file.date] = []
     }
+    groups[file.date].push(file)
   })
+  
+  return Object.entries(groups)
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([date, files]) => ({
+      date,
+      files: files.sort((a, b) => b.mtime - a.mtime)
+    }))
 })
 
-onUnmounted(() => {
-  if (autoRefreshInterval.value) {
-    clearInterval(autoRefreshInterval.value)
-  }
+// 显示的行数
+const displayedLines = computed(() => {
+  return logLines.value.slice(0, displayedCount.value)
 })
 
-watch(autoRefresh, (val) => {
-  if (val && currentFile.value) {
-    autoRefreshInterval.value = setInterval(() => {
-      loadFileContent(currentFile.value)
-    }, 3000)
-  } else {
-    if (autoRefreshInterval.value) {
-      clearInterval(autoRefreshInterval.value)
-      autoRefreshInterval.value = null
-    }
-  }
+const hasMoreLines = computed(() => {
+  return displayedCount.value < logLines.length
 })
 
+// 统计
+const errorCount = computed(() => {
+  return logLines.value.filter(l => l.level === 'ERROR').length
+})
+
+const warnCount = computed(() => {
+  return logLines.value.filter(l => l.level === 'WARN').length
+})
+
+// 获取日志文件列表
 async function fetchLogFiles() {
   try {
-    const res = await fetch('/api/logs')
-    if (!res.ok) throw new Error('Failed to fetch')
-    logFiles.value = await res.json()
+    const response = await fetch('/api/logs')
+    const files = await response.json()
+    
+    // 处理文件信息
+    logFiles.value = files.map(file => {
+      const parts = file.path.split('/')
+      const filename = parts[parts.length - 1]
+      const module = parts[parts.length - 2] || 'unknown'
+      const date = parts[parts.length - 3] || 'unknown'
+      
+      return {
+        ...file,
+        date,
+        module,
+        type: getFileType(filename),
+        displayName: filename,
+        hasError: false,
+        hasWarn: false
+      }
+    })
+    
+    // 如果有缓存的最后文件，尝试选中
+    if (cached.lastFile) {
+      const lastFile = logFiles.value.find(f => f.path === cached.lastFile)
+      if (lastFile) {
+        // 确保日期展开
+        expandedDates.value[lastFile.date] = true
+      }
+    }
+    
+    // 默认展开第一个日期
+    if (Object.keys(expandedDates.value).length === 0 && groupedFiles.value.length > 0) {
+      expandedDates.value[groupedFiles.value[0].date] = true
+    }
   } catch (e) {
     console.error('Failed to fetch log files:', e)
   }
 }
 
-function onSessionChange() {
-  selectedModule.value = ''
-  selectedFile.value = ''
-  currentFile.value = null
+// 获取文件类型
+function getFileType(filename) {
+  if (filename.includes('app')) return 'app'
+  if (filename.includes('state')) return 'state'
+  if (filename.includes('sensor')) return 'sensor'
+  if (filename.includes('can')) return 'can'
+  return 'other'
+}
+
+// 获取文件图标
+function getFileIcon(type) {
+  const icons = {
+    app: '📝',
+    state: '📊',
+    sensor: '📈',
+    can: '🚌',
+    other: '📄'
+  }
+  return icons[type] || '📄'
+}
+
+// 切换日期展开
+function toggleDate(date) {
+  expandedDates.value[date] = !expandedDates.value[date]
+  saveCachedState()
+}
+
+// 选择文件
+async function selectFile(file) {
+  selectedFile.value = file
+  displayedCount.value = 200
   logLines.value = []
-}
-
-function onModuleChange() {
-  selectedFile.value = ''
-  currentFile.value = null
-  logLines.value = []
-}
-
-async function onFileChange() {
-  if (!selectedFile.value) {
-    currentFile.value = null
-    logLines.value = []
-    return
-  }
-  currentFile.value = selectedFile.value
-  await loadFileContent(selectedFile.value)
-  
-  // 保存选择到缓存
-  logsStore.saveSelection(
-    selectedSession.value,
-    selectedModule.value,
-    selectedFile.value.path
-  )
-}
-
-async function restoreLastSelection() {
-  const { session, module, filePath } = logsStore.getSelection()
-  if (!session || !module || !filePath) return
-  
-  isRestoring.value = true
-  
-  // 先刷新文件列表确保有最新数据
-  await fetchLogFiles()
-  
-  // 检查缓存的会话是否存在
-  if (!sessions.value.includes(session)) {
-    console.warn('Cached session not found:', session)
-    isRestoring.value = false
-    return
-  }
-  
-  // 设置会话
-  selectedSession.value = session
-  
-  // 检查缓存的模块是否存在
-  const modules = availableModules.value
-  if (!modules.includes(module)) {
-    console.warn('Cached module not found:', module)
-    isRestoring.value = false
-    return
-  }
-  
-  // 设置模块
-  selectedModule.value = module
-  
-  // 查找文件
-  const files = availableFiles.value
-  const file = files.find(f => f.path === filePath)
-  
-  if (file) {
-    selectedFile.value = file
-    currentFile.value = file
-    await loadFileContent(file)
-  } else {
-    // 如果精确路径没找到，选择该模块下的第一个文件
-    if (files.length > 0) {
-      selectedFile.value = files[0]
-      currentFile.value = files[0]
-      await loadFileContent(files[0])
-      // 更新缓存
-      logsStore.saveSelection(session, module, files[0].path)
-    }
-  }
-  
-  isRestoring.value = false
-}
-
-async function loadFileContent(file) {
   loading.value = true
+  
+  saveCachedState()
+  
   try {
-    const encodedPath = encodeURIComponent(file.path)
-    const res = await fetch(`/api/logs/${encodedPath}?lines=500`)
-    if (!res.ok) throw new Error('Failed to load')
-    const data = await res.json()
-    logLines.value = data.content || []
-    nextTick(() => {
-      if (logContainer.value) {
-        logContainer.value.scrollTop = logContainer.value.scrollHeight
-      }
-    })
+    const response = await fetch(`/api/logs/${file.path}?lines=5000`)
+    const data = await response.json()
+    
+    // 解析日志行
+    logLines.value = (data.content || []).map((text, idx) => parseLogLine(text, idx + 1))
   } catch (e) {
-    console.error('Failed to load log file:', e)
-    logLines.value = ['Error loading file: ' + e.message]
+    console.error('Failed to load log content:', e)
+    logLines.value = [{ number: 1, text: 'Error: Failed to load log file', level: 'ERROR' }]
   } finally {
     loading.value = false
   }
 }
 
-function getLineClass(line) {
-  const upper = line.toUpperCase()
-  if (upper.includes('ERROR') || upper.includes('ERR') || upper.includes('FAIL')) return 'error'
-  if (upper.includes('WARN')) return 'warn'
-  if (upper.includes('INFO')) return 'info'
-  return ''
+// 解析日志行
+function parseLogLine(text, number) {
+  const line = { number, text, timestamp: '', level: '', original: text }
+  
+  // 尝试提取时间戳
+  const timeMatch = text.match(/(\d{4}[-/]\d{2}[-/]\d{2}[\sT]\d{2}:\d{2}:\d{2})/)
+  if (timeMatch) {
+    line.timestamp = timeMatch[1]
+  }
+  
+  // 尝试提取日志级别
+  if (text.includes('ERROR') || text.includes('ERR')) {
+    line.level = 'ERROR'
+  } else if (text.includes('WARN')) {
+    line.level = 'WARN'
+  } else if (text.includes('INFO')) {
+    line.level = 'INFO'
+  } else if (text.includes('DEBUG')) {
+    line.level = 'DEBUG'
+  }
+  
+  // 提取纯文本内容
+  line.text = text.replace(/^\[.*?\]\s*/, '').replace(/^\d{4}[-/]\d{2}[-/]\d{2}[\sT]\d{2}:\d{2}:\d{2}\s*/, '')
+  
+  return line
 }
 
+// 获取行级别样式
+function getLineLevel(line) {
+  return line.level?.toLowerCase() || ''
+}
+
+// 是否高亮
+function isHighlighted(line) {
+  if (!searchKeyword.value) return false
+  return line.original.toLowerCase().includes(searchKeyword.value.toLowerCase())
+}
+
+// 搜索
+function searchInFile() {
+  if (!searchKeyword.value || !logLines.value.length) return
+  
+  const matchIndex = logLines.value.findIndex(l => 
+    l.original.toLowerCase().includes(searchKeyword.value.toLowerCase())
+  )
+  
+  if (matchIndex >= 0) {
+    if (matchIndex >= displayedCount.value) {
+      displayedCount.value = matchIndex + 50
+    }
+    
+    nextTick(() => {
+      const lineEl = logViewer.value?.querySelector(`.log-line:nth-child(${matchIndex + 1})`)
+      lineEl?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      lineEl?.classList.add('flash')
+      setTimeout(() => lineEl?.classList.remove('flash'), 1000)
+    })
+  }
+}
+
+// 加载更多行
+function loadMoreLines() {
+  displayedCount.value += 200
+}
+
+// 选择行
+function selectLine(index) {
+  console.log('Selected line:', index)
+}
+
+// 下载日志
+function downloadLog() {
+  if (!selectedFile.value || !logLines.value.length) return
+  
+  const content = logLines.value.map(l => l.original).join('\n')
+  const blob = new Blob([content], { type: 'text/plain' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = selectedFile.value.name
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+// 清除筛选
+function clearFilters() {
+  selectedDate.value = ''
+  selectedModule.value = ''
+  selectedType.value = ''
+  searchKeyword.value = ''
+  saveCachedState()
+}
+
+// 格式化日期
+function formatDate(dateStr) {
+  if (!dateStr || dateStr === 'unknown') return '未知日期'
+  const str = dateStr.replace(/-/g, '')
+  if (str.length === 8) {
+    return `${str.slice(0, 4)}-${str.slice(4, 6)}-${str.slice(6, 8)}`
+  }
+  return dateStr
+}
+
+// 格式化时间
+function formatTime(timestamp) {
+  if (!timestamp) return ''
+  const date = new Date(timestamp * 1000)
+  return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+}
+
+// 格式化大小
 function formatSize(bytes) {
   if (bytes < 1024) return bytes + ' B'
   if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB'
   return (bytes / (1024 * 1024)).toFixed(1) + ' MB'
 }
 
-function downloadFile() {
-  if (!currentFile.value || logLines.value.length === 0) return
-  const content = logLines.value.join('\n')
-  const blob = new Blob([content], { type: 'text/plain' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = currentFile.value.file
-  a.click()
-  URL.revokeObjectURL(url)
-}
+// 监听筛选变化
+watch([selectedDate, selectedModule, selectedType], () => {
+  if (selectedDate.value) {
+    expandedDates.value[selectedDate.value] = true
+  }
+  saveCachedState()
+}, { deep: true })
 
-function clearRealtimeLogs() {
-  hardware.clearLogs()
-}
+onMounted(() => {
+  fetchLogFiles()
+})
 </script>
 
 <style scoped>
 .logs-view {
-  padding: 20px;
-  height: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+  height: calc(100vh - 100px);
   display: flex;
   flex-direction: column;
 }
 
 .page-title {
-  margin: 0 0 20px 0;
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 600;
-  color: #e0e6ed;
+  color: #2c3e50;
+  margin-bottom: 16px;
   flex-shrink: 0;
 }
 
 .logs-layout {
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 16px;
   flex: 1;
   min-height: 0;
 }
 
-/* 顶部选择栏 */
-.file-selector-bar {
+/* 侧边栏 */
+.sidebar {
   display: flex;
-  align-items: center;
-  gap: 15px;
-  padding: 15px 20px;
-  background: linear-gradient(135deg, #1a2332 0%, #0f1419 100%);
-  border-radius: 12px;
-  border: 1px solid #2a3441;
-  flex-wrap: wrap;
-}
-
-.selector-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.selector-group label {
-  font-size: 13px;
-  color: #8899a6;
-  white-space: nowrap;
-}
-
-.selector-group select {
-  padding: 8px 12px;
-  background: #0a0e17;
-  border: 1px solid #2a3441;
+  flex-direction: column;
+  background: #fff;
   border-radius: 6px;
-  color: #e0e6ed;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  border: 1px solid #e0e0e0;
+  overflow: hidden;
+}
+
+.filter-section {
+  padding: 16px;
+  border-bottom: 1px solid #eee;
+  background: #f8f9fa;
+}
+
+.filter-group {
+  margin-bottom: 12px;
+}
+
+.filter-group label {
+  display: block;
+  font-size: 12px;
+  color: #666;
+  margin-bottom: 4px;
+}
+
+.filter-select {
+  width: 100%;
+  padding: 6px 10px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
   font-size: 13px;
-  min-width: 120px;
-  max-width: 200px;
+  background: #fff;
 }
 
-.selector-group select:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.btn-refresh {
+  width: 100%;
+  padding: 8px;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 13px;
+  color: #555;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }
 
-.selector-actions {
+.btn-refresh:hover {
+  background: #f0f0f0;
+}
+
+.icon {
+  font-size: 14px;
+}
+
+/* 文件列表 */
+.file-list {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.list-header {
+  padding: 10px 16px;
+  background: #fff;
+  border-bottom: 1px solid #eee;
+  font-size: 12px;
+  color: #999;
+}
+
+.list-body {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.empty-state {
+  padding: 32px;
+  text-align: center;
+  color: #999;
+  font-size: 13px;
+}
+
+.file-tree {
+  padding: 8px 0;
+}
+
+.date-group {
+  margin-bottom: 4px;
+}
+
+.date-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  cursor: pointer;
+  font-size: 13px;
+  color: #555;
+  background: #f8f9fa;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.date-header:hover {
+  background: #f0f0f0;
+}
+
+.toggle-icon {
+  font-size: 10px;
+  color: #999;
+}
+
+.date-label {
+  font-weight: 500;
+}
+
+.date-count {
+  color: #999;
+  font-size: 11px;
+}
+
+.date-files {
+  padding: 4px 0;
+}
+
+.file-item {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-left: auto;
-}
-
-.btn-icon {
-  padding: 8px 12px;
-  background: #2a3441;
-  border: none;
-  border-radius: 6px;
+  padding: 8px 16px 8px 32px;
   cursor: pointer;
-  font-size: 14px;
+  border-bottom: 1px solid #f8f8f8;
   transition: background 0.2s;
 }
 
-.btn-icon:hover:not(:disabled) {
-  background: #3a4451;
+.file-item:hover {
+  background: #f8f9fa;
 }
 
-.btn-icon:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.file-item.active {
+  background: #e3f2fd;
 }
 
-.auto-refresh {
+.file-icon {
+  width: 24px;
+  height: 24px;
   display: flex;
   align-items: center;
-  gap: 5px;
-  font-size: 13px;
-  color: #8899a6;
-  cursor: pointer;
-}
-
-.auto-refresh input {
-  cursor: pointer;
-}
-
-.btn-download {
-  padding: 8px 16px;
-  background: linear-gradient(135deg, #00d4ff, #0099cc);
-  border: none;
-  border-radius: 6px;
-  color: #fff;
-  font-size: 13px;
-  cursor: pointer;
-  transition: opacity 0.2s;
-}
-
-.btn-download:hover:not(:disabled) {
-  opacity: 0.9;
-}
-
-.btn-download:disabled {
-  background: #2a3441;
-  cursor: not-allowed;
-}
-
-/* 缓存提示 */
-.cache-hint {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 20px;
-  background: linear-gradient(135deg, #1a3a5c 0%, #0f1419 100%);
-  border-radius: 8px;
-  border: 1px solid #00d4ff40;
+  justify-content: center;
   font-size: 14px;
-  color: #00d4ff;
-}
-
-.btn-restore {
-  padding: 6px 16px;
-  background: #00d4ff;
-  border: none;
+  background: #f0f0f0;
   border-radius: 4px;
-  color: #0a0e17;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: opacity 0.2s;
-}
-
-.btn-restore:hover {
-  opacity: 0.9;
-}
-
-.btn-restore-inline {
-  margin-top: 10px;
-  padding: 8px 16px;
-  background: #00d4ff20;
-  border: 1px solid #00d4ff;
-  border-radius: 4px;
-  color: #00d4ff;
-  font-size: 13px;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.btn-restore-inline:hover {
-  background: #00d4ff40;
-}
-
-/* 内容区 */
-.content-area {
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
-  flex: 1;
-  min-height: 0;
-}
-
-/* 文件日志面板 */
-.file-log-panel {
-  flex: 1;
-  background: linear-gradient(135deg, #1a2332 0%, #0f1419 100%);
-  border-radius: 12px;
-  border: 1px solid #2a3441;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-
-.panel-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px 15px;
-  border-bottom: 1px solid #2a3441;
   flex-shrink: 0;
 }
 
-.panel-header h3 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
+.icon-app { background: #e3f2fd; }
+.icon-state { background: #e8f5e9; }
+.icon-sensor { background: #fff3e0; }
+.icon-can { background: #fce4ec; }
+
+.file-info {
+  flex: 1;
+  min-width: 0;
 }
 
-.line-count {
+.file-name {
   font-size: 12px;
-  color: #8899a6;
+  color: #333;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.file-meta {
+  display: flex;
+  gap: 8px;
+  font-size: 10px;
+  color: #999;
+  margin-top: 2px;
+}
+
+.meta-module {
+  color: #3498db;
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.status-dot.error {
+  background: #e74c3c;
+}
+
+.status-dot.warn {
+  background: #f39c12;
+}
+
+/* 内容区域 */
+.content-area {
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  border: 1px solid #e0e0e0;
+  overflow: hidden;
+}
+
+.content-header {
+  padding: 12px 16px;
+  border-bottom: 1px solid #eee;
+  background: #f8f9fa;
+}
+
+.file-path {
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+
+.path-label {
+  color: #999;
+  margin-right: 6px;
+}
+
+.path-value {
+  color: #555;
+  font-family: 'Consolas', monospace;
+}
+
+.content-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.search-box {
+  display: flex;
+  gap: 8px;
+  flex: 1;
+}
+
+.search-box input {
+  flex: 1;
+  padding: 6px 10px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+.btn-search {
+  padding: 6px 16px;
+  background: #3498db;
+  color: #fff;
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+.view-options {
+  display: flex;
+  gap: 16px;
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #666;
+  cursor: pointer;
+}
+
+.checkbox input {
+  cursor: pointer;
+}
+
+/* 日志查看器 */
+.log-viewer {
+  flex: 1;
+  overflow: auto;
+  font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  background: #fafafa;
+}
+
+.empty-viewer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: #999;
+}
+
+.empty-icon {
+  font-size: 48px;
+  margin-bottom: 16px;
+}
+
+.empty-text {
+  font-size: 14px;
+}
+
+.loading-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: #999;
 }
 
 .log-content {
-  flex: 1;
-  overflow-y: auto;
-  padding: 15px;
-  font-family: 'Consolas', monospace;
-  font-size: 13px;
-  background: #0a0e17;
-  border-radius: 0 0 12px 12px;
-}
-
-.loading, .empty {
-  text-align: center;
-  padding: 60px;
-  color: #8899a6;
-}
-
-.log-lines {
-  display: flex;
-  flex-direction: column;
+  padding: 8px 0;
 }
 
 .log-line {
   display: flex;
-  gap: 10px;
-  padding: 2px 0;
-  border-bottom: 1px solid #1a2332;
+  padding: 2px 16px;
+  white-space: pre-wrap;
+  word-break: break-all;
+  cursor: pointer;
+}
+
+.log-line:hover {
+  background: #f0f0f0;
+}
+
+.log-line.highlight {
+  background: #fff3cd;
+}
+
+.log-line.flash {
+  animation: flash 1s ease;
+}
+
+@keyframes flash {
+  0%, 100% { background: transparent; }
+  50% { background: #ffeb3b; }
 }
 
 .line-num {
-  color: #8899a6;
-  min-width: 50px;
+  width: 50px;
+  color: #bbb;
   text-align: right;
+  margin-right: 12px;
+  flex-shrink: 0;
   user-select: none;
+}
+
+.line-time {
+  color: #999;
+  margin-right: 12px;
   flex-shrink: 0;
 }
 
-.line-content {
+.line-level {
+  width: 50px;
+  margin-right: 12px;
+  flex-shrink: 0;
+  font-weight: 600;
+}
+
+.line-text {
+  color: #333;
   flex: 1;
-  word-break: break-all;
-  color: #e0e6ed;
 }
 
-.log-line.error .line-content { color: #ff4444; }
-.log-line.warn .line-content { color: #ffaa00; }
-.log-line.info .line-content { color: #00d4ff; }
-
-/* 实时日志面板 */
-.realtime-panel {
-  height: 180px;
-  background: linear-gradient(135deg, #1a2332 0%, #0f1419 100%);
-  border-radius: 12px;
-  border: 1px solid #2a3441;
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
+.log-line.error .line-level,
+.log-line.error .line-text {
+  color: #e74c3c;
 }
 
-.btn-clear {
-  padding: 4px 12px;
-  background: #2a3441;
-  border: none;
-  border-radius: 4px;
-  color: #e0e6ed;
-  font-size: 12px;
-  cursor: pointer;
-  transition: background 0.2s;
+.log-line.warn .line-level,
+.log-line.warn .line-text {
+  color: #f39c12;
 }
 
-.btn-clear:hover {
-  background: #3a4451;
+.log-line.info .line-level,
+.log-line.info .line-text {
+  color: #3498db;
 }
 
-.realtime-logs {
-  flex: 1;
-  overflow-y: auto;
-  padding: 10px 15px;
-  font-family: 'Consolas', monospace;
-  font-size: 12px;
-  background: #0a0e17;
-  border-radius: 0 0 12px 12px;
+.log-line.debug .line-level,
+.log-line.debug .line-text {
+  color: #95a5a6;
 }
 
-.realtime-logs .log-line {
-  display: flex;
-  gap: 10px;
-  padding: 2px 0;
-  border-bottom: none;
-}
-
-.log-time {
-  color: #8899a6;
-  flex-shrink: 0;
-}
-
-.log-message {
-  word-break: break-all;
-}
-
-.realtime-logs .log-line.error { color: #ff4444; }
-.realtime-logs .log-line.warn { color: #ffaa00; }
-.realtime-logs .log-line.info { color: #00d4ff; }
-
-.log-empty {
+.load-more {
+  padding: 16px;
   text-align: center;
-  padding: 40px;
-  color: #8899a6;
+}
+
+.btn-load-more {
+  padding: 8px 20px;
+  background: #f8f9fa;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 13px;
+  color: #555;
+}
+
+.btn-load-more:hover {
+  background: #f0f0f0;
+}
+
+/* 内容底部 */
+.content-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 16px;
+  border-top: 1px solid #eee;
+  background: #f8f9fa;
+  font-size: 12px;
+}
+
+.footer-stats {
+  color: #666;
+}
+
+.footer-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.btn-footer {
+  padding: 6px 12px;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 12px;
+  color: #555;
+}
+
+.btn-footer:hover:not(:disabled) {
+  background: #f0f0f0;
+}
+
+.btn-footer:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-realtime {
+  background: #e3f2fd;
+  border-color: #3498db;
+  color: #3498db;
+}
+
+.btn-realtime:hover {
+  background: #bbdefb;
+}
+
+/* 响应式 */
+@media (max-width: 1100px) {
+  .logs-layout {
+    grid-template-columns: 300px 1fr;
+  }
+}
+
+@media (max-width: 900px) {
+  .logs-layout {
+    grid-template-columns: 1fr;
+  }
+  
+  .sidebar {
+    max-height: 400px;
+  }
 }
 </style>

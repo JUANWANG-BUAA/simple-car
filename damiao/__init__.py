@@ -24,7 +24,7 @@ import math
 import threading
 from typing import Dict, Optional, ClassVar, Any
 from .enums import DM_Motor_Type, Control_Mode
-from .config import CanId, Commands, Defaults, LIMIT_PARAMS, CAN_CHANNEL, BITRATE, DmActData
+from .config import CanId, Commands, Defaults, LIMIT_PARAMS, CAN_CHANNEL, BITRATE, DmActData, GimbalLimits
 from .controller import MotorController
 
 __all__ = ['DM_Motor_Type', 'Control_Mode', 'CanId', 'Commands', 'Defaults', 
@@ -87,7 +87,11 @@ class _MotorsSingleton:
             cls._get_instance().log.error(f'Unknown axis: {axis}')
             return False
         
-        
+        # 根据轴类型应用角度限制（与老代码integrate/remoteCtl.py保持一致）
+        if axis == 'yaw':
+            degrees = max(GimbalLimits.YAW_MIN_DEG, min(GimbalLimits.YAW_MAX_DEG, degrees))
+        elif axis in ('pitch', 'roll'):
+            degrees = max(GimbalLimits.PITCH_MIN_DEG, min(GimbalLimits.PITCH_MAX_DEG, degrees))
         
         pos_rad = math.radians(degrees)
         vel_rad = math.radians(velocity) if velocity else cls._vel_default
@@ -160,6 +164,21 @@ class _MotorsSingleton:
     def stop(cls):
         """停止所有电机"""
         cls._get_instance().stop()
+    
+    @classmethod
+    def enable(cls):
+        """使能所有电机（不关闭CAN连接，用于手动重启）"""
+        cls._get_instance().enable()
+    
+    @classmethod
+    def disable(cls):
+        """禁用所有电机（不关闭CAN连接，用于手动停止）"""
+        cls._get_instance().disable()
+    
+    @classmethod
+    def is_enabled(cls):
+        """获取电机使能状态"""
+        return cls._get_instance().is_enabled()
     
     @classmethod
     def close(cls):

@@ -151,6 +151,21 @@ class _LiftSingleton:
         cls._get_instance().stop()
     
     @classmethod
+    def enable(cls):
+        """使能驱动器（重新初始化，不关闭CAN连接，用于手动重启）"""
+        cls._get_instance().enable()
+    
+    @classmethod
+    def is_enabled(cls):
+        """获取驱动器使能状态
+        
+        Returns:
+            True: 驱动器已使能
+            False: 驱动器已失能
+        """
+        return cls._get_instance().is_enabled()
+    
+    @classmethod
     def disable(cls):
         """禁用驱动器（切断电流，消除嗡嗡声）
         

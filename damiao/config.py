@@ -1,6 +1,7 @@
 """
 达妙电机配置
 """
+import math
 from dataclasses import dataclass
 from .enums import DM_Motor_Type, Control_Mode
 
@@ -22,7 +23,28 @@ class CanId:
     CMD_OFFSET = 0x100
 
 
+# 云台角度限制（与老代码integrate/remoteCtl.py保持一致）
+# Yaw: ±22.5°, Pitch: ±15°, Roll: ±15°
+class GimbalLimits:
+    """云台角度限制"""
+    # 角度限制（度数）
+    YAW_MAX_DEG = 22.5              # 偏航角最大 22.5°
+    YAW_MIN_DEG = -22.5             # 偏航角最小 -22.5°
+    PITCH_MAX_DEG = 15.0            # 俯仰角最大 15°
+    PITCH_MIN_DEG = -15.0           # 俯仰角最小 -15°
+    ROLL_MAX_DEG = 15.0             # 翻滚角最大 15°
+    ROLL_MIN_DEG = -15.0            # 翻滚角最小 -15°
+    # 角度限制（弧度）
+    YAW_MAX = math.radians(YAW_MAX_DEG)
+    YAW_MIN = math.radians(YAW_MIN_DEG)
+    PITCH_MAX = math.radians(PITCH_MAX_DEG)
+    PITCH_MIN = math.radians(PITCH_MIN_DEG)
+    ROLL_MAX = math.radians(ROLL_MAX_DEG)
+    ROLL_MIN = math.radians(ROLL_MIN_DEG)
+
+
 # 电机限制参数 [最大位置rad, 最大速度rad/s, 最大力矩Nm]
+# 注意：实际角度限制由GimbalLimits控制，这里保持较大值以兼容硬件
 LIMIT_PARAMS = [
     [12.566, 50, 5],      # DM3507
     [12.5, 30, 10],       # DM4310

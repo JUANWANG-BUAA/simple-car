@@ -14,18 +14,36 @@ from .config import CanId, Commands, Defaults, LIMIT_PARAMS, CAN_CHANNEL, BITRAT
 
 
 class _DummyLog:
-    """虚拟日志 - 无日志时使用print"""
-    def info(self, msg): print(f'[Damiao] {msg}')
-    def debug(self, msg): pass
-    def warning(self, msg): print(f'[Damiao WARN] {msg}')
-    def error(self, msg): print(f'[Damiao ERR] {msg}')
+    """虚拟日志 - 无日志时使用彩色print"""
+    # ANSI 颜色代码
+    CYAN = '\033[96m'
+    GREEN = '\033[92m'
+    YELLOW = '\033[93m'
+    RED = '\033[91m'
+    MAGENTA = '\033[95m'
+    DIM = '\033[2m'
+    RESET = '\033[0m'
+    
+    def info(self, msg): 
+        print(f'{self.CYAN}[Damiao] {self.RESET}{msg}')
+    def debug(self, msg): 
+        print(f'{self.DIM}[Damiao] {msg}{self.RESET}')
+    def warning(self, msg): 
+        print(f'{self.YELLOW}[Damiao WARN] {self.RESET}{msg}')
+    def error(self, msg): 
+        print(f'{self.RED}[Damiao ERR] {self.RESET}{msg}')
     def state(self, **kwargs): 
         # 模拟模式下打印到达信息
         if 'target_pos' in kwargs:
-            print(f'[Damiao] Motor {kwargs.get("motor_id", "?")} reached target {kwargs["target_pos"]:.2f}°')
-    def sensor(self, **kwargs): pass
-    def can_tx(self, can_id, data): pass
-    def can_rx(self, can_id, data): pass
+            print(f'{self.GREEN}[Damiao] Motor {kwargs.get("motor_id", "?")} reached target {kwargs["target_pos"]:.2f} deg{self.RESET}')
+        elif 'position' in kwargs:
+            print(f'{self.MAGENTA}[Damiao] {kwargs.get("motor_id", "?")}: pos={kwargs["position"]:.2f} deg vel={kwargs.get("velocity", 0):.2f} deg/s{self.RESET}')
+    def sensor(self, **kwargs): 
+        pass
+    def can_tx(self, can_id, data): 
+        print(f'{self.DIM}[Damiao] TX 0x{can_id:03X} {data.hex().upper()}{self.RESET}')
+    def can_rx(self, can_id, data): 
+        print(f'{self.DIM}[Damiao] RX 0x{can_id:03X} {data.hex().upper()}{self.RESET}')
 
 
 class Motor:
@@ -67,6 +85,9 @@ class MotorController:
         self.motors : Dict[int, Motor] = {}
         self._sim_threads = {}  # 模拟模式下的更新线程
         self._lock = threading.Lock()  # 线程锁保护 motor 状态
+        
+        # 使能状态
+        self._enabled = False
         
         # 日志接口
         self.log = logger if logger else _DummyLog()
@@ -203,6 +224,8 @@ class MotorController:
                 for _ in range(5):
                     self._send_frame(can_id, [0xFF] * 7 + [Commands.ENABLE])
                     time.sleep(0.002)
+        with self._lock:
+            self._enabled = True
         self.log.info('All motors enabled')
     
     def _disable_all(self):
@@ -214,6 +237,23 @@ class MotorController:
                     self._send_frame(can_id, [0xFF] * 7 + [Commands.DISABLE])
                     time.sleep(0.002)
         self.log.info('All motors disabled')
+    
+    def enable(self):
+        """使能所有电机（公共接口，不关闭CAN连接）"""
+        self._enable_all()
+        with self._lock:
+            self._enabled = True
+    
+    def disable(self):
+        """禁用所有电机（公共接口，不关闭CAN连接）"""
+        self._disable_all()
+        with self._lock:
+            self._enabled = False
+    
+    def is_enabled(self):
+        """获取电机使能状态"""
+        with self._lock:
+            return self._enabled
     
     def set_pos_vel(self, motor_id: int, position: float, velocity: float) -> bool:
         """
@@ -253,28 +293,66 @@ class MotorController:
     def _sim_loop(self):
         """模拟模式下的循环（线程安全）"""
         dt = 0.01
-        self.log.info('Simulation loop thread started')
+        self.log.info('Simulation mode active')
+        
+        last_status_time = time.time()
+        
         while self._running.is_set():
             with self._lock:
                 for motor in self.motors.values():
-                    # 跳过 mst_id 副本，只处理 can_id
                     if motor.can_id not in [m.can_id for m in self.motors.values()]:
                         continue
+                    
                     error = motor._cmd_pos - motor.pos
                     step = motor._cmd_vel * dt
                     
-                    if abs(error) <= step:
-                        # 误差小于步长，直接到达目标
+                    if abs(error) <= step or abs(error) < 0.001:
+                        # 到达目标
                         if motor.vel != 0:
-                            self.log.state(motor_id=f'0x{motor.can_id:03X}', 
-                                         target_pos=math.degrees(motor._cmd_pos))
+                            pos_deg = math.degrees(motor.pos)
+                            self.log.state(
+                                motor_id=f'0x{motor.can_id:03X}',
+                                position=pos_deg,
+                                velocity=0.0,
+                                torque=motor.tau,
+                                status='ARRIVED'
+                            )
+                            self.log.sensor(
+                                motor_id=f'0x{motor.can_id:03X}',
+                                pos_rad=motor.pos,
+                                pos_deg=pos_deg,
+                                vel_rad_s=motor.vel,
+                                vel_deg_s=math.degrees(motor.vel),
+                                torque=motor.tau
+                            )
+                            self.log.info(f'Motor 0x{motor.can_id:03X} arrived at {math.degrees(motor._cmd_pos):.2f} deg')
                         motor.pos = motor._cmd_pos
                         motor.vel = 0.0
                     else:
-                        # 继续向目标移动
+                        # 继续移动
                         direction = 1 if error > 0 else -1
                         motor.vel = motor._cmd_vel
                         motor.pos += step * direction
+            
+            # 每2秒记录一次状态（降低频率）
+            current_time = time.time()
+            if current_time - last_status_time >= 2.0:
+                with self._lock:
+                    for motor in self.motors.values():
+                        if motor.can_id not in [m.can_id for m in self.motors.values()]:
+                            continue
+                        status = 'MOVING' if motor.vel != 0 else 'IDLE'
+                        self.log.state(
+                            motor_id=f'0x{motor.can_id:03X}',
+                            position=math.degrees(motor.pos),
+                            velocity=math.degrees(motor.vel),
+                            torque=motor.tau,
+                            status=status
+                        )
+                        # 只在运动时打印简要信息
+                        if motor.vel != 0:
+                            self.log.info(f'Motor 0x{motor.can_id:03X} moving: {math.degrees(motor.pos):.1f} -> {math.degrees(motor._cmd_pos):.1f} deg')
+                last_status_time = current_time
             
             time.sleep(dt)
             

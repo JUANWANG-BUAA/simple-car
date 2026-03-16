@@ -13,15 +13,36 @@ from .config import CanId, ControlParams, Defaults, CAN_CHANNEL, BITRATE
 
 
 class _DummyLog:
-    """虚拟日志 - 无日志时使用print"""
-    def info(self, msg): print(f'[Chassis] {msg}')
-    def debug(self, msg): pass
-    def warning(self, msg): print(f'[Chassis WARN] {msg}')
-    def error(self, msg): print(f'[Chassis ERR] {msg}')
-    def state(self, **kwargs): pass
-    def sensor(self, **kwargs): pass
-    def can_tx(self, can_id, data): pass
-    def can_rx(self, can_id, data): pass
+    """虚拟日志 - 无日志时使用彩色print"""
+    # ANSI 颜色代码
+    CYAN = '\033[96m'
+    GREEN = '\033[92m'
+    YELLOW = '\033[93m'
+    RED = '\033[91m'
+    BRIGHT_CYAN = '\033[96m'
+    DIM = '\033[2m'
+    RESET = '\033[0m'
+    
+    def info(self, msg): 
+        print(f'{self.CYAN}[Chassis] {self.RESET}{msg}')
+    def debug(self, msg): 
+        print(f'{self.DIM}[Chassis] {msg}{self.RESET}')
+    def warning(self, msg): 
+        print(f'{self.YELLOW}[Chassis WARN] {self.RESET}{msg}')
+    def error(self, msg): 
+        print(f'{self.RED}[Chassis ERR] {self.RESET}{msg}')
+    def state(self, **kwargs): 
+        if 'gear' in kwargs:
+            gear_str = {0: 'N', 1: 'R', 2: 'D', 3: 'P'}.get(kwargs.get('gear', 0), '?')
+            print(f'{self.BRIGHT_CYAN}[Chassis] Gear={gear_str} Speed={kwargs.get("speed", 0):.2f}m/s Steering={kwargs.get("steering", 0):.1f}deg{self.RESET}')
+        elif 'odom' in kwargs:
+            print(f'{self.GREEN}[Chassis] Odom: x={kwargs.get("x", 0):.2f}m y={kwargs.get("y", 0):.2f}m theta={kwargs.get("theta", 0):.2f}rad dist={kwargs.get("distance", 0):.2f}m{self.RESET}')
+    def sensor(self, **kwargs): 
+        pass
+    def can_tx(self, can_id, data): 
+        print(f'{self.DIM}[Chassis] TX 0x{can_id:03X} {data.hex().upper()}{self.RESET}')
+    def can_rx(self, can_id, data): 
+        print(f'{self.DIM}[Chassis] RX 0x{can_id:03X} {data.hex().upper()}{self.RESET}')
 
 
 class ChassisController:
@@ -181,18 +202,15 @@ class ChassisController:
         return True
     
     def _sim_loop(self):
-        """仿真模式：后台线程实时更新车辆动力学状态（线程安全）
+        """仿真模式：后台线程实时更新车辆动力学状态"""
+        dt = 0.01
+        self.log.info('Simulation mode active')
         
-        逻辑：
-        - 只要有目标速度就持续更新里程计
-        - 目标速度为0时立即停止（不减速滑行）
-        """
-        dt = 0.01  # 10ms 更新周期
-        self.log.info('Simulation loop thread started')
-        
-        # 当前实际状态
         current_speed = 0.0
         current_steering = 0.0
+        
+        last_status_time = time.time()
+        last_odom_log = {'x': 0, 'y': 0, 'distance': 0}
         
         while self._running.is_set():
             with self._lock:
@@ -200,53 +218,83 @@ class ChassisController:
                 target_steering = self._sim_target_steering
                 gear = self._sim_target_gear
             
-            # 速度控制：直接跟随目标速度（无惯性延迟）
+            # 速度控制
+            old_speed = current_speed
             if target_speed == 0:
-                # 目标速度为0，立即停止
                 current_speed = 0.0
             elif gear == Gear.R:
-                # 后退
                 current_speed = -target_speed
             elif gear == Gear.D:
-                # 前进
                 current_speed = target_speed
             else:
-                # 其他档位（N/P），停止
                 current_speed = 0.0
             
-            # 转向角直接跟随目标（无平滑）
             current_steering = target_steering
+            speed_changed = abs(old_speed - current_speed) > 0.01
             
-            # 只要有速度就更新里程计
+            # 更新车辆状态
             if current_speed != 0 or target_speed == 0:
-                # 计算轮速
                 wheel_speed = int(current_speed * 100)
-                fl_speed = wheel_speed
-                fr_speed = wheel_speed
-                rl_speed = wheel_speed
-                rr_speed = wheel_speed
                 
-                # 更新状态（加锁）
                 with self._lock:
-                    self.wheels['FL']['speed'] = fl_speed
-                    self.wheels['FR']['speed'] = fr_speed
-                    self.wheels['RL']['speed'] = rl_speed
-                    self.wheels['RR']['speed'] = rr_speed
+                    self.wheels['FL']['speed'] = wheel_speed
+                    self.wheels['FR']['speed'] = wheel_speed
+                    self.wheels['RL']['speed'] = wheel_speed
+                    self.wheels['RR']['speed'] = wheel_speed
                     
-                    # 更新脉冲计数
-                    self.wheels['FL']['pulse'] += fl_speed
-                    self.wheels['FR']['pulse'] += fr_speed
-                    self.wheels['RL']['pulse'] += rl_speed
-                    self.wheels['RR']['pulse'] += rr_speed
+                    self.wheels['FL']['pulse'] += wheel_speed
+                    self.wheels['FR']['pulse'] += wheel_speed
+                    self.wheels['RL']['pulse'] += wheel_speed
+                    self.wheels['RR']['pulse'] += wheel_speed
                     
-                    # 保存仿真轮速用于里程计
-                    self._sim_wheel_speeds['FL'] = fl_speed
-                    self._sim_wheel_speeds['FR'] = fr_speed
-                    self._sim_wheel_speeds['RL'] = rl_speed
-                    self._sim_wheel_speeds['RR'] = rr_speed
+                    self._sim_wheel_speeds['FL'] = wheel_speed
+                    self._sim_wheel_speeds['FR'] = wheel_speed
+                    self._sim_wheel_speeds['RL'] = wheel_speed
+                    self._sim_wheel_speeds['RR'] = wheel_speed
                 
-                # 更新里程计
                 self._update_odometry_sim(current_speed, current_steering, dt)
+                
+                # 速度变化时记录
+                if speed_changed:
+                    gear_str = {0: 'N', 1: 'R', 2: 'D', 3: 'P'}.get(gear, '?')
+                    direction = "STOP" if current_speed == 0 else ("FWD" if current_speed > 0 else "REV")
+                    self.log.state(
+                        gear=gear_str,
+                        speed_ms=abs(current_speed),
+                        steering_deg=current_steering,
+                        direction=direction
+                    )
+                    self.log.info(f'Speed changed: {abs(old_speed):.2f} -> {abs(current_speed):.2f} m/s ({direction})')
+            
+            # 每3秒记录一次状态（降低频率）
+            current_time = time.time()
+            if current_time - last_status_time >= 3.0:
+                with self._lock:
+                    odom = self._odom.copy()
+                
+                gear_str = {0: 'N', 1: 'R', 2: 'D', 3: 'P'}.get(gear, '?')
+                status = 'MOVING' if current_speed != 0 else 'IDLE'
+                
+                self.log.state(
+                    gear=gear_str,
+                    speed_ms=abs(current_speed),
+                    steering_deg=current_steering,
+                    odom_x=odom['x'],
+                    odom_y=odom['y'],
+                    odom_dist=odom['distance'],
+                    status=status
+                )
+                
+                # 只在移动时打印里程信息
+                dx = odom['x'] - last_odom_log['x']
+                dy = odom['y'] - last_odom_log['y']
+                dd = odom['distance'] - last_odom_log['distance']
+                
+                if dd > 0.01:
+                    self.log.info(f'Odom: x={odom["x"]:.2f}m y={odom["y"]:.2f}m dist={odom["distance"]:.2f}m')
+                    last_odom_log = {'x': odom['x'], 'y': odom['y'], 'distance': odom['distance']}
+                
+                last_status_time = current_time
             
             time.sleep(dt)
     

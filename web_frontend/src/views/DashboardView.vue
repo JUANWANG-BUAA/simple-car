@@ -1,115 +1,136 @@
 <template>
   <div class="dashboard">
-    <h2 class="page-title">系统总览</h2>
+    <h1 class="page-title">系统概览</h1>
     
-    <div class="status-grid">
-      <!-- 连接状态 -->
-      <div class="status-card" :class="{ connected: hardware.connected }">
-        <div class="status-icon">{{ hardware.connected ? '✅' : '❌' }}</div>
-        <div class="status-label">WebSocket</div>
-        <div class="status-value">{{ hardware.connected ? '已连接' : '未连接' }}</div>
+    <div class="dashboard-grid">
+      <!-- 云台状态卡片 -->
+      <div class="card">
+        <div class="card-header">
+          <h3>云台</h3>
+          <router-link to="/gimbal" class="link">控制 &rarr;</router-link>
+        </div>
+        <div class="card-body">
+          <div class="status-row">
+            <span class="status-name">状态</span>
+            <span class="status-badge" :class="hardware.gimbal.enabled ? 'badge-on' : 'badge-off'">
+              {{ hardware.gimbal.enabled ? '运行' : '停止' }}
+            </span>
+          </div>
+          <div class="param-grid">
+            <div class="param">
+              <span class="param-label">Yaw</span>
+              <span class="param-value">{{ hardware.gimbal.yaw.toFixed(1) }}°</span>
+            </div>
+            <div class="param">
+              <span class="param-label">Pitch</span>
+              <span class="param-value">{{ hardware.gimbal.pitch.toFixed(1) }}°</span>
+            </div>
+            <div class="param">
+              <span class="param-label">Roll</span>
+              <span class="param-value">{{ hardware.gimbal.roll.toFixed(1) }}°</span>
+            </div>
+          </div>
+        </div>
       </div>
-      
-      <!-- 序列状态 -->
-      <div class="status-card" :class="{ running: hardware.sequenceRunning }">
-        <div class="status-icon">{{ hardware.sequenceRunning ? '▶️' : '⏹️' }}</div>
-        <div class="status-label">序列执行</div>
-        <div class="status-value">{{ hardware.sequenceRunning ? '运行中' : '空闲' }}</div>
+
+      <!-- 升降状态卡片 -->
+      <div class="card">
+        <div class="card-header">
+          <h3>升降平台</h3>
+          <router-link to="/lift" class="link">控制 &rarr;</router-link>
+        </div>
+        <div class="card-body">
+          <div class="status-row">
+            <span class="status-name">状态</span>
+            <span class="status-badge" :class="hardware.lift.enabled ? 'badge-on' : 'badge-off'">
+              {{ hardware.lift.enabled ? '运行' : '停止' }}
+            </span>
+          </div>
+          <div class="progress-section">
+            <div class="progress-header">
+              <span>当前位置</span>
+              <span>{{ hardware.lift.position_mm.toFixed(0) }} mm</span>
+            </div>
+            <div class="progress-bar">
+              <div class="progress-fill" :style="{ width: (hardware.lift.position_mm / 1000 * 100) + '%' }"></div>
+            </div>
+            <div class="progress-labels">
+              <span>0</span>
+              <span>500</span>
+              <span>1000 mm</span>
+            </div>
+          </div>
+        </div>
       </div>
-      
-      <!-- 电池状态 -->
-      <div class="status-card">
-        <div class="status-icon">🔋</div>
-        <div class="status-label">电池电量</div>
-        <div class="status-value">{{ hardware.chassis.battery_soc.toFixed(1) }}%</div>
-        <div class="status-sub">{{ hardware.chassis.battery_voltage.toFixed(1) }}V</div>
+
+      <!-- 底盘状态卡片 -->
+      <div class="card">
+        <div class="card-header">
+          <h3>底盘</h3>
+          <router-link to="/chassis" class="link">控制 &rarr;</router-link>
+        </div>
+        <div class="card-body">
+          <div class="param-grid">
+            <div class="param">
+              <span class="param-label">档位</span>
+              <span class="param-value">{{ hardware.chassis.gear }}</span>
+            </div>
+            <div class="param">
+              <span class="param-label">速度</span>
+              <span class="param-value">{{ hardware.chassis.speed.toFixed(2) }} m/s</span>
+            </div>
+            <div class="param">
+              <span class="param-label">转向角</span>
+              <span class="param-value">{{ hardware.chassis.steering.toFixed(1) }}°</span>
+            </div>
+          </div>
+          <div class="odom-row">
+            <span class="odom-label">里程:</span>
+            <span class="odom-value">
+              X:{{ hardware.chassis.odom_x.toFixed(2) }} 
+              Y:{{ hardware.chassis.odom_y.toFixed(2) }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 序列状态卡片 -->
+      <div class="card">
+        <div class="card-header">
+          <h3>序列执行</h3>
+          <router-link to="/sequence" class="link">管理 &rarr;</router-link>
+        </div>
+        <div class="card-body">
+          <div class="status-row">
+            <span class="status-name">状态</span>
+            <span class="status-badge" :class="hardware.sequenceRunning ? 'badge-on' : 'badge-off'">
+              {{ hardware.sequenceRunning ? '运行中' : '空闲' }}
+            </span>
+          </div>
+        </div>
       </div>
     </div>
-    
-    <!-- 实时状态卡片 -->
-    <div class="data-grid">
-      <!-- 云台状态 -->
-      <div class="data-card">
-        <div class="card-header">
-          <span class="card-icon">🎥</span>
-          <span>云台状态</span>
-          <router-link to="/gimbal" class="card-link">控制 →</router-link>
-        </div>
-        <div class="data-row">
-          <span class="data-label">偏航角 (Yaw)</span>
-          <span class="data-value">{{ hardware.gimbal.yaw.toFixed(2) }}°</span>
-        </div>
-        <div class="data-row">
-          <span class="data-label">俯仰角 (Pitch)</span>
-          <span class="data-value">{{ hardware.gimbal.pitch.toFixed(2) }}°</span>
-        </div>
-        <div class="data-row">
-          <span class="data-label">翻滚角 (Roll)</span>
-          <span class="data-value">{{ hardware.gimbal.roll.toFixed(2) }}°</span>
-        </div>
+
+    <!-- 日志区域 -->
+    <div class="card log-card">
+      <div class="card-header">
+        <h3>系统日志</h3>
+        <button class="btn-text" @click="clearLogs">清空</button>
       </div>
-      
-      <!-- 升降状态 -->
-      <div class="data-card">
-        <div class="card-header">
-          <span class="card-icon">⬆️</span>
-          <span>升降状态</span>
-          <router-link to="/lift" class="card-link">控制 →</router-link>
-        </div>
-        <div class="data-row">
-          <span class="data-label">当前位置</span>
-          <span class="data-value">{{ hardware.lift.position_mm.toFixed(1) }} mm</span>
-        </div>
-        <div class="data-row">
-          <span class="data-label">目标位置</span>
-          <span class="data-value">{{ hardware.lift.target_mm.toFixed(1) }} mm</span>
-        </div>
-      </div>
-      
-      <!-- 底盘状态 -->
-      <div class="data-card">
-        <div class="card-header">
-          <span class="card-icon">🚗</span>
-          <span>底盘状态</span>
-          <router-link to="/chassis" class="card-link">控制 →</router-link>
-        </div>
-        <div class="data-row">
-          <span class="data-label">档位</span>
-          <span class="data-value">{{ hardware.chassis.gear }}</span>
-        </div>
-        <div class="data-row">
-          <span class="data-label">速度</span>
-          <span class="data-value">{{ hardware.chassis.speed.toFixed(2) }} m/s</span>
-        </div>
-        <div class="data-row">
-          <span class="data-label">转向角</span>
-          <span class="data-value">{{ hardware.chassis.steering.toFixed(1) }}°</span>
-        </div>
-        <div class="data-row">
-          <span class="data-label">里程计</span>
-          <span class="data-value">X:{{ hardware.chassis.odom_x.toFixed(2) }} Y:{{ hardware.chassis.odom_y.toFixed(2) }}</span>
-        </div>
-      </div>
-    </div>
-    
-    <!-- 实时日志 -->
-    <div class="log-section">
-      <div class="section-header">
-        <h3>📜 实时日志</h3>
-        <router-link to="/logs" class="view-more">查看全部 →</router-link>
-      </div>
-      <div class="log-preview">
-        <div 
-          v-for="(log, i) in recentLogs" 
-          :key="i"
-          class="log-line"
-          :class="log.level"
-        >
-          <span class="log-time">{{ log.time }}</span>
-          <span class="log-message">{{ log.message }}</span>
-        </div>
+      <div class="log-body">
         <div v-if="hardware.logs.length === 0" class="log-empty">
-          暂无日志...
+          暂无日志
+        </div>
+        <div v-else class="log-list">
+          <div 
+            v-for="(log, index) in recentLogs" 
+            :key="index"
+            class="log-item"
+            :class="'log-' + log.level"
+          >
+            <span class="log-time">{{ log.time }}</span>
+            <span class="log-message">{{ log.message }}</span>
+          </div>
         </div>
       </div>
     </div>
@@ -123,206 +144,236 @@ import { useHardwareStore } from '../stores/hardware'
 const hardware = useHardwareStore()
 
 const recentLogs = computed(() => {
-  return hardware.logs.slice(-10).reverse()
+  return hardware.logs.slice(-20).reverse()
 })
+
+function clearLogs() {
+  hardware.clearLogs()
+}
 </script>
 
 <style scoped>
 .dashboard {
-  padding: 20px;
+  max-width: 1200px;
+  margin: 0 auto;
 }
 
 .page-title {
-  margin: 0 0 20px 0;
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 600;
-  color: #e0e6ed;
-}
-
-/* 状态网格 */
-.status-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 15px;
+  color: #2c3e50;
   margin-bottom: 20px;
 }
 
-.status-card {
-  background: linear-gradient(135deg, #1a2332 0%, #0f1419 100%);
-  border-radius: 12px;
-  padding: 20px;
-  border: 1px solid #2a3441;
-  text-align: center;
-  transition: all 0.3s;
-}
-
-.status-card.connected {
-  border-color: #00d4aa;
-  background: linear-gradient(135deg, #0a2a1f 0%, #0f1419 100%);
-}
-
-.status-card.running {
-  border-color: #ff6b35;
-  animation: pulse 2s infinite;
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.8; }
-}
-
-.status-icon {
-  font-size: 32px;
-  margin-bottom: 10px;
-}
-
-.status-label {
-  font-size: 12px;
-  color: #8899a6;
-  margin-bottom: 5px;
-}
-
-.status-value {
-  font-size: 18px;
-  font-weight: 600;
-  color: #e0e6ed;
-}
-
-.status-sub {
-  font-size: 12px;
-  color: #8899a6;
-  margin-top: 5px;
-}
-
-/* 数据网格 */
-.data-grid {
+.dashboard-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 15px;
-  margin-bottom: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
 }
 
-.data-card {
-  background: linear-gradient(135deg, #1a2332 0%, #0f1419 100%);
-  border-radius: 12px;
-  padding: 20px;
-  border: 1px solid #2a3441;
+.card {
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  border: 1px solid #e0e0e0;
 }
 
 .card-header {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 15px;
-  padding-bottom: 15px;
-  border-bottom: 1px solid #2a3441;
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.card-icon {
-  font-size: 20px;
-}
-
-.card-link {
-  margin-left: auto;
-  font-size: 12px;
-  color: #00d4ff;
-  text-decoration: none;
-}
-
-.card-link:hover {
-  text-decoration: underline;
-}
-
-.data-row {
-  display: flex;
   justify-content: space-between;
-  padding: 10px 0;
-  border-bottom: 1px solid #1a2332;
+  align-items: center;
+  padding: 12px 16px;
+  border-bottom: 1px solid #eee;
 }
 
-.data-row:last-child {
-  border-bottom: none;
-}
-
-.data-label {
-  color: #8899a6;
+.card-header h3 {
   font-size: 14px;
-}
-
-.data-value {
-  color: #e0e6ed;
-  font-weight: 500;
-  font-family: 'Consolas', monospace;
-}
-
-/* 日志区域 */
-.log-section {
-  background: linear-gradient(135deg, #1a2332 0%, #0f1419 100%);
-  border-radius: 12px;
-  padding: 20px;
-  border: 1px solid #2a3441;
-}
-
-.section-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 15px;
-  padding-bottom: 15px;
-  border-bottom: 1px solid #2a3441;
-}
-
-.section-header h3 {
-  margin: 0;
-  font-size: 16px;
   font-weight: 600;
+  color: #555;
 }
 
-.view-more {
+.link {
   font-size: 12px;
-  color: #00d4ff;
+  color: #3498db;
   text-decoration: none;
 }
 
-.view-more:hover {
+.link:hover {
   text-decoration: underline;
 }
 
-.log-preview {
-  background: #0a0e17;
-  border-radius: 8px;
-  padding: 15px;
-  font-family: 'Consolas', monospace;
+.card-body {
+  padding: 16px;
+}
+
+.status-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.status-name {
+  font-size: 13px;
+  color: #666;
+}
+
+.status-badge {
+  padding: 2px 8px;
+  border-radius: 3px;
   font-size: 12px;
-  height: 200px;
+  font-weight: 500;
+}
+
+.badge-on {
+  background: #d4edda;
+  color: #155724;
+}
+
+.badge-off {
+  background: #f8d7da;
+  color: #721c24;
+}
+
+.param-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.param {
+  text-align: center;
+}
+
+.param-label {
+  display: block;
+  font-size: 11px;
+  color: #999;
+  margin-bottom: 4px;
+}
+
+.param-value {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+  color: #333;
+  font-family: 'Consolas', monospace;
+}
+
+.progress-section {
+  margin-top: 8px;
+}
+
+.progress-header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #666;
+  margin-bottom: 6px;
+}
+
+.progress-bar {
+  height: 6px;
+  background: #eee;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: #3498db;
+  transition: width 0.3s;
+}
+
+.progress-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #999;
+  margin-top: 4px;
+}
+
+.odom-row {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #eee;
+  font-size: 12px;
+}
+
+.odom-label {
+  color: #999;
+  margin-right: 8px;
+}
+
+.odom-value {
+  color: #666;
+  font-family: 'Consolas', monospace;
+}
+
+.log-card {
+  grid-column: 1 / -1;
+}
+
+.btn-text {
+  padding: 4px 8px;
+  background: transparent;
+  color: #999;
+  font-size: 12px;
+}
+
+.btn-text:hover {
+  color: #666;
+}
+
+.log-body {
+  padding: 0;
+  max-height: 200px;
   overflow-y: auto;
 }
 
-.log-line {
+.log-empty {
+  padding: 32px;
+  text-align: center;
+  color: #999;
+  font-size: 13px;
+}
+
+.log-list {
+  padding: 8px 0;
+}
+
+.log-item {
   display: flex;
-  gap: 10px;
-  margin-bottom: 4px;
-  padding: 2px 0;
+  gap: 12px;
+  padding: 6px 16px;
+  font-size: 12px;
+  border-bottom: 1px solid #f5f5f5;
+}
+
+.log-item:last-child {
+  border-bottom: none;
 }
 
 .log-time {
-  color: #8899a6;
-  flex-shrink: 0;
+  color: #999;
+  font-family: 'Consolas', monospace;
+  white-space: nowrap;
 }
 
 .log-message {
-  word-break: break-all;
+  color: #555;
 }
 
-.log-line.error { color: #ff4444; }
-.log-line.warn { color: #ffaa00; }
-.log-line.info { color: #00d4ff; }
+.log-info .log-message {
+  color: #333;
+}
 
-.log-empty {
-  color: #8899a6;
-  text-align: center;
-  padding: 40px;
+.log-warn .log-message {
+  color: #f39c12;
+}
+
+.log-error .log-message {
+  color: #e74c3c;
 }
 </style>

@@ -13,7 +13,7 @@ from damiao import set_damiao_logger
 from lift import set_lift_logger, lift, mm_to_pulse, pulse_to_mm
 
 # 创建日志
-log = Logger(enable_can=True)
+log = Logger(log_dir="log_file/test", enable_can=True)
 set_damiao_logger(log.module('damiao'))
 set_lift_logger(log.module('lift'))
 

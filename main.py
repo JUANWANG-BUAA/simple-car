@@ -15,7 +15,7 @@ def main():
     from log import Logger
     
     # 创建日志会话（自动使用时间戳命名）
-    log = Logger(enable_can=True)
+    log = Logger(log_dir="log_file/main", enable_can=True)
     print(f"[Main] Log session: {log.session_dir}")
     
     # 设置各模块日志
