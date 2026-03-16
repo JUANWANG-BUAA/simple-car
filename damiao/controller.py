@@ -159,13 +159,18 @@ class MotorController:
             motor.pos = self._uint_to_float(pos_uint, -motor.limit[0], motor.limit[0], 16)
             motor.vel = self._uint_to_float(vel_uint, -motor.limit[1], motor.limit[1], 12)
             motor.tau = self._uint_to_float(tau_uint, -motor.limit[2], motor.limit[2], 12)
+            
+            # 修复：在锁内复制数据，避免竞争条件
+            pos_deg = math.degrees(motor.pos)
+            vel_deg = math.degrees(motor.vel)
+            tau = motor.tau
         
-        # 记录状态日志
+        # 记录状态日志（使用复制的数据）
         self.log.state(
             motor_id=f'0x{motor.can_id:03X}',
-            position=math.degrees(motor.pos),
-            velocity=math.degrees(motor.vel),
-            torque=motor.tau
+            position=pos_deg,
+            velocity=vel_deg,
+            torque=tau
         )
     
     def _enable_all(self):

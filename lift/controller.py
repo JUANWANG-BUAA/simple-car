@@ -343,17 +343,24 @@ class LiftController:
         self.log.info('Driver disabled (current off)')
     
     def home(self):
-        """回零位（绝对模式：移动到位置0）"""
+        """回零位（移动到位置0）
+        
+        绝对模式：直接移动到位置0
+        相对模式：查询当前位置，然后向下移动相同距离
+        """
         self.log.info('Homing to position 0...')
         if self.mode == ControlMode.ABSOLUTE:
             self.move_to(0, self.default_speed)
         else:
             # 相对模式下，先查询当前位置，然后向下移动相同距离
             current = self.query()
-            if current is not None:
-                self.move_to(0, self.default_speed)
-            else:
+            if current is not None and current > 0:
+                # 修复：相对模式下调用 down() 而不是 move_to()
+                self.down(current, self.default_speed)
+            elif current is None:
                 self.log.error('Cannot home: query failed')
+            else:
+                self.log.info('Already at home position')
     
     def get_position(self):
         """获取缓存的当前位置(脉冲)"""

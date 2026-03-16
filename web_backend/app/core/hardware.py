@@ -398,14 +398,54 @@ class HardwareManager:
         return files[:100]
     
     def read_log_file(self, path: str, lines: int = 100) -> List[str]:
-        full_path = self._get_log_base() / path
-        if not full_path.exists():
-            return []
+        """读取日志文件（安全版本）
         
+        Args:
+            path: 相对于日志根目录的路径
+            lines: 返回的行数
+            
+        Returns:
+            日志行列表
+        """
+        # 安全验证：防止路径遍历攻击
+        # 1. 检查是否包含路径遍历字符
+        if '..' in path or path.startswith('/') or path.startswith('\\'):
+            return ["Error: Invalid path - directory traversal detected"]
+        
+        # 2. 规范化路径
         try:
+            rel_path = Path(path)
+            # 确保路径是相对的
+            if rel_path.is_absolute():
+                return ["Error: Absolute paths are not allowed"]
+        except Exception as e:
+            return [f"Error: Invalid path format - {e}"]
+        
+        # 3. 构建完整路径并解析
+        log_base = self._get_log_base().resolve()
+        full_path = (log_base / rel_path).resolve()
+        
+        # 4. 确保解析后的路径仍在日志目录内
+        try:
+            full_path.relative_to(log_base)
+        except ValueError:
+            return ["Error: Access denied - path outside log directory"]
+        
+        # 5. 验证文件存在且是文件
+        if not full_path.exists():
+            return ["Error: File not found"]
+        
+        if not full_path.is_file():
+            return ["Error: Not a file"]
+        
+        # 6. 读取文件（使用deque限制内存使用）
+        try:
+            from collections import deque
+            result = deque(maxlen=lines)
             with open(full_path, 'r', encoding='utf-8') as f:
-                all_lines = f.readlines()
-                return all_lines[-lines:] if len(all_lines) > lines else all_lines
+                for line in f:
+                    result.append(line.rstrip('\n'))
+            return list(result)
         except Exception as e:
             return [f"Error reading log: {e}"]
 

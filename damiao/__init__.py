@@ -79,8 +79,8 @@ class _MotorsSingleton:
             是否设置成功
         
         Example:
-            >>> motors.set_pos('yaw', 15)           # 转到15度
-            >>> motors.set_pos('pitch', -10, vel=5)  # -10度，速度5度/秒
+            >>> motors.set_pos('yaw', 15)                # 转到15度
+            >>> motors.set_pos('pitch', -10, velocity=5)  # -10度，速度5度/秒
         """
         can_id = cls._axis_map.get(axis)
         if not can_id:

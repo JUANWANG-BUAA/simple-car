@@ -35,56 +35,73 @@
 
 <script setup>
 import { onMounted, onUnmounted } from 'vue'
-import { useRoute } from 'vue-router'
 import { useHardwareStore } from './stores/hardware'
 import wsClient from './utils/websocket'
 import router from './router'
 
-const route = useRoute()
 const hardware = useHardwareStore()
 
 const routes = router.getRoutes().filter(r => r.meta?.title)
 
+// 保存处理器引用以便清理
+const handlers = {
+  status: null,
+  connected: null,
+  disconnected: null,
+  emergency_stop: null,
+  sequence_update: null,
+  error: null
+}
+
 onMounted(() => {
-  // Setup WebSocket handlers
-  wsClient.on('status', (data) => {
-    hardware.updateState(data)
-  })
-  
-  wsClient.on('connected', () => {
+  // Setup WebSocket handlers - 保存引用以便清理
+  handlers.status = (data) => hardware.updateState(data)
+  handlers.connected = () => {
     hardware.setConnected(true)
     hardware.addLog('WebSocket connected', 'info')
-  })
-  
-  wsClient.on('disconnected', () => {
+  }
+  handlers.disconnected = () => {
     hardware.setConnected(false)
     hardware.addLog('WebSocket disconnected', 'warn')
-  })
-  
-  wsClient.on('emergency_stop', () => {
+  }
+  handlers.emergency_stop = () => {
     hardware.addLog('EMERGENCY STOP triggered!', 'error')
     alert('EMERGENCY STOP triggered!')
-  })
-  
-  wsClient.on('sequence.update', (data) => {
+  }
+  handlers.sequence_update = (data) => {
     if (data.status === 'completed') {
       hardware.setSequenceRunning(false)
-      hardware.addLog(`Sequence completed: ${data.file}`, 'info')
+      hardware.addLog(`Sequence completed`, 'info')
     } else if (data.status === 'error') {
       hardware.setSequenceRunning(false)
       hardware.addLog(`Sequence error: ${data.error}`, 'error')
     }
-  })
-  
-  wsClient.on('error', (data) => {
+  }
+  handlers.error = (data) => {
     hardware.addLog(`Error: ${data.message}`, 'error')
-  })
+  }
+  
+  // 注册处理器
+  wsClient.on('status', handlers.status)
+  wsClient.on('connected', handlers.connected)
+  wsClient.on('disconnected', handlers.disconnected)
+  wsClient.on('emergency_stop', handlers.emergency_stop)
+  wsClient.on('sequence.update', handlers.sequence_update)
+  wsClient.on('error', handlers.error)
   
   // Connect
   wsClient.connect()
 })
 
 onUnmounted(() => {
+  // 清理事件处理器，防止内存泄漏
+  if (handlers.status) wsClient.off('status', handlers.status)
+  if (handlers.connected) wsClient.off('connected', handlers.connected)
+  if (handlers.disconnected) wsClient.off('disconnected', handlers.disconnected)
+  if (handlers.emergency_stop) wsClient.off('emergency_stop', handlers.emergency_stop)
+  if (handlers.sequence_update) wsClient.off('sequence.update', handlers.sequence_update)
+  if (handlers.error) wsClient.off('error', handlers.error)
+  
   wsClient.disconnect()
 })
 </script>

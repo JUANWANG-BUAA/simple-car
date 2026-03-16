@@ -426,10 +426,11 @@ class ChassisController:
             dt: 时间间隔 (秒)
         """
         with self._lock:
+            # 初始化检查
             if not self._odom_initialized:
                 self._odom_initialized = True
                 self._odom_last_time = time.time()
-                return
+                # 修复：首次调用也执行更新，不直接返回
             
             # 转向角转弧度
             steering_rad = math.radians(steering_angle)
@@ -456,9 +457,10 @@ class ChassisController:
             dt: 时间间隔 (秒)
         """
         with self._lock:
+            # 初始化检查
             if not self._odom_initialized:
                 self._odom_initialized = True
-                return
+                # 修复：首次调用也执行更新，不直接返回
             
             # 获取轮速（脉冲值，需要转换为 m/s）
             # 假设：100 脉冲 = 1 m/s（与仿真一致）

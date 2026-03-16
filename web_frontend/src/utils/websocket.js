@@ -85,12 +85,33 @@ class WebSocketClient {
   }
   
   disconnect() {
+    // 清除重连定时器
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer)
+      this.reconnectTimer = null
     }
+    
+    // 关闭 WebSocket 连接
     if (this.ws) {
-      this.ws.close()
+      // 移除事件监听，避免内存泄漏
+      this.ws.onopen = null
+      this.ws.onclose = null
+      this.ws.onerror = null
+      this.ws.onmessage = null
+      
+      if (this.ws.readyState === WebSocket.OPEN || 
+          this.ws.readyState === WebSocket.CONNECTING) {
+        this.ws.close()
+      }
+      this.ws = null
     }
+    
+    this.connected.value = false
+  }
+  
+  // 清理所有事件处理器（用于完全重置）
+  clearHandlers() {
+    this.messageHandlers.clear()
   }
 }
 
