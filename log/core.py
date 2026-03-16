@@ -303,8 +303,16 @@ class ModuleInterface:
     def state(self, **kwargs):
         """状态日志 - 每20条flush一次"""
         ts = datetime.now().strftime('%H:%M:%S.%f')[:-3]
-        msg = ' '.join(f"{k}={v:.3f}" if isinstance(v, float) else f"{k}={v}"
-                      for k, v in kwargs.items())
+        
+        def format_value(v):
+            if isinstance(v, float):
+                return f"{v:.3f}"
+            elif isinstance(v, int):
+                return f"{v}"
+            else:
+                return str(v)
+        
+        msg = ' '.join(f"{k}={format_value(v)}" for k, v in kwargs.items())
         
         with self.state_lock:
             self.state_file.write(f"{ts} {msg}\n")

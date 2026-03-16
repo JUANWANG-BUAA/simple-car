@@ -235,33 +235,30 @@ class LiftController:
         distance = max(ControlParams.DISTANCE_MIN, distance)
         speed = speed if speed else self.default_speed
         
-        if self.mode == ControlMode.RELATIVE:
-            start_pos = self.query()
-            if start_pos is None:
-                self.log.error('Query failed before up')
-                return
-            
-            target = start_pos + distance
-            with self._lock:
-                self._target_position = target
-            
-            if speed != self.default_speed:
-                self._send_speed_frame(speed)
-                time.sleep(0.1)
-            
-            self._send_move_frame(distance)
-            
-            # 仿真模式：启动运动
-            if self.simulation:
-                self._start_sim_motion(target, speed)
-            
-            self.log.info(f'Up: {start_pos} -> {target} (dist: {distance})')
+        # 先查询当前位置
+        start_pos = self.query()
+        if start_pos is None:
+            self.log.error('Query failed before up')
+            return
         
+        target = start_pos + distance
+        with self._lock:
+            self._target_position = target
+        
+        if speed != self.default_speed:
+            self._send_speed_frame(speed)
+            time.sleep(0.1)
+        
+        if self.mode == ControlMode.RELATIVE:
+            self._send_move_frame(distance)
         else:  # ABSOLUTE
-            target = distance
-            with self._lock:
-                self._target_position = target
-            self.move_to(target, speed)
+            self._send_move_frame(target)
+        
+        # 仿真模式：启动运动
+        if self.simulation:
+            self._start_sim_motion(target, speed)
+        
+        self.log.info(f'Up: {start_pos} -> {target} (dist: {distance})')
     
     def down(self, distance=100000, speed=None):
         """下降
@@ -273,33 +270,30 @@ class LiftController:
         distance = max(ControlParams.DISTANCE_MIN, distance)
         speed = speed if speed else self.default_speed
         
-        if self.mode == ControlMode.RELATIVE:
-            start_pos = self.query()
-            if start_pos is None:
-                self.log.error('Query failed before down')
-                return
-            
-            target = start_pos - distance
-            with self._lock:
-                self._target_position = target
-            
-            if speed != self.default_speed:
-                self._send_speed_frame(speed)
-                time.sleep(0.1)
-            
-            self._send_move_frame(-distance)
-            
-            # 仿真模式：启动运动
-            if self.simulation:
-                self._start_sim_motion(target, speed)
-            
-            self.log.info(f'Down: {start_pos} -> {target} (dist: {distance})')
+        # 先查询当前位置
+        start_pos = self.query()
+        if start_pos is None:
+            self.log.error('Query failed before down')
+            return
         
+        target = start_pos - distance
+        with self._lock:
+            self._target_position = target
+        
+        if speed != self.default_speed:
+            self._send_speed_frame(speed)
+            time.sleep(0.1)
+        
+        if self.mode == ControlMode.RELATIVE:
+            self._send_move_frame(-distance)
         else:  # ABSOLUTE
-            target = -distance
-            with self._lock:
-                self._target_position = target
-            self.move_to(target, speed)
+            self._send_move_frame(target)
+        
+        # 仿真模式：启动运动
+        if self.simulation:
+            self._start_sim_motion(target, speed)
+        
+        self.log.info(f'Down: {start_pos} -> {target} (dist: {distance})')
     
     def move_to(self, position, speed=None):
         """移动到绝对位置
@@ -337,10 +331,29 @@ class LiftController:
         self._send_frame(CanId.TX_SDO_ID, SDOCommands.QUERY)
         self.log.info('Stopped')
     
+    def disable(self):
+        """禁用驱动器（切断电机电流，消除嗡嗡声）
+        
+        警告：禁用后电机失去保持力，升降平台可能因重力下滑！
+        仅在确定安全或关闭系统前使用。
+        """
+        # 发送控制字 0x6040 = 0x0000 禁用驱动器
+        disable_frame = [0x2B, 0x40, 0x60, 0x00, 0x00, 0x00, 0x00, 0x00]
+        self._send_frame(CanId.TX_SDO_ID, disable_frame)
+        self.log.info('Driver disabled (current off)')
+    
     def home(self):
-        """回零位"""
-        self.log.info('Homing...')
-        self.move_to(0, self.default_speed)
+        """回零位（绝对模式：移动到位置0）"""
+        self.log.info('Homing to position 0...')
+        if self.mode == ControlMode.ABSOLUTE:
+            self.move_to(0, self.default_speed)
+        else:
+            # 相对模式下，先查询当前位置，然后向下移动相同距离
+            current = self.query()
+            if current is not None:
+                self.move_to(0, self.default_speed)
+            else:
+                self.log.error('Cannot home: query failed')
     
     def get_position(self):
         """获取缓存的当前位置(脉冲)"""
@@ -352,8 +365,17 @@ class LiftController:
         with self._lock:
             return self._target_position
     
-    def close(self):
-        """关闭控制器"""
+    def close(self, disable_on_close=True):
+        """关闭控制器
+        
+        Args:
+            disable_on_close: 关闭前是否禁用驱动器（切断电流，消除嗡嗡声）
+        """
+        # 先禁用驱动器消除嗡嗡声
+        if disable_on_close and not self.simulation:
+            self.disable()
+            time.sleep(0.1)
+        
         self._running.clear()
         if self.simulation:
             if hasattr(self, '_sim_thread'):

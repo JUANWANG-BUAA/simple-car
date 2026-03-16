@@ -108,15 +108,7 @@ class _MotorsSingleton:
     
     @classmethod
     def get_pos(cls, axis: str) -> Optional[float]:
-        """
-        获取当前角度(度)
-        
-        Args:
-            axis: 'yaw', 'pitch', 或 'roll'
-        
-        Returns:
-            当前角度(度)，失败返回None
-        """
+        """获取当前角度(度) - 返回缓存值"""
         can_id = cls._axis_map.get(axis)
         if not can_id:
             cls._get_instance().log.error(f'Unknown axis: {axis}')
@@ -125,6 +117,19 @@ class _MotorsSingleton:
         status = cls._get_instance().get_status(can_id)
         if status:
             return math.degrees(status['position'])
+        return None
+    
+    @classmethod
+    def query_pos(cls, axis: str) -> Optional[float]:
+        """主动查询当前角度(度) - 通过 SDO 协议实时获取"""
+        can_id = cls._axis_map.get(axis)
+        if not can_id:
+            cls._get_instance().log.error(f'Unknown axis: {axis}')
+            return None
+        
+        pos = cls._get_instance().query_position(can_id)
+        if pos is not None:
+            return math.degrees(pos)
         return None
     
     @classmethod

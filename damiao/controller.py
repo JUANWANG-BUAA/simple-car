@@ -97,8 +97,15 @@ class MotorController:
             self._running.set()
             self._recv_thread = threading.Thread(target=self._recv_loop, daemon=True)
             self._recv_thread.start()
+            
+            # 等待接收线程启动并收到第一个反馈帧
+            time.sleep(0.5)
 
         self._enable_all()
+        
+        # 使能后等待电机反馈稳定
+        if not simulation:
+            time.sleep(0.5)
     
     @staticmethod
     def _uint_to_float(x, xmin, xmax, bits):
@@ -122,6 +129,7 @@ class MotorController:
     
     def _recv_loop(self):
         """CAN接收线程"""
+        self.log.info('CAN receive thread started')
         while self._running.is_set():
             try:
                 msg = self.bus.recv(0.1) if self.bus else None
@@ -129,19 +137,20 @@ class MotorController:
                     self.log.can_rx(msg.arbitration_id, bytes(msg.data))
                     self._process_frame(msg)
             except Exception:
-                self.log.error('Receive failed')
                 pass
     
     def _process_frame(self, msg : Message):
         """处理反馈帧（线程安全）"""
         can_id = msg.arbitration_id
-        if can_id not in self.motors:
-            print(f'[Damiao WARN] Unknown CAN ID: 0x{can_id:03X}')
+        
+        # 只处理电机反馈 ID (0x701, 0x702, 0x703)
+        motor: Optional[Motor] = self.motors.get(can_id)
+        if not motor or motor.master_id != can_id:
             return
         
-        motor : Motor = self.motors[can_id]
         d = msg.data
         
+        # 解析数据（按达妙协议）
         pos_uint = (d[1] << 8) | d[2]
         vel_uint = (d[3] << 4) | (d[4] >> 4)
         tau_uint = ((d[4] & 0x0F) << 8) | d[5]
@@ -150,6 +159,14 @@ class MotorController:
             motor.pos = self._uint_to_float(pos_uint, -motor.limit[0], motor.limit[0], 16)
             motor.vel = self._uint_to_float(vel_uint, -motor.limit[1], motor.limit[1], 12)
             motor.tau = self._uint_to_float(tau_uint, -motor.limit[2], motor.limit[2], 12)
+        
+        # 记录状态日志
+        self.log.state(
+            motor_id=f'0x{motor.can_id:03X}',
+            position=math.degrees(motor.pos),
+            velocity=math.degrees(motor.vel),
+            torque=motor.tau
+        )
     
     def _enable_all(self):
         """使能所有电机"""
@@ -234,9 +251,70 @@ class MotorController:
             
             time.sleep(dt)
             
+    def _query_sdo(self, motor: Motor, index: int, subindex: int = 0) -> Optional[bytes]:
+        """
+        SDO 查询寄存器值（阻塞等待响应）
+        
+        Args:
+            motor: 电机对象
+            index: 寄存器索引 (如 0x50 表示位置)
+            subindex: 子索引，默认为 0
+        
+        Returns:
+            响应数据（4字节），超时返回 None
+        """
+        if self.simulation:
+            if index == 0x50:
+                return struct.pack('<f', motor.pos)
+            return None
+        
+        # SDO 读取命令: 0x40 = 读取请求
+        sdo_tx_id = 0x600 + motor.can_id
+        data = [0x40, index & 0xFF, (index >> 8) & 0xFF, subindex, 0, 0, 0, 0]
+        
+        self._send_frame(sdo_tx_id, data)
+        
+        # 等待响应
+        sdo_rx_id = 0x580 + motor.can_id
+        start = time.time()
+        while time.time() - start < 0.1:
+            try:
+                msg = self.bus.recv(0.01)
+                if msg and msg.arbitration_id == sdo_rx_id:
+                    if msg.data[0] in [0x43, 0x4B, 0x4F]:
+                        return bytes(msg.data[4:8])
+                    elif msg.data[0] == 0x80:
+                        return None
+            except Exception:
+                pass
+        
+        return None
+    
+    def query_position(self, motor_id: int) -> Optional[float]:
+        """
+        主动查询电机当前位置（通过 SDO）
+        
+        Args:
+            motor_id: 电机CAN ID
+        
+        Returns:
+            当前位置（弧度），失败返回 None
+        """
+        motor: Optional[Motor] = self.motors.get(motor_id)
+        if not motor:
+            return None
+        
+        data = self._query_sdo(motor, 0x50)
+        if data:
+            return struct.unpack('<f', data)[0]
+        return None
+    
     def get_status(self, motor_id: int) -> Optional[Dict[str, float]]:
         """
         获取电机状态（线程安全）
+        
+        注意：此函数返回的是上次收到反馈帧时的缓存值。
+        如需获取实时位置，请使用 query_position()
         
         Args:
             motor_id: 电机CAN ID

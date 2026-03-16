@@ -1,7 +1,7 @@
 # SimpleCar - AI Agent Knowledge Base
 
 **Project:** Data Collection Vehicle Control System (数据采集车控制系统)  
-**Generated:** 2026-03-12  
+**Generated:** 2026-03-14  
 **Language:** Chinese (zh-CN)  
 **Platform:** NVIDIA Jetson (ARM64 Linux) / Windows (Simulation Mode)
 
@@ -21,7 +21,7 @@ SimpleCar is a Python-based control system for an automated data collection vehi
 - Automated sequence execution from JSON timeline files
 - PyQt6-based GUI for monitoring and configuration (`integrate/remoteCtl.py`)
 - **Simulation mode** for testing without hardware (auto-detected on Windows)
-- **Unified logging system** with configurable verbosity
+- **Unified logging system** with configurable verbosity and hierarchical directory structure
 - **Modular motor control packages** with thread-safe singletons
 - **Odometer functionality** for tracking vehicle position
 
@@ -56,7 +56,6 @@ Core dependencies are managed via Conda environment (`integrate/environment.yml`
 ```
 SimpleCar/
 ├── main.py                      # Entry point (demo with logging)
-├── damiao_cli.py               # CLI tool for gimbal motor control
 │
 ├── chassis/                    # Vehicle movement control package
 │   ├── __init__.py            # Exports chassis singleton + ChassisController
@@ -76,11 +75,11 @@ SimpleCar/
 │   ├── config.py              # CAN IDs, SDO commands, units
 │   └── enums.py               # ControlMode enum (RELATIVE/ABSOLUTE)
 │
-├── log/                        # Hierarchical logging system (NEW)
+├── log/                        # Hierarchical logging system
 │   ├── __init__.py            # Exports Logger, ModuleInterface
 │   └── core.py                # Logger implementation
 │
-├── orchestrator/               # Sequence execution orchestrator (NEW)
+├── orchestrator/               # Sequence execution orchestrator
 │   ├── __init__.py            # Exports Orchestrator
 │   └── core.py                # Trajectory tracking controller
 │
@@ -98,7 +97,6 @@ SimpleCar/
 │   │
 │   ├── SequenceExample.json   # Example sequence timeline
 │   ├── seq_takeoff.json       # Takeoff sequence preset
-│   ├── seq_landing.json       # Landing sequence preset
 │   │
 │   ├── vehicleCtl.py          # Legacy vehicle control (deprecated)
 │   ├── upDown.py              # Legacy lift control (deprecated)
@@ -178,9 +176,6 @@ python integrate/sequence_executor.py integrate/SequenceExample.json
 # Run with minimal logging
 python integrate/sequence_executor.py integrate/SequenceExample.json --log-all-off
 
-# CLI tool for gimbal control
-python damiao_cli.py
-
 # Demo entry point
 python main.py
 ```
@@ -188,10 +183,6 @@ python main.py
 ### Running Tests
 
 ```bash
-# Test new modular packages (if tests exist)
-python -m pytest damiao/tests/ -v
-python -m pytest lift/tests/ -v
-
 # Legacy tests
 python integrate/test_lift.py
 python integrate/test_vehicle_movement.py
@@ -740,13 +731,13 @@ module.do_something()  # Logs will be written
 
 ---
 
-*Last Updated: 2026-03-12*  
+*Last Updated: 2026-03-14*  
 *Status: Production Ready*  
 *Test Coverage: damiao & lift packages verified 100% CAN frame compatible*
 
 ---
 
-## 16. Recent Changes (2026-03-12)
+## 16. Recent Changes (2026-03-14)
 
 ### New Logging System
 - Added `log/` module with hierarchical directory structure

@@ -40,22 +40,22 @@ __all__ = ['ControlMode', 'CanId', 'SDOCommands', 'ControlParams', 'Units',
 
 
 def mm_to_pulse(mm: float) -> int:
-    """毫米转脉冲"""
+    """毫米转脉冲 (1mm = 10000脉冲)"""
     return int(mm * Units.PULSES_PER_MM)
 
 
 def pulse_to_mm(pulse: int) -> float:
-    """脉冲转毫米"""
+    """脉冲转毫米 (10000脉冲 = 1mm)"""
     return pulse * Units.MM_PER_PULSE
 
 
 def m_to_pulse(m: float) -> int:
-    """米转脉冲"""
+    """米转脉冲 (1m = 10000000脉冲)"""
     return int(m * Units.PULSES_PER_M)
 
 
 def pulse_to_m(pulse: int) -> float:
-    """脉冲转米"""
+    """脉冲转米 (10000000脉冲 = 1m)"""
     return pulse / Units.PULSES_PER_M
 
 
@@ -66,7 +66,7 @@ class _LiftSingleton:
     _instance: Optional[LiftController] = None
     _lock = threading.Lock()
     _logger: Optional[Any] = None
-    _mode = ControlMode.RELATIVE
+    _mode = ControlMode.ABSOLUTE  # 默认使用绝对模式
     _default_speed = ControlParams.SPEED_DEFAULT
     
     @classmethod
@@ -151,15 +151,27 @@ class _LiftSingleton:
         cls._get_instance().stop()
     
     @classmethod
+    def disable(cls):
+        """禁用驱动器（切断电流，消除嗡嗡声）
+        
+        警告：禁用后电机失去保持力，升降平台可能下滑！
+        """
+        cls._get_instance().disable()
+    
+    @classmethod
     def home(cls):
         """回零位"""
         cls._get_instance().home()
     
     @classmethod
-    def close(cls):
-        """关闭控制器"""
+    def close(cls, disable_on_close=True):
+        """关闭控制器
+        
+        Args:
+            disable_on_close: 关闭前是否禁用驱动器（切断电流）
+        """
         if cls._instance:
-            cls._instance.close()
+            cls._instance.close(disable_on_close=disable_on_close)
             cls._instance = None
             
     

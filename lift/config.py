@@ -48,7 +48,7 @@ class ControlParams:
     SPEED_MIN = 1
     SPEED_MAX = 1200
     SPEED_DEFAULT = 1000
-    DISTANCE_MIN = 1000
+    DISTANCE_MIN = 10000  # 最小1mm (10000脉冲)
     TOLERANCE_DEFAULT = 50
     QUERY_TIMEOUT = 1.0
     MOVE_TIMEOUT = 60.0    # 增加到60秒，支持长距离移动
@@ -62,20 +62,20 @@ class Units:
     单位换算
     
     升降系统使用脉冲作为位置单位：
-    - 1000 脉冲 = 1 mm
-    - 1,000,000 脉冲 = 1 m
+    - 10000 脉冲 = 1 mm
+    - 10,000,000 脉冲 = 1 m
     
-    注意：此标准与 integrate/ 目录下的旧代码保持一致
-    (sequence_executor.py, remoteCtl.py 等使用 1m = 1,000,000 units)
+    注意：此标准与 integrate/upDown.py 旧代码保持一致
+    (upDown.py 中使用 10000 脉冲 = 1mm)
     
     常用值参考：
-    - 1000    (1mm)    - 微调
-    - 5000    (5mm)    - 小幅度调整
-    - 10000   (10mm)   - 默认步长
-    - 50000   (50mm)   - 中等距离
-    - 100000  (100mm)  - 长距离
-    - 1000000 (1m)     - 超长距离
+    - 10000   (1mm)    - 微调
+    - 50000   (5mm)    - 小幅度调整
+    - 100000  (10mm)   - 默认步长
+    - 500000  (50mm)   - 中等距离
+    - 1000000 (100mm)  - 长距离
+    - 10000000 (1m)    - 超长距离
     """
-    PULSES_PER_MM = 1000   # 1000脉冲 = 1mm
-    MM_PER_PULSE = 0.001   # 1脉冲 = 0.001mm
-    PULSES_PER_M = 1000000 # 1,000,000脉冲 = 1m
+    PULSES_PER_MM = 10000   # 10000脉冲 = 1mm
+    MM_PER_PULSE = 0.0001   # 1脉冲 = 0.0001mm = 0.1微米
+    PULSES_PER_M = 10000000 # 10,000,000脉冲 = 1m
