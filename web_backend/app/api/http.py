@@ -44,13 +44,16 @@ async def read_log(path: str, lines: int = 100):
 @router.get("/api/sequences")
 async def get_sequences():
     """获取可用序列文件列表"""
-    base_path = Path(".")
+    # 获取项目根目录（web_backend的父目录）
+    project_root = Path(__file__).parent.parent.parent.parent
     sequences = []
-    for file in base_path.glob("*.json"):
+    for file in project_root.glob("*.json"):
         if "seq" in file.name.lower():
+            # 返回相对于项目根目录的路径
+            rel_path = file.relative_to(project_root)
             sequences.append({
                 'name': file.stem,
-                'file': str(file),
+                'file': str(rel_path).replace('\\', '/'),
                 'size': file.stat().st_size
             })
     return sequences

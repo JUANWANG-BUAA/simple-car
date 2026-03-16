@@ -375,18 +375,26 @@ class HardwareManager:
             return []
         
         files = []
-        for session_dir in sorted(log_base.iterdir(), reverse=True):
-            if session_dir.is_dir():
-                for module_dir in session_dir.iterdir():
-                    if module_dir.is_dir():
-                        for log_file in module_dir.glob("*.log"):
-                            files.append({
-                                'session': session_dir.name,
-                                'module': module_dir.name,
-                                'file': log_file.name,
-                                'path': str(log_file.relative_to("log_file")),
-                                'size': log_file.stat().st_size
-                            })
+        # 递归遍历所有子目录查找 .log 文件
+        for log_file in log_base.rglob("*.log"):
+            # 计算相对路径
+            rel_path = log_file.relative_to(log_base)
+            parts = list(rel_path.parts)
+            
+            # 路径结构: [subdirs...]/session/module/filename.log
+            if len(parts) >= 2:
+                session = parts[-3] if len(parts) >= 3 else parts[0]
+                module = parts[-2]
+                files.append({
+                    'session': session,
+                    'module': module,
+                    'file': log_file.name,
+                    'path': str(rel_path).replace('\\', '/'),
+                    'size': log_file.stat().st_size
+                })
+        
+        # 按时间倒序排序
+        files.sort(key=lambda x: x['session'], reverse=True)
         return files[:100]
     
     def read_log_file(self, path: str, lines: int = 100) -> List[str]:
