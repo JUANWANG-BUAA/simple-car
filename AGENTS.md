@@ -1,7 +1,6 @@
 # SimpleCar - AI Agent Knowledge Base
 
 **Project:** Data Collection Vehicle Control System (数据采集车控制系统)  
-**Generated:** 2026-03-14  
 **Language:** Chinese (zh-CN)  
 **Platform:** NVIDIA Jetson (ARM64 Linux) / Windows (Simulation Mode)
 
@@ -11,19 +10,20 @@
 
 SimpleCar is a Python-based control system for an automated data collection vehicle platform. It manages three main subsystems via CAN bus communication:
 
-- **Chassis (底盘/车辆控制)**: Vehicle movement, steering, speed control
+- **Chassis (底盘/车辆控制)**: Vehicle movement, steering, speed control, battery monitoring, wheel speed feedback, and odometry tracking
 - **Damiao (达妙/云台控制)**: 3-axis gimbal stabilization (Yaw/Pitch/Roll) using DM servo motors
-- **Lift (升降控制)**: Vertical height adjustment for sensor platform
+- **Lift (升降控制)**: Vertical height adjustment for sensor platform with relative/absolute position modes
 
 ### Key Capabilities
 
-- Real-time manual control via remote controller (CAN bus)
-- Automated sequence execution from JSON timeline files
+- Real-time manual control via remote controller (CAN bus) - `integrate/remoteCtl.py`
+- Automated sequence execution from JSON timeline files - `integrate/sequence_executor.py` and `orchestrator/`
 - PyQt6-based GUI for monitoring and configuration (`integrate/remoteCtl.py`)
 - **Simulation mode** for testing without hardware (auto-detected on Windows)
-- **Unified logging system** with configurable verbosity and hierarchical directory structure
-- **Modular motor control packages** with thread-safe singletons
-- **Odometer functionality** for tracking vehicle position
+- **Unified logging system** with configurable verbosity and hierarchical directory structure (`log/`)
+- **Modular motor control packages** with thread-safe singletons (`chassis/`, `damiao/`, `lift/`)
+- **Odometer functionality** for tracking vehicle position in real-time
+- **Trajectory tracking controller** with EMA smoothing for coordinated multi-axis movement
 
 ---
 
@@ -55,45 +55,43 @@ Core dependencies are managed via Conda environment (`integrate/environment.yml`
 
 ```
 SimpleCar/
-├── main.py                      # Entry point (demo with logging)
+├── main.py                      # Entry point (demo with new logging system)
 │
 ├── chassis/                    # Vehicle movement control package
-│   ├── __init__.py            # Exports chassis singleton + ChassisController
-│   ├── controller.py          # ChassisController class
+│   ├── __init__.py            # Exports chassis singleton + ChassisController + set_chassis_logger
+│   ├── controller.py          # ChassisController class with odometry
 │   ├── config.py              # CAN IDs, control params, defaults
 │   └── enums.py               # Gear enum (P/R/N/D)
 │
 ├── damiao/                     # Gimbal motor control package (DM servo motors)
-│   ├── __init__.py            # Exports motors singleton + MotorController
+│   ├── __init__.py            # Exports motors singleton + MotorController + set_damiao_logger
 │   ├── controller.py          # MotorController class
 │   ├── config.py              # CAN IDs, limits, DmActData dataclass
 │   └── enums.py               # DM_Motor_Type, Control_Mode enums
 │
 ├── lift/                       # Lift system control package
-│   ├── __init__.py            # Exports lift singleton + LiftController
+│   ├── __init__.py            # Exports lift singleton + LiftController + set_lift_logger
 │   ├── controller.py          # LiftController class
 │   ├── config.py              # CAN IDs, SDO commands, units
 │   └── enums.py               # ControlMode enum (RELATIVE/ABSOLUTE)
 │
 ├── log/                        # Hierarchical logging system
 │   ├── __init__.py            # Exports Logger, ModuleInterface
-│   └── core.py                # Logger implementation
+│   └── core.py                # Logger implementation with CAN logging
 │
-├── orchestrator/               # Sequence execution orchestrator
-│   ├── __init__.py            # Exports Orchestrator
-│   └── core.py                # Trajectory tracking controller
+├── orchestrator/               # Sequence execution orchestrator (NEW)
+│   ├── __init__.py            # Exports Orchestrator, Point, TrajectoryController
+│   └── core.py                # Trajectory tracking controller with EMA smoothing
 │
 ├── integrate/                  # Legacy code + GUI + utilities
-│   ├── AGENTS.md              # Detailed documentation (600+ lines)
 │   ├── remoteCtl.py           # Main GUI application (PyQt6)
-│   ├── sequence_executor.py   # Automated sequence execution engine
+│   ├── sequence_executor.py   # Automated sequence execution engine (legacy)
 │   ├── sequence_executor_ui.py # Sequence executor GUI
-│   ├── logging_system.py      # Unified logging with category control
+│   ├── logging_system.py      # Unified logging with category control (legacy)
 │   ├── motor_speed_coordinator.py # Speed coordination for sync movement
 │   ├── motor_presets.json     # Preset position configurations
 │   ├── motor_control_params.json # Motor velocity/angle limits
 │   ├── environment.yml        # Conda environment specification
-│   ├── setup_can.sh           # CAN interface setup script (requires root)
 │   │
 │   ├── SequenceExample.json   # Example sequence timeline
 │   ├── seq_takeoff.json       # Takeoff sequence preset
@@ -106,7 +104,10 @@ SimpleCar/
 ├── AGENTS.md                  # This file (project knowledge base)
 ├── FUNCTION_AUDIT.md          # Function audit report (Chinese)
 ├── SimpleCar_COMPARISON.md    # Module comparison analysis (Chinese)
-└── .vscode/settings.json      # VS Code settings (conda env)
+├── seq_landing.json           # Landing sequence configuration
+├── test_chassis_simple.py     # Chassis simple test
+├── test_complex_motion.py     # Complex motion test (damiao + lift)
+└── test_damiao_lift.py        # Damiao + Lift integration test
 ```
 
 ---
@@ -135,14 +136,21 @@ The system uses three CAN interfaces with different baud rates:
 
 - Protocol: Custom DM servo protocol (float32 position/velocity commands)
 - Default velocity: 0.5 rad/s (~28.6°/s)
+- Control mode: POS_VEL_MODE (0x100)
 
 **Lift System:**
 
 - CAN ID: 0x601 (Command), 0x581 (Feedback)
-- Position unit: pulses (1000 pulses = 1mm, 1,000,000 pulses = 1m)
+- Position unit: pulses (10000 pulses = 1mm, 10,000,000 pulses = 1m)
 - Speed range: 1-1200 (arbitrary units)
 - Control modes: Relative position (mode=0), Absolute position (mode=1)
 - Protocol: Standard CANopen SDO
+
+**Vehicle System:**
+
+- CAN ID: 0x98C4D2D0 (Control Command TX)
+- Feedback IDs: 0x18C4E1EF (Battery), 0x18C4D6EF-0x18C4D9EF (Wheels FL/RL/RR/FR)
+- Protocol: Custom vehicle control protocol with alive counter and checksum
 
 ---
 
@@ -170,19 +178,29 @@ sudo ifconfig can3 down && sudo ip link set can3 type can bitrate 250000 && sudo
 # Main GUI application
 python integrate/remoteCtl.py
 
-# Run sequence execution (CLI mode)
+# Run sequence execution (legacy CLI mode)
 python integrate/sequence_executor.py integrate/SequenceExample.json
 
 # Run with minimal logging
 python integrate/sequence_executor.py integrate/SequenceExample.json --log-all-off
 
-# Demo entry point
+# Demo entry point (uses new modular packages)
 python main.py
+
+# Run tests
+python test_chassis_simple.py
+python test_damiao_lift.py
+python test_complex_motion.py
 ```
 
 ### Running Tests
 
 ```bash
+# New modular package tests
+python test_chassis_simple.py
+python test_damiao_lift.py
+python test_complex_motion.py
+
 # Legacy tests
 python integrate/test_lift.py
 python integrate/test_vehicle_movement.py
@@ -278,13 +296,14 @@ with MotorController(configs, simulation=True) as ctrl:
 **Simple API (Recommended - Singleton Pattern):**
 
 ```python
-from lift import lift, mm_to_pulse, pulse_to_mm
+from lift import lift, mm_to_pulse, pulse_to_mm, m_to_pulse, pulse_to_m
 
 # Relative mode (default)
 lift.up(distance=100000)       # Move up 100000 pulses (~10mm)
 lift.down(distance=50000)      # Move down 50000 pulses (~5mm)
 
 # Absolute mode
+from lift import ControlMode
 lift.set_mode(ControlMode.ABSOLUTE)
 lift.move_to(position=200000)  # Move to absolute position
 lift.home()                    # Return to zero (absolute mode only)
@@ -292,11 +311,11 @@ lift.home()                    # Return to zero (absolute mode only)
 # Query
 pos = lift.query()             # Query current position from hardware
 cached = lift.get_position()   # Get cached position
-is_moving = lift.is_moving()
 
 # Unit conversion
 pulses = mm_to_pulse(10)       # 100000
 mm = pulse_to_mm(100000)       # 10.0
+m_pulses = m_to_pulse(0.1)     # 1000000
 
 # Cleanup
 lift.close()
@@ -310,6 +329,31 @@ from lift import LiftController, ControlMode
 with LiftController(mode=ControlMode.RELATIVE, default_speed=1000) as ctrl:
     ctrl.up(distance=100000)
     position = ctrl.query()
+```
+
+### Orchestrator (Sequence Execution)
+
+**Using the new orchestrator module:**
+
+```python
+from orchestrator import Orchestrator
+from log import Logger
+
+# Create logging session
+log = Logger(enable_can=True)
+
+# Set loggers for modules
+from damiao import set_damiao_logger
+from lift import set_lift_logger
+from chassis import set_chassis_logger
+
+set_damiao_logger(log.module('damiao'))
+set_lift_logger(log.module('lift'))
+set_chassis_logger(log.module('chassis'))
+
+# Execute sequence
+with Orchestrator('seq_landing.json', logger=log.module('orchestrator')) as orch:
+    orch.run()
 ```
 
 ---
@@ -364,7 +408,7 @@ Sequence files define control points at specific timestamps:
 | `gimbal.yaw` | float | Gimbal yaw angle in degrees |
 | `gimbal.pitch` | float | Gimbal pitch angle in degrees |
 | `gimbal.roll` | float | Gimbal roll angle in degrees |
-| `gimbal.height` | float | Lift height in decimeters |
+| `gimbal.height` | float | Lift height in meters (can be negative) |
 
 ---
 
@@ -640,7 +684,7 @@ ctrl = LiftController(mode=ControlMode.RELATIVE, simulation=True)
 ### Adding New Features
 
 1. **New motor types**: Add to `DM_Motor_Type` enum in `damiao/enums.py`
-2. **New sequence actions**: Extend `SequenceExecutor` in `integrate/sequence_executor.py`
+2. **New sequence actions**: Extend `SequenceExecutor` in `integrate/sequence_executor.py` or `Orchestrator` in `orchestrator/core.py`
 3. **New UI components**: Add to `MotorControlGUI` in `integrate/remoteCtl.py`
 4. **New motor control logic**: Extend respective controller classes
 
@@ -651,6 +695,7 @@ The system uses multiple threads:
 - `MotorControlThread`: CAN message processing
 - `MotorStatusThread`: Status polling
 - CAN receive threads: Frame processing
+- Simulation threads: Background state updates
 
 New modular packages handle thread safety internally via singleton pattern with locks.
 
@@ -731,19 +776,25 @@ module.do_something()  # Logs will be written
 
 ---
 
-*Last Updated: 2026-03-14*  
+*Last Updated: 2026-03-16*  
 *Status: Production Ready*  
 *Test Coverage: damiao & lift packages verified 100% CAN frame compatible*
 
 ---
 
-## 16. Recent Changes (2026-03-14)
+## 16. Recent Changes (2026-03-14 to 2026-03-16)
 
 ### New Logging System
 - Added `log/` module with hierarchical directory structure
 - Each module gets separate `app.log`, `state.log`, `sensor.log`, `can/*.log`
 - CAN logging with buffered write (0.5s flush interval)
 - Automatic log rotation at 100,000 entries per file
+
+### New Orchestrator Module
+- Added `orchestrator/` module with `Orchestrator` class
+- Trajectory tracking controller with EMA smoothing
+- Coordinated multi-axis movement for vehicle, gimbal, and lift
+- Parallel execution using ThreadPoolExecutor
 
 ### Bug Fixes
 - **Fixed**: `chassis/__init__.py` and `lift/__init__.py` had duplicate class definitions causing logger to be `None`

@@ -45,7 +45,7 @@ def main():
     
     # 同时发送命令
     distance = mm_to_pulse(30)
-    lift.up(distance=distance, speed=500)
+    lift.up(distance=distance, speed=1000)
     motors.set_pos('pitch', 15, velocity=10)
     
     # 等待完成
@@ -63,7 +63,7 @@ def main():
     # 3. 联动动作：升降下降 + 云台俯仰向下
     print("\n【3】联动动作：下降 30mm + Pitch 向下 -15°")
     
-    lift.down(distance=distance, speed=500)
+    lift.down(distance=distance, speed=1000)
     motors.set_pos('pitch', -15, velocity=10)
     
     print("  等待 3 秒...")
@@ -80,7 +80,7 @@ def main():
     print("\n【4】复杂联动：上升 20mm + Yaw/Pitch/Roll 同时运动")
     
     distance = mm_to_pulse(20)
-    lift.up(distance=distance, speed=500)
+    lift.up(distance=distance, speed=1000)
     motors.set_multi({
         'yaw': 20,
         'pitch': 10,
