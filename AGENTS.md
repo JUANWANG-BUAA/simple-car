@@ -92,6 +92,7 @@ SimpleCar/
 │   ├── motor_presets.json     # Preset position configurations
 │   ├── motor_control_params.json # Motor velocity/angle limits
 │   ├── environment.yml        # Conda environment specification
+│   ├── setup_can.sh           # CAN interface setup script
 │   │
 │   ├── SequenceExample.json   # Example sequence timeline
 │   ├── seq_takeoff.json       # Takeoff sequence preset
@@ -149,7 +150,7 @@ The system uses three CAN interfaces with different baud rates:
 **Vehicle System:**
 
 - CAN ID: 0x98C4D2D0 (Control Command TX)
-- Feedback IDs: 0x18C4E1EF (Battery), 0x18C4D6EF-0x18C4D9EF (Wheels FL/RL/RR/FR)
+- Feedback IDs: 0x18C4E1EF (Battery), 0x18C4E2EF (Battery flags), 0x18C4D6EF-0x18C4D9EF (Wheels FL/RL/RR/FR)
 - Protocol: Custom vehicle control protocol with alive counter and checksum
 
 ---
@@ -505,6 +506,7 @@ log_file/
 - `sensor(**kwargs)` - High-frequency sensor data
 - `can_tx(can_id, data)` - CAN frame transmission
 - `can_rx(can_id, data)` - CAN frame reception
+- `flush()` - Force flush all logs to disk
 
 #### Legacy Logging System
 
