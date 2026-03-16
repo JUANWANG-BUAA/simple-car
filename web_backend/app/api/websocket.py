@@ -1,0 +1,187 @@
+"""
+WebSocket路由 - 处理前端命令
+"""
+import asyncio
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+
+from ..services.websocket import get_connection_manager
+from ..core.hardware import get_hardware_manager
+
+router = APIRouter()
+manager = get_connection_manager()
+hardware = get_hardware_manager()
+
+
+@router.websocket("/ws")
+async def websocket_endpoint(websocket: WebSocket):
+    await manager.connect(websocket)
+    
+    try:
+        while True:
+            message = await websocket.receive_json()
+            await handle_command(websocket, message)
+    except WebSocketDisconnect:
+        await manager.disconnect(websocket)
+    except Exception as e:
+        print(f"WebSocket error: {e}")
+        await manager.disconnect(websocket)
+
+
+async def handle_command(websocket: WebSocket, message: dict):
+    """处理前端命令"""
+    cmd_type = message.get('type')
+    data = message.get('data', {})
+    
+    try:
+        # 云台控制
+        if cmd_type == 'gimbal.set_pos':
+            result = await hardware.gimbal_set_pos(
+                axis=data['axis'],
+                degrees=data['degrees'],
+                velocity=data.get('velocity')
+            )
+            await manager.send_personal(websocket, {
+                'type': 'gimbal.set_pos.result',
+                'data': {'success': result}
+            })
+        
+        elif cmd_type == 'gimbal.set_multi':
+            result = await hardware.gimbal_set_multi(
+                positions=data['positions'],
+                velocity=data.get('velocity')
+            )
+            await manager.send_personal(websocket, {
+                'type': 'gimbal.set_multi.result',
+                'data': {'success': result}
+            })
+        
+        elif cmd_type == 'gimbal.home':
+            await hardware.gimbal_home()
+            await manager.send_personal(websocket, {
+                'type': 'gimbal.home.result',
+                'data': {'success': True}
+            })
+        
+        elif cmd_type == 'gimbal.stop':
+            await hardware.gimbal_stop()
+            await manager.send_personal(websocket, {
+                'type': 'gimbal.stop.result',
+                'data': {'success': True}
+            })
+        
+        # 升降控制
+        elif cmd_type == 'lift.move_to':
+            result = await hardware.lift_move_to(
+                position_mm=data['position_mm'],
+                speed=data.get('speed')
+            )
+            await manager.send_personal(websocket, {
+                'type': 'lift.move_to.result',
+                'data': {'success': result}
+            })
+        
+        elif cmd_type == 'lift.home':
+            await hardware.lift_home()
+            await manager.send_personal(websocket, {
+                'type': 'lift.home.result',
+                'data': {'success': True}
+            })
+        
+        elif cmd_type == 'lift.stop':
+            await hardware.lift_stop()
+            await manager.send_personal(websocket, {
+                'type': 'lift.stop.result',
+                'data': {'success': True}
+            })
+        
+        # 底盘控制
+        elif cmd_type == 'chassis.move':
+            await hardware.chassis_move(
+                direction=data['direction'],
+                speed=data['speed'],
+                steering=data.get('steering', 0.0)
+            )
+            await manager.send_personal(websocket, {
+                'type': 'chassis.move.result',
+                'data': {'success': True}
+            })
+        
+        elif cmd_type == 'chassis.stop':
+            await hardware.chassis_stop()
+            await manager.send_personal(websocket, {
+                'type': 'chassis.stop.result',
+                'data': {'success': True}
+            })
+        
+        elif cmd_type == 'chassis.reset_odometry':
+            await hardware.chassis_reset_odometry()
+            await manager.send_personal(websocket, {
+                'type': 'chassis.reset_odometry.result',
+                'data': {'success': True}
+            })
+        
+        # 紧急停止
+        elif cmd_type == 'emergency_stop':
+            await hardware.emergency_stop()
+            await manager.broadcast({
+                'type': 'emergency_stop',
+                'data': {'triggered': True, 'by': 'user'}
+            })
+        
+        # 序列执行
+        elif cmd_type == 'sequence.run':
+            if hardware.is_sequence_running():
+                await manager.send_personal(websocket, {
+                    'type': 'sequence.run.result',
+                    'data': {'success': False, 'error': 'Sequence already running'}
+                })
+            else:
+                asyncio.create_task(run_sequence_task(data.get('file')))
+                await manager.send_personal(websocket, {
+                    'type': 'sequence.run.result',
+                    'data': {'success': True, 'started': True}
+                })
+        
+        elif cmd_type == 'sequence.status':
+            await manager.send_personal(websocket, {
+                'type': 'sequence.status.result',
+                'data': {'running': hardware.is_sequence_running()}
+            })
+        
+        # 状态查询
+        elif cmd_type == 'get_state':
+            state = await hardware.get_state()
+            await manager.send_personal(websocket, {
+                'type': 'state',
+                'data': state.to_dict()
+            })
+        
+        else:
+            await manager.send_personal(websocket, {
+                'type': 'error',
+                'data': {'message': f'Unknown command: {cmd_type}'}
+            })
+    
+    except Exception as e:
+        print(f"Command error: {e}")
+        await manager.send_personal(websocket, {
+            'type': 'error',
+            'data': {'message': str(e)}
+        })
+
+
+async def run_sequence_task(sequence_file: str):
+    """后台运行序列"""
+    async def progress_callback(update: dict):
+        await manager.broadcast({
+            'type': 'sequence.update',
+            'data': update
+        })
+    
+    try:
+        await hardware.run_sequence(sequence_file, progress_callback)
+    except Exception as e:
+        await manager.broadcast({
+            'type': 'sequence.update',
+            'data': {'status': 'error', 'error': str(e)}
+        })
