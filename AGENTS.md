@@ -17,7 +17,8 @@ SimpleCar is a Python-based control system for an automated data collection vehi
 ### Key Capabilities
 
 - Real-time manual control via remote controller (CAN bus) - `integrate/remoteCtl.py`
-- Automated sequence execution from JSON timeline files - `integrate/sequence_executor.py` and `orchestrator/`
+- Automated sequence execution from JSON timeline files - `orchestrator/core.py`
+- Web-based control interface (Vue.js + FastAPI) - `web_frontend/` and `web_backend/`
 - PyQt6-based GUI for monitoring and configuration (`integrate/remoteCtl.py`)
 - **Simulation mode** for testing without hardware (auto-detected on Windows)
 - **Unified logging system** with configurable verbosity and hierarchical directory structure (`log/`)
@@ -34,6 +35,11 @@ SimpleCar is a Python-based control system for an automated data collection vehi
 | Language | Python | 3.13+ |
 | GUI Framework | PyQt6 | 6.7.1 |
 | CAN Communication | python-can | 4.6.1 |
+| Web Frontend | Vue.js | 3.4.0 |
+| Web Backend | FastAPI | 0.109.0 |
+| Web Server | Uvicorn | 0.27.0 |
+| State Management | Pinia | 2.1.0 |
+| Build Tool | Vite | 5.0.0 |
 | Environment | Conda (miniconda3) | - |
 | Platform | Linux (NVIDIA Jetson / ARM64) | - |
 
@@ -47,6 +53,25 @@ Core dependencies are managed via Conda environment (`integrate/environment.yml`
 - pip dependencies:
   - python-can==4.6.1
   - numpy==2.3.4
+  - fastapi==0.109.0
+  - uvicorn[standard]==0.27.0
+  - websockets==12.0
+  - python-multipart==0.0.6
+```
+
+Web frontend dependencies (`web_frontend/package.json`):
+
+```json
+{
+  "dependencies": {
+    "vue": "^3.4.0",
+    "pinia": "^2.1.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.0.0",
+    "vite": "^5.0.0"
+  }
+}
 ```
 
 ---
@@ -79,9 +104,39 @@ SimpleCar/
 │   ├── __init__.py            # Exports Logger, ModuleInterface
 │   └── core.py                # Logger implementation with CAN logging
 │
-├── orchestrator/               # Sequence execution orchestrator (NEW)
+├── orchestrator/               # Sequence execution orchestrator
 │   ├── __init__.py            # Exports Orchestrator, Point, TrajectoryController
 │   └── core.py                # Trajectory tracking controller with EMA smoothing
+│
+├── web_backend/               # FastAPI backend for web control
+│   ├── run.py                 # Entry point for web backend
+│   ├── requirements.txt       # Python dependencies for web backend
+│   └── app/
+│       ├── main.py            # FastAPI application factory
+│       ├── api/
+│       │   ├── http.py        # HTTP API routes
+│       │   └── websocket.py   # WebSocket command handlers
+│       ├── core/
+│       │   └── hardware.py    # HardwareManager singleton
+│       └── services/
+│           └── websocket.py   # WebSocket connection manager
+│
+├── web_frontend/              # Vue.js frontend for web control
+│   ├── index.html             # HTML entry point
+│   ├── package.json           # NPM dependencies
+│   ├── vite.config.js         # Vite build configuration
+│   └── src/
+│       ├── App.vue            # Root component
+│       ├── main.js            # JavaScript entry point
+│       ├── stores/            # Pinia state management
+│       ├── components/        # Vue components
+│       │   ├── HeaderBar.vue
+│       │   ├── GimbalPanel.vue
+│       │   ├── LiftPanel.vue
+│       │   ├── ChassisPanel.vue
+│       │   ├── SequencePanel.vue
+│       │   └── LogPanel.vue
+│       └── utils/             # Utility functions
 │
 ├── integrate/                  # Legacy code + GUI + utilities
 │   ├── remoteCtl.py           # Main GUI application (PyQt6)
@@ -102,13 +157,13 @@ SimpleCar/
 │   ├── damiao.py              # Legacy gimbal control (deprecated)
 │   └── test_*.py              # Various test files
 │
-├── AGENTS.md                  # This file (project knowledge base)
-├── FUNCTION_AUDIT.md          # Function audit report (Chinese)
-├── SimpleCar_COMPARISON.md    # Module comparison analysis (Chinese)
 ├── seq_landing.json           # Landing sequence configuration
 ├── test_chassis_simple.py     # Chassis simple test
 ├── test_complex_motion.py     # Complex motion test (damiao + lift)
-└── test_damiao_lift.py        # Damiao + Lift integration test
+├── test_damiao_lift.py        # Damiao + Lift integration test
+├── AGENTS.md                  # This file (project knowledge base)
+├── FUNCTION_AUDIT.md          # Function audit report (Chinese)
+└── SimpleCar_COMPARISON.md    # Module comparison analysis (Chinese)
 ```
 
 ---
@@ -176,7 +231,7 @@ sudo ifconfig can3 down && sudo ip link set can3 type can bitrate 250000 && sudo
 ### Running the Application
 
 ```bash
-# Main GUI application
+# Main GUI application (PyQt6)
 python integrate/remoteCtl.py
 
 # Run sequence execution (legacy CLI mode)
@@ -192,6 +247,22 @@ python main.py
 python test_chassis_simple.py
 python test_damiao_lift.py
 python test_complex_motion.py
+```
+
+### Web Control Interface
+
+```bash
+# 1. Build frontend (requires Node.js)
+cd web_frontend
+npm install
+npm run build
+
+# 2. Run backend
+cd ../web_backend
+pip install -r requirements.txt
+python run.py
+
+# 3. Open browser at http://localhost:8000
 ```
 
 ### Running Tests
@@ -334,7 +405,7 @@ with LiftController(mode=ControlMode.RELATIVE, default_speed=1000) as ctrl:
 
 ### Orchestrator (Sequence Execution)
 
-**Using the new orchestrator module:**
+**Using the orchestrator module:**
 
 ```python
 from orchestrator import Orchestrator
@@ -686,8 +757,8 @@ ctrl = LiftController(mode=ControlMode.RELATIVE, simulation=True)
 ### Adding New Features
 
 1. **New motor types**: Add to `DM_Motor_Type` enum in `damiao/enums.py`
-2. **New sequence actions**: Extend `SequenceExecutor` in `integrate/sequence_executor.py` or `Orchestrator` in `orchestrator/core.py`
-3. **New UI components**: Add to `MotorControlGUI` in `integrate/remoteCtl.py`
+2. **New sequence actions**: Extend `Orchestrator` in `orchestrator/core.py`
+3. **New UI components**: Add to Vue components in `web_frontend/src/components/`
 4. **New motor control logic**: Extend respective controller classes
 
 ### Thread Safety
@@ -797,6 +868,12 @@ module.do_something()  # Logs will be written
 - Trajectory tracking controller with EMA smoothing
 - Coordinated multi-axis movement for vehicle, gimbal, and lift
 - Parallel execution using ThreadPoolExecutor
+
+### Web Control Interface
+- Added `web_backend/` with FastAPI backend
+- Added `web_frontend/` with Vue.js 3 frontend
+- WebSocket-based real-time communication
+- HardwareManager singleton for unified hardware access
 
 ### Bug Fixes
 - **Fixed**: `chassis/__init__.py` and `lift/__init__.py` had duplicate class definitions causing logger to be `None`

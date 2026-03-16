@@ -5,7 +5,6 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
-from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -46,11 +45,13 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# API路由
-app.include_router(http.router)
+# WebSocket路由 - 必须放在静态文件之前
 app.include_router(websocket.router)
 
-# 静态文件 - 放在最后作为fallback
+# HTTP API路由
+app.include_router(http.router)
+
+# 静态文件 - 放在最后
 static_path = Path(__file__).parent / "static"
 
 @app.get("/")

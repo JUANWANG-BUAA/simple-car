@@ -1,7 +1,0 @@
-11:45:56 Simulation loop started
-11:45:57 Initialized (mode=ABS)
-11:45:57 Up: 0 -> 300000 (dist: 300000)
-11:46:00 Down: 97000 -> -203000 (dist: 300000)
-11:46:03 Up: -203000 -> -3000 (dist: 200000)
-11:46:07 Homing to position 0...
-11:46:12 Closed

@@ -52,7 +52,7 @@ class Logger:
         
         with Logger._lock:
             root = Path(log_dir)
-            root.mkdir(exist_ok=True)
+            root.mkdir(parents=True, exist_ok=True)
             
             self.session_dir = root / self.session_name
             counter = 1

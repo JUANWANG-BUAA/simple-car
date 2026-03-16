@@ -108,7 +108,12 @@ class HardwareManager:
         
         self._initialized = True
     
-    def setup_logging(self, log_dir: str = "log_file/web"):
+    def setup_logging(self, log_dir: str = None):
+        """设置日志系统"""
+        if log_dir is None:
+            # 使用项目根目录作为日志根目录
+            project_root = Path(__file__).parent.parent.parent.parent
+            log_dir = str(project_root / "log_file" / "web")
         """设置日志系统"""
         self._logger = Logger(log_dir=log_dir, enable_can=True)
         set_damiao_logger(self._logger.module('damiao'))
@@ -359,8 +364,13 @@ class HardwareManager:
                 await asyncio.sleep(0.1)
     
     # ==================== 日志访问 ====================
+    def _get_log_base(self) -> Path:
+        """获取日志根目录"""
+        project_root = Path(__file__).parent.parent.parent.parent
+        return project_root / "log_file"
+    
     def get_log_files(self) -> List[dict]:
-        log_base = Path("log_file")
+        log_base = self._get_log_base()
         if not log_base.exists():
             return []
         
@@ -380,7 +390,7 @@ class HardwareManager:
         return files[:100]
     
     def read_log_file(self, path: str, lines: int = 100) -> List[str]:
-        full_path = Path("log_file") / path
+        full_path = self._get_log_base() / path
         if not full_path.exists():
             return []
         
