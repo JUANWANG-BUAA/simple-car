@@ -12,7 +12,7 @@ websockets==12.0
 python-can==4.6.1
 
 # ========== Data Processing ==========
-numpy==2.3.4
+numpy
 
 # ========== GUI (Optional - for integrate/remoteCtl.py) ==========
 # PyQt6 is recommended to install via conda:

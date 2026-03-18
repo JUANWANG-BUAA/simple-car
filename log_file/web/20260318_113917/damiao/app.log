@@ -1,8 +1,0 @@
-11:39:18 [20260318_113917.damiao] INFO Simulation mode
-11:39:18 [20260318_113917.damiao] INFO Simulation mode active
-11:39:18 [20260318_113917.damiao] INFO All motors enabled
-11:39:26 [20260318_113917.damiao] INFO Motor 0x002 moving: 4.4 -> 15.0 deg
-11:39:26 [20260318_113917.damiao] INFO Motor 0x002 moving: 4.4 -> 15.0 deg
-11:39:28 [20260318_113917.damiao] INFO Motor 0x002 arrived at 15.00 deg
-11:44:07 [20260318_113917.damiao] INFO All motors disabled
-11:44:07 [20260318_113917.damiao] INFO Closed
