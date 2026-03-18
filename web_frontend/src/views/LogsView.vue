@@ -21,8 +21,10 @@
             <label>模块</label>
             <select v-model="selectedModule" class="filter-select">
               <option value="">全部模块</option>
+              <option value="backend">后端 (Backend)</option>
               <option value="chassis">底盘 (Chassis)</option>
               <option value="damiao">云台 (Damiao)</option>
+              <option value="hardware">硬件管理 (Hardware)</option>
               <option value="lift">升降 (Lift)</option>
               <option value="orchestrator">序列 (Orchestrator)</option>
               <option value="can">CAN总线</option>
@@ -42,6 +44,9 @@
           
           <button class="btn-refresh" @click="fetchLogFiles">
             <span class="icon">↻</span> 刷新
+          </button>
+          <button class="btn-flush" @click="flushLogFile" :disabled="!selectedFile">
+            <span class="icon">💾</span> Flush
           </button>
         </div>
         
@@ -149,16 +154,18 @@
               :class="[getLineLevel(line), { highlight: isHighlighted(line) }]"
               @click="selectLine(index)"
             >
-              <span class="line-num">{{ line.number }}</span>
+              <span class="line-num">#{{ line.displayNumber || line.number }}</span>
               <span class="line-time" v-if="showTimestamp && line.timestamp">
                 {{ line.timestamp }}
               </span>
               <span class="line-level" v-if="line.level">
                 {{ line.level }}
               </span>
-              <span class="line-text">{{ line.text }}</span>
+              <!-- 使用 v-html 显示彩色日志内容 -->
+              <span class="line-text" v-html="formatColoredText(line.text)"></span>
             </div>
             
+            <!-- 倒序显示时，加载更多按钮在底部 -->
             <div v-if="hasMoreLines" class="load-more">
               <button class="btn-load-more" @click="loadMoreLines">
                 加载更多 (还有 {{ logLines.length - displayedLines.length }} 行)
@@ -287,13 +294,18 @@ const groupedFiles = computed(() => {
     }))
 })
 
-// 显示的行数
+// 显示的行数（倒序，最新的在最上面）
 const displayedLines = computed(() => {
-  return logLines.value.slice(0, displayedCount.value)
+  const totalLines = logLines.value.length
+  const reversed = [...logLines.value].reverse().map((line, idx) => ({
+    ...line,
+    displayNumber: totalLines - idx  // 倒序行号：最新的显示为最大行号
+  }))
+  return reversed.slice(0, displayedCount.value)
 })
 
 const hasMoreLines = computed(() => {
-  return displayedCount.value < logLines.length
+  return displayedCount.value < logLines.value.length
 })
 
 // 统计
@@ -383,12 +395,23 @@ async function selectFile(file) {
   
   saveCachedState()
   
+  await loadLogContent(file)
+}
+
+// 加载日志内容
+async function loadLogContent(file) {
   try {
     const response = await fetch(`/api/logs/${file.path}?lines=5000`)
     const data = await response.json()
     
-    // 解析日志行
-    logLines.value = (data.content || []).map((text, idx) => parseLogLine(text, idx + 1))
+    // 解析日志行（保存原始行号用于显示）
+    const totalLines = (data.content || []).length
+    logLines.value = (data.content || []).map((text, idx) => {
+      const line = parseLogLine(text, idx + 1)
+      line.originalNumber = idx + 1  // 保存原始行号
+      line.displayNumber = totalLines - idx  // 倒序显示的行号
+      return line
+    })
   } catch (e) {
     console.error('Failed to load log content:', e)
     logLines.value = [{ number: 1, text: 'Error: Failed to load log file', level: 'ERROR' }]
@@ -397,29 +420,43 @@ async function selectFile(file) {
   }
 }
 
+// Flush 日志文件（刷新并清空缓冲区）
+async function flushLogFile() {
+  if (!selectedFile.value) return
+  
+  // 重新加载日志内容
+  await loadLogContent(selectedFile.value)
+  
+  // 滚动到顶部（最新的日志）
+  if (logViewer.value) {
+    logViewer.value.scrollTop = 0
+  }
+}
+
 // 解析日志行
 function parseLogLine(text, number) {
-  const line = { number, text, timestamp: '', level: '', original: text }
+  const line = { number, text: text, timestamp: '', level: '', original: text }
   
-  // 尝试提取时间戳
-  const timeMatch = text.match(/(\d{4}[-/]\d{2}[-/]\d{2}[\sT]\d{2}:\d{2}:\d{2})/)
+  // 尝试提取时间戳 (支持 HH:MM:SS 格式)
+  const timeMatch = text.match(/^(\d{2}:\d{2}:\d{2})/)
   if (timeMatch) {
     line.timestamp = timeMatch[1]
   }
   
   // 尝试提取日志级别
-  if (text.includes('ERROR') || text.includes('ERR')) {
-    line.level = 'ERROR'
-  } else if (text.includes('WARN')) {
-    line.level = 'WARN'
-  } else if (text.includes('INFO')) {
-    line.level = 'INFO'
-  } else if (text.includes('DEBUG')) {
-    line.level = 'DEBUG'
+  const levelMatch = text.match(/\b(ERROR|WARN|INFO|DEBUG)\b/)
+  if (levelMatch) {
+    line.level = levelMatch[1]
   }
   
-  // 提取纯文本内容
-  line.text = text.replace(/^\[.*?\]\s*/, '').replace(/^\d{4}[-/]\d{2}[-/]\d{2}[\sT]\d{2}:\d{2}:\d{2}\s*/, '')
+  // 提取纯文本内容：去掉时间戳、[session.module]、LEVEL
+  let cleanText = text
+    .replace(/^\d{2}:\d{2}:\d{2}\s*/, '')  // 去掉时间戳
+    .replace(/\[\d{8}_\d+\.\w+\]\s*/, '')  // 去掉 [session.module]
+    .replace(/\b(ERROR|WARN|INFO|DEBUG)\b\s*/, '')  // 去掉 LEVEL
+    .trim()
+  
+  line.text = cleanText
   
   return line
 }
@@ -427,6 +464,47 @@ function parseLogLine(text, number) {
 // 获取行级别样式
 function getLineLevel(line) {
   return line.level?.toLowerCase() || ''
+}
+
+// 格式化彩色文本（将特定内容包裹在带颜色的 span 中）
+function formatColoredText(text) {
+  if (!text) return ''
+  
+  let html = escapeHtml(text)
+  
+  // 模块名着色 [XXX]
+  html = html.replace(/\[([A-Z_]+)\]/g, '<span class="log-module">[$1]</span>')
+  
+  // 数字着色（包括整数、小数、负数）
+  html = html.replace(/(-?\d+\.?\d*)/g, '<span class="log-number">$1</span>')
+  
+  // 状态词着色
+  const statusWords = {
+    'ARRIVED': 'log-status-arrived',
+    'MOVING': 'log-status-moving',
+    'IDLE': 'log-status-idle',
+    'UP': 'log-status-up',
+    'DOWN': 'log-status-down',
+    'STOP': 'log-status-stop',
+    'FWD': 'log-status-fwd',
+    'REV': 'log-status-rev',
+    'ON': 'log-status-on',
+    'OFF': 'log-status-off'
+  }
+  
+  for (const [word, className] of Object.entries(statusWords)) {
+    const regex = new RegExp(`\\b${word}\\b`, 'g')
+    html = html.replace(regex, `<span class="${className}">${word}</span>`)
+  }
+  
+  return html
+}
+
+// HTML 转义
+function escapeHtml(text) {
+  const div = document.createElement('div')
+  div.textContent = text
+  return div.innerHTML
 }
 
 // 是否高亮
@@ -638,6 +716,37 @@ onMounted(() => {
   color: #fff;
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+}
+
+.btn-flush {
+  width: 100%;
+  padding: 6px 10px;
+  margin-top: 8px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: all var(--transition-fast);
+}
+
+.btn-flush:hover:not(:disabled) {
+  background: #10b981;
+  border-color: #10b981;
+  color: #fff;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+}
+
+.btn-flush:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .icon {
@@ -990,24 +1099,61 @@ onMounted(() => {
   flex: 1;
 }
 
-.log-line.error .line-level,
-.log-line.error .line-text {
+/* 只有 level 标签显示颜色，日志文字保持默认 */
+.log-line.error .line-level {
   color: var(--danger-color);
 }
 
-.log-line.warn .line-level,
-.log-line.warn .line-text {
+.log-line.warn .line-level {
   color: var(--warning-color);
 }
 
-.log-line.info .line-level,
-.log-line.info .line-text {
+.log-line.info .line-level {
   color: var(--info-color);
 }
 
-.log-line.debug .line-level,
-.log-line.debug .line-text {
+.log-line.debug .line-level {
   color: #94a3b8;
+}
+
+/* 日志内容彩色样式 */
+.log-text .log-module {
+  color: #8b5cf6;  /* 紫色 */
+  font-weight: 600;
+}
+
+.log-text .log-number {
+  color: #06b6d4;  /* 青色 */
+  font-weight: 600;
+}
+
+.log-text .log-status-arrived {
+  color: #10b981;  /* 绿色 */
+  font-weight: 600;
+}
+
+.log-text .log-status-moving {
+  color: #f59e0b;  /* 橙色 */
+  font-weight: 600;
+}
+
+.log-text .log-status-idle {
+  color: #94a3b8;  /* 灰色 */
+}
+
+.log-text .log-status-up,
+.log-text .log-status-fwd,
+.log-text .log-status-on {
+  color: #10b981;  /* 绿色 */
+  font-weight: 600;
+}
+
+.log-text .log-status-down,
+.log-text .log-status-rev,
+.log-text .log-status-stop,
+.log-text .log-status-off {
+  color: #ef4444;  /* 红色 */
+  font-weight: 600;
 }
 
 .load-more {

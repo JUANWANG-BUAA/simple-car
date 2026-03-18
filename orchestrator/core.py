@@ -10,12 +10,12 @@ import json
 import time
 import math
 from concurrent.futures import ThreadPoolExecutor, wait
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass
 from typing import Optional, Dict, Any, List
 
 from chassis import chassis, Gear, set_chassis_logger
 from damiao import motors, set_damiao_logger
-from lift import lift, ControlMode, mm_to_pulse, m_to_pulse, set_lift_logger
+from lift import lift, mm_to_pulse, set_lift_logger
 from log import Logger, ModuleInterface
 
 
@@ -236,13 +236,6 @@ class Orchestrator:
             pass
         if self.log:
             self.log.info("Orchestrator stopped (hardware remains active)")
-
-    def is_enabled(self) -> Dict[str, bool]:
-        """获取各子系统使能状态"""
-        return {
-            "gimbal": motors.is_enabled(),
-            "lift": lift.is_enabled()
-        }
 
     def _wait(self, wait_time: float):
         """等待指定时间

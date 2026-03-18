@@ -11,7 +11,7 @@
 SimpleCar is a Python-based control system for an automated data collection vehicle platform. It manages three main subsystems via CAN bus communication:
 
 - **Chassis (底盘/车辆控制)**: Vehicle movement, steering, speed control, battery monitoring, wheel speed feedback, and odometry tracking
-- **Damiao (达妙/云台控制)**: 3-axis gimbal stabilization (Yaw/Pitch/Roll) using DM servo motors
+- **Damiao (达妙/云台控制)**: 3-axis gimbal stabilization (Yaw/Pitch/Roll) using DM10010L servo motors
 - **Lift (升降控制)**: Vertical height adjustment for sensor platform with relative/absolute position modes
 
 ### Key Capabilities
@@ -19,12 +19,16 @@ SimpleCar is a Python-based control system for an automated data collection vehi
 - Real-time manual control via remote controller (CAN bus) - `integrate/remoteCtl.py`
 - Automated sequence execution from JSON timeline files - `orchestrator/core.py`
 - Web-based control interface (Vue.js + FastAPI) - `web_frontend/` and `web_backend/`
-- PyQt6-based GUI for monitoring and configuration (`integrate/remoteCtl.py`)
+- **Sequence Editor** - Visual JSON timeline editor in web interface
 - **Simulation mode** for testing without hardware (auto-detected on Windows)
 - **Colorful logging system** with ANSI colors (`log/`)
+  - Backend log aggregation in `backend/` module
+  - HTTP/WebSocket request logging
+  - Frontend colorful log display (module names, numbers, status words)
 - **Modular motor control packages** with thread-safe singletons (`chassis/`, `damiao/`, `lift/`)
 - **Odometer functionality** for tracking vehicle position in real-time
 - **Trajectory tracking controller** with EMA smoothing for coordinated multi-axis movement
+- **Optimized UI** - Top action bar for quick access (no scrolling needed)
 
 ---
 
@@ -148,9 +152,10 @@ SimpleCar/
 │   ├── SequenceExample.json   # Example sequence timeline
 │   └── README_sequence.md     # Sequence format documentation
 │
-├── scripts/                   # Deployment scripts
-│   ├── setup_ubuntu1804.sh    # Ubuntu 18.04 setup script
-│   └── start_all.sh           # One-click start script
+├── tests/                     # Test files
+│   ├── test_chassis_simple.py    # Chassis simple test
+│   ├── test_complex_motion.py    # Complex motion test
+│   └── test_damiao_lift.py       # Damiao + Lift integration test
 │
 ├── docs/                      # Documentation
 │   ├── API_REFERENCE.md       # Complete API documentation
@@ -159,9 +164,7 @@ SimpleCar/
 │   └── UBUNTU_1804_SETUP.md        # Ubuntu 18.04 setup guide
 │
 ├── seq_landing.json           # Landing sequence configuration
-├── test_chassis_simple.py     # Chassis simple test
-├── test_complex_motion.py     # Complex motion test
-├── test_damiao_lift.py        # Damiao + Lift integration test
+├── seq_test_progress.json     # Progress test sequence
 └── requirements.txt           # Root Python dependencies
 ```
 
@@ -222,12 +225,7 @@ sudo bash integrate/setup_can.sh
 
 ### Running the Application
 
-**Option 1: One-click start (recommended for development)**
-```bash
-bash scripts/start_all.sh
-```
-
-**Option 2: Manual start**
+**Option 1: Manual start**
 
 ```bash
 # Terminal 1 - Backend
@@ -239,10 +237,10 @@ cd web_frontend
 npm install  # First time only
 npm run dev
 
-# Open browser at http://localhost:5173
+# Open browser at http://localhost:8000
 ```
 
-**Option 3: Legacy PyQt6 GUI**
+**Option 2: Legacy PyQt6 GUI**
 ```bash
 python integrate/remoteCtl.py
 ```
@@ -251,9 +249,9 @@ python integrate/remoteCtl.py
 
 ```bash
 # Module tests
-python test_chassis_simple.py
-python test_damiao_lift.py
-python test_complex_motion.py
+python tests/test_chassis_simple.py
+python tests/test_damiao_lift.py
+python tests/test_complex_motion.py
 
 # Main demo
 python main.py
@@ -410,9 +408,9 @@ module = _ModuleSingleton
 
 Each subsystem has dedicated test files:
 
-- `test_chassis_simple.py` - Basic vehicle movement
-- `test_damiao_lift.py` - Gimbal + Lift integration
-- `test_complex_motion.py` - Multi-axis coordinated motion
+- `tests/test_chassis_simple.py` - Basic vehicle movement
+- `tests/test_damiao_lift.py` - Gimbal + Lift integration
+- `tests/test_complex_motion.py` - Multi-axis coordinated motion
 
 ### Simulation Mode
 
@@ -539,6 +537,24 @@ python -m web_backend.run
 ---
 
 ## 12. Recent Changes
+
+### 2026-03-18
+
+- **Code cleanup**: Removed ~300 lines of dead/deprecated code:
+  - Removed unused methods from chassis (`turn_left/right/left_backward/right_backward`)
+  - Removed unused SDO query methods from damiao (`query_position`, `_query_sdo`)
+  - Removed unused attributes (`_odom_last_time`, `_sim_wheel_speeds`, `_stop_event`)
+  - Fixed unit documentation in lift (1000 → 10000 pulses/mm)
+- **Log system enhancement**:
+  - Backend logs aggregated in `backend/` module
+  - HTTP/WebSocket request logging
+  - Frontend colorful log display (module names purple, numbers cyan, status words colored)
+  - Reverse log order (newest first)
+  - Flush button for manual refresh
+- **UI optimization**: 
+  - Gimbal/Lift pages: Action buttons moved to top action bar
+  - No scrolling needed for common operations
+- **Documentation update**: Updated README.md, API_REFERENCE.md, PROJECT_STRUCTURE.md, CLAUDE.md
 
 ### 2026-03-17
 

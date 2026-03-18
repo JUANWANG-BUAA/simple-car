@@ -2,14 +2,42 @@
   <div class="lift-view">
     <h1 class="page-title">升降控制</h1>
     
+    <!-- 顶部操作栏 -->
+    <div class="action-bar">
+      <div class="action-group">
+        <span class="action-label">驱动器控制</span>
+        <button class="btn-action btn-enable" @click="enableLift" :disabled="hardware.lift.enabled">
+          使能
+        </button>
+        <button class="btn-action btn-disable" @click="disableLift" :disabled="!hardware.lift.enabled">
+          失能
+        </button>
+        <button class="btn-action btn-stop" @click="stopMove">停止</button>
+      </div>
+      <div class="manual-controls-compact">
+        <button 
+          class="btn-manual-compact btn-up"
+          @mousedown="startMove('up')"
+          @mouseup="stopMove"
+          @mouseleave="stopMove"
+        >▲</button>
+        <button 
+          class="btn-manual-compact btn-down"
+          @mousedown="startMove('down')"
+          @mouseup="stopMove"
+          @mouseleave="stopMove"
+        >▼</button>
+      </div>
+      <div class="status-indicator" :class="hardware.lift.enabled ? 'status-on' : 'status-off'">
+        {{ hardware.lift.enabled ? '已使能' : '已失能' }}
+      </div>
+    </div>
+
     <div class="control-grid">
       <!-- 状态显示 -->
       <div class="card">
         <div class="card-header">
           <h3>当前状态</h3>
-          <span class="status-badge" :class="hardware.lift.enabled ? 'badge-on' : 'badge-off'">
-            {{ hardware.lift.enabled ? '已使能' : '已失能' }}
-          </span>
         </div>
         <div class="card-body">
           <div class="readout">
@@ -82,44 +110,12 @@
           <button class="btn-home" @click="goHome">归零 (Home)</button>
         </div>
       </div>
-
-      <!-- 手动控制 -->
-      <div class="card">
-        <div class="card-header">
-          <h3>手动控制</h3>
-        </div>
-        <div class="card-body">
-          <div class="manual-controls">
-            <button 
-              class="btn-manual btn-up"
-              @mousedown="startMove('up')"
-              @mouseup="stopMove"
-              @mouseleave="stopMove"
-            >
-              上升
-            </button>
-            <button class="btn-manual btn-stop" @click="stopMove">停止</button>
-            <button 
-              class="btn-manual btn-down"
-              @mousedown="startMove('down')"
-              @mouseup="stopMove"
-              @mouseleave="stopMove"
-            >
-              下降
-            </button>
-          </div>
-          <div class="action-row">
-            <button class="btn-secondary" @click="enableLift">使能驱动器</button>
-            <button class="btn-secondary" @click="disableLift">失能驱动器</button>
-          </div>
-        </div>
-      </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onUnmounted, watch } from 'vue'
+import { ref, onUnmounted, watch } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
 import wsClient from '../utils/websocket'
 
@@ -258,10 +254,162 @@ onUnmounted(() => {
   border-radius: 2px;
 }
 
+/* 顶部操作栏 */
+.action-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--bg-card);
+  border-radius: var(--border-radius);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border-color);
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  gap: 16px;
+}
+
+.action-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.action-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-right: 8px;
+}
+
+.btn-action {
+  padding: 8px 20px;
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.btn-enable {
+  background: #10b981;
+  color: white;
+}
+
+.btn-enable:hover:not(:disabled) {
+  background: #059669;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+}
+
+.btn-disable {
+  background: #f59e0b;
+  color: white;
+}
+
+.btn-disable:hover:not(:disabled) {
+  background: #d97706;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+}
+
+.btn-stop {
+  background: #ef4444;
+  color: white;
+}
+
+.btn-stop:hover:not(:disabled) {
+  background: #dc2626;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+}
+
+.btn-action:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.manual-controls-compact {
+  display: flex;
+  gap: 8px;
+}
+
+.btn-manual-compact {
+  width: 40px;
+  height: 36px;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.btn-manual-compact.btn-up {
+  background: #10b981;
+  color: white;
+}
+
+.btn-manual-compact.btn-up:hover {
+  background: #059669;
+  transform: translateY(-1px);
+}
+
+.btn-manual-compact.btn-down {
+  background: #3b82f6;
+  color: white;
+}
+
+.btn-manual-compact.btn-down:hover {
+  background: #2563eb;
+  transform: translateY(-1px);
+}
+
+.status-indicator {
+  padding: 6px 16px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.status-on {
+  background: #d1fae5;
+  color: #059669;
+}
+
+.status-off {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
 .control-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(3, 1fr);
   gap: 20px;
+}
+
+@media (max-width: 1200px) {
+  .control-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .control-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .action-bar {
+    flex-direction: column;
+    gap: 12px;
+  }
+  
+  .action-group {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
 }
 
 .card {

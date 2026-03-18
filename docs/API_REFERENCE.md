@@ -77,7 +77,7 @@ ws://localhost:8000/ws
   "data": {
     "gimbal": {"yaw": 10.5, "pitch": -5.2, "roll": 0.0, "enabled": true},
     "lift": {"position_mm": 250.0, "target_mm": 250.0, "speed": 0, "enabled": true},
-    "chassis": {"speed": 0.0, "steering": 0.0, "gear": "P", "battery_voltage": 48.0, "battery_soc": 80},
+    "chassis": {"speed": 0.0, "steering": 0.0, "gear": "P", "battery_voltage": 48.0, "battery_soc": 80, "odom_x": 0.0, "odom_y": 0.0, "odom_theta": 0.0},
     "timestamp": 1234567890.123
   }
 }
@@ -109,8 +109,6 @@ from chassis import chassis, Gear
 chassis.forward(speed=0.5, duration=2.0)  # 前进
 chassis.backward(speed=0.3, duration=1.0)    # 后退
 chassis.stop()                                # 停止
-chassis.turn_left(angle=15, duration=1.0)   # 左转
-chassis.turn_right(angle=-15)                # 右转
 
 # 状态查询
 battery = chassis.get_battery()   # {'voltage': 48.0, 'current': 0.0, 'soc': 80, ...}
@@ -133,8 +131,6 @@ motors.set_multi({'yaw': 10, 'pitch': -5, 'roll': 0}, velocity=5)  # 批量设�
 
 # 状态查询
 pos = motors.get_pos('yaw')         # 获取缓存位置 (度)
-pos = motors.query_pos('yaw')        # 主动查询位置 (度)
-vel = motors.get_vel('yaw')          # 获取速度 (度/秒)
 all_pos = motors.get_all_pos()       # 获取所有轴位置
 
 # 控制
@@ -163,8 +159,55 @@ target = lift.get_target()          # 获取目标位置 (脉冲)
 enabled = lift.is_enabled()         # 查询使能状态
 
 # 单位转换
-pulses = mm_to_pulse(500)          # 毫米转脉冲
+pulses = mm_to_pulse(500)          # 毫米转脉冲 (1mm = 10000 pulses)
 mm = pulse_to_mm(pulses)            # 脉冲转毫米
+```
+
+#### orchestrator (序列执行)
+```python
+from orchestrator import Orchestrator
+
+# 创建编排器
+orch = Orchestrator("sequence.json")
+
+# 检查硬件状态
+orch.start()
+
+# 执行序列
+result = orch.run()
+
+# 停止
+orch.stop()
+
+# 关闭
+orch.close()
+```
+
+#### log (日志系统)
+```python
+from log import Logger
+
+# 创建日志会话
+log = Logger(log_dir="log_file", enable_can=True)
+
+# 获取模块日志器
+damiao_log = log.module('damiao')
+lift_log = log.module('lift')
+
+# 记录日志
+damiao_log.info('Motor initialized')
+damiao_log.warning('Position limit reached')
+damiao_log.error('Communication timeout')
+
+# 记录状态
+damiao_log.state(position=15.5, velocity=0.5)
+
+# 记录 CAN 帧
+damiao_log.can_tx(0x101, b'\x01\x02\x03\x04')
+damiao_log.can_rx(0x701, b'\x05\x06\x07\x08')
+
+# 关闭会话
+log.close()
 ```
 
 ---
@@ -193,6 +236,11 @@ log_file/
 └── web/
     └── {session_name}/
         ├── meta.json                 # 会话元信息
+        ├── backend/                  # 后端汇总日志 (所有模块日志汇总)
+        │   ├── app.log
+        │   ├── can.log
+        │   ├── state.log
+        │   └── sensor.log
         ├── chassis/
         │   ├── app.log              # 应用日志
         │   ├── can.log              # CAN 通信日志
@@ -208,9 +256,35 @@ log_file/
         │   ├── can.log
         │   ├── state.log
         │   └── sensor.log
-        └── hardware/
+        ├── hardware/
+        │   ├── app.log
+        │   ├── can.log
+        │   ├── state.log
+        │   └── sensor.log
+        └── orchestrator/
             ├── app.log
             ├── can.log
             ├── state.log
             └── sensor.log
+```
+
+### 日志格式
+
+**控制台输出** (彩色):
+```
+11:49:35 [DAMIAO] INFO Simulation mode active
+11:49:36 [LIFT] INFO Moving UP: 0.004m
+11:49:36 [CHASSIS] INFO Odom: x=0.00m y=0.00m
+```
+
+**文件记录** (无颜色):
+```
+11:49:35 [20260318_114935.damiao] INFO Simulation mode active
+11:49:36 [20260318_114935.lift] INFO Moving UP: 0.004m
+```
+
+**backend 汇总日志**:
+```
+11:49:35 [20260318_114935.backend] INFO [DAMIAO] Simulation mode active
+11:49:36 [20260318_114935.backend] INFO [LIFT] Moving UP: 0.004m
 ```

@@ -77,26 +77,6 @@ class _ChassisSingleton:
         cls._get_instance().backward(speed, duration)
     
     @classmethod
-    def turn_left(cls, speed=0.3, angle=15.0, duration: Optional[float] = None):
-        """左转"""
-        cls._get_instance().turn_left(speed, angle, duration)
-    
-    @classmethod
-    def turn_right(cls, speed=0.3, angle=-15.0, duration: Optional[float] = None):
-        """右转"""
-        cls._get_instance().turn_right(speed, angle, duration)
-    
-    @classmethod
-    def turn_left_backward(cls, speed=0.3, angle=15.0, duration: Optional[float] = None):
-        """左后转"""
-        cls._get_instance().turn_left_backward(speed, angle, duration)
-    
-    @classmethod
-    def turn_right_backward(cls, speed=0.3, angle=-15.0, duration: Optional[float] = None):
-        """右后转"""
-        cls._get_instance().turn_right_backward(speed, angle, duration)
-    
-    @classmethod
     def stop(cls, duration: Optional[float] = None):
         """停止"""
         cls._get_instance().stop(duration)

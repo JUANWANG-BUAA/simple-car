@@ -123,7 +123,15 @@ class Logger:
                 self, name, module_dir,
                 self.enable_can, self.enable_sensor
             )
+            # 如果创建了 backend 模块，设置它为汇总模块
+            if name == 'backend':
+                self._backend_module = self._modules[name]
         return self._modules[name]
+    
+    def _log_to_backend(self, module_name: str, level: str, msg: str):
+        """将日志同时写入 backend 模块（如果存在）"""
+        if hasattr(self, '_backend_module') and module_name != 'backend':
+            self._backend_module._log_from_other(module_name, level, msg)
     
     def close(self):
         self._running = False
@@ -150,6 +158,7 @@ class ModuleInterface:
     """模块日志接口"""
     
     MODULE_COLORS = {
+        'backend': Colors.BRIGHT_WHITE,
         'damiao': Colors.BRIGHT_MAGENTA,
         'lift': Colors.BRIGHT_BLUE,
         'chassis': Colors.BRIGHT_CYAN,
@@ -198,9 +207,11 @@ class ModuleInterface:
         fh.setLevel(logging.INFO)
         self.app_log.addHandler(fh)
         
-        # 自定义控制台处理器 - 带颜色
-        self._console_handler = ColoredConsoleHandler(self.name, self.module_color)
-        self.app_log.addHandler(self._console_handler)
+        # backend 模块只写入文件（作为汇总日志），不输出到控制台
+        if self.name != 'backend':
+            # 自定义控制台处理器 - 带颜色
+            self._console_handler = ColoredConsoleHandler(self.name, self.module_color)
+            self.app_log.addHandler(self._console_handler)
         
         self._app_count = 0
         self._app_lock = threading.Lock()
@@ -282,6 +293,10 @@ class ModuleInterface:
         elif level == 'ERROR':
             self.app_log.error(msg)
         
+        # 同时写入 backend 模块（汇总日志）
+        if self.logger and hasattr(self.logger, '_log_to_backend'):
+            self.logger._log_to_backend(self.name, level, msg)
+        
         with self._app_lock:
             self._app_count += 1
             if self._app_count >= FLUSH_INTERVAL:
@@ -289,6 +304,19 @@ class ModuleInterface:
                     if isinstance(handler, logging.FileHandler):
                         handler.flush()
                 self._app_count = 0
+    
+    def _log_from_other(self, module_name: str, level: str, msg: str):
+        """接收来自其他模块的日志（用于 backend 汇总）"""
+        # 去掉 ANSI 颜色代码
+        clean_msg = self._strip_ansi(msg)
+        # 使用 logging 的 log 方法直接记录，避免递归
+        log_func = getattr(self.app_log, level.lower(), self.app_log.info)
+        log_func(f"[{module_name.upper()}] {clean_msg}")
+    
+    def _strip_ansi(self, text: str) -> str:
+        """去除 ANSI 转义序列"""
+        ansi_escape = re.compile(r'\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])')
+        return ansi_escape.sub('', text)
     
     def info(self, msg: str):
         self._log('INFO', msg)

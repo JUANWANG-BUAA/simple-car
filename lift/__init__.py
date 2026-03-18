@@ -24,8 +24,8 @@ Usage:
         ctrl.move_to(10000)       # 移动到 10000 脉冲 (10mm)
 
 单位说明：
-    - 1000 脉冲 = 1 mm
-    - 1,000,000 脉冲 = 1 m
+    - 10000 脉冲 = 1 mm
+    - 10,000,000 脉冲 = 1 m
 """
 import threading
 from typing import Optional, Any

@@ -22,7 +22,7 @@ Usage:
 import platform
 import math
 import threading
-from typing import Dict, Optional, ClassVar, Any
+from typing import Dict, Optional, Any
 from .enums import DM_Motor_Type, Control_Mode
 from .config import CanId, Commands, Defaults, LIMIT_PARAMS, CAN_CHANNEL, BITRATE, DmActData, GimbalLimits
 from .controller import MotorController
@@ -128,28 +128,6 @@ class _MotorsSingleton:
             return math.degrees(status['position'])
         return None
 
-    @classmethod
-    def query_pos(cls, axis: str) -> Optional[float]:
-        """主动查询当前角度(度) - 通过 SDO 协议实时获取"""
-        can_id = cls._get_motor_id(axis)
-        if not can_id:
-            return None
-        pos = cls._get_instance().query_position(can_id)
-        if pos is not None:
-            return math.degrees(pos)
-        return None
-
-    @classmethod
-    def get_vel(cls, axis: str) -> Optional[float]:
-        """获取当前速度(度/秒)"""
-        can_id = cls._get_motor_id(axis)
-        if not can_id:
-            return None
-        status = cls._get_instance().get_status(can_id)
-        if status:
-            return math.degrees(status['velocity'])
-        return None
-    
     @classmethod
     def get_all_pos(cls) -> Dict[str, Optional[float]]:
         """获取所有轴位置"""

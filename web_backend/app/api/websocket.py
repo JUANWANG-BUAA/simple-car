@@ -12,18 +12,35 @@ manager = get_connection_manager()
 hardware = get_hardware_manager()
 
 
+def get_backend_logger():
+    """延迟导入避免循环导入"""
+    from ..main import get_backend_logger as _get_logger
+    return _get_logger()
+
+
 @router.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
+    client_host = websocket.client.host if websocket.client else "unknown"
     await manager.connect(websocket)
+    
+    logger = get_backend_logger()
+    if logger:
+        logger.info(f"WebSocket connected: {client_host}")
     
     try:
         while True:
             message = await websocket.receive_json()
+            cmd_type = message.get('type')
+            if logger:
+                logger.info(f"WebSocket recv: {cmd_type} from {client_host}")
             await handle_command(websocket, message)
     except WebSocketDisconnect:
+        if logger:
+            logger.info(f"WebSocket disconnected: {client_host}")
         await manager.disconnect(websocket)
     except Exception as e:
-        print(f"WebSocket error: {e}")
+        if logger:
+            logger.error(f"WebSocket error: {e}")
         await manager.disconnect(websocket)
 
 
@@ -220,7 +237,9 @@ async def handle_command(websocket: WebSocket, message: dict):
             })
     
     except Exception as e:
-        print(f"Command error: {e}")
+        logger = get_backend_logger()
+        if logger:
+            logger.error(f"Command error ({cmd_type}): {e}")
         await manager.send_personal(websocket, {
             'type': 'error',
             'data': {'message': str(e)}

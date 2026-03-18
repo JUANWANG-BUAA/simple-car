@@ -17,7 +17,7 @@ SimpleCar is a **Data Collection Vehicle Control System** (数据采集车控制
 ```bash
 # Create conda environment (recommended)
 conda env create -f integrate/environment.yml
-conda activate py313qt6
+conda activate car
 
 # Or use venv
 python3.10 -m venv venv
@@ -45,9 +45,9 @@ npm run build       # Production build
 ### Testing
 ```bash
 # Module tests (simulation mode on Windows)
-python test_chassis_simple.py
-python test_damiao_lift.py
-python test_complex_motion.py
+python tests/test_chassis_simple.py
+python tests/test_damiao_lift.py
+python tests/test_complex_motion.py
 ```
 
 ---
@@ -73,9 +73,9 @@ SimpleCar/
 ├── orchestrator/     # Sequence execution + trajectory tracking
 ├── web_backend/     # FastAPI + WebSocket control server
 ├── web_frontend/     # Vue.js + Pinia control interface
-├── integrate/        # Legacy PyQt6 GUI + utilities
+├── tests/            # Test files
 ├── docs/             # Documentation
-└── main.py           # Entry point with demo
+└── integrate/        # Legacy PyQt6 GUI (deprecated)
 ```
 
 ### Key Architecture Patterns
@@ -85,6 +85,29 @@ SimpleCar/
 3. **WebSocket control**: Real-time command streaming via `web_backend/app/api/websocket.py`
 4. **HardwareManager**: Unified async interface in `web_backend/app/core/hardware.py`
 5. **State broadcast**: 20Hz real-time state updates via WebSocket
+6. **Log aggregation**: `backend` module collects logs from all modules
+
+---
+
+## Recent Changes (2026-03-18)
+
+### Code Cleanup
+- Removed ~300 lines of dead/deprecated code
+- Consolidated duplicate code in `chassis`, `damiao`, `lift` modules
+- Removed unused methods: `turn_left/right/left_backward/right_backward` from chassis
+- Removed unused SDO query methods from damiao
+
+### Log System Enhancement
+- Backend logs now aggregated in `backend/` module
+- HTTP and WebSocket requests logged
+- Frontend: Colorful log display (module names purple, numbers cyan, status words colored)
+- Frontend: Reverse log order (newest first)
+- Frontend: Flush button for manual refresh
+
+### UI Optimization
+- Gimbal/Lift pages: Action buttons moved to top action bar
+- No scrolling needed for common operations
+- Status indicator shows enable/disable state
 
 ---
 
@@ -123,15 +146,39 @@ SimpleCar/
 
 ---
 
-## Code Optimization Notes
+## Code Style
 
-The codebase has been optimized for maintainability:
+### Naming Conventions
+- **Classes**: PascalCase (`ChassisController`, `MotorController`)
+- **Functions/Methods**: snake_case (`send_control`, `move_up`)
+- **Constants**: UPPER_SNAKE_CASE (`GEAR_D`, `CAN_CHANNEL`)
+- **Private methods**: leading underscore (`_setup_can_interface`)
 
-- **HardwareManager async wrapper**: Common async patterns extracted to `_exec_async()` method
-- **Chassis controller**: Duration handling unified in `_drive_with_duration()`
-- **Damiao module**: CAN ID lookup unified in `_get_motor_id()`
+### Module Structure Pattern
+Each hardware module follows this pattern:
+```python
+# module/__init__.py
+from .enums import SomeEnum
+from .config import SomeConfig
+from .controller import SomeController
 
-These are internal implementation details - all public APIs remain unchanged.
+# Thread-safe singleton wrapper
+class _ModuleSingleton:
+    _instance = None
+    _lock = threading.Lock()
+    
+    @classmethod
+    def _get_instance(cls):
+        # Double-checked locking
+        ...
+    
+    @classmethod
+    def some_method(cls, ...):
+        return cls._get_instance().some_method(...)
+
+# Export singleton
+module = _ModuleSingleton
+```
 
 ---
 
@@ -141,11 +188,13 @@ These are internal implementation details - all public APIs remain unchanged.
 - **CAN requires root**: Linux CAN interfaces need root or `can` group membership
 - **WebSocket latency**: Default broadcast frequency is 20Hz in `web_backend/app/core/hardware.py`
 - **Sequence JSON**: Timeline format documented in `integrate/README_sequence.md`
+- **integrate/ deprecated**: Legacy PyQt6 GUI, use web interface instead
 
 ---
 
 ## Related Documentation
 
 - `docs/API_REFERENCE.md` - Complete API documentation
+- `docs/PROJECT_STRUCTURE.md` - Detailed project structure
 - `AGENTS.md` - Comprehensive knowledge base with testing strategy, deployment guide
-- `integrate/CLAUDE.md` - Legacy integrate/ folder specific guidance
+- `README.md` - User-facing documentation

@@ -11,7 +11,6 @@ import asyncio
 import threading
 from typing import Optional, Dict, Any, List, Callable
 from dataclasses import dataclass, asdict
-from datetime import datetime
 import time
 import sys
 from pathlib import Path
@@ -41,7 +40,6 @@ class GimbalState:
 class LiftState:
     position_mm: float = 0.0
     target_mm: float = 0.0
-    speed: int = 0
     enabled: bool = False  # 驱动器使能状态
     
     def to_dict(self): return asdict(self)

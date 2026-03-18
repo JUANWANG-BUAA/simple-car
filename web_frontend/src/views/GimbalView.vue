@@ -2,14 +2,28 @@
   <div class="gimbal-view">
     <h1 class="page-title">云台控制</h1>
     
+    <!-- 顶部操作栏 -->
+    <div class="action-bar">
+      <div class="action-group">
+        <span class="action-label">电机控制</span>
+        <button class="btn-action btn-enable" @click="enableMotors" :disabled="hardware.gimbal.enabled">
+          使能
+        </button>
+        <button class="btn-action btn-disable" @click="disableMotors" :disabled="!hardware.gimbal.enabled">
+          失能
+        </button>
+        <button class="btn-action btn-stop" @click="stopAll">停止</button>
+      </div>
+      <div class="status-indicator" :class="hardware.gimbal.enabled ? 'status-on' : 'status-off'">
+        {{ hardware.gimbal.enabled ? '已使能' : '已失能' }}
+      </div>
+    </div>
+
     <div class="control-grid">
       <!-- 状态显示 -->
       <div class="card">
         <div class="card-header">
           <h3>当前状态</h3>
-          <span class="status-badge" :class="hardware.gimbal.enabled ? 'badge-on' : 'badge-off'">
-            {{ hardware.gimbal.enabled ? '已使能' : '已失能' }}
-          </span>
         </div>
         <div class="card-body">
           <div class="readout">
@@ -84,20 +98,6 @@
             <button class="btn-preset" @click="setPreset('look_down')">俯视</button>
             <button class="btn-preset" @click="setPreset('look_left')">左转</button>
             <button class="btn-preset" @click="setPreset('look_right')">右转</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- 操作 -->
-      <div class="card">
-        <div class="card-header">
-          <h3>操作</h3>
-        </div>
-        <div class="card-body">
-          <div class="action-row">
-            <button class="btn-secondary" @click="stopAll">停止运动</button>
-            <button class="btn-secondary" @click="enableMotors">使能电机</button>
-            <button class="btn-secondary" @click="disableMotors">失能电机</button>
           </div>
         </div>
       </div>
@@ -229,10 +229,125 @@ function disableMotors() {
   border-radius: 2px;
 }
 
+/* 顶部操作栏 */
+.action-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--bg-card);
+  border-radius: var(--border-radius);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border-color);
+  padding: 16px 20px;
+  margin-bottom: 20px;
+}
+
+.action-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.action-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-right: 8px;
+}
+
+.btn-action {
+  padding: 8px 20px;
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.btn-enable {
+  background: #10b981;
+  color: white;
+}
+
+.btn-enable:hover:not(:disabled) {
+  background: #059669;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+}
+
+.btn-disable {
+  background: #f59e0b;
+  color: white;
+}
+
+.btn-disable:hover:not(:disabled) {
+  background: #d97706;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+}
+
+.btn-stop {
+  background: #ef4444;
+  color: white;
+}
+
+.btn-stop:hover:not(:disabled) {
+  background: #dc2626;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+}
+
+.btn-action:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.status-indicator {
+  padding: 6px 16px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.status-on {
+  background: #d1fae5;
+  color: #059669;
+}
+
+.status-off {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
 .control-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(3, 1fr);
   gap: 20px;
+}
+
+@media (max-width: 1200px) {
+  .control-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .control-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .action-bar {
+    flex-direction: column;
+    gap: 12px;
+  }
+  
+  .action-group {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
 }
 
 .card {

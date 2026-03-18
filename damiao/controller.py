@@ -168,7 +168,6 @@ class MotorController:
         except Exception as e:
             self.log.error(f'Send failed: {e}')
             return False
-            return False
     
     def _recv_loop(self):
         """CAN接收线程"""
@@ -279,8 +278,6 @@ class MotorController:
             motor._cmd_pos = position
             motor._cmd_vel = velocity
         
-        # print(f'[Damiao] Set motor 0x{motor_id:03X} pos={math.degrees(position):.2f} deg vel={math.degrees(velocity):.2f} deg/s')
-        
         can_id = motor.can_id | CanId.CMD_OFFSET
         pos_bytes = struct.pack('<f', position)
         vel_bytes = struct.pack('<f', velocity)
@@ -300,9 +297,6 @@ class MotorController:
         while self._running.is_set():
             with self._lock:
                 for motor in self.motors.values():
-                    if motor.can_id not in [m.can_id for m in self.motors.values()]:
-                        continue
-                    
                     error = motor._cmd_pos - motor.pos
                     step = motor._cmd_vel * dt
                     
@@ -316,14 +310,6 @@ class MotorController:
                                 velocity=0.0,
                                 torque=motor.tau,
                                 status='ARRIVED'
-                            )
-                            self.log.sensor(
-                                motor_id=f'0x{motor.can_id:03X}',
-                                pos_rad=motor.pos,
-                                pos_deg=pos_deg,
-                                vel_rad_s=motor.vel,
-                                vel_deg_s=math.degrees(motor.vel),
-                                torque=motor.tau
                             )
                             self.log.info(f'Motor 0x{motor.can_id:03X} arrived at {math.degrees(motor._cmd_pos):.2f} deg')
                         motor.pos = motor._cmd_pos
@@ -339,8 +325,6 @@ class MotorController:
             if current_time - last_status_time >= 2.0:
                 with self._lock:
                     for motor in self.motors.values():
-                        if motor.can_id not in [m.can_id for m in self.motors.values()]:
-                            continue
                         status = 'MOVING' if motor.vel != 0 else 'IDLE'
                         self.log.state(
                             motor_id=f'0x{motor.can_id:03X}',
@@ -355,65 +339,7 @@ class MotorController:
                 last_status_time = current_time
             
             time.sleep(dt)
-            
-    def _query_sdo(self, motor: Motor, index: int, subindex: int = 0) -> Optional[bytes]:
-        """
-        SDO 查询寄存器值（阻塞等待响应）
-        
-        Args:
-            motor: 电机对象
-            index: 寄存器索引 (如 0x50 表示位置)
-            subindex: 子索引，默认为 0
-        
-        Returns:
-            响应数据（4字节），超时返回 None
-        """
-        if self.simulation:
-            if index == 0x50:
-                return struct.pack('<f', motor.pos)
-            return None
-        
-        # SDO 读取命令: 0x40 = 读取请求
-        sdo_tx_id = 0x600 + motor.can_id
-        data = [0x40, index & 0xFF, (index >> 8) & 0xFF, subindex, 0, 0, 0, 0]
-        
-        self._send_frame(sdo_tx_id, data)
-        
-        # 等待响应
-        sdo_rx_id = 0x580 + motor.can_id
-        start = time.time()
-        while time.time() - start < 0.1:
-            try:
-                msg = self.bus.recv(0.01)
-                if msg and msg.arbitration_id == sdo_rx_id:
-                    if msg.data[0] in [0x43, 0x4B, 0x4F]:
-                        return bytes(msg.data[4:8])
-                    elif msg.data[0] == 0x80:
-                        return None
-            except Exception:
-                pass
-        
-        return None
-    
-    def query_position(self, motor_id: int) -> Optional[float]:
-        """
-        主动查询电机当前位置（通过 SDO）
-        
-        Args:
-            motor_id: 电机CAN ID
-        
-        Returns:
-            当前位置（弧度），失败返回 None
-        """
-        motor: Optional[Motor] = self.motors.get(motor_id)
-        if not motor:
-            return None
-        
-        data = self._query_sdo(motor, 0x50)
-        if data:
-            return struct.unpack('<f', data)[0]
-        return None
-    
+
     def get_status(self, motor_id: int) -> Optional[Dict[str, float]]:
         """
         获取电机状态（线程安全）

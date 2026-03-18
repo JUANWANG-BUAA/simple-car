@@ -5,7 +5,7 @@
 import time
 import threading
 import math
-from typing import Optional, Any, Dict, List, Tuple
+from typing import Optional, Any, Dict, List
 from can import Bus, Message
 
 from .enums import Gear
@@ -115,16 +115,12 @@ class ChassisController:
             'distance': 0.0, # 总行驶距离 (m)
         }
         self._odom_initialized = False     # 里程计是否已初始化
-        self._odom_last_time = None        # 上次更新时间
         
         # 仿真模式用 - 目标状态（受锁保护）
         self._sim_target_speed = 0.0      # 目标速度
         self._sim_target_steering = 0.0   # 目标转向角
         self._sim_target_gear = Gear.N    # 目标档位
         self._sim_target_brake = 0        # 目标制动
-        self._sim_wheel_speeds = {        # 仿真模式下的轮速
-            'FL': 0, 'FR': 0, 'RL': 0, 'RR': 0
-        }
         
         # 初始化CAN
         if simulation:
@@ -207,10 +203,6 @@ class ChassisController:
         
         self._send_frame(CanId.TX_CMD_ID, data, extended=True)
         
-        # 模拟模式：更新状态
-        if self.simulation:
-            self._update_simulation_state(gear, speed, steering_angle, brake)
-        
         self._alive_counter = (self._alive_counter + 1) % (ControlParams.ALIVE_COUNTER_MAX + 1)
         
         # 仿真模式：更新目标状态（后台线程会逐步更新实际状态）
@@ -272,11 +264,6 @@ class ChassisController:
                     self.wheels['RL']['pulse'] += wheel_speed
                     self.wheels['RR']['pulse'] += wheel_speed
                     
-                    self._sim_wheel_speeds['FL'] = wheel_speed
-                    self._sim_wheel_speeds['FR'] = wheel_speed
-                    self._sim_wheel_speeds['RL'] = wheel_speed
-                    self._sim_wheel_speeds['RR'] = wheel_speed
-                
                 self._update_odometry_sim(current_speed, current_steering, dt)
                 
                 # 速度变化时记录
@@ -322,13 +309,6 @@ class ChassisController:
                 last_status_time = current_time
             
             time.sleep(dt)
-    
-    def _update_simulation_state(self, gear, speed, steering_angle, brake):
-        """
-        更新仿真状态（由 send_control 调用）
-        注意：实际仿真由 _sim_loop 后台线程处理，此方法保留用于兼容性
-        """
-        pass
     
     def _send_frame(self, can_id, data, extended=False):
         """发送CAN帧"""
@@ -489,8 +469,6 @@ class ChassisController:
             # 初始化检查
             if not self._odom_initialized:
                 self._odom_initialized = True
-                self._odom_last_time = time.time()
-                # 修复：首次调用也执行更新，不直接返回
             
             # 转向角转弧度
             steering_rad = math.radians(steering_angle)
@@ -520,7 +498,6 @@ class ChassisController:
             # 初始化检查
             if not self._odom_initialized:
                 self._odom_initialized = True
-                # 修复：首次调用也执行更新，不直接返回
             
             # 获取轮速（脉冲值，需要转换为 m/s）
             # 假设：100 脉冲 = 1 m/s（与仿真一致）
@@ -581,7 +558,6 @@ class ChassisController:
                 'distance': 0.0,
             }
             self._odom_initialized = False
-            self._odom_last_time = None
         self.log.info('Odometry reset')
     
     def close(self):

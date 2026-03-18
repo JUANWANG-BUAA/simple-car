@@ -68,7 +68,6 @@ class LiftController:
                                   min(ControlParams.SPEED_MAX, default_speed))
         
         self._running = threading.Event()
-        self._stop_event = threading.Event()
         self._lock = threading.Lock()
         
         # 位置状态
@@ -263,9 +262,6 @@ class LiftController:
             target: 目标位置(脉冲)
             speed_param: 速度参数(1-1200)
         """
-        # 清除停止事件，允许运动
-        self._stop_event.clear()
-        
         with self._lock:
             self._target_position = target
             # 速度参数转实际速度：speed_param * 100 pps
@@ -314,9 +310,6 @@ class LiftController:
         """
         distance = max(ControlParams.DISTANCE_MIN, distance)
         speed = speed if speed else self.default_speed
-        
-        # 清除停止事件，允许运动
-        self._stop_event.clear()
         
         # 先查询当前位置
         start_pos = self.query()
@@ -394,9 +387,6 @@ class LiftController:
         
         speed = speed if speed else self.default_speed
         
-        # 清除停止事件，允许运动
-        self._stop_event.clear()
-        
         with self._lock:
             self._target_position = position
         
@@ -424,7 +414,6 @@ class LiftController:
         
         用于CAN失效后手动重启驱动器。
         """
-        self._stop_event.clear()
         self._init_driver()
         with self._lock:
             self._enabled = True
