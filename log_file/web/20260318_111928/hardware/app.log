@@ -1,0 +1,3 @@
+11:19:28 [20260318_111928.hardware] INFO HardwareManager logging initialized
+11:19:29 [20260318_111928.hardware] INFO HardwareManager: All singletons initialized
+11:19:29 [20260318_111928.hardware] INFO HardwareManager: All hardware closed

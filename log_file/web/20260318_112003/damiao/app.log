@@ -1,0 +1,6 @@
+11:20:03 [20260318_112003.damiao] INFO Simulation mode
+11:20:03 [20260318_112003.damiao] INFO Simulation mode active
+11:20:04 [20260318_112003.damiao] INFO All motors enabled
+11:23:16 [20260318_112003.damiao] INFO Motor 0x001 moving: 9.2 -> 15.0 deg
+11:23:16 [20260318_112003.damiao] INFO Motor 0x001 moving: 9.2 -> 15.0 deg
+11:23:17 [20260318_112003.damiao] INFO Motor 0x001 arrived at 15.00 deg
