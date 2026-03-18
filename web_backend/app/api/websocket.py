@@ -175,7 +175,36 @@ async def handle_command(websocket: WebSocket, message: dict):
                 'type': 'sequence.status.result',
                 'data': {'running': hardware.is_sequence_running()}
             })
-        
+
+        elif cmd_type == 'sequence.stop':
+            await hardware.stop_sequence()
+            await manager.send_personal(websocket, {
+                'type': 'sequence.stop.result',
+                'data': {'success': True}
+            })
+
+        # 统一使能管理
+        elif cmd_type == 'enable_all':
+            result = await hardware.enable_all()
+            await manager.send_personal(websocket, {
+                'type': 'enable_all.result',
+                'data': result
+            })
+
+        elif cmd_type == 'disable_all':
+            result = await hardware.disable_all()
+            await manager.send_personal(websocket, {
+                'type': 'disable_all.result',
+                'data': result
+            })
+
+        elif cmd_type == 'get_enabled_status':
+            status = await hardware.get_enabled_status()
+            await manager.send_personal(websocket, {
+                'type': 'enabled_status',
+                'data': status
+            })
+
         # 状态查询
         elif cmd_type == 'get_state':
             state = await hardware.get_state()
@@ -200,14 +229,14 @@ async def handle_command(websocket: WebSocket, message: dict):
 
 async def run_sequence_task(sequence_file: str):
     """后台运行序列"""
-    async def progress_callback(update: dict):
+    async def status_callback(update: dict):
         await manager.broadcast({
             'type': 'sequence.update',
             'data': update
         })
     
     try:
-        await hardware.run_sequence(sequence_file, progress_callback)
+        await hardware.run_sequence(sequence_file, status_callback=status_callback)
     except Exception as e:
         await manager.broadcast({
             'type': 'sequence.update',

@@ -64,7 +64,15 @@ class _MotorsSingleton:
                     sim = platform.system() == 'Windows'
                     cls._instance = MotorController(configs, simulation=sim, logger=cls._logger)
         return cls._instance
-    
+
+    @classmethod
+    def _get_motor_id(cls, axis: str):
+        """获取电机 CAN ID，失败返回 None"""
+        can_id = cls._axis_map.get(axis)
+        if not can_id:
+            cls._get_instance().log.error(f'Unknown axis: {axis}')
+        return can_id
+
     @classmethod
     def set_pos(cls, axis: str, degrees: float, velocity: Optional[float] = None) -> bool:
         """
@@ -82,9 +90,8 @@ class _MotorsSingleton:
             >>> motors.set_pos('yaw', 15)                # 转到15度
             >>> motors.set_pos('pitch', -10, velocity=5)  # -10度，速度5度/秒
         """
-        can_id = cls._axis_map.get(axis)
+        can_id = cls._get_motor_id(axis)
         if not can_id:
-            cls._get_instance().log.error(f'Unknown axis: {axis}')
             return False
         
         # 根据轴类型应用角度限制（与老代码integrate/remoteCtl.py保持一致）
@@ -113,36 +120,31 @@ class _MotorsSingleton:
     @classmethod
     def get_pos(cls, axis: str) -> Optional[float]:
         """获取当前角度(度) - 返回缓存值"""
-        can_id = cls._axis_map.get(axis)
+        can_id = cls._get_motor_id(axis)
         if not can_id:
-            cls._get_instance().log.error(f'Unknown axis: {axis}')
             return None
-        
         status = cls._get_instance().get_status(can_id)
         if status:
             return math.degrees(status['position'])
         return None
-    
+
     @classmethod
     def query_pos(cls, axis: str) -> Optional[float]:
         """主动查询当前角度(度) - 通过 SDO 协议实时获取"""
-        can_id = cls._axis_map.get(axis)
+        can_id = cls._get_motor_id(axis)
         if not can_id:
-            cls._get_instance().log.error(f'Unknown axis: {axis}')
             return None
-        
         pos = cls._get_instance().query_position(can_id)
         if pos is not None:
             return math.degrees(pos)
         return None
-    
+
     @classmethod
     def get_vel(cls, axis: str) -> Optional[float]:
         """获取当前速度(度/秒)"""
-        can_id = cls._axis_map.get(axis)
+        can_id = cls._get_motor_id(axis)
         if not can_id:
             return None
-        
         status = cls._get_instance().get_status(can_id)
         if status:
             return math.degrees(status['velocity'])

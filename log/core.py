@@ -115,6 +115,9 @@ class Logger:
     def module(self, name: str) -> 'ModuleInterface':
         if name not in self._modules:
             module_dir = self.session_dir / name
+            # 如果同名文件存在（不是目录），先删除
+            if module_dir.exists() and not module_dir.is_dir():
+                module_dir.unlink()
             module_dir.mkdir(exist_ok=True)
             self._modules[name] = ModuleInterface(
                 self, name, module_dir,
@@ -192,6 +195,7 @@ class ModuleInterface:
             '%(asctime)s [%(name)s] %(levelname)s %(message)s',
             datefmt='%H:%M:%S'
         ))
+        fh.setLevel(logging.INFO)
         self.app_log.addHandler(fh)
         
         # 自定义控制台处理器 - 带颜色

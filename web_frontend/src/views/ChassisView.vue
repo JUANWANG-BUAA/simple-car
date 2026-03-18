@@ -211,38 +211,61 @@ function resetOdometry() {
 }
 
 .page-title {
-  font-size: 20px;
-  font-weight: 600;
-  color: #2c3e50;
-  margin-bottom: 20px;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 24px;
+  position: relative;
+  padding-left: 16px;
+}
+
+.page-title::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 24px;
+  background: linear-gradient(180deg, #6366f1 0%, #8b5cf6 100%);
+  border-radius: 2px;
 }
 
 .control-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 16px;
+  gap: 20px;
 }
 
 .card {
-  background: #fff;
-  border-radius: 6px;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-  border: 1px solid #e0e0e0;
+  background: var(--bg-card);
+  border-radius: var(--border-radius);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border-color);
+  transition: all var(--transition-normal);
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
 }
 
 .card-header {
-  padding: 12px 16px;
-  border-bottom: 1px solid #eee;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border-color);
+  background: linear-gradient(180deg, #fafbfc 0%, #f8fafc 100%);
 }
 
 .card-header h3 {
   font-size: 14px;
   font-weight: 600;
-  color: #555;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
 }
 
 .card-body {
-  padding: 16px;
+  padding: 20px;
 }
 
 .status-grid {
@@ -254,118 +277,139 @@ function resetOdometry() {
 
 .status-item {
   text-align: center;
-  padding: 12px;
-  background: #f8f9fa;
-  border-radius: 4px;
+  padding: 16px 12px;
+  background: var(--bg-primary);
+  border-radius: 10px;
+  transition: all var(--transition-fast);
+}
+
+.status-item:hover {
+  background: var(--bg-hover);
+  transform: translateY(-2px);
 }
 
 .status-label {
   display: block;
   font-size: 11px;
-  color: #999;
-  margin-bottom: 6px;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
 }
 
 .status-value {
   display: block;
-  font-size: 16px;
-  font-weight: 600;
-  color: #333;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-primary);
   font-family: 'Consolas', monospace;
 }
 
 .gear {
-  font-size: 20px;
+  font-size: 24px;
+  color: var(--primary-color);
 }
 
 .odom-section {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px;
-  background: #f8f9fa;
-  border-radius: 4px;
+  padding: 14px;
+  background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+  border-radius: 10px;
   font-size: 12px;
+  border: 1px solid #bae6fd;
 }
 
 .odom-label {
-  color: #999;
+  color: var(--text-muted);
+  font-weight: 600;
 }
 
 .odom-value {
-  color: #666;
+  color: var(--text-secondary);
   font-family: 'Consolas', monospace;
   flex: 1;
+  font-weight: 500;
 }
 
 .btn-text {
-  padding: 4px 8px;
-  background: transparent;
-  color: #3498db;
+  padding: 6px 12px;
+  background: var(--info-bg);
+  color: var(--info-color);
   font-size: 12px;
+  font-weight: 500;
+  border-radius: 6px;
 }
 
 .btn-text:hover {
-  text-decoration: underline;
+  background: #bfdbfe;
 }
 
 .dpad {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
 .dpad-row {
   display: flex;
-  gap: 8px;
+  gap: 10px;
 }
 
 .dpad-btn {
-  width: 60px;
-  height: 60px;
-  background: #f8f9fa;
-  border: 1px solid #e0e0e0;
-  border-radius: 4px;
-  font-size: 20px;
-  color: #555;
+  width: 70px;
+  height: 70px;
+  background: var(--bg-primary);
+  border: 2px solid var(--border-color);
+  border-radius: 12px;
+  font-size: 24px;
+  color: var(--text-secondary);
+  transition: all var(--transition-fast);
 }
 
 .dpad-btn:hover {
-  background: #e9ecef;
+  background: var(--bg-hover);
+  border-color: var(--primary-color);
+  transform: scale(1.05);
 }
 
 .dpad-btn.active {
-  background: #3498db;
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
   color: #fff;
-  border-color: #3498db;
+  border-color: transparent;
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4);
+  transform: scale(1.05);
 }
 
 .dpad-btn.stop {
-  background: #fff3cd;
-  color: #856404;
-  border-color: #ffeeba;
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  color: #b45309;
+  border-color: #fcd34d;
 }
 
 .dpad-btn.stop:hover {
-  background: #ffeeba;
+  background: linear-gradient(135deg, #fde68a 0%, #fcd34d 100%);
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
 }
 
 .control-group {
-  margin-bottom: 16px;
+  margin-bottom: 20px;
 }
 
 .control-group label {
   display: block;
-  font-size: 12px;
-  color: #666;
-  margin-bottom: 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-bottom: 10px;
+  font-weight: 500;
 }
 
 .input-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .input-row input[type="range"] {
@@ -373,51 +417,67 @@ function resetOdometry() {
 }
 
 .unit {
-  font-size: 12px;
-  color: #666;
+  font-size: 13px;
+  color: var(--text-secondary);
   min-width: 80px;
   text-align: right;
+  font-weight: 600;
 }
 
 .preset-row {
   display: flex;
-  gap: 8px;
-  margin-bottom: 16px;
+  gap: 10px;
+  margin-bottom: 20px;
 }
 
 .btn-preset {
   flex: 1;
-  padding: 8px;
-  background: #f8f9fa;
-  border: 1px solid #e0e0e0;
-  color: #555;
+  padding: 12px;
+  background: var(--bg-primary);
+  border: 2px solid var(--border-color);
+  border-radius: 10px;
+  color: var(--text-secondary);
   font-size: 12px;
+  font-weight: 600;
+  transition: all var(--transition-fast);
 }
 
 .btn-preset:hover {
-  background: #e9ecef;
+  background: var(--primary-color);
+  border-color: var(--primary-color);
+  color: #fff;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
 }
 
 .steering-presets {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .preset-label {
-  font-size: 12px;
-  color: #666;
+  font-size: 13px;
+  color: var(--text-secondary);
+  font-weight: 500;
 }
 
 .btn-steer {
-  padding: 6px 10px;
-  background: #f8f9fa;
-  border: 1px solid #e0e0e0;
-  color: #555;
+  padding: 8px 14px;
+  background: var(--bg-primary);
+  border: 2px solid var(--border-color);
+  border-radius: 8px;
+  color: var(--text-secondary);
   font-size: 12px;
+  font-weight: 600;
+  transition: all var(--transition-fast);
 }
 
 .btn-steer:hover {
-  background: #e9ecef;
+  background: var(--info-color);
+  border-color: var(--info-color);
+  color: #fff;
+  transform: translateY(-2px);
 }
 </style>

@@ -16,6 +16,7 @@ export const useHardwareStore = defineStore('hardware', () => {
   })
   
   const sequenceRunning = ref(false)
+  const selectedSequenceFile = ref(null)
   const logs = ref([])
   
   // ==================== Getters ====================
@@ -36,6 +37,10 @@ export const useHardwareStore = defineStore('hardware', () => {
     sequenceRunning.value = running
   }
   
+  function setSelectedSequenceFile(file) {
+    selectedSequenceFile.value = file
+  }
+  
   function addLog(message, level = 'info') {
     const time = new Date().toLocaleTimeString()
     logs.value.push({ time, message, level })
@@ -50,6 +55,7 @@ export const useHardwareStore = defineStore('hardware', () => {
     connected,
     state,
     sequenceRunning,
+    selectedSequenceFile,
     logs,
     gimbal,
     lift,
@@ -57,7 +63,13 @@ export const useHardwareStore = defineStore('hardware', () => {
     updateState,
     setConnected,
     setSequenceRunning,
+    setSelectedSequenceFile,
     addLog,
     clearLogs
+  }
+}, {
+  persist: {
+    // 持久化选中的序列文件，页面刷新后仍然保持
+    paths: ['selectedSequenceFile']
   }
 })

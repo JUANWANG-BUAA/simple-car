@@ -4,6 +4,7 @@ import GimbalView from '../views/GimbalView.vue'
 import LiftView from '../views/LiftView.vue'
 import ChassisView from '../views/ChassisView.vue'
 import SequenceView from '../views/SequenceView.vue'
+import SequenceEditorView from '../views/SequenceEditorView.vue'
 import LogsView from '../views/LogsView.vue'
 
 const routes = [
@@ -36,6 +37,12 @@ const routes = [
     name: 'sequence',
     component: SequenceView,
     meta: { title: '序列执行', icon: '▶️' }
+  },
+  {
+    path: '/sequence-editor',
+    name: 'sequence-editor',
+    component: SequenceEditorView,
+    meta: { title: '序列编辑', icon: '📝' }
   },
   {
     path: '/logs',

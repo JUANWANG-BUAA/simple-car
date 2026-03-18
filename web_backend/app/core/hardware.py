@@ -9,7 +9,7 @@
 """
 import asyncio
 import threading
-from typing import Optional, Dict, Any, Callable, List
+from typing import Optional, Dict, Any, List, Callable
 from dataclasses import dataclass, asdict
 from datetime import datetime
 import time
@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent))
 from damiao import motors, set_damiao_logger
 from lift import lift, ControlMode, mm_to_pulse, pulse_to_mm, set_lift_logger
 from chassis import chassis, Gear, set_chassis_logger
+from orchestrator import set_orchestrator_logger
 from log import Logger
 
 
@@ -100,27 +101,38 @@ class HardwareManager:
     def __init__(self):
         if self._initialized:
             return
-            
+
         self._operation_lock = asyncio.Lock()
         self._status_callbacks: List[Callable[[dict], None]] = []
         self._broadcast_task: Optional[asyncio.Task] = None
         self._running = False
         self._logger: Optional[Logger] = None
         self._sequence_running = False
-        
+
+        # 编排器单例引用
+        self._orchestrator = None
+
         self._initialized = True
-    
+
+    # ==================== 通用异步包装器 ====================
+    async def _exec_async(self, func: Callable, *args, **kwargs):
+        """通用异步执行器 - 减少重复代码"""
+        async with self._operation_lock:
+            loop = asyncio.get_event_loop()
+            return await loop.run_in_executor(None, lambda: func(*args, **kwargs))
+
     def setup_logging(self, log_dir: str = None):
         """设置日志系统"""
         if log_dir is None:
             # 使用项目根目录作为日志根目录
             project_root = Path(__file__).parent.parent.parent.parent
             log_dir = str(project_root / "log_file" / "web")
-        """设置日志系统"""
         self._logger = Logger(log_dir=log_dir, enable_can=True)
         set_damiao_logger(self._logger.module('damiao'))
         set_lift_logger(self._logger.module('lift'))
         set_chassis_logger(self._logger.module('chassis'))
+        # 设置编排器日志（与其他模块一致）
+        set_orchestrator_logger(self._logger.module('orchestrator'))
         self._logger.module('hardware').info("HardwareManager logging initialized")
     
     async def initialize(self):
@@ -135,9 +147,13 @@ class HardwareManager:
     def _do_initialize(self):
         """同步初始化 - 在线程池中执行，创建单例"""
         # 关键：触发单例创建，确保只创建一次
-        # 升降单例 - 先设置模式再创建实例
+        # 升降单例 - 先设置模式再创建实例（仅在未初始化时）
         self._lift = lift
-        self._lift.set_mode(ControlMode.ABSOLUTE)  # 在创建前设置
+        try:
+            self._lift.set_mode(ControlMode.ABSOLUTE)  # 在创建前设置
+        except RuntimeError:
+            # 实例已创建，模式已设置，忽略错误
+            pass
         self._lift._get_instance()
         
         self._motors = motors
@@ -178,144 +194,209 @@ class HardwareManager:
     
     # ==================== 云台控制 (degree) ====================
     async def gimbal_set_pos(self, axis: str, degrees: float, velocity: Optional[float] = None) -> bool:
-        async with self._operation_lock:
-            loop = asyncio.get_event_loop()
-            return await loop.run_in_executor(
-                None,
-                lambda: self._motors.set_pos(axis, float(degrees), float(velocity) if velocity else None)
-            )
-    
+        return await self._exec_async(
+            self._motors.set_pos, axis, float(degrees), float(velocity) if velocity else None)
+
     async def gimbal_set_multi(self, positions: Dict[str, float], velocity: Optional[float] = None) -> bool:
-        async with self._operation_lock:
-            loop = asyncio.get_event_loop()
-            return await loop.run_in_executor(
-                None,
-                lambda: self._motors.set_multi(positions, float(velocity) if velocity else None)
-            )
-    
+        return await self._exec_async(
+            self._motors.set_multi, positions, float(velocity) if velocity else None)
+
     async def gimbal_home(self):
-        async with self._operation_lock:
-            loop = asyncio.get_event_loop()
-            await loop.run_in_executor(None, self._motors.home)
-    
+        await self._exec_async(self._motors.home)
+
     async def gimbal_stop(self):
-        async with self._operation_lock:
-            loop = asyncio.get_event_loop()
-            await loop.run_in_executor(None, self._motors.stop)
-    
+        await self._exec_async(self._motors.stop)
+
     async def gimbal_enable(self):
         """使能云台电机（不关闭CAN连接，用于手动重启）"""
-        async with self._operation_lock:
-            loop = asyncio.get_event_loop()
-            await loop.run_in_executor(None, self._motors.enable)
-    
+        await self._exec_async(self._motors.enable)
+
     async def gimbal_disable(self):
         """禁用云台电机（不关闭CAN连接，用于手动停止）"""
-        async with self._operation_lock:
-            loop = asyncio.get_event_loop()
-            await loop.run_in_executor(None, self._motors.disable)
-    
+        await self._exec_async(self._motors.disable)
+
     # ==================== 升降控制 (mm, 0-1200) ====================
     async def lift_move_to(self, position_mm: float, speed: Optional[int] = None) -> bool:
         position_mm = max(0, min(1000, position_mm))
         if speed is not None:
             speed = max(0, min(1200, int(speed)))
-        
-        target_pulse = mm_to_pulse(position_mm)
-        
-        async with self._operation_lock:
-            loop = asyncio.get_event_loop()
-            return await loop.run_in_executor(
-                None,
-                lambda: self._lift.move_to(target_pulse, speed)
-            )
-    
+        return await self._exec_async(
+            self._lift.move_to, mm_to_pulse(position_mm), speed)
+
     async def lift_home(self):
         await self.lift_move_to(0)
-    
+
     async def lift_stop(self):
-        async with self._operation_lock:
-            loop = asyncio.get_event_loop()
-            await loop.run_in_executor(None, self._lift.stop)
-    
+        await self._exec_async(self._lift.stop)
+
     async def lift_enable(self):
         """使能升降驱动器（不关闭CAN连接，用于手动重启）"""
-        async with self._operation_lock:
-            loop = asyncio.get_event_loop()
-            await loop.run_in_executor(None, self._lift.enable)
-    
+        await self._exec_async(self._lift.enable)
+
     async def lift_is_enabled(self) -> bool:
         """获取升降驱动器使能状态"""
-        async with self._operation_lock:
-            loop = asyncio.get_event_loop()
-            return await loop.run_in_executor(None, self._lift.is_enabled)
-    
+        return await self._exec_async(self._lift.is_enabled)
+
     async def lift_disable(self):
         """禁用升降驱动器（不关闭CAN连接，用于手动停止）"""
-        async with self._operation_lock:
-            loop = asyncio.get_event_loop()
-            await loop.run_in_executor(None, self._lift.disable)
-    
+        await self._exec_async(self._lift.disable)
+
     # ==================== 底盘控制 ====================
     async def chassis_move(self, direction: str, speed: float, steering: float = 0.0):
-        async with self._operation_lock:
-            loop = asyncio.get_event_loop()
-            
-            def _move():
-                if direction == 'stop':
-                    self._chassis.stop()
-                    return
-                gear = Gear.D if direction == 'forward' else Gear.R
-                self._chassis.move(gear, float(speed), float(steering))
-            
-            await loop.run_in_executor(None, _move)
-    
+        if direction == 'stop':
+            await self._exec_async(self._chassis.stop)
+        else:
+            gear = Gear.D if direction == 'forward' else Gear.R
+            await self._exec_async(self._chassis.move, gear, float(speed), float(steering))
+
     async def chassis_stop(self):
-        async with self._operation_lock:
-            loop = asyncio.get_event_loop()
-            await loop.run_in_executor(None, self._chassis.stop)
-    
+        await self._exec_async(self._chassis.stop)
+
     async def chassis_reset_odometry(self):
-        async with self._operation_lock:
-            loop = asyncio.get_event_loop()
-            await loop.run_in_executor(None, self._chassis.reset_odometry)
-    
+        await self._exec_async(self._chassis.reset_odometry)
+
     # ==================== 紧急停止 ====================
     async def emergency_stop(self):
-        async with self._operation_lock:
-            loop = asyncio.get_event_loop()
-            def _stop():
-                self._chassis.stop()
-                self._motors.stop()
-                self._lift.stop()
-            await loop.run_in_executor(None, _stop)
-        
-        if self._logger:
-            self._logger.module('hardware').warning("EMERGENCY STOP triggered")
+        def _stop():
+            self._chassis.stop()
+            self._motors.stop()
+            self._lift.stop()
+        await self._exec_async(_stop)
+
+    # ==================== 统一使能管理 ====================
+    async def enable_all(self) -> Dict[str, bool]:
+        """一键使能所有子系统
+
+        Returns:
+            dict: {"gimbal": bool, "lift": bool}
+        """
+        results = {}
+
+        # 使能云台
+        try:
+            await self.gimbal_enable()
+            results['gimbal'] = True
+        except Exception as e:
+            if self._logger:
+                self._logger.module('hardware').error(f"Gimbal enable failed: {e}")
+            results['gimbal'] = False
+
+        # 使能升降
+        try:
+            await self.lift_enable()
+            results['lift'] = True
+        except Exception as e:
+            if self._logger:
+                self._logger.module('hardware').error(f"Lift enable failed: {e}")
+            results['lift'] = False
+
+        return results
+
+    async def disable_all(self) -> Dict[str, bool]:
+        """一键失能所有子系统
+
+        Returns:
+            dict: {"gimbal": bool, "lift": bool}
+        """
+        results = {}
+
+        # 失能云台
+        try:
+            await self.gimbal_disable()
+            results['gimbal'] = True
+        except Exception as e:
+            if self._logger:
+                self._logger.module('hardware').error(f"Gimbal disable failed: {e}")
+            results['gimbal'] = False
+
+        # 失能升降
+        try:
+            await self.lift_disable()
+            results['lift'] = True
+        except Exception as e:
+            if self._logger:
+                self._logger.module('hardware').error(f"Lift disable failed: {e}")
+            results['lift'] = False
+
+        return results
+
+    async def get_enabled_status(self) -> Dict[str, bool]:
+        """获取所有子系统使能状态
+
+        Returns:
+            dict: {"gimbal": bool, "lift": bool}
+        """
+        gimbal_enabled = await self._exec_async(self._motors.is_enabled)
+        lift_enabled = await self._exec_async(self._lift.is_enabled)
+        return {
+            "gimbal": gimbal_enabled,
+            "lift": lift_enabled
+        }
     
     # ==================== 序列执行 ====================
-    async def run_sequence(self, sequence_file: str, progress_callback: Optional[Callable[[dict], None]] = None):
+    async def run_sequence(self, sequence_file: str, auto_enable: bool = True, status_callback=None):
+        """运行序列
+
+        Args:
+            sequence_file: 序列文件路径
+            auto_enable: 是否自动使能硬件（默认True）
+            status_callback: 状态回调函数，接收 {'status': 'completed'|'stopped'|'error', ...}
+        """
         if self._sequence_running:
             raise RuntimeError("Sequence already running")
-        
+
         self._sequence_running = True
-        
+
         try:
             from orchestrator import Orchestrator
-            orch = Orchestrator(sequence_file, logger=self._logger.module('orchestrator') if self._logger else None)
-            
+
+            # 使用单例编排器（如果已存在则复用）
+            if self._orchestrator is None:
+                self._orchestrator = Orchestrator(sequence_file)
+            else:
+                # 复用已有编排器，重新加载序列
+                self._orchestrator.load(sequence_file)
+
+            # 检查硬件使能状态（不主动使能）
+            if auto_enable:
+                hardware_ready = self._orchestrator.start()
+                if not hardware_ready:
+                    if self._logger:
+                        self._logger.warning("Hardware not fully enabled, sequence may not run properly")
+
             loop = asyncio.get_event_loop()
-            await loop.run_in_executor(None, orch.run)
-            
-            if progress_callback:
-                progress_callback({'status': 'completed', 'file': sequence_file})
+            result = await loop.run_in_executor(
+                None, 
+                self._orchestrator.run
+            )
+
+            # 调用状态回调
+            if status_callback:
+                final_status = result.get('status', 'completed')
+                if asyncio.iscoroutinefunction(status_callback):
+                    await status_callback({'status': final_status, 'message': result.get('message', '')})
+                else:
+                    status_callback({'status': final_status, 'message': result.get('message', '')})
+
         except Exception as e:
-            if progress_callback:
-                progress_callback({'status': 'error', 'error': str(e)})
+            if status_callback:
+                if asyncio.iscoroutinefunction(status_callback):
+                    await status_callback({'status': 'error', 'error': str(e)})
+                else:
+                    status_callback({'status': 'error', 'error': str(e)})
             raise
         finally:
             self._sequence_running = False
-    
+
+    async def stop_sequence(self):
+        """停止正在运行的序列"""
+        if self._orchestrator and self._sequence_running:
+            # 调用编排器的 stop 方法设置停止标志
+            loop = asyncio.get_event_loop()
+            await loop.run_in_executor(None, self._orchestrator.stop)
+
+        self._sequence_running = False
+
     def is_sequence_running(self) -> bool:
         return self._sequence_running
     

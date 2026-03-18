@@ -1,0 +1,62 @@
+{
+  "name": "简单测试序列",
+  "description": "用于测试的简单序列 - 包含云台、升降、底盘运动",
+  "timeline": [
+    {
+      "time": 0,
+      "car": {
+        "speed": 0,
+        "direction": "forward",
+        "steering": 0
+      },
+      "gimbal": {
+        "yaw": 0,
+        "pitch": 0,
+        "roll": 0,
+        "height": 0
+      }
+    },
+    {
+      "time": 2,
+      "car": {
+        "speed": 0,
+        "direction": "forward",
+        "steering": 0
+      },
+      "gimbal": {
+        "yaw": 10,
+        "pitch": -5,
+        "roll": 0,
+        "height": 100
+      }
+    },
+    {
+      "time": 5,
+      "car": {
+        "speed": 0.1,
+        "direction": "forward",
+        "steering": 0
+      },
+      "gimbal": {
+        "yaw": 15,
+        "pitch": -10,
+        "roll": 5,
+        "height": 200
+      }
+    },
+    {
+      "time": 10,
+      "car": {
+        "speed": 0,
+        "direction": "forward",
+        "steering": 0
+      },
+      "gimbal": {
+        "yaw": 0,
+        "pitch": 0,
+        "roll": 0,
+        "height": 0
+      }
+    }
+  ]
+}

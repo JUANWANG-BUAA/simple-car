@@ -2,7 +2,7 @@
 极简编排器模块 - 序列执行
 
 Usage:
-    from orchestrator import Orchestrator
+    from orchestrator import Orchestrator, set_orchestrator_logger
     from log import Logger
     
     # 创建日志会话
@@ -16,11 +16,37 @@ Usage:
     set_damiao_logger(log.module('damiao'))
     set_lift_logger(log.module('lift'))
     set_chassis_logger(log.module('chassis'))
+    set_orchestrator_logger(log.module('orchestrator'))
     
-    # 执行编排（使用 orchestrator 自己的日志）
-    with Orchestrator('seq.json', logger=log.module('orchestrator')) as orch:
+    # 执行编排
+    with Orchestrator('seq.json') as orch:
+        orch.start()
         orch.run()
 """
+from typing import Optional, Any
 from .core import Orchestrator, Point, TrajectoryController
 
-__all__ = ['Orchestrator', 'Point', 'TrajectoryController']
+# 模块级日志接口
+_orchestrator_logger: Optional[Any] = None
+
+def set_orchestrator_logger(logger):
+    """设置编排器模块的日志接口
+    
+    Args:
+        logger: 日志接口，需有 info/debug/warning/error/state/sensor/can_tx/can_rx 方法
+        
+    Example:
+        from log import Logger
+        from orchestrator import set_orchestrator_logger
+        
+        session = Logger("test")
+        set_orchestrator_logger(session.module('orchestrator'))
+    """
+    global _orchestrator_logger
+    _orchestrator_logger = logger
+
+def get_orchestrator_logger():
+    """获取当前日志接口"""
+    return _orchestrator_logger
+
+__all__ = ['Orchestrator', 'Point', 'TrajectoryController', 'set_orchestrator_logger', 'get_orchestrator_logger']

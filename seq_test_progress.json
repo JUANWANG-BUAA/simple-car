@@ -1,0 +1,36 @@
+{
+  "name": "进度条测试序列",
+  "description": "用于测试进度条显示的序列",
+  "timeline": [
+    {
+      "time": 0,
+      "car": {"speed": 0, "direction": "forward", "steering": 0},
+      "gimbal": {"yaw": 0, "pitch": 0, "roll": 0, "height": 0}
+    },
+    {
+      "time": 3,
+      "car": {"speed": 0, "direction": "forward", "steering": 0},
+      "gimbal": {"yaw": 10, "pitch": 5, "roll": 0, "height": 30}
+    },
+    {
+      "time": 6,
+      "car": {"speed": 0, "direction": "forward", "steering": 0},
+      "gimbal": {"yaw": -10, "pitch": -5, "roll": 5, "height": 60}
+    },
+    {
+      "time": 9,
+      "car": {"speed": 0, "direction": "forward", "steering": 0},
+      "gimbal": {"yaw": 0, "pitch": 0, "roll": 0, "height": 30}
+    },
+    {
+      "time": 12,
+      "car": {"speed": 0, "direction": "forward", "steering": 0},
+      "gimbal": {"yaw": 15, "pitch": 10, "roll": -5, "height": 60}
+    },
+    {
+      "time": 15,
+      "car": {"speed": 0, "direction": "forward", "steering": 0},
+      "gimbal": {"yaw": 0, "pitch": 0, "roll": 0, "height": 30}
+    }
+  ]
+}

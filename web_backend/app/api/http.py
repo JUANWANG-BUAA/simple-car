@@ -1,12 +1,19 @@
 """
 HTTP API路由
 """
+import json
 from pathlib import Path
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
 
 from ..core.hardware import get_hardware_manager
 
 router = APIRouter()
+
+
+class SequenceData(BaseModel):
+    file: str
+    data: dict
 
 
 def get_hw():
@@ -41,19 +48,106 @@ async def read_log(path: str, lines: int = 100):
     return {"content": content}
 
 
+def get_project_root():
+    """获取项目根目录"""
+    return Path(__file__).parent.parent.parent.parent
+
+
 @router.get("/api/sequences")
 async def get_sequences():
     """获取可用序列文件列表"""
-    # 获取项目根目录（web_backend的父目录）
-    project_root = Path(__file__).parent.parent.parent.parent
+    project_root = get_project_root()
     sequences = []
     for file in project_root.glob("*.json"):
         if "seq" in file.name.lower():
             # 返回相对于项目根目录的路径
             rel_path = file.relative_to(project_root)
+            
+            # 读取序列文件获取详细信息
+            steps = 0
+            duration = 0
+            description = ""
+            name = file.stem
+            try:
+                with open(file, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+                    timeline = data.get('timeline', [])
+                    steps = len(timeline)
+                    if timeline:
+                        duration = timeline[-1].get('time', 0)
+                    description = data.get('description', '')
+                    name = data.get('name', file.stem)
+            except Exception:
+                pass
+            
             sequences.append({
-                'name': file.stem,
+                'name': name,
                 'file': str(rel_path).replace('\\', '/'),
-                'size': file.stat().st_size
+                'size': file.stat().st_size,
+                'steps': steps,
+                'duration': duration,
+                'description': description
             })
     return sequences
+
+
+@router.get("/api/sequence")
+async def get_sequence(file: str):
+    """获取单个序列文件内容
+    
+    Args:
+        file: 序列文件名（如 'seq_landing.json'）
+    """
+    project_root = get_project_root()
+    
+    # 安全检查：文件名不能包含路径遍历
+    file_name = Path(file).name
+    file_path = project_root / file_name
+    
+    # 安全检查：确保文件在项目根目录内
+    try:
+        file_path.resolve().relative_to(project_root.resolve())
+    except ValueError:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    if not file_path.exists() or not file_path.is_file():
+        raise HTTPException(status_code=404, detail="Sequence file not found")
+    
+    try:
+        with open(file_path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        return data
+    except json.JSONDecodeError:
+        raise HTTPException(status_code=400, detail="Invalid JSON file")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/api/sequences/save")
+async def save_sequence(sequence: SequenceData):
+    """保存序列文件"""
+    project_root = get_project_root()
+    
+    # 安全检查：文件名不能包含路径遍历
+    file_name = Path(sequence.file).name
+    if not file_name.endswith('.json'):
+        file_name += '.json'
+    
+    # 确保文件名包含 seq
+    if 'seq' not in file_name.lower():
+        file_name = 'seq_' + file_name
+    
+    file_path = project_root / file_name
+    
+    # 安全检查：确保文件在项目根目录内
+    try:
+        file_path.resolve().relative_to(project_root.resolve())
+    except ValueError:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    try:
+        with open(file_path, 'w', encoding='utf-8') as f:
+            json.dump(sequence.data, f, ensure_ascii=False, indent=2)
+        return {"success": True, "file": file_name}
+    except Exception as e:
+        return {"success": False, "message": str(e)}

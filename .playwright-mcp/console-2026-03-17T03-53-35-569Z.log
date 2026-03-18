@@ -1,0 +1,25 @@
+[     240ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:5173/favicon.ico:0
+[  294399ms] [ERROR] WebSocket connection to 'ws://localhost:5173/ws' failed: Connection closed before receiving a handshake response @ http://localhost:5173/src/utils/websocket.js:12
+[  294400ms] [ERROR] WebSocket error: Event @ http://localhost:5173/src/utils/websocket.js:32
+[  297407ms] [ERROR] WebSocket connection to 'ws://localhost:5173/ws' failed: Connection closed before receiving a handshake response @ http://localhost:5173/src/utils/websocket.js:12
+[  297407ms] [ERROR] WebSocket error: Event @ http://localhost:5173/src/utils/websocket.js:32
+[  300414ms] [ERROR] WebSocket connection to 'ws://localhost:5173/ws' failed: Connection closed before receiving a handshake response @ http://localhost:5173/src/utils/websocket.js:12
+[  300414ms] [ERROR] WebSocket error: Event @ http://localhost:5173/src/utils/websocket.js:32
+[  303431ms] [ERROR] WebSocket connection to 'ws://localhost:5173/ws' failed: Connection closed before receiving a handshake response @ http://localhost:5173/src/utils/websocket.js:12
+[  303431ms] [ERROR] WebSocket error: Event @ http://localhost:5173/src/utils/websocket.js:32
+[  306444ms] [ERROR] WebSocket connection to 'ws://localhost:5173/ws' failed: Connection closed before receiving a handshake response @ http://localhost:5173/src/utils/websocket.js:12
+[  306444ms] [ERROR] WebSocket error: Event @ http://localhost:5173/src/utils/websocket.js:32
+[  309455ms] [ERROR] WebSocket connection to 'ws://localhost:5173/ws' failed: Connection closed before receiving a handshake response @ http://localhost:5173/src/utils/websocket.js:12
+[  309455ms] [ERROR] WebSocket error: Event @ http://localhost:5173/src/utils/websocket.js:32
+[  312470ms] [ERROR] WebSocket connection to 'ws://localhost:5173/ws' failed: Connection closed before receiving a handshake response @ http://localhost:5173/src/utils/websocket.js:12
+[  312470ms] [ERROR] WebSocket error: Event @ http://localhost:5173/src/utils/websocket.js:32
+[  315487ms] [ERROR] WebSocket connection to 'ws://localhost:5173/ws' failed: Connection closed before receiving a handshake response @ http://localhost:5173/src/utils/websocket.js:12
+[  315488ms] [ERROR] WebSocket error: Event @ http://localhost:5173/src/utils/websocket.js:32
+[  318500ms] [ERROR] WebSocket connection to 'ws://localhost:5173/ws' failed: Connection closed before receiving a handshake response @ http://localhost:5173/src/utils/websocket.js:12
+[  318500ms] [ERROR] WebSocket error: Event @ http://localhost:5173/src/utils/websocket.js:32
+[  321512ms] [ERROR] WebSocket connection to 'ws://localhost:5173/ws' failed: Connection closed before receiving a handshake response @ http://localhost:5173/src/utils/websocket.js:12
+[  321512ms] [ERROR] WebSocket error: Event @ http://localhost:5173/src/utils/websocket.js:32
+[  324534ms] [ERROR] WebSocket connection to 'ws://localhost:5173/ws' failed: Connection closed before receiving a handshake response @ http://localhost:5173/src/utils/websocket.js:12
+[  324534ms] [ERROR] WebSocket error: Event @ http://localhost:5173/src/utils/websocket.js:32
+[  327558ms] [ERROR] WebSocket connection to 'ws://localhost:5173/ws' failed: Connection closed before receiving a handshake response @ http://localhost:5173/src/utils/websocket.js:12
+[  327558ms] [ERROR] WebSocket error: Event @ http://localhost:5173/src/utils/websocket.js:32

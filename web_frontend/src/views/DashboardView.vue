@@ -159,52 +159,79 @@ function clearLogs() {
 }
 
 .page-title {
-  font-size: 20px;
-  font-weight: 600;
-  color: #2c3e50;
-  margin-bottom: 20px;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 24px;
+  position: relative;
+  padding-left: 16px;
+}
+
+.page-title::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 24px;
+  background: linear-gradient(180deg, #6366f1 0%, #8b5cf6 100%);
+  border-radius: 2px;
 }
 
 .dashboard-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 16px;
-  margin-bottom: 16px;
+  gap: 20px;
+  margin-bottom: 20px;
 }
 
 .card {
-  background: #fff;
-  border-radius: 6px;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-  border: 1px solid #e0e0e0;
+  background: var(--bg-card);
+  border-radius: var(--border-radius);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border-color);
+  transition: all var(--transition-normal);
+  overflow: hidden;
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
 }
 
 .card-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 12px 16px;
-  border-bottom: 1px solid #eee;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border-color);
+  background: linear-gradient(180deg, #fafbfc 0%, #f8fafc 100%);
 }
 
 .card-header h3 {
   font-size: 14px;
   font-weight: 600;
-  color: #555;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
 }
 
 .link {
   font-size: 12px;
-  color: #3498db;
+  color: var(--primary-color);
   text-decoration: none;
+  font-weight: 500;
+  transition: all var(--transition-fast);
 }
 
 .link:hover {
+  color: var(--primary-hover);
   text-decoration: underline;
 }
 
 .card-body {
-  padding: 16px;
+  padding: 20px;
 }
 
 .status-row {
@@ -216,24 +243,24 @@ function clearLogs() {
 
 .status-name {
   font-size: 13px;
-  color: #666;
+  color: var(--text-secondary);
 }
 
 .status-badge {
-  padding: 2px 8px;
-  border-radius: 3px;
+  padding: 4px 12px;
+  border-radius: 20px;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .badge-on {
-  background: #d4edda;
-  color: #155724;
+  background: var(--success-bg);
+  color: var(--success-color);
 }
 
 .badge-off {
-  background: #f8d7da;
-  color: #721c24;
+  background: var(--danger-bg);
+  color: var(--danger-color);
 }
 
 .param-grid {
@@ -244,71 +271,91 @@ function clearLogs() {
 
 .param {
   text-align: center;
+  padding: 12px;
+  background: var(--bg-primary);
+  border-radius: 8px;
+  transition: all var(--transition-fast);
+}
+
+.param:hover {
+  background: var(--bg-hover);
+  transform: scale(1.02);
 }
 
 .param-label {
   display: block;
   font-size: 11px;
-  color: #999;
-  margin-bottom: 4px;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
 }
 
 .param-value {
   display: block;
-  font-size: 16px;
-  font-weight: 600;
-  color: #333;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
   font-family: 'Consolas', monospace;
 }
 
 .progress-section {
-  margin-top: 8px;
+  margin-top: 12px;
 }
 
 .progress-header {
   display: flex;
   justify-content: space-between;
   font-size: 12px;
-  color: #666;
-  margin-bottom: 6px;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+  font-weight: 500;
 }
 
 .progress-bar {
-  height: 6px;
-  background: #eee;
-  border-radius: 3px;
+  height: 10px;
+  background: var(--bg-primary);
+  border-radius: 5px;
   overflow: hidden;
+  box-shadow: inset 0 1px 3px rgba(0,0,0,0.1);
 }
 
 .progress-fill {
   height: 100%;
-  background: #3498db;
-  transition: width 0.3s;
+  background: linear-gradient(90deg, #6366f1 0%, #8b5cf6 50%, #a78bfa 100%);
+  transition: width 0.3s ease;
+  border-radius: 5px;
+  box-shadow: 0 0 10px rgba(99, 102, 241, 0.4);
 }
 
 .progress-labels {
   display: flex;
   justify-content: space-between;
   font-size: 10px;
-  color: #999;
-  margin-top: 4px;
+  color: var(--text-muted);
+  margin-top: 6px;
+  font-weight: 500;
 }
 
 .odom-row {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid #eee;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-color);
   font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .odom-label {
-  color: #999;
-  margin-right: 8px;
+  color: var(--text-muted);
+  font-weight: 500;
 }
 
 .odom-value {
-  color: #666;
+  color: var(--text-secondary);
   font-family: 'Consolas', monospace;
+  font-weight: 500;
 }
 
 .log-card {
@@ -316,26 +363,29 @@ function clearLogs() {
 }
 
 .btn-text {
-  padding: 4px 8px;
+  padding: 6px 12px;
   background: transparent;
-  color: #999;
+  color: var(--text-muted);
   font-size: 12px;
+  font-weight: 500;
+  border-radius: 6px;
 }
 
 .btn-text:hover {
-  color: #666;
+  background: var(--bg-hover);
+  color: var(--text-secondary);
 }
 
 .log-body {
   padding: 0;
-  max-height: 200px;
+  max-height: 220px;
   overflow-y: auto;
 }
 
 .log-empty {
-  padding: 32px;
+  padding: 40px;
   text-align: center;
-  color: #999;
+  color: var(--text-muted);
   font-size: 13px;
 }
 
@@ -345,10 +395,15 @@ function clearLogs() {
 
 .log-item {
   display: flex;
-  gap: 12px;
-  padding: 6px 16px;
+  gap: 16px;
+  padding: 10px 20px;
   font-size: 12px;
-  border-bottom: 1px solid #f5f5f5;
+  border-bottom: 1px solid var(--border-color);
+  transition: all var(--transition-fast);
+}
+
+.log-item:hover {
+  background: var(--bg-hover);
 }
 
 .log-item:last-child {
@@ -356,24 +411,25 @@ function clearLogs() {
 }
 
 .log-time {
-  color: #999;
+  color: var(--text-muted);
   font-family: 'Consolas', monospace;
   white-space: nowrap;
+  font-weight: 500;
 }
 
 .log-message {
-  color: #555;
+  color: var(--text-secondary);
 }
 
 .log-info .log-message {
-  color: #333;
+  color: var(--text-primary);
 }
 
 .log-warn .log-message {
-  color: #f39c12;
+  color: var(--warning-color);
 }
 
 .log-error .log-message {
-  color: #e74c3c;
+  color: var(--danger-color);
 }
 </style>

@@ -21,7 +21,7 @@ SimpleCar is a Python-based control system for an automated data collection vehi
 - Web-based control interface (Vue.js + FastAPI) - `web_frontend/` and `web_backend/`
 - PyQt6-based GUI for monitoring and configuration (`integrate/remoteCtl.py`)
 - **Simulation mode** for testing without hardware (auto-detected on Windows)
-- **Colorful logging system** with emoji icons and ANSI colors (`log/`)
+- **Colorful logging system** with ANSI colors (`log/`)
 - **Modular motor control packages** with thread-safe singletons (`chassis/`, `damiao/`, `lift/`)
 - **Odometer functionality** for tracking vehicle position in real-time
 - **Trajectory tracking controller** with EMA smoothing for coordinated multi-axis movement
@@ -32,44 +32,47 @@ SimpleCar is a Python-based control system for an automated data collection vehi
 
 | Component | Technology | Version |
 |-----------|------------|---------|
-| Language | Python | 3.13+ |
+| Language | Python | 3.10+ |
 | GUI Framework | PyQt6 | 6.7.1 |
 | CAN Communication | python-can | 4.6.1 |
 | Web Frontend | Vue.js | 3.4.0 |
 | Web Backend | FastAPI | 0.109.0 |
 | Web Server | Uvicorn | 0.27.0 |
 | State Management | Pinia | 2.1.0 |
-| Build Tool | Vite | 5.0.0 |
-| Environment | Conda (miniconda3) | - |
-| Platform | Linux (NVIDIA Jetson / ARM64) | - |
+| Build Tool | Vite | 4.5.2 |
+| Environment | Conda / venv | - |
+| Platform | Linux (NVIDIA Jetson / ARM64) | Ubuntu 18.04+ |
 
 ### Python Dependencies
 
-Core dependencies are managed via Conda environment (`integrate/environment.yml`):
+Core dependencies (from `requirements.txt`):
 
-```yaml
-- python=3.13
-- pyqt=6.7.1
-- pip dependencies:
-  - python-can==4.6.1
-  - numpy==2.3.4
-  - fastapi==0.109.0
-  - uvicorn[standard]==0.27.0
-  - websockets==12.0
-  - python-multipart==0.0.6
+```
+fastapi==0.109.0
+uvicorn[standard]==0.27.0
+python-multipart==0.0.6
+websockets==12.0
+python-can==4.6.1
+numpy==2.3.4
 ```
 
-Web frontend dependencies (`web_frontend/package.json`):
+PyQt6 is recommended to install via conda:
+```bash
+conda install pyqt=6.7.1
+```
 
+Web frontend dependencies (from `web_frontend/package.json`):
 ```json
 {
   "dependencies": {
+    "pinia": "^2.1.0",
+    "pinia-plugin-persistedstate": "^3.2.3",
     "vue": "^3.4.0",
-    "pinia": "^2.1.0"
+    "vue-router": "^4.6.4"
   },
   "devDependencies": {
-    "@vitejs/plugin-vue": "^5.0.0",
-    "vite": "^5.0.0"
+    "@vitejs/plugin-vue": "^4.6.2",
+    "vite": "^4.5.2"
   }
 }
 ```
@@ -102,7 +105,7 @@ SimpleCar/
 │
 ├── log/                        # Colorful logging system
 │   ├── __init__.py            # Exports Logger, ModuleInterface
-│   └── core.py                # Logger with ANSI colors and emoji icons
+│   └── core.py                # Logger with ANSI colors
 │
 ├── orchestrator/               # Sequence execution orchestrator
 │   ├── __init__.py            # Exports Orchestrator, TrajectoryController
@@ -145,11 +148,21 @@ SimpleCar/
 │   ├── SequenceExample.json   # Example sequence timeline
 │   └── README_sequence.md     # Sequence format documentation
 │
+├── scripts/                   # Deployment scripts
+│   ├── setup_ubuntu1804.sh    # Ubuntu 18.04 setup script
+│   └── start_all.sh           # One-click start script
+│
+├── docs/                      # Documentation
+│   ├── API_REFERENCE.md       # Complete API documentation
+│   ├── DEPLOYMENT_VERIFICATION.md  # Deployment verification guide
+│   ├── MIGRATION_CHECKLIST.md      # Migration checklist
+│   └── UBUNTU_1804_SETUP.md        # Ubuntu 18.04 setup guide
+│
 ├── seq_landing.json           # Landing sequence configuration
 ├── test_chassis_simple.py     # Chassis simple test
 ├── test_complex_motion.py     # Complex motion test
 ├── test_damiao_lift.py        # Damiao + Lift integration test
-└── AGENTS.md                  # This file
+└── requirements.txt           # Root Python dependencies
 ```
 
 ---
@@ -193,9 +206,15 @@ SimpleCar/
 ### Environment Setup
 
 ```bash
-# Create conda environment
+# Create conda environment (recommended)
 conda env create -f integrate/environment.yml
 conda activate py313qt6
+
+# Or use venv
+python3.10 -m venv venv
+source venv/bin/activate  # Linux
+# or: venv\Scripts\activate  # Windows
+pip install -r requirements.txt
 
 # Setup CAN interfaces (requires root, Linux only)
 sudo bash integrate/setup_can.sh
@@ -203,22 +222,29 @@ sudo bash integrate/setup_can.sh
 
 ### Running the Application
 
+**Option 1: One-click start (recommended for development)**
 ```bash
-# Main GUI application (PyQt6)
-python integrate/remoteCtl.py
+bash scripts/start_all.sh
+```
 
-# Web control interface
-# 1. Build frontend
-cd web_frontend
-npm install
-npm run build
+**Option 2: Manual start**
 
-# 2. Run backend
-cd ../web_backend
-pip install -r requirements.txt
+```bash
+# Terminal 1 - Backend
+cd web_backend
 python run.py
 
-# 3. Open browser at http://localhost:8000
+# Terminal 2 - Frontend
+cd web_frontend
+npm install  # First time only
+npm run dev
+
+# Open browser at http://localhost:5173
+```
+
+**Option 3: Legacy PyQt6 GUI**
+```bash
+python integrate/remoteCtl.py
 ```
 
 ### Running Tests
@@ -228,6 +254,9 @@ python run.py
 python test_chassis_simple.py
 python test_damiao_lift.py
 python test_complex_motion.py
+
+# Main demo
+python main.py
 ```
 
 ---
@@ -296,48 +325,7 @@ pos = lift.query()
 lift.close()
 ```
 
----
-
-## 7. Logging System
-
-### Colorful Console Output
-
-The logging system provides colorful console output with emoji icons:
-
-```
-============================================================
-📁 Logger Session Created
-   Path: log_file/20260316_143205
-   CAN Logging: ✓
-   Sensor Logging: ✓
-============================================================
-
-🎥 [damiao] INFO Simulation loop started (10ms cycle)
-⬆️  [lift] INFO Initialized (mode=ABS)
-🚗 [chassis] INFO Auto-switching to simulation mode
-
-✅ Motor 0x001 arrived at target 15.00°
-📊 [damiao] 0x001: pos=15.23° vel=0.00°/s
-```
-
-### Log Directory Structure
-
-```
-log_file/
-└── 20260316_143205/          # Session directory
-    ├── meta.json             # Session metadata
-    ├── damiao/
-    │   ├── app.log           # Application logs
-    │   ├── state.log         # State variables
-    │   ├── sensor.log        # Sensor data
-    │   └── can.log           # CAN frames
-    ├── lift/
-    │   └── ...
-    └── chassis/
-        └── ...
-```
-
-### Using the Logger
+### Logging System
 
 ```python
 from log import Logger
@@ -367,7 +355,7 @@ log.close()
 
 ---
 
-## 8. Code Style Guidelines
+## 7. Code Style Guidelines
 
 ### Naming Conventions
 
@@ -383,18 +371,192 @@ log.close()
 - Keep hardware initialization in dedicated methods
 - Use context managers (`with` statements) for resource cleanup
 
+### Module Structure Pattern
+
+Each hardware module follows this pattern:
+
+```python
+# module/__init__.py
+"""
+Module docstring with usage examples
+"""
+from .enums import SomeEnum
+from .config import SomeConfig
+from .controller import SomeController
+
+# Thread-safe singleton wrapper
+class _ModuleSingleton:
+    _instance = None
+    _lock = threading.Lock()
+    
+    @classmethod
+    def _get_instance(cls):
+        # Double-checked locking
+        ...
+    
+    @classmethod
+    def some_method(cls, ...):
+        return cls._get_instance().some_method(...)
+
+# Export singleton
+module = _ModuleSingleton
+```
+
 ---
 
-## 9. Recent Changes
+## 8. Testing Strategy
+
+### Unit Tests
+
+Each subsystem has dedicated test files:
+
+- `test_chassis_simple.py` - Basic vehicle movement
+- `test_damiao_lift.py` - Gimbal + Lift integration
+- `test_complex_motion.py` - Multi-axis coordinated motion
+
+### Simulation Mode
+
+All modules support simulation mode (auto-enabled on Windows):
+
+```python
+# Simulation is automatic on Windows
+from chassis import chassis  # Will use simulation on Windows
+
+# Or force simulation
+from chassis import ChassisController
+ctrl = ChassisController(simulation=True)
+```
+
+### Test Best Practices
+
+1. Always use `try/finally` or context managers for cleanup
+2. Handle `KeyboardInterrupt` for graceful shutdown
+3. Log all test activities
+4. Verify final state matches expected
+
+---
+
+## 9. Deployment Process
+
+### Ubuntu 18.04+ Deployment
+
+```bash
+# 1. Run setup script
+bash scripts/setup_ubuntu1804.sh
+
+# 2. Configure CAN interfaces
+sudo bash integrate/setup_can.sh
+
+# 3. Start services
+bash scripts/start_all.sh
+```
+
+### Systemd Service (Production)
+
+Create `/etc/systemd/system/simplecar-backend.service`:
+
+```ini
+[Unit]
+Description=SimpleCar Backend
+After=network.target
+
+[Service]
+Type=simple
+User=youruser
+WorkingDirectory=/home/youruser/SimpleCar/web_backend
+Environment=PYTHONPATH=/home/youruser/SimpleCar
+ExecStart=/home/youruser/SimpleCar/venv/bin/python run.py
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Enable service:
+```bash
+sudo systemctl enable simplecar-backend
+sudo systemctl start simplecar-backend
+```
+
+---
+
+## 10. Security Considerations
+
+### CAN Bus Access
+
+- CAN interfaces require root or `can` group membership
+- Add user to can group: `sudo usermod -aG can $USER`
+- Re-login for group changes to take effect
+
+### Web Interface
+
+- Default binds to all interfaces (0.0.0.0)
+- Use firewall rules to restrict access in production
+- No authentication by default - add reverse proxy (nginx) with auth if needed
+
+### Log File Access
+
+- Log files may contain sensitive operational data
+- Restrict log directory permissions: `chmod 750 log_file/`
+- Web backend validates log paths to prevent directory traversal
+
+---
+
+## 11. Troubleshooting
+
+### Common Issues
+
+**Q: CAN interface not found**
+```bash
+# Check interface status
+ip link show can1
+
+# Bring up manually
+sudo ip link set can1 type can bitrate 250000
+sudo ip link set can1 up
+```
+
+**Q: Module import errors**
+```bash
+# Ensure project root in PYTHONPATH
+export PYTHONPATH=/path/to/SimpleCar:$PYTHONPATH
+
+# Or run from project root
+cd /path/to/SimpleCar
+python -m web_backend.run
+```
+
+**Q: WebSocket connection failed**
+- Check firewall rules for ports 8000 and 5173
+- Verify backend is running: `curl http://localhost:8000/api/state`
+- Check browser console for CORS errors
+
+**Q: High control latency**
+- Adjust broadcast frequency in `hardware.py` (default 20Hz)
+- Check network connection stability
+- Reduce log verbosity if CPU-bound
+
+---
+
+## 12. Recent Changes
+
+### 2026-03-17
+
+- **Code optimization**: Reduced ~130 lines of duplicate code:
+  - `web_backend/app/core/hardware.py`: Added `_exec_async()` helper, simplified 14 async wrapper methods
+  - `chassis/controller.py`: Added `_drive_with_duration()` helper, unified forward/backward/stop
+  - `damiao/__init__.py`: Added `_get_motor_id()` helper, unified axis lookups
+- **Frontend UI improvements**: Compact log file browser in LogsView.vue
+- **CAN logs verified**: All three subsystems (chassis/damiao/lift) CAN communication confirmed working
 
 ### 2026-03-16
 
-- **Added colorful logging** with ANSI colors and emoji icons
+- **Added colorful logging** with ANSI colors
 - **Enhanced simulation logs** for damiao, lift, and chassis modules
 - **Removed real-time log window** (simplified architecture)
 - **Cleaned up project** by removing obsolete review documents
 
 ---
 
-*Last Updated: 2026-03-16*  
+*Last Updated: 2026-03-18*  
 *Status: Production Ready*

@@ -5,50 +5,64 @@
 import time
 import threading
 import math
-from typing import Optional, Any
+from typing import Optional, Any, Dict, List, Tuple
 from can import Bus, Message
 
 from .enums import Gear
 from .config import CanId, ControlParams, Defaults, CAN_CHANNEL, BITRATE
 
 
+# 类型别名
+BatteryDict = Dict[str, Any]
+WheelDict = Dict[str, Dict[str, int]]
+OdomDict = Dict[str, float]
+ControlStateDict = Dict[str, Any]
+
+
 class _DummyLog:
     """虚拟日志 - 无日志时使用彩色print"""
     # ANSI 颜色代码
-    CYAN = '\033[96m'
-    GREEN = '\033[92m'
-    YELLOW = '\033[93m'
-    RED = '\033[91m'
-    BRIGHT_CYAN = '\033[96m'
-    DIM = '\033[2m'
-    RESET = '\033[0m'
-    
-    def info(self, msg): 
+    CYAN: str = '\033[96m'
+    GREEN: str = '\033[92m'
+    YELLOW: str = '\033[93m'
+    RED: str = '\033[91m'
+    BRIGHT_CYAN: str = '\033[96m'
+    DIM: str = '\033[2m'
+    RESET: str = '\033[0m'
+
+    def info(self, msg: str) -> None:
         print(f'{self.CYAN}[Chassis] {self.RESET}{msg}')
-    def debug(self, msg): 
+
+    def debug(self, msg: str) -> None:
         print(f'{self.DIM}[Chassis] {msg}{self.RESET}')
-    def warning(self, msg): 
+
+    def warning(self, msg: str) -> None:
         print(f'{self.YELLOW}[Chassis WARN] {self.RESET}{msg}')
-    def error(self, msg): 
+
+    def error(self, msg: str) -> None:
         print(f'{self.RED}[Chassis ERR] {self.RESET}{msg}')
-    def state(self, **kwargs): 
+
+    def state(self, **kwargs: Any) -> None:
         if 'gear' in kwargs:
-            gear_str = {0: 'N', 1: 'R', 2: 'D', 3: 'P'}.get(kwargs.get('gear', 0), '?')
+            gear_str: str = {0: 'N', 1: 'R', 2: 'D', 3: 'P'}.get(kwargs.get('gear', 0), '?')
             print(f'{self.BRIGHT_CYAN}[Chassis] Gear={gear_str} Speed={kwargs.get("speed", 0):.2f}m/s Steering={kwargs.get("steering", 0):.1f}deg{self.RESET}')
         elif 'odom' in kwargs:
             print(f'{self.GREEN}[Chassis] Odom: x={kwargs.get("x", 0):.2f}m y={kwargs.get("y", 0):.2f}m theta={kwargs.get("theta", 0):.2f}rad dist={kwargs.get("distance", 0):.2f}m{self.RESET}')
-    def sensor(self, **kwargs): 
+
+    def sensor(self, **kwargs: Any) -> None:
         pass
-    def can_tx(self, can_id, data): 
+
+    def can_tx(self, can_id: int, data: bytes) -> None:
         print(f'{self.DIM}[Chassis] TX 0x{can_id:03X} {data.hex().upper()}{self.RESET}')
-    def can_rx(self, can_id, data): 
+
+    def can_rx(self, can_id: int, data: bytes) -> None:
         print(f'{self.DIM}[Chassis] RX 0x{can_id:03X} {data.hex().upper()}{self.RESET}')
 
 
 class ChassisController:
     """
     底盘控制器 - 功能完整
-    
+
     功能:
     - 发送控制命令(档位、速度、转向角、制动)
     - 接收电池信息(电压、电流、容量、SOC、温度等)
@@ -57,21 +71,26 @@ class ChassisController:
     - 自动档位切换(D档负速度自动转R档)
     - 仿真模式支持后台线程实时更新车辆动力学状态
     """
-    
-    def __init__(self, channel=CAN_CHANNEL, bitrate=BITRATE, simulation=False,
-                 logger: Optional[Any] = None):
-        self.channel = channel
-        self.bitrate = bitrate
-        self.simulation = simulation
-        self._running = threading.Event()
-        self._lock = threading.Lock()  # 线程锁保护共享状态
-        self._alive_counter = 0
-        
+
+    def __init__(
+        self,
+        channel: str = CAN_CHANNEL,
+        bitrate: int = BITRATE,
+        simulation: bool = False,
+        logger: Optional[Any] = None
+    ) -> None:
+        self.channel: str = channel
+        self.bitrate: int = bitrate
+        self.simulation: bool = simulation
+        self._running: threading.Event = threading.Event()
+        self._lock: threading.Lock = threading.Lock()
+        self._alive_counter: int = 0
+
         # 日志接口
-        self.log = logger if logger else _DummyLog()
-        
+        self.log: Any = logger if logger else _DummyLog()
+
         # 状态数据（受锁保护）
-        self.battery = {
+        self.battery: BatteryDict = {
             'voltage': 48.0,     # 电压(V)
             'current': 0.0,      # 电流(A)
             'capacity': 50.0,    # 剩余容量(Ah)
@@ -80,16 +99,16 @@ class ChassisController:
             'low_temp': 28.0,    # 最低温度(℃)
             'protections': {},   # 保护状态
         }
-        self.wheels = {
+        self.wheels: WheelDict = {
             'FL': {'speed': 0, 'pulse': 0},
             'RL': {'speed': 0, 'pulse': 0},
             'RR': {'speed': 0, 'pulse': 0},
             'FR': {'speed': 0, 'pulse': 0},
         }
-        self._last_state = {'gear': Gear.N, 'speed': 0.0, 'steering': 0.0}
-        
+        self._last_state: ControlStateDict = {'gear': Gear.N, 'speed': 0.0, 'steering': 0.0}
+
         # 里程计状态（受锁保护）- 相对于初始化时的位置
-        self._odom = {
+        self._odom: OdomDict = {
             'x': 0.0,        # X坐标 (m) - 前进方向为正
             'y': 0.0,        # Y坐标 (m) - 左移方向为正
             'theta': 0.0,    # 航向角 (rad) - 相对于初始方向
@@ -151,7 +170,13 @@ class ChassisController:
                 self._sim_thread = threading.Thread(target=self._sim_loop, daemon=True)
                 self._sim_thread.start()
     
-    def send_control(self, gear, speed, steering_angle=0.0, brake=0):
+    def send_control(
+        self,
+        gear: Gear,
+        speed: float,
+        steering_angle: float = 0.0,
+        brake: int = 0
+    ) -> bool:
         """发送底盘控制命令"""
         if gear == Gear.D and speed < 0:
             gear = Gear.R
@@ -395,91 +420,56 @@ class ChassisController:
             'pulse': ((data[1] & 0x0F) << 8) | data[2] | (data[3] << 12)
         }
     
-    def move(self, gear, speed, steering_angle=0.0, brake=0):
+    def move(
+        self,
+        gear: Gear,
+        speed: float,
+        steering_angle: float = 0.0,
+        brake: int = 0
+    ) -> bool:
         """通用移动控制"""
         return self.send_control(gear, speed, steering_angle, brake)
-    
-    def forward(self, speed=Defaults.SPEED, duration=None):
+
+    def _drive_with_duration(
+        self,
+        gear: Gear,
+        speed: float,
+        steering_angle: float = 0.0,
+        brake: int = 0,
+        duration: Optional[float] = None
+    ) -> None:
+        """驱动执行（带duration支持）"""
+        if duration:
+            start = time.time()
+            while time.time() - start < duration:
+                self.send_control(gear, speed, steering_angle, brake)
+                time.sleep(Defaults.SEND_INTERVAL)
+        else:
+            self.send_control(gear, speed, steering_angle, brake)
+
+    def forward(self, speed: float = Defaults.SPEED, duration: Optional[float] = None) -> None:
         """前进"""
-        if duration:
-            start = time.time()
-            while time.time() - start < duration:
-                self.send_control(Gear.D, speed, 0, 0)
-                time.sleep(Defaults.SEND_INTERVAL)
-        else:
-            self.send_control(Gear.D, speed, 0, 0)
-    
-    def backward(self, speed=Defaults.SPEED, duration=None):
+        self._drive_with_duration(Gear.D, speed, 0, 0, duration)
+
+    def backward(self, speed: float = Defaults.SPEED, duration: Optional[float] = None) -> None:
         """后退"""
-        if duration:
-            start = time.time()
-            while time.time() - start < duration:
-                self.send_control(Gear.R, speed, 0, 0)
-                time.sleep(Defaults.SEND_INTERVAL)
-        else:
-            self.send_control(Gear.R, speed, 0, 0)
-    
-    def turn_left(self, speed=0.3, angle=Defaults.STEERING_ANGLE, duration=None):
-        """左转"""
-        if duration:
-            start = time.time()
-            while time.time() - start < duration:
-                self.send_control(Gear.D, speed, angle, 0)
-                time.sleep(Defaults.SEND_INTERVAL)
-        else:
-            self.send_control(Gear.D, speed, angle, 0)
-    
-    def turn_right(self, speed=0.3, angle=-Defaults.STEERING_ANGLE, duration=None):
-        """右转"""
-        if duration:
-            start = time.time()
-            while time.time() - start < duration:
-                self.send_control(Gear.D, speed, angle, 0)
-                time.sleep(Defaults.SEND_INTERVAL)
-        else:
-            self.send_control(Gear.D, speed, angle, 0)
-    
-    def turn_left_backward(self, speed=0.3, angle=Defaults.STEERING_ANGLE, duration=None):
-        """左后转"""
-        if duration:
-            start = time.time()
-            while time.time() - start < duration:
-                self.send_control(Gear.R, speed, angle, 0)
-                time.sleep(Defaults.SEND_INTERVAL)
-        else:
-            self.send_control(Gear.R, speed, angle, 0)
-    
-    def turn_right_backward(self, speed=0.3, angle=-Defaults.STEERING_ANGLE, duration=None):
-        """右后转"""
-        if duration:
-            start = time.time()
-            while time.time() - start < duration:
-                self.send_control(Gear.R, speed, angle, 0)
-                time.sleep(Defaults.SEND_INTERVAL)
-        else:
-            self.send_control(Gear.R, speed, angle, 0)
-    
-    def stop(self, duration=None):
+        self._drive_with_duration(Gear.R, speed, 0, 0, duration)
+
+    def stop(self, duration: Optional[float] = None) -> None:
         """停止"""
-        if duration:
-            start = time.time()
-            while time.time() - start < duration:
-                self.send_control(Gear.N, 0, 0, 0)
-                time.sleep(Defaults.SEND_INTERVAL)
-        else:
-            self.send_control(Gear.N, 0, 0, 0)
-    
-    def get_battery(self):
+        self._drive_with_duration(Gear.N, 0, 0, 0, duration)
+
+    def get_battery(self) -> BatteryDict:
         """获取电池状态（线程安全）"""
         with self._lock:
             return self.battery.copy()
-    
-    def get_wheels(self):
+
+    def get_wheels(self) -> WheelDict:
         """获取轮速状态（线程安全）"""
         with self._lock:
             return self.wheels.copy()
-    
-    def get_state(self):
+
+    def get_state(self) -> ControlStateDict:
         """获取最后发送的控制状态（线程安全）"""
         with self._lock:
             return self._last_state.copy()
@@ -566,10 +556,10 @@ class ChassisController:
             self._odom['y'] += distance * math.sin(theta)
             self._odom['distance'] += abs(distance)
     
-    def get_odometry(self):
+    def get_odometry(self) -> OdomDict:
         """
         获取里程计数据（线程安全）
-        
+
         Returns:
             dict: {
                 'x': X坐标 (m), 前进方向为正,
@@ -580,8 +570,8 @@ class ChassisController:
         """
         with self._lock:
             return self._odom.copy()
-    
-    def reset_odometry(self):
+
+    def reset_odometry(self) -> None:
         """重置里程计（线程安全）"""
         with self._lock:
             self._odom = {

@@ -1,0 +1,39 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cd \"F:/SimpleCar/web_frontend\" && npm run build 2>&1)",
+      "Bash(taskkill /F /IM node.exe 2>/dev/null || true)",
+      "Bash(cd \"F:/SimpleCar\" && python -c \"from chassis import chassis; print\\('OK'\\)\" 2>&1)",
+      "Bash(sleep 8 && curl -s http://localhost:8000/api/state 2>&1 | head -5)",
+      "mcp__playwright__browser_navigate",
+      "mcp__playwright__browser_console_messages",
+      "mcp__playwright__browser_click",
+      "mcp__playwright__browser_handle_dialog",
+      "mcp__playwright__browser_close",
+      "Bash(taskkill /F /IM python.exe 2>/dev/null; taskkill /F /IM node.exe 2>/dev/null; echo \"Servers stopped\")",
+      "Bash(cd /f/SimpleCar && python -c \"from web_backend.app.core.hardware import HardwareManager; print\\('Import OK'\\)\")",
+      "Bash(python -c \"from chassis.controller import ChassisController; print\\('Chassis OK'\\)\")",
+      "Bash(python -c \"from damiao import motors; print\\('Damiao OK'\\)\")",
+      "Bash(sleep 3 && curl -s http://localhost:8000/ | head -5)",
+      "Bash(cd /f/SimpleCar/web_frontend && npm run build 2>&1 | tail -20)",
+      "Bash(sleep 2 && curl -s http://localhost:8000/ | head -3)",
+      "Bash(cd F:/SimpleCar && python -m py_compile orchestrator/core.py)",
+      "Bash(cd F:/SimpleCar/web_backend && python -m py_compile app/core/hardware.py)",
+      "Bash(cd F:/SimpleCar/web_backend && python -m py_compile app/api/websocket.py)",
+      "mcp__playwright__browser_snapshot",
+      "mcp__playwright__browser_run_code",
+      "mcp__playwright__browser_evaluate",
+      "Bash(cd F:/SimpleCar/web_backend && python -c \"from orchestrator import Orchestrator; o = Orchestrator\\('seq_landing.json'\\); print\\('OK'\\)\")",
+      "Bash(curl -s http://localhost:8000/api/state 2>/dev/null | head -c 200 || echo \"Backend not responding\")",
+      "Bash(tasklist | grep -i python | head -5)",
+      "Bash(netstat -ano | grep 8000 | head -3)",
+      "Bash(taskkill //F //PID 21848)",
+      "Bash(sleep 3 && curl -s http://localhost:8000/api/state 2>/dev/null | head -c 100)",
+      "mcp__filesystem__read_file",
+      "Bash(curl -s http://localhost:8000/api/state 2>/dev/null | head -c 200)",
+      "Bash(sleep 3 && curl -s -X POST http://localhost:8000/ws -H \"Content-Type: application/json\" -d '{\"type\":\"sequence.run\",\"data\":{\"file\":\"seq_landing.json\"}}' 2>&1 | head -c 500)",
+      "Bash(netstat -ano | grep 8000 | head -1)",
+      "Bash(taskkill //F //IM python.exe 2>/dev/null; taskkill //F //IM node.exe 2>/dev/null; echo \"Processes killed\")"
+    ]
+  }
+}

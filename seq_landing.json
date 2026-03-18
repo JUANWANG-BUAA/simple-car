@@ -1,32 +1,16 @@
 {
+  "name": "降落序列",
+  "description": "云台下降到最低位置",
   "timeline": [
     {
       "time": 0,
-      "car": {
-        "speed": 0.1,
-        "direction": "forward",
-        "steering": 0
-      },
-      "gimbal": {
-        "yaw": 0,
-        "pitch": 22,
-        "roll": 0,
-        "height": -5.5
-      }
+      "car": {"speed": 0, "direction": "forward", "steering": 0},
+      "gimbal": {"yaw": 0, "pitch": 10, "roll": 0, "height": 100}
     },
     {
-      "time": 30,
-      "car": {
-        "speed": 0,
-        "direction": "forward",
-        "steering": 0
-      },
-      "gimbal": {
-        "yaw": 0,
-        "pitch": 22,
-        "roll": 0,
-        "height": 0
-      }
+      "time": 10,
+      "car": {"speed": 0, "direction": "forward", "steering": 0},
+      "gimbal": {"yaw": 0, "pitch": 15, "roll": 0, "height": 80}
     }
   ]
 }
