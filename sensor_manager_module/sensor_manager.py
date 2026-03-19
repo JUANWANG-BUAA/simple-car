@@ -64,8 +64,8 @@ class SensorManager:
         )
         return self._cmd(["bash", "-c", cmd])
 
-    def start(self, include_recorder: bool = False) -> bool:
-        """启动传感器发布"""
+    def start(self) -> bool:
+        """启动传感器发布（不含录制）"""
         self.roscore = self._cmd(["bash", "-c", f"source {self.ros_path} && roscore"])
         time.sleep(2)
 
@@ -76,8 +76,6 @@ class SensorManager:
             ("camera_compress", "opencv_camera_publisher", "camera_compress.launch"),
             ("livox", "livox_ros_driver2", "rviz_HAP.launch"),
         ]
-        if include_recorder:
-            pkgs.append(("kitti_recorder", "kitti_recorder", "recorder.launch"))
 
         for name, pkg, launch in pkgs:
             self.nodes[name] = self._rosrun(pkg, launch)
@@ -96,41 +94,19 @@ class SensorManager:
             capture_output=True,
         )
 
-    def record(
-        self, topics: List[str] = None, name: str = None, size: int = 1024
-    ) -> bool:
-        """开始rosbag录制"""
-        if self.bag_proc and self.bag_proc.poll() is None:
-            return False
+    def record(self) -> bool:
+        """开始录制 - 使用 kitti_recorder（原版方式）"""
+        if "kitti_recorder" in self.nodes:
+            return False  # 已经在录制
 
-        if topics is None:
-            topics = [
-                "/livox/lidar",
-                "/camera_publisher/camera/image/compressed",
-                "/left/compressed",
-                "/right/compressed",
-                "/sensorgps",
-            ]
-
-        if name is None:
-            name = f"data_{time.strftime('%Y%m%d_%H%M%S')}"
-
-        cmd = (
-            f"source {self.ros_path} && "
-            f"rosbag record -o {self.bag_path}/{name} "
-            f"--split --size={size} {' '.join(topics)}"
-        )
-        self.bag_proc = self._cmd(["bash", "-c", cmd], pipe=True)
+        self.nodes["kitti_recorder"] = self._rosrun("kitti_recorder", "recorder.launch")
         return True
 
     def stop_record(self):
-        """停止rosbag录制"""
-        if self.bag_proc:
-            try:
-                os.killpg(os.getpgid(self.bag_proc.pid), signal.SIGINT)
-            except OSError:
-                pass
-            self.bag_proc = None
+        """停止录制 - 停止 kitti_recorder"""
+        if "kitti_recorder" in self.nodes:
+            self._kill(self.nodes["kitti_recorder"])
+            del self.nodes["kitti_recorder"]
 
     def replay(self, bag_file: str = None, loop: bool = False):
         """回放bag文件"""

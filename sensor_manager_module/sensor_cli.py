@@ -27,11 +27,8 @@ if __name__ == "__main__":
     if not args or args[0] == "help":
         print(HELP)
     elif args[0] == "start":
-        manager.start(include_recorder=False)
-        print("传感器已启动(不录制)")
-    elif args[0] == "start+rec":
-        manager.start(include_recorder=True)
-        print("传感器已启动(含录制)")
+        manager.start()
+        print("传感器已启动")
     elif args[0] == "stop":
         manager.stop()
         print("已停止")
@@ -58,9 +55,10 @@ if __name__ == "__main__":
         if i["subscribers"]:
             print(f"Subscribers: {i['subscribers']}")
     elif args[0] == "record":
-        name = args[1] if len(args) > 1 else None
-        manager.record(name=name)
-        print("开始录制")
+        if manager.record():
+            print("开始录制 (kitti_recorder)")
+        else:
+            print("已经在录制中")
     elif args[0] == "stop_record":
         manager.stop_record()
         print("停止录制")
