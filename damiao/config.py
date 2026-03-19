@@ -23,17 +23,17 @@ class CanId:
     CMD_OFFSET = 0x100
 
 
-# 云台角度限制（与老代码integrate/remoteCtl.py保持一致）
-# Yaw: ±22.5°, Pitch: ±15°, Roll: ±15°
+# 云台角度限制
+# Yaw: ±30°, Pitch: ±30°, Roll: ±30°
 class GimbalLimits:
     """云台角度限制"""
     # 角度限制（度数）
-    YAW_MAX_DEG = 22.5              # 偏航角最大 22.5°
-    YAW_MIN_DEG = -22.5             # 偏航角最小 -22.5°
-    PITCH_MAX_DEG = 15.0            # 俯仰角最大 15°
-    PITCH_MIN_DEG = -15.0           # 俯仰角最小 -15°
-    ROLL_MAX_DEG = 15.0             # 翻滚角最大 15°
-    ROLL_MIN_DEG = -15.0            # 翻滚角最小 -15°
+    YAW_MAX_DEG = 30.0              # 偏航角最大 30°
+    YAW_MIN_DEG = -30.0             # 偏航角最小 -30°
+    PITCH_MAX_DEG = 30.0            # 俯仰角最大 30°
+    PITCH_MIN_DEG = -30.0           # 俯仰角最小 -30°
+    ROLL_MAX_DEG = 30.0             # 翻滚角最大 30°
+    ROLL_MIN_DEG = -30.0            # 翻滚角最小 -30°
     # 角度限制（弧度）
     YAW_MAX = math.radians(YAW_MAX_DEG)
     YAW_MIN = math.radians(YAW_MIN_DEG)

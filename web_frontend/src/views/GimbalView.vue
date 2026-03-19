@@ -50,25 +50,25 @@
         </div>
         <div class="card-body">
           <div class="control-group">
-            <label>Yaw (±22.5°)</label>
+            <label>Yaw (±30°)</label>
             <div class="input-row">
-              <input type="range" min="-22.5" max="22.5" step="0.1" v-model.number="yawValue" />
+              <input type="range" min="-30" max="30" step="0.1" v-model.number="yawValue" />
               <input type="number" v-model.number="yawValue" step="0.1" class="num-input" />
             </div>
           </div>
           
           <div class="control-group">
-            <label>Pitch (±15°)</label>
+            <label>Pitch (±30°)</label>
             <div class="input-row">
-              <input type="range" min="-15" max="15" step="0.1" v-model.number="pitchValue" />
+              <input type="range" min="-30" max="30" step="0.1" v-model.number="pitchValue" />
               <input type="number" v-model.number="pitchValue" step="0.1" class="num-input" />
             </div>
           </div>
           
           <div class="control-group">
-            <label>Roll (±15°)</label>
+            <label>Roll (±30°)</label>
             <div class="input-row">
-              <input type="range" min="-15" max="15" step="0.1" v-model.number="rollValue" />
+              <input type="range" min="-30" max="30" step="0.1" v-model.number="rollValue" />
               <input type="number" v-model.number="rollValue" step="0.1" class="num-input" />
             </div>
           </div>
@@ -152,9 +152,9 @@ watch([yawValue, pitchValue, rollValue, velocity], ([yaw, pitch, roll, vel]) => 
 }, { deep: true })
 
 function sendBatch() {
-  const yaw = Math.max(-22.5, Math.min(22.5, parseFloat(yawValue.value) || 0))
-  const pitch = Math.max(-15, Math.min(15, parseFloat(pitchValue.value) || 0))
-  const roll = Math.max(-15, Math.min(15, parseFloat(rollValue.value) || 0))
+  const yaw = Math.max(-30, Math.min(30, parseFloat(yawValue.value) || 0))
+  const pitch = Math.max(-30, Math.min(30, parseFloat(pitchValue.value) || 0))
+  const roll = Math.max(-30, Math.min(30, parseFloat(rollValue.value) || 0))
   
   wsClient.send('gimbal.set_multi', {
     positions: { yaw, pitch, roll },
@@ -172,10 +172,10 @@ function goHome() {
 function setPreset(type) {
   const presets = {
     level: { yaw: 0, pitch: 0, roll: 0 },
-    look_up: { yaw: 0, pitch: -15, roll: 0 },
-    look_down: { yaw: 0, pitch: 15, roll: 0 },
-    look_left: { yaw: -22.5, pitch: 0, roll: 0 },
-    look_right: { yaw: 22.5, pitch: 0, roll: 0 }
+    look_up: { yaw: 0, pitch: -30, roll: 0 },
+    look_down: { yaw: 0, pitch: 30, roll: 0 },
+    look_left: { yaw: -30, pitch: 0, roll: 0 },
+    look_right: { yaw: 30, pitch: 0, roll: 0 }
   }
   const preset = presets[type]
   if (preset) {
