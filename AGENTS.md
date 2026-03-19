@@ -1,7 +1,7 @@
 # SimpleCar - AI Agent Knowledge Base
 
 **Project:** Data Collection Vehicle Control System (数据采集车控制系统)  
-**Language:** Chinese (zh-CN)  
+**Language:** Chinese (zh-CN) / English  
 **Platform:** NVIDIA Jetson (ARM64 Linux) / Ubuntu 18.04+ / Windows (Simulation Mode)
 
 ---
@@ -16,9 +16,8 @@ SimpleCar is a Python-based control system for an automated data collection vehi
 
 ### Key Capabilities
 
-- Real-time manual control via remote controller (CAN bus) - `integrate/remoteCtl.py`
+- Real-time manual control via web interface (Vue.js + FastAPI) - `web_frontend/` and `web_backend/`
 - Automated sequence execution from JSON timeline files - `orchestrator/core.py`
-- Web-based control interface (Vue.js + FastAPI) - `web_frontend/` and `web_backend/`
 - **Sequence Editor** - Visual JSON timeline editor in web interface
 - **Simulation mode** for testing without hardware (auto-detected on Windows)
 - **Colorful logging system** with ANSI colors (`log/`)
@@ -37,7 +36,6 @@ SimpleCar is a Python-based control system for an automated data collection vehi
 | Component | Technology | Version |
 |-----------|------------|---------|
 | Language | Python | 3.10+ |
-| GUI Framework | PyQt6 | 6.7.1 |
 | CAN Communication | python-can | 4.6.1 |
 | Web Frontend | Vue.js | 3.4.0 |
 | Web Backend | FastAPI | 0.109.0 |
@@ -141,7 +139,7 @@ SimpleCar/
 │       └── components/        # Vue components
 │
 ├── integrate/                 # Legacy GUI + utilities
-│   ├── remoteCtl.py           # Main GUI application (PyQt6)
+│   ├── remoteCtl.py           # Main GUI application (PyQt6) - DEPRECATED
 │   ├── sequence_executor.py   # Sequence execution engine
 │   ├── sequence_executor_ui.py # Sequence executor GUI
 │   ├── motor_speed_coordinator.py # Speed coordination
@@ -161,6 +159,7 @@ SimpleCar/
 │   ├── API_REFERENCE.md       # Complete API documentation
 │   ├── DEPLOYMENT_VERIFICATION.md  # Deployment verification guide
 │   ├── MIGRATION_CHECKLIST.md      # Migration checklist
+│   ├── PROJECT_STRUCTURE.md        # Detailed project structure
 │   └── UBUNTU_1804_SETUP.md        # Ubuntu 18.04 setup guide
 │
 ├── seq_landing.json           # Landing sequence configuration
@@ -211,7 +210,7 @@ SimpleCar/
 ```bash
 # Create conda environment (recommended)
 conda env create -f integrate/environment.yml
-conda activate py313qt6
+conda activate car
 
 # Or use venv
 python3.10 -m venv venv
@@ -225,7 +224,7 @@ sudo bash integrate/setup_can.sh
 
 ### Running the Application
 
-**Option 1: Manual start**
+**Option 1: Manual start (Development)**
 
 ```bash
 # Terminal 1 - Backend
@@ -240,9 +239,15 @@ npm run dev
 # Open browser at http://localhost:8000
 ```
 
-**Option 2: Legacy PyQt6 GUI**
+**Option 2: Production build**
+
 ```bash
-python integrate/remoteCtl.py
+cd web_frontend
+npm run build  # Builds to web_backend/app/static
+
+# Then run backend only
+cd ../web_backend
+python run.py
 ```
 
 ### Running Tests
@@ -269,7 +274,6 @@ from chassis import chassis
 # Basic movement
 chassis.forward(speed=0.5, duration=2.0)
 chassis.backward(speed=0.3)
-chassis.turn_left(speed=0.3, angle=15.0)
 chassis.stop()
 
 # Get status
@@ -574,5 +578,5 @@ python -m web_backend.run
 
 ---
 
-*Last Updated: 2026-03-18*  
+*Last Updated: 2026-03-19*  
 *Status: Production Ready*
