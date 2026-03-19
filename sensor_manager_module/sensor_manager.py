@@ -49,11 +49,34 @@ class SensorManager:
         except Exception:
             return None
 
-    def _kill(self, proc: subprocess.Popen):
+    def _kill(self, proc: subprocess.Popen, name: str = ""):
         if proc:
             try:
-                os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
-            except OSError:
+                pgid = os.getpgid(proc.pid)
+                print(f"  停止 [{name}] PID: {proc.pid}, PGID: {pgid}")
+                
+                # 先尝试 SIGINT (Ctrl+C) - roslaunch 会优雅关闭
+                os.killpg(pgid, signal.SIGINT)
+                try:
+                    proc.wait(timeout=2)
+                    return
+                except subprocess.TimeoutExpired:
+                    pass
+                
+                # 再尝试 SIGTERM
+                os.killpg(pgid, signal.SIGTERM)
+                try:
+                    proc.wait(timeout=2)
+                    return
+                except subprocess.TimeoutExpired:
+                    pass
+                
+                # 最后强制 SIGKILL
+                print(f"    强制杀死 [{name}]")
+                os.killpg(pgid, signal.SIGKILL)
+                proc.wait(timeout=1)
+            except OSError as e:
+                print(f"    停止 [{name}] 失败: {e}")
                 pass
 
     def _rosrun(self, pkg: str, launch: str) -> subprocess.Popen:
@@ -62,13 +85,20 @@ class SensorManager:
             f"source {self.workspace}/../devel/setup.bash && "
             f"roslaunch {pkg} {launch}"
         )
-        return self._cmd(["bash", "-c", cmd])
+        proc = self._cmd(["bash", "-c", cmd])
+        if proc:
+            print(f"  [{pkg}] PID: {proc.pid}")
+        return proc
 
     def start(self) -> bool:
         """启动传感器发布（不含录制）"""
+        print("启动 roscore...")
         self.roscore = self._cmd(["bash", "-c", f"source {self.ros_path} && roscore"])
+        if self.roscore:
+            print(f"  [roscore] PID: {self.roscore.pid}")
         time.sleep(2)
 
+        print("启动传感器节点...")
         pkgs = [
             ("sensorgps", "sensorgps", "sensorgps.launch"),
             ("camera_publisher", "opencv_camera_publisher", "camera_publisher.launch"),
@@ -80,32 +110,57 @@ class SensorManager:
         for name, pkg, launch in pkgs:
             self.nodes[name] = self._rosrun(pkg, launch)
             time.sleep(1)
+        print(f"启动完成，共 {len(self.nodes)} 个节点")
         return True
 
     def stop(self):
         """停止所有传感器节点"""
-        for p in self.nodes.values():
-            self._kill(p)
-        self._kill(self.roscore)
+        print("停止传感器节点...")
+        # 先复制节点列表，因为遍历时可能会修改
+        nodes_copy = list(self.nodes.items())
+        for name, p in nodes_copy:
+            self._kill(p, name)
         self.nodes.clear()
+        
+        print("停止 roscore...")
+        self._kill(self.roscore, "roscore")
         self.roscore = None
-        subprocess.run(
-            ["bash", "-c", "pkill -9 -x roscore; pkill -9 -f 'roslaunch'"],
-            capture_output=True,
-        )
+        
+        # 强制清理残留进程 - 使用更强制的方式
+        print("清理残留进程...")
+        cleanup_cmd = """
+        # 先尝试优雅关闭
+        pkill -2 -f 'roslaunch' 2>/dev/null
+        sleep 1
+        # 强制关闭
+        pkill -9 -x roscore 2>/dev/null
+        pkill -9 -x rosmaster 2>/dev/null
+        pkill -9 -x rosout 2>/dev/null
+        pkill -9 -f 'roslaunch' 2>/dev/null
+        # 清理僵尸进程
+        pkill -9 -f 'sensorgps' 2>/dev/null
+        pkill -9 -f 'camera_publisher' 2>/dev/null
+        pkill -9 -f 'zed_wrapper' 2>/dev/null
+        pkill -9 -f 'livox' 2>/dev/null
+        pkill -9 -f 'kitti_recorder' 2>/dev/null
+        """
+        subprocess.run(["bash", "-c", cleanup_cmd], capture_output=True)
+        print("停止完成")
 
     def record(self) -> bool:
         """开始录制 - 使用 kitti_recorder（原版方式）"""
         if "kitti_recorder" in self.nodes:
             return False  # 已经在录制
 
+        print("启动 kitti_recorder...")
         self.nodes["kitti_recorder"] = self._rosrun("kitti_recorder", "recorder.launch")
         return True
 
     def stop_record(self):
         """停止录制 - 停止 kitti_recorder"""
         if "kitti_recorder" in self.nodes:
-            self._kill(self.nodes["kitti_recorder"])
+            print("停止 kitti_recorder...")
+            self._kill(self.nodes["kitti_recorder"], "kitti_recorder")
             del self.nodes["kitti_recorder"]
 
     def replay(self, bag_file: str = None, loop: bool = False):
@@ -139,6 +194,9 @@ class SensorManager:
         def is_alive(p: Optional[subprocess.Popen]) -> bool:
             return p is not None and p.poll() is None
 
+        def get_pid(p: Optional[subprocess.Popen]) -> int:
+            return p.pid if p else None
+
         try:
             files = sorted([f for f in os.listdir(self.bag_path) if f.endswith(".bag")])
             bag_files = [os.path.join(self.bag_path, f) for f in files[-5:]]
@@ -146,12 +204,32 @@ class SensorManager:
             bag_files = []
 
         return {
-            "roscore": is_alive(self.roscore),
-            "nodes": {n: is_alive(p) for n, p in self.nodes.items()},
+            "roscore": {"alive": is_alive(self.roscore), "pid": get_pid(self.roscore)},
+            "nodes": {n: {"alive": is_alive(p), "pid": get_pid(p)} for n, p in self.nodes.items()},
             "recording": is_alive(self.bag_proc),
             "replaying": is_alive(self.replay_proc),
             "bag_files": bag_files,
         }
+    
+    def print_status(self):
+        """打印详细状态（带 PID）"""
+        status = self.status()
+        print("=" * 50)
+        print("进程状态:")
+        print("-" * 50)
+        
+        roscore = status["roscore"]
+        print(f"roscore: {'✓' if roscore['alive'] else '✗'} (PID: {roscore['pid']})")
+        
+        for name, info in status["nodes"].items():
+            alive = "✓" if info["alive"] else "✗"
+            pid = info["pid"] or "N/A"
+            print(f"  {name}: {alive} (PID: {pid})")
+        
+        print("-" * 50)
+        print(f"录制: {'✓' if status['recording'] else '✗'}")
+        print(f"回放: {'✓' if status['replaying'] else '✗'}")
+        print("=" * 50)
 
     def topics(self, node: str = None) -> List[str]:
         """查询topic列表"""

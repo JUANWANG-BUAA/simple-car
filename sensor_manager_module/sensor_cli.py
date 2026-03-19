@@ -33,14 +33,7 @@ if __name__ == "__main__":
         manager.stop()
         print("已停止")
     elif args[0] == "status":
-        s = manager.status()
-        print(f"roscore: {'✓' if s['roscore'] else '✗'}")
-        for n, v in s["nodes"].items():
-            print(f"  {n}: {'✓' if v else '✗'}")
-        print(f"录制: {'✓' if s['recording'] else '✗'}")
-        print(f"回放: {'✓' if s['replaying'] else '✗'}")
-        if s["bag_files"]:
-            print(f"最近bag: {s['bag_files'][-1]}")
+        manager.print_status()
     elif args[0] == "topics":
         node = args[1] if len(args) > 1 else None
         for t in manager.topics(node):
