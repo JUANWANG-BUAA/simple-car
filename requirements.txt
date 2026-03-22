@@ -13,6 +13,7 @@ python-can==4.6.1
 
 # ========== Data Processing ==========
 numpy
+psutil>=5.9.0  # 系统资源监控
 
 # ========== GUI (Optional - for integrate/remoteCtl.py) ==========
 # PyQt6 is recommended to install via conda:

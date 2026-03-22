@@ -257,3 +257,23 @@ async def kill_all_sensors():
     """强制停止所有传感器"""
     result = await get_hw().sensor_kill_all()
     return {"success": result}
+
+
+# ==================== 录制文件浏览 API ====================
+
+@router.get("/api/recordings/folders")
+async def get_recording_folders():
+    """获取所有录制文件夹列表"""
+    folders = await get_hw().get_recording_folders()
+    return {"folders": folders}
+
+
+@router.get("/api/recordings/folder/{folder_name}")
+async def get_folder_contents(folder_name: str):
+    """获取指定文件夹的详细内容"""
+    contents = await get_hw().get_folder_contents(folder_name)
+    if contents is None:
+        raise HTTPException(status_code=404, detail="Folder not found")
+    return contents
+    
+    return contents

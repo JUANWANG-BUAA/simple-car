@@ -139,7 +139,7 @@ function loadCachedValues() {
       const values = JSON.parse(cached)
       return {
         position: Number(values.position ?? 0),
-        speed: Number(values.speed ?? 500)
+        speed: Number(values.speed ?? 1000)
       }
     }
   } catch (e) {

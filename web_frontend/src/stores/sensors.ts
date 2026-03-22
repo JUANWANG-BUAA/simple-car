@@ -72,9 +72,34 @@ export const useSensorStore = defineStore('sensors', () => {
     alive: false
   })
   const bagFiles = ref<string[]>([])
+  const recordingFolders = ref<Array<{name: string, created: number, created_str: string}>>([])
+  const selectedFolder = ref<string | null>(null)
+  const folderContents = ref<{
+    folder_name: string
+    total_size: number
+    total_size_str: string
+    contents: Array<{
+      name: string
+      size: number
+      size_str: string
+      type: string
+      bag_files: Array<{name: string, size: number, size_str: string, is_active: boolean}> | null
+    }>
+  } | null>(null)
   const errorMessage = ref<string | null>(null)
   const loading = ref(false)
   const lastUpdate = ref(Date.now())
+  
+  // 系统资源信息
+  const systemResources = ref<{
+    cpu_percent: number
+    memory_percent: number
+    memory_used_gb: number
+    memory_total_gb: number
+    disk_percent: number
+    disk_used_gb: number
+    disk_total_gb: number
+  } | null>(null)
   
   // ROS图信息
   const rosNodes = ref<RosNodeInfo[]>([])
@@ -161,6 +186,11 @@ export const useSensorStore = defineStore('sensors', () => {
       rosTopics.value = status.ros_topics
     }
     
+    // 更新系统资源信息
+    if (status.system_resources) {
+      systemResources.value = status.system_resources
+    }
+    
     lastUpdate.value = Date.now()
   }
   
@@ -232,6 +262,48 @@ export const useSensorStore = defineStore('sensors', () => {
   function isTopicExpanded(topicName: string): boolean {
     return expandedTopics.value.has(topicName)
   }
+  
+  // 录制文件夹相关
+  function setRecordingFolders(folders: Array<{name: string, created: number, created_str: string}>) {
+    recordingFolders.value = folders
+  }
+  
+  function selectFolder(folderName: string | null) {
+    selectedFolder.value = folderName
+    if (folderName) {
+      fetchFolderContents(folderName)
+    } else {
+      folderContents.value = null
+    }
+  }
+  
+  function setFolderContents(contents: typeof folderContents.value) {
+    folderContents.value = contents
+  }
+  
+  async function fetchRecordingFolders() {
+    try {
+      const response = await fetch('/api/recordings/folders')
+      if (response.ok) {
+        const data = await response.json()
+        setRecordingFolders(data.folders)
+      }
+    } catch (e) {
+      console.error('Failed to fetch recording folders:', e)
+    }
+  }
+  
+  async function fetchFolderContents(folderName: string) {
+    try {
+      const response = await fetch(`/api/recordings/folder/${encodeURIComponent(folderName)}`)
+      if (response.ok) {
+        const data = await response.json()
+        setFolderContents(data)
+      }
+    } catch (e) {
+      console.error('Failed to fetch folder contents:', e)
+    }
+  }
 
   return {
     mode,
@@ -242,9 +314,13 @@ export const useSensorStore = defineStore('sensors', () => {
     recordProcess,
     replayProcess,
     bagFiles,
+    recordingFolders,
+    selectedFolder,
+    folderContents,
     errorMessage,
     loading,
     lastUpdate,
+    systemResources,
     rosNodes,
     rosTopics,
     expandedNodes,
@@ -269,6 +345,11 @@ export const useSensorStore = defineStore('sensors', () => {
     toggleNodeExpand,
     isNodeExpanded,
     toggleTopicExpand,
-    isTopicExpanded
+    isTopicExpanded,
+    setRecordingFolders,
+    selectFolder,
+    setFolderContents,
+    fetchRecordingFolders,
+    fetchFolderContents
   }
 })

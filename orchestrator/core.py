@@ -450,7 +450,7 @@ class Orchestrator:
             # 所以 speed_param = 距离 / (时间 * 100)
             speed_param = int(distance / (duration * 100))
         else:
-            speed_param = self.MAX_LIFT_SPEED_PARAM
+            speed_param = 1000
         
         # 限制范围
         speed_param = max(self.MIN_LIFT_SPEED_PARAM, min(self.MAX_LIFT_SPEED_PARAM, speed_param))
@@ -583,7 +583,7 @@ class Orchestrator:
                 return False
 
             # 使用最大速度
-            lift.move_to(target, speed=1200)
+            lift.move_to(target, speed=1000)
             time.sleep(0.05)
 
     def __enter__(self):

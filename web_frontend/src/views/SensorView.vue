@@ -366,30 +366,78 @@
         </div>
       </div>
       
-      <!-- 右侧：Bag文件和日志 -->
+      <!-- 右侧：录制文件浏览器和日志 -->
       <div class="right-column">
-        <!-- Bag文件列表 -->
-        <div class="panel bag-panel">
+        <!-- 录制文件浏览器 -->
+        <div class="panel recording-browser-panel">
           <div class="panel-header">
-            <h3>录制文件</h3>
-            <span class="file-count">{{ sensorStore.bagFiles.length }} 个文件</span>
+            <h3>📁 录制文件</h3>
+            <button class="btn-refresh" @click="refreshFolders" :disabled="loadingFolders">
+              <span :class="{ 'spin': loadingFolders }">🔄</span>
+            </button>
           </div>
-          <div class="panel-content">
-            <div v-if="sensorStore.bagFiles.length === 0" class="empty-state">
-              <span class="empty-icon">📂</span>
-              <span class="empty-text">暂无录制文件</span>
+          <div class="panel-content recording-browser">
+            <!-- 文件夹选择 -->
+            <div class="folder-select">
+              <select v-model="selectedFolderName" @change="onFolderSelect" class="folder-dropdown">
+                <option value="">选择录制时间...</option>
+                <option 
+                  v-for="folder in sensorStore.recordingFolders" 
+                  :key="folder.name" 
+                  :value="folder.name"
+                >
+                  {{ folder.created_str }} - {{ folder.name }}
+                </option>
+              </select>
             </div>
-            <div v-else class="bag-list">
-              <div 
-                v-for="(file, index) in sensorStore.bagFiles" 
-                :key="index"
-                class="bag-item"
-                @click="selectBagFile(file)"
-                :class="{ 'selected': selectedBagFile === file }"
-              >
-                <span class="bag-icon">🎬</span>
-                <span class="bag-name">{{ formatBagName(file) }}</span>
+            
+            <!-- 文件夹内容 -->
+            <div v-if="sensorStore.folderContents" class="folder-contents">
+              <div class="folder-info">
+                <span class="folder-total">总计: {{ sensorStore.folderContents.total_size_str }}</span>
               </div>
+              <div class="contents-list">
+                <div 
+                  v-for="item in sensorStore.folderContents.contents" 
+                  :key="item.name"
+                  class="content-item"
+                  :class="{ 'rosbag': item.name === 'rosbag', 'active': item.bag_files?.some(f => f.is_active) }"
+                >
+                  <div class="content-main" @click="toggleExpand(item.name)">
+                    <span class="content-icon">
+                      {{ item.name === 'rosbag' ? '🎬' : (item.name.startsWith('image') ? '🖼️' : (item.name === 'velodyne_points' ? '☁️' : '📄')) }}
+                    </span>
+                    <span class="content-name">{{ item.name }}</span>
+                    <span class="content-size">{{ item.size_str }}</span>
+                    <span v-if="item.bag_files?.some(f => f.is_active)" class="recording-badge">● 录制中</span>
+                    <span class="expand-icon">{{ expandedContents.has(item.name) ? '▼' : '▶' }}</span>
+                  </div>
+                  
+                  <!-- Bag文件列表 -->
+                  <div v-if="expandedContents.has(item.name) && item.bag_files" class="bag-files">
+                    <div 
+                      v-for="bag in item.bag_files" 
+                      :key="bag.name"
+                      class="bag-file-item"
+                      :class="{ 'active': bag.is_active, 'selected': selectedBagFile === bag.name }"
+                      @click="selectBagFile(bag.name)"
+                    >
+                      <span class="bag-status">{{ bag.is_active ? '🔴' : '⭕' }}</span>
+                      <span class="bag-file-name">{{ bag.name }}</span>
+                      <span class="bag-file-size">{{ bag.size_str }}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <div v-else-if="!selectedFolderName" class="empty-state">
+              <span class="empty-icon">📂</span>
+              <span class="empty-text">请选择录制文件夹</span>
+            </div>
+            <div v-else class="empty-state">
+              <span class="empty-icon">⏳</span>
+              <span class="empty-text">加载中...</span>
             </div>
           </div>
         </div>
@@ -443,6 +491,12 @@ const sensorStore = useSensorStore()
 const selectedBagFile = ref(null)
 const activeTab = ref('nodes') // 'nodes', 'topics', 'processes'
 
+// 录制文件浏览器状态
+const selectedFolderName = ref('')
+const loadingFolders = ref(false)
+const expandedContents = ref(new Set())
+let folderRefreshInterval = null  // 自动刷新定时器
+
 // 计算属性
 const modeIcon = computed(() => {
   return sensorStore.isSimulation ? '🔧' : '🔌'
@@ -485,6 +539,29 @@ function formatBagName(path) {
   if (!path) return ''
   const parts = path.split('/')
   return parts[parts.length - 1]
+}
+
+// 录制文件浏览器方法
+async function refreshFolders() {
+  loadingFolders.value = true
+  await sensorStore.fetchRecordingFolders()
+  loadingFolders.value = false
+}
+
+function onFolderSelect() {
+  if (selectedFolderName.value) {
+    sensorStore.selectFolder(selectedFolderName.value)
+  } else {
+    sensorStore.selectFolder(null)
+  }
+}
+
+function toggleExpand(itemName) {
+  if (expandedContents.value.has(itemName)) {
+    expandedContents.value.delete(itemName)
+  } else {
+    expandedContents.value.add(itemName)
+  }
 }
 
 // 格式化Topic类型（缩短显示）
@@ -550,6 +627,19 @@ onMounted(() => {
   // 订阅传感器状态更新
   wsClient.send('sensor.subscribe')
   
+  // 加载录制文件夹列表
+  refreshFolders()
+  
+  // 启动自动刷新（每5秒刷新一次文件夹列表）
+  folderRefreshInterval = setInterval(() => {
+    // 静默刷新，不显示加载状态
+    sensorStore.fetchRecordingFolders()
+    // 如果选中了文件夹，也刷新内容
+    if (sensorStore.selectedFolder) {
+      sensorStore.fetchFolderContents(sensorStore.selectedFolder)
+    }
+  }, 5000)
+  
   // 注册状态更新处理器
   handlers['sensor.status'] = (data) => {
     sensorStore.updateStatus(data)
@@ -579,6 +669,10 @@ onMounted(() => {
       }
       // 操作完成后刷新状态
       wsClient.send('sensor.status')
+      // 录制相关操作后刷新文件夹列表
+      if (type.includes('record')) {
+        refreshFolders()
+      }
     }
   })
   
@@ -593,6 +687,12 @@ onUnmounted(() => {
   Object.entries(handlers).forEach(([type, handler]) => {
     wsClient.off(type, handler)
   })
+  
+  // 清理自动刷新定时器
+  if (folderRefreshInterval) {
+    clearInterval(folderRefreshInterval)
+    folderRefreshInterval = null
+  }
 })
 </script>
 
@@ -1273,6 +1373,208 @@ onUnmounted(() => {
   font-family: 'Consolas', monospace;
   color: var(--text-primary);
   word-break: break-all;
+}
+
+/* 录制文件浏览器 */
+.recording-browser-panel {
+  flex: 1;
+  min-height: 200px;
+}
+
+.recording-browser {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.folder-select {
+  padding: 4px;
+}
+
+.folder-dropdown {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.folder-dropdown:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.btn-refresh {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 16px;
+  padding: 4px;
+  border-radius: 4px;
+  transition: all 0.2s;
+}
+
+.btn-refresh:hover:not(:disabled) {
+  background: rgba(0,0,0,0.1);
+}
+
+.btn-refresh:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.spin {
+  display: inline-block;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.folder-contents {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.folder-info {
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.contents-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.content-item {
+  border-radius: 8px;
+  background: var(--bg-tertiary);
+  overflow: hidden;
+}
+
+.content-item.rosbag {
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  border: 1px solid #fbbf24;
+}
+
+.content-item.rosbag.active {
+  background: linear-gradient(135deg, #fecaca 0%, #fca5a5 100%);
+  border: 1px solid #f87171;
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.8; }
+}
+
+.content-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.content-main:hover {
+  background: rgba(0,0,0,0.05);
+}
+
+.content-icon {
+  font-size: 16px;
+}
+
+.content-name {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.content-size {
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-family: 'Consolas', monospace;
+}
+
+.recording-badge {
+  font-size: 11px;
+  color: #dc2626;
+  font-weight: 600;
+  animation: blink 1s infinite;
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+.expand-icon {
+  font-size: 10px;
+  color: var(--text-tertiary);
+  width: 16px;
+  text-align: center;
+}
+
+.bag-files {
+  border-top: 1px solid rgba(0,0,0,0.1);
+  background: rgba(255,255,255,0.5);
+}
+
+.bag-file-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 8px 36px;
+  cursor: pointer;
+  transition: all 0.2s;
+  border-bottom: 1px solid rgba(0,0,0,0.05);
+}
+
+.bag-file-item:last-child {
+  border-bottom: none;
+}
+
+.bag-file-item:hover {
+  background: rgba(0,0,0,0.05);
+}
+
+.bag-file-item.selected {
+  background: #c7d2fe;
+}
+
+.bag-file-item.active {
+  background: rgba(220, 38, 38, 0.1);
+}
+
+.bag-status {
+  font-size: 10px;
+}
+
+.bag-file-name {
+  flex: 1;
+  font-size: 11px;
+  font-family: 'Consolas', monospace;
+  color: var(--text-primary);
+  word-break: break-all;
+}
+
+.bag-file-size {
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-family: 'Consolas', monospace;
 }
 
 /* 错误面板 */

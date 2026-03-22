@@ -99,6 +99,33 @@
             <span class="status-value font-mono">{{ hardware.chassis.battery_voltage.toFixed(1) }}V</span>
           </div>
 
+          <!-- CPU -->
+          <div class="status-item" v-if="systemResources">
+            <span class="status-label">CPU</span>
+            <div class="resource-bar">
+              <div class="resource-fill" :style="{ width: systemResources.cpu_percent + '%', background: getResourceColor(systemResources.cpu_percent) }"></div>
+              <span class="resource-text">{{ systemResources.cpu_percent.toFixed(0) }}%</span>
+            </div>
+          </div>
+
+          <!-- 内存 -->
+          <div class="status-item" v-if="systemResources">
+            <span class="status-label">内存</span>
+            <div class="resource-bar">
+              <div class="resource-fill" :style="{ width: systemResources.memory_percent + '%', background: getResourceColor(systemResources.memory_percent) }"></div>
+              <span class="resource-text">{{ systemResources.memory_used_gb.toFixed(1) }}G</span>
+            </div>
+          </div>
+
+          <!-- 磁盘 -->
+          <div class="status-item" v-if="systemResources">
+            <span class="status-label">磁盘</span>
+            <div class="resource-bar">
+              <div class="resource-fill" :style="{ width: systemResources.disk_percent + '%', background: getResourceColor(systemResources.disk_percent) }"></div>
+              <span class="resource-text">{{ systemResources.disk_percent.toFixed(0) }}%</span>
+            </div>
+          </div>
+
           <!-- 网络 -->
           <div class="status-item">
             <span class="status-label">网络</span>
@@ -201,11 +228,13 @@
 <script setup>
 import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useHardwareStore } from './stores/hardware'
+import { useSensorStore } from './stores/sensors'
 import wsClient from './utils/websocket'
 import router from './router'
 import { Teleport } from 'vue'
 
 const hardware = useHardwareStore()
+const sensorStore = useSensorStore()
 const routes = router.getRoutes().filter(r => r.meta?.title)
 
 // 移动端检测
@@ -287,6 +316,16 @@ const batteryStatusClass = computed(() => {
   if (soc > 20) return 'medium'
   return 'low'
 })
+
+// 系统资源信息
+const systemResources = computed(() => sensorStore.systemResources)
+
+// 获取资源使用率颜色
+function getResourceColor(percent: number): string {
+  if (percent < 50) return '#34c759'  // 绿色
+  if (percent < 80) return '#ff9500'  // 橙色
+  return '#ff3b30'  // 红色
+}
 
 // 紧急停止
 function emergencyStop() {
@@ -639,6 +678,34 @@ onUnmounted(() => {
 
 .status-item.time {
   margin-left: auto;
+}
+
+// 资源使用率条（CPU/内存/磁盘）
+.resource-bar {
+  position: relative;
+  width: 50px;
+  height: 16px;
+  background: var(--bg-tertiary);
+  border-radius: 4px;
+  overflow: hidden;
+  
+  .resource-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.3s ease, background 0.3s ease;
+  }
+  
+  .resource-text {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-primary);
+    text-shadow: 0 0 2px rgba(255,255,255,0.8);
+    white-space: nowrap;
+  }
 }
 
 // ============================================

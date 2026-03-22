@@ -18,6 +18,7 @@ import os
 import re
 import platform
 import threading
+import concurrent.futures
 from typing import List, Dict, Optional, Union, Callable
 from dataclasses import dataclass, asdict
 from enum import Enum
@@ -123,6 +124,29 @@ class SensorNodeInfo:
 
 
 @dataclass
+class SystemResources:
+    """系统资源使用情况"""
+    cpu_percent: float = 0.0
+    memory_percent: float = 0.0
+    memory_used_gb: float = 0.0
+    memory_total_gb: float = 0.0
+    disk_percent: float = 0.0
+    disk_used_gb: float = 0.0
+    disk_total_gb: float = 0.0
+    
+    def to_dict(self) -> dict:
+        return {
+            'cpu_percent': round(self.cpu_percent, 1),
+            'memory_percent': round(self.memory_percent, 1),
+            'memory_used_gb': round(self.memory_used_gb, 2),
+            'memory_total_gb': round(self.memory_total_gb, 2),
+            'disk_percent': round(self.disk_percent, 1),
+            'disk_used_gb': round(self.disk_used_gb, 2),
+            'disk_total_gb': round(self.disk_total_gb, 2)
+        }
+
+
+@dataclass
 class SensorManagerState:
     """传感器管理器完整状态"""
     mode: str  # 'real' or 'simulation'
@@ -136,6 +160,7 @@ class SensorManagerState:
     error_message: Optional[str] = None
     ros_nodes: List[Dict] = None  # ROS节点树形结构
     ros_topics: List[Dict] = None  # ROS话题列表
+    system_resources: SystemResources = None  # 系统资源使用情况
     
     def to_dict(self) -> dict:
         return {
@@ -149,7 +174,8 @@ class SensorManagerState:
             'bag_files': self.bag_files,
             'error_message': self.error_message,
             'ros_nodes': self.ros_nodes or [],
-            'ros_topics': self.ros_topics or []
+            'ros_topics': self.ros_topics or [],
+            'system_resources': self.system_resources.to_dict() if self.system_resources else None
         }
 
 
@@ -216,9 +242,13 @@ class SensorManagerV2:
         self._auto_update_running = False
         self._auto_update_interval = 1.0  # 1秒更新一次
         
+        # 线程池用于异步执行ROS查询
+        self._executor: Optional[concurrent.futures.ThreadPoolExecutor] = None
+        
         # 缓存的ROS节点和Topic信息
         self._ros_nodes: List[Dict] = []  # ROS节点树形结构
         self._ros_topics: List[Dict] = []  # ROS话题列表
+        self._ros_info_updating = False  # 标记是否正在更新
         
         # 锁
         self._lock = threading.RLock()
@@ -750,6 +780,9 @@ class SensorManagerV2:
         # 获取ROS图信息
         ros_graph = self.get_ros_graph()
         
+        # 获取系统资源信息
+        system_resources = self.get_system_resources()
+        
         return SensorManagerState(
             mode='real',
             available=True,
@@ -760,7 +793,8 @@ class SensorManagerV2:
             replay_process=replay_info,
             bag_files=self._get_bag_files(),
             ros_nodes=ros_graph.get('nodes', []),
-            ros_topics=ros_graph.get('topics', [])
+            ros_topics=ros_graph.get('topics', []),
+            system_resources=system_resources
         )
     
     def _sim_get_topics(self, node_name: str) -> List[str]:
@@ -900,34 +934,54 @@ class SensorManagerV2:
             return
         
         self._auto_update_running = True
+        
+        # 创建线程池用于异步查询
+        self._executor = concurrent.futures.ThreadPoolExecutor(max_workers=2)
+        
         self._auto_update_thread = threading.Thread(target=self._auto_update_loop)
         self._auto_update_thread.daemon = True
         self._auto_update_thread.start()
-        _log_info("Auto update thread started (1s interval)")
+        _log_info("Auto update thread started (1s interval, async ROS queries)")
     
     def _stop_auto_update(self):
         """停止自动状态更新线程"""
         self._auto_update_running = False
         if self._auto_update_thread:
             self._auto_update_thread.join(timeout=2)
+        if self._executor:
+            try:
+                self._executor.shutdown(wait=False)
+            except Exception:
+                pass
             _log_info("Auto update thread stopped")
     
     def _auto_update_loop(self):
-        """自动状态更新循环 - 每1秒查询一次ROS节点和Topic"""
+        """自动状态更新循环 - 异步查询ROS节点和Topic"""
         while self._auto_update_running:
             try:
                 if self._mode == 'real' and self._roscore is not None:
-                    # 查询ROS节点和Topic
-                    self._query_ros_nodes()
-                    self._query_ros_topics()
+                    # 异步查询ROS节点和Topic（不阻塞主循环）
+                    if not self._ros_info_updating:
+                        self._ros_info_updating = True
+                        self._executor.submit(self._async_update_ros_info)
                 elif self._mode == 'simulation':
-                    # 模拟模式下生成模拟数据
+                    # 模拟模式下生成模拟数据（快，同步执行）
                     self._sim_update_ros_info()
                 
                 time.sleep(self._auto_update_interval)
             except Exception as e:
                 _log_warning(f"Auto update error: {e}")
                 time.sleep(self._auto_update_interval)
+    
+    def _async_update_ros_info(self):
+        """异步更新ROS节点和Topic信息"""
+        try:
+            self._query_ros_nodes()
+            self._query_ros_topics()
+        except Exception as e:
+            _log_warning(f"Async ROS info update error: {e}")
+        finally:
+            self._ros_info_updating = False
     
     def _query_ros_nodes(self):
         """查询ROS节点列表和详细信息"""
@@ -1198,6 +1252,174 @@ class SensorManagerV2:
                 'nodes': self._ros_nodes,
                 'topics': self._ros_topics
             }
+    
+    def get_system_resources(self) -> SystemResources:
+        """获取系统资源使用情况"""
+        try:
+            # 使用 psutil 获取系统资源
+            import psutil
+            
+            # CPU 使用率
+            cpu_percent = psutil.cpu_percent(interval=0.1)
+            
+            # 内存信息
+            memory = psutil.virtual_memory()
+            memory_used_gb = memory.used / (1024**3)
+            memory_total_gb = memory.total / (1024**3)
+            memory_percent = memory.percent
+            
+            # 磁盘信息（根目录）
+            disk = psutil.disk_usage('/')
+            disk_used_gb = disk.used / (1024**3)
+            disk_total_gb = disk.total / (1024**3)
+            disk_percent = disk.percent
+            
+            return SystemResources(
+                cpu_percent=cpu_percent,
+                memory_percent=memory_percent,
+                memory_used_gb=memory_used_gb,
+                memory_total_gb=memory_total_gb,
+                disk_percent=disk_percent,
+                disk_used_gb=disk_used_gb,
+                disk_total_gb=disk_total_gb
+            )
+        except ImportError:
+            # psutil 未安装，返回空值
+            return SystemResources()
+        except Exception as e:
+            _log_warning(f"Failed to get system resources: {e}")
+            return SystemResources()
+    
+    def get_recording_folders(self) -> List[Dict]:
+        """获取所有录制文件夹列表（按时间排序）"""
+        try:
+            base_path = Path(self.bag_path)
+            if not base_path.exists():
+                return []
+            
+            folders = []
+            for folder in base_path.iterdir():
+                if folder.is_dir() and '_' in folder.name:
+                    # 解析时间戳格式: 2026-03-22_18-32
+                    try:
+                        stat = folder.stat()
+                        folders.append({
+                            'name': folder.name,
+                            'path': str(folder),
+                            'created': stat.st_ctime,
+                            'created_str': time.strftime('%Y-%m-%d %H:%M', time.localtime(stat.st_ctime))
+                        })
+                    except OSError:
+                        continue
+            
+            # 按创建时间倒序（最新的在前）
+            folders.sort(key=lambda x: x['created'], reverse=True)
+            return folders
+            
+        except Exception as e:
+            _log_warning(f"Failed to get recording folders: {e}")
+            return []
+    
+    def get_folder_contents(self, folder_name: str) -> Optional[Dict]:
+        """获取指定文件夹的内容和大小信息"""
+        try:
+            base_path = Path(self.bag_path)
+            folder_path = base_path / folder_name
+            
+            # 安全检查：确保路径在 bag_path 下
+            if not str(folder_path.resolve()).startswith(str(base_path.resolve())):
+                _log_warning(f"Invalid folder path: {folder_name}")
+                return None
+            
+            if not folder_path.exists() or not folder_path.is_dir():
+                return None
+            
+            # 获取子目录信息
+            contents = []
+            total_size = 0
+            
+            for item in sorted(folder_path.iterdir()):
+                if item.is_dir():
+                    # 计算目录大小
+                    size = self._calc_dir_size(item)
+                    total_size += size
+                    
+                    # 特殊处理 rosbag 目录，列出 bag 文件
+                    bag_files = []
+                    if item.name == 'rosbag':
+                        for bag in sorted(item.glob('*.bag*')):  # 包括 .bag.active
+                            bag_size = bag.stat().st_size
+                            bag_files.append({
+                                'name': bag.name,
+                                'size': bag_size,
+                                'size_str': self._format_size(bag_size),
+                                'is_active': bag.name.endswith('.active')
+                            })
+                    
+                    contents.append({
+                        'name': item.name,
+                        'size': size,
+                        'size_str': self._format_size(size),
+                        'type': 'directory',
+                        'bag_files': bag_files if bag_files else None
+                    })
+            
+            return {
+                'folder_name': folder_name,
+                'path': str(folder_path),
+                'total_size': total_size,
+                'total_size_str': self._format_size(total_size),
+                'contents': contents,
+                'created': folder_path.stat().st_ctime
+            }
+            
+        except Exception as e:
+            _log_warning(f"Failed to get folder contents: {e}")
+            return None
+    
+    def _calc_dir_size(self, path: Path) -> int:
+        """计算目录总大小（字节）"""
+        total = 0
+        try:
+            for item in path.rglob('*'):
+                if item.is_file():
+                    total += item.stat().st_size
+        except OSError:
+            pass
+        return total
+    
+    def _format_size(self, size_bytes: int) -> str:
+        """格式化文件大小显示"""
+        if size_bytes < 1024:
+            return f"{size_bytes}B"
+        elif size_bytes < 1024 * 1024:
+            return f"{size_bytes / 1024:.1f}K"
+        elif size_bytes < 1024 * 1024 * 1024:
+            return f"{size_bytes / (1024 * 1024):.1f}M"
+        else:
+            return f"{size_bytes / (1024 * 1024 * 1024):.2f}G"
+    
+    def close(self):
+        """关闭管理器，清理所有资源"""
+        _log_info("Closing sensor manager...")
+        self.stop()
+        self.stop_status_broadcast()
+        self._stop_auto_update()
+        if self._executor:
+            try:
+                self._executor.shutdown(wait=True)
+                _log_info("Thread pool shutdown completed")
+            except Exception:
+                pass
+        _log_info("Sensor manager closed")
+    
+    def __del__(self):
+        """析构函数，确保资源被释放"""
+        try:
+            if self._executor:
+                self._executor.shutdown(wait=False)
+        except Exception:
+            pass
 
 
 # 全局单例

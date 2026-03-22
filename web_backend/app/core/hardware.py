@@ -219,7 +219,7 @@ class HardwareManager:
         
         # 关闭传感器管理器
         if self._sensor_manager:
-            self._sensor_manager.stop()
+            self._sensor_manager.close()
             
         if self._logger:
             self._logger.module('hardware').info("HardwareManager: All hardware closed")
@@ -653,6 +653,20 @@ class HardwareManager:
             return state.to_dict()
         
         return await self._exec_async(_get_status)
+    
+    async def get_recording_folders(self) -> list:
+        """获取录制文件夹列表"""
+        if not self._sensor_manager:
+            return []
+        return await self._exec_async(self._sensor_manager.get_recording_folders)
+    
+    async def get_folder_contents(self, folder_name: str) -> Optional[dict]:
+        """获取文件夹内容"""
+        if not self._sensor_manager:
+            return None
+        return await self._exec_async(
+            self._sensor_manager.get_folder_contents, folder_name
+        )
     
     def register_sensor_callback(self, callback: Callable[[dict], None]):
         """注册传感器状态回调"""
