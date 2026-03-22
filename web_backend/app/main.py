@@ -69,13 +69,14 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# CORS
+# CORS - 允许所有来源（包括 Tailscale）
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["*"]
 )
 
 # HTTP 请求日志中间件
@@ -108,3 +109,13 @@ async def root():
 @app.get("/assets/{file:path}")
 async def assets(file: str):
     return FileResponse(static_path / "assets" / file)
+
+# 前端路由处理 - 所有非 API/WebSocket 路由都返回 index.html
+@app.get("/{path:path}")
+async def spa_catch_all(path: str):
+    # 排除 API 和 WebSocket 路径
+    if path.startswith("api/") or path.startswith("ws"):
+        from fastapi import HTTPException
+        raise HTTPException(status_code=404, detail="Not found")
+    # 返回前端入口文件
+    return FileResponse(static_path / "index.html")

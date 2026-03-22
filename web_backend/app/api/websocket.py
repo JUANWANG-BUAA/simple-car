@@ -22,11 +22,20 @@ def get_backend_logger():
 @router.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
     client_host = websocket.client.host if websocket.client else "unknown"
-    await manager.connect(websocket)
+    print(f"[WS /ws] Connection from: {client_host}")  # 调试日志
     
     logger = get_backend_logger()
-    if logger:
-        logger.info(f"WebSocket connected: {client_host}")
+    
+    try:
+        await manager.connect(websocket)
+        print(f"[WS /ws] Connected successfully")
+        if logger:
+            logger.info(f"WebSocket connected: {client_host}")
+    except Exception as e:
+        print(f"[WS /ws] Connection error: {e}")
+        if logger:
+            logger.error(f"WebSocket connection error: {e}")
+        return
     
     try:
         while True:

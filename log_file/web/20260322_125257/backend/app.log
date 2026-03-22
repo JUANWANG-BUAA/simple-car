@@ -1,0 +1,32 @@
+12:52:57 [20260322_125257.backend] INFO Backend starting...
+12:52:57 [20260322_125257.backend] INFO Log stream broadcaster enabled
+12:52:57 [20260322_125257.backend] INFO [LIFT] Simulation mode active
+12:52:58 [20260322_125257.backend] INFO [LIFT] Initialized (mode=ABS)
+12:52:58 [20260322_125257.backend] INFO [DAMIAO] Simulation mode
+12:52:58 [20260322_125257.backend] INFO [DAMIAO] Simulation mode active
+12:52:58 [20260322_125257.backend] INFO [DAMIAO] All motors enabled
+12:52:58 [20260322_125257.backend] INFO [CHASSIS] Simulation mode
+12:52:58 [20260322_125257.backend] INFO [CHASSIS] Simulation mode active
+12:52:58 [20260322_125257.backend] INFO [HARDWARE] HardwareManager: All singletons initialized (sensor mode: simulation)
+12:52:58 [20260322_125257.backend] INFO Backend ready
+12:52:58 [20260322_125257.backend] INFO WebSocket connected: 127.0.0.1
+12:52:58 [20260322_125257.backend] INFO Log stream WebSocket connected
+12:52:58 [20260322_125257.backend] INFO Log stream WebSocket connected
+12:53:00 [20260322_125257.backend] INFO HTTP GET /log-stream - 404 - 1.00ms - 100.66.186.102
+12:53:16 [20260322_125257.backend] INFO WebSocket disconnected: 127.0.0.1
+12:53:16 [20260322_125257.backend] INFO Log stream WebSocket disconnected
+12:53:16 [20260322_125257.backend] INFO Log stream WebSocket disconnected
+12:53:16 [20260322_125257.backend] INFO Backend shutting down...
+12:53:17 [20260322_125257.backend] INFO [DAMIAO] All motors disabled
+12:53:17 [20260322_125257.backend] INFO [DAMIAO] Closed
+12:53:17 [20260322_125257.backend] INFO [LIFT] Closed
+12:53:17 [20260322_125257.backend] INFO [CHASSIS] Closed
+12:53:17 [20260322_125257.backend] INFO [SENSOR] [SIMULATION] Stopping sensors...
+12:53:17 [20260322_125257.backend] INFO [SENSOR] [SIMULATION] Node 'sensorgps' stopped
+12:53:17 [20260322_125257.backend] INFO [SENSOR] [SIMULATION] Node 'camera_publisher' stopped
+12:53:17 [20260322_125257.backend] INFO [SENSOR] [SIMULATION] Node 'zed2' stopped
+12:53:17 [20260322_125257.backend] INFO [SENSOR] [SIMULATION] Node 'camera_compress' stopped
+12:53:17 [20260322_125257.backend] INFO [SENSOR] [SIMULATION] Node 'livox' stopped
+12:53:17 [20260322_125257.backend] INFO [SENSOR] [SIMULATION] All nodes stopped
+12:53:17 [20260322_125257.backend] INFO [HARDWARE] HardwareManager: All hardware closed
+12:53:17 [20260322_125257.backend] INFO Backend closed

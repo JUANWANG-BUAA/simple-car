@@ -36,10 +36,6 @@
 
         <!-- Actions -->
         <div class="top-actions">
-          <div class="connection-status" :class="{ connected: hardware.connected }">
-            <span class="status-dot"></span>
-            <span class="status-text">{{ hardware.connected ? '已连接' : '未连接' }}</span>
-          </div>
           <button class="btn-emergency" @click="emergencyStop">
             <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <circle cx="12" cy="12" r="10"/>
@@ -64,6 +60,15 @@
     <footer class="status-bar">
       <div class="status-bar-content">
         <div class="status-group">
+          <!-- 连接状态 -->
+          <div class="status-item">
+            <span class="status-label">连接</span>
+            <div class="connection-status" :class="{ connected: hardware.connected }">
+              <span class="status-dot"></span>
+              <span class="status-value">{{ hardware.connected ? '已连接' : '未连接' }}</span>
+            </div>
+          </div>
+
           <!-- 电池状态 -->
           <div class="status-item">
             <span class="status-label">电池</span>
@@ -129,8 +134,19 @@ function checkNetwork() {
   }
 }
 
-function getLocalIP() {
-  localIP.value = window.location.hostname
+async function fetchNetworkInfo() {
+  try {
+    const response = await fetch('/api/network')
+    if (response.ok) {
+      const data = await response.json()
+      // 优先显示 Tailscale IP，然后是主 IP，最后是 hostname
+      localIP.value = data.tailscale_ip || data.primary_ip || window.location.hostname
+    } else {
+      localIP.value = window.location.hostname
+    }
+  } catch (e) {
+    localIP.value = window.location.hostname
+  }
 }
 
 // 当前时间
@@ -166,7 +182,7 @@ const handlers = {}
 
 onMounted(() => {
   checkNetwork()
-  getLocalIP()
+  fetchNetworkInfo()
   updateTime()
   timeTimer = setInterval(updateTime, 1000)
 

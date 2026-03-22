@@ -153,6 +153,54 @@ async def save_sequence(sequence: SequenceData):
         return {"success": False, "message": str(e)}
 
 
+# ==================== 网络信息 API ====================
+
+@router.get("/api/network")
+async def get_network_info():
+    """获取网络接口信息"""
+    import socket
+    import psutil
+    
+    try:
+        # 获取所有网络接口
+        interfaces = []
+        stats = psutil.net_if_addrs()
+        
+        for name, addrs in stats.items():
+            for addr in addrs:
+                if addr.family == socket.AF_INET:  # IPv4
+                    interfaces.append({
+                        'name': name,
+                        'ip': addr.address,
+                        'is_up': True  # 简化处理
+                    })
+        
+        # 查找 Tailscale IP (通常以 100. 开头)
+        tailscale_ip = None
+        primary_ip = None
+        
+        for iface in interfaces:
+            if iface['ip'].startswith('100.'):
+                tailscale_ip = iface['ip']
+            elif not iface['ip'].startswith('127.'):
+                primary_ip = iface['ip']
+        
+        return {
+            'primary_ip': primary_ip or '127.0.0.1',
+            'tailscale_ip': tailscale_ip,
+            'all_interfaces': interfaces,
+            'has_tailscale': tailscale_ip is not None
+        }
+    except Exception as e:
+        return {
+            'primary_ip': '127.0.0.1',
+            'tailscale_ip': None,
+            'all_interfaces': [],
+            'has_tailscale': False,
+            'error': str(e)
+        }
+
+
 # ==================== 传感器管理 API ====================
 
 @router.get("/api/sensors/status")
