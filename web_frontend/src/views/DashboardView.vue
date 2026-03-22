@@ -1,5 +1,5 @@
 <template>
-  <div class="dashboard">
+  <div class="dashboard" :class="{ 'page-entering': isEntering }">
     <!-- 页面标题 - Apple 风格大标题 -->
     <div class="page-header">
       <h1 class="page-title">系统概览</h1>
@@ -196,11 +196,19 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
 import { Card, Badge, Button } from '../components/ui'
 
 const hardware = useHardwareStore()
+const isEntering = ref(true)
+
+onMounted(() => {
+  // 页面进入动画完成后移除标记
+  setTimeout(() => {
+    isEntering.value = false
+  }, 300)
+})
 
 const recentLogs = computed(() => {
   return hardware.logs.slice(-20).reverse()

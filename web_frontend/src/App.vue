@@ -53,7 +53,11 @@
 
     <!-- 主内容区 -->
     <main class="main-content">
-      <router-view />
+      <router-view v-slot="{ Component }">
+        <transition name="page" mode="out-in">
+          <component :is="Component" />
+        </transition>
+      </router-view>
     </main>
 
     <!-- 底部状态栏 - Liquid Glass -->
@@ -460,5 +464,32 @@ onUnmounted(() => {
 
 .status-item.time {
   margin-left: auto;
+}
+
+// ============================================
+// 页面切换动画 - Apple 风格
+// ============================================
+
+.page-enter-active,
+.page-leave-active {
+  transition: 
+    opacity var(--duration-normal) var(--ease-out),
+    transform var(--duration-normal) var(--ease-spring);
+}
+
+.page-enter-from {
+  opacity: 0;
+  transform: translateY(12px) scale(0.98);
+}
+
+.page-leave-to {
+  opacity: 0;
+  transform: translateY(-12px) scale(0.98);
+}
+
+// 确保页面内容在动画期间不会溢出
+.page-enter-active .dashboard,
+.page-leave-active .dashboard {
+  overflow: hidden;
 }
 </style>

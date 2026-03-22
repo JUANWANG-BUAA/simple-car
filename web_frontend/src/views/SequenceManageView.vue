@@ -75,7 +75,7 @@
             <span class="empty-icon">📋</span>
             <span>请选择或创建一个序列</span>
           </div>
-          <div v-else class="details-content">
+          <div v-else-if="sequenceData" class="details-content">
             <!-- 执行状态 -->
             <div class="status-card" :class="{ running: hardware.sequenceRunning }">
               <div class="status-icon">
@@ -133,7 +133,7 @@
           </button>
         </div>
         <div class="panel-body">
-          <div v-if="sequenceData.timeline.length === 0" class="empty-state">
+          <div v-if="!sequenceData.timeline || sequenceData.timeline.length === 0" class="empty-state">
             <span>点击"添加"创建关键点</span>
           </div>
           <div v-else class="timeline-list">
@@ -157,7 +157,7 @@
               
               <div class="point-content" v-show="expandedPoint === index">
                 <!-- 车辆控制 -->
-                <div class="control-section">
+                <div class="control-section" v-if="point.car">
                   <div class="section-title">🚗 车辆</div>
                   <div class="control-row">
                     <div class="control-field">
@@ -181,7 +181,7 @@
                 </div>
 
                 <!-- 云台控制 -->
-                <div class="control-section">
+                <div class="control-section" v-if="point.gimbal">
                   <div class="section-title">🎥 云台</div>
                   <div class="control-row">
                     <div class="control-field">
@@ -203,7 +203,7 @@
                 </div>
 
                 <!-- 升降控制 -->
-                <div class="control-section">
+                <div class="control-section" v-if="point.lift">
                   <div class="section-title">⬆️ 升降</div>
                   <div class="control-row">
                     <div class="control-field">
