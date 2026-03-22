@@ -1,11 +1,12 @@
 """
-硬件管理器 - 统一管理三个电机系统的单例
+硬件管理器 - 统一管理三个电机系统和一个传感器管理系统的单例
 
 关键设计原则:
 1. 单例只在这里被访问，通过_hardware_manager全局实例
 2. 所有同步操作通过run_in_executor包装为异步
 3. 单位统一: 云台-degree, 升降-mm(0-1000), 速度-0-1200
 4. 生命周期由FastAPI lifespan管理
+5. 传感器管理器支持模拟模式，在Windows/无ROS环境下正常运行
 """
 import asyncio
 import threading
@@ -24,6 +25,9 @@ from lift import lift, ControlMode, mm_to_pulse, pulse_to_mm, set_lift_logger
 from chassis import chassis, Gear, set_chassis_logger
 from orchestrator import set_orchestrator_logger
 from log import Logger
+
+# 导入传感器管理器
+from sensor_manager_module.sensor_manager_v2 import get_sensor_manager, set_sensor_logger
 
 
 @dataclass
@@ -83,6 +87,10 @@ class HardwareManager:
     - 单例在initialize()中一次性创建
     - 所有操作通过classmethod访问，不重新实例化
     - 生命周期与FastAPI应用绑定
+    
+    新增传感器管理:
+    - 集成SensorManagerV2，支持模拟模式
+    - 传感器状态广播
     """
     
     _instance: Optional['HardwareManager'] = None
@@ -109,6 +117,11 @@ class HardwareManager:
 
         # 编排器单例引用
         self._orchestrator = None
+        
+        # 传感器管理器
+        self._sensor_manager = None
+        self._sensor_callbacks: List[Callable[[dict], None]] = []
+        self._sensor_broadcast_task: Optional[asyncio.Task] = None
 
         self._initialized = True
 
@@ -131,6 +144,8 @@ class HardwareManager:
         set_chassis_logger(self._logger.module('chassis'))
         # 设置编排器日志（与其他模块一致）
         set_orchestrator_logger(self._logger.module('orchestrator'))
+        # 设置传感器管理器日志
+        set_sensor_logger(self._logger.module('sensor'))
         self._logger.module('hardware').info("HardwareManager logging initialized")
     
     async def initialize(self):
@@ -141,6 +156,9 @@ class HardwareManager:
         
         self._running = True
         self._broadcast_task = asyncio.create_task(self._broadcast_loop())
+        
+        # 启动传感器状态广播
+        self._sensor_broadcast_task = asyncio.create_task(self._sensor_broadcast_loop())
     
     def _do_initialize(self):
         """同步初始化 - 在线程池中执行，创建单例"""
@@ -160,8 +178,12 @@ class HardwareManager:
         self._chassis = chassis
         self._chassis._get_instance()
         
+        # 初始化传感器管理器
+        self._sensor_manager = get_sensor_manager()
+        
         if self._logger:
-            self._logger.module('hardware').info("HardwareManager: All singletons initialized")
+            mode = self._sensor_manager.mode if self._sensor_manager else 'unknown'
+            self._logger.module('hardware').info(f"HardwareManager: All singletons initialized (sensor mode: {mode})")
     
     async def shutdown(self):
         """关闭硬件"""
@@ -171,6 +193,14 @@ class HardwareManager:
             self._broadcast_task.cancel()
             try:
                 await self._broadcast_task
+            except asyncio.CancelledError:
+                pass
+        
+        # 取消传感器广播
+        if self._sensor_broadcast_task:
+            self._sensor_broadcast_task.cancel()
+            try:
+                await self._sensor_broadcast_task
             except asyncio.CancelledError:
                 pass
         
@@ -187,6 +217,11 @@ class HardwareManager:
         self._motors.close()
         self._lift.close()
         self._chassis.close()
+        
+        # 关闭传感器管理器
+        if self._sensor_manager:
+            self._sensor_manager.stop()
+            
         if self._logger:
             self._logger.module('hardware').info("HardwareManager: All hardware closed")
     
@@ -563,6 +598,96 @@ class HardwareManager:
             return list(result)
         except Exception as e:
             return [f"Error reading log: {e}"]
+
+    # ==================== 传感器管理 ====================
+    
+    async def sensor_start(self) -> bool:
+        """启动传感器"""
+        if not self._sensor_manager:
+            return False
+        return await self._exec_async(self._sensor_manager.start)
+    
+    async def sensor_stop(self) -> bool:
+        """停止传感器"""
+        if not self._sensor_manager:
+            return False
+        return await self._exec_async(self._sensor_manager.stop)
+    
+    async def sensor_record(self) -> bool:
+        """开始录制"""
+        if not self._sensor_manager:
+            return False
+        return await self._exec_async(self._sensor_manager.record)
+    
+    async def sensor_stop_record(self) -> bool:
+        """停止录制"""
+        if not self._sensor_manager:
+            return False
+        return await self._exec_async(self._sensor_manager.stop_record)
+    
+    async def sensor_replay(self, bag_file: str = None, loop: bool = False) -> bool:
+        """开始回放"""
+        if not self._sensor_manager:
+            return False
+        return await self._exec_async(self._sensor_manager.replay, bag_file, loop)
+    
+    async def sensor_stop_replay(self) -> bool:
+        """停止回放"""
+        if not self._sensor_manager:
+            return False
+        return await self._exec_async(self._sensor_manager.stop_replay)
+    
+    async def sensor_kill_all(self) -> bool:
+        """强制停止所有传感器"""
+        if not self._sensor_manager:
+            return False
+        return await self._exec_async(self._sensor_manager.kill_all)
+    
+    async def sensor_status(self) -> dict:
+        """获取传感器状态"""
+        if not self._sensor_manager:
+            return {'error': 'Sensor manager not initialized'}
+        
+        def _get_status():
+            state = self._sensor_manager.status()
+            return state.to_dict()
+        
+        return await self._exec_async(_get_status)
+    
+    def register_sensor_callback(self, callback: Callable[[dict], None]):
+        """注册传感器状态回调"""
+        if callback not in self._sensor_callbacks:
+            self._sensor_callbacks.append(callback)
+    
+    def unregister_sensor_callback(self, callback: Callable[[dict], None]):
+        """注销传感器状态回调"""
+        if callback in self._sensor_callbacks:
+            self._sensor_callbacks.remove(callback)
+    
+    async def _sensor_broadcast_loop(self):
+        """传感器状态广播循环 - 2Hz"""
+        while self._running:
+            try:
+                if self._sensor_manager:
+                    status = await self.sensor_status()
+                    
+                    for callback in self._sensor_callbacks:
+                        try:
+                            if asyncio.iscoroutinefunction(callback):
+                                asyncio.create_task(callback(status))
+                            else:
+                                callback(status)
+                        except Exception as e:
+                            if self._logger:
+                                self._logger.error(f"Sensor broadcast callback error: {e}")
+                
+                await asyncio.sleep(0.5)  # 2Hz
+            except asyncio.CancelledError:
+                break
+            except Exception as e:
+                if self._logger:
+                    self._logger.module('hardware').error(f"Sensor broadcast loop error: {e}")
+                await asyncio.sleep(1)
 
 
 # 全局硬件管理器实例

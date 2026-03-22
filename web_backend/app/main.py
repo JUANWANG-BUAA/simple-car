@@ -4,12 +4,14 @@ FastAPI主应用
 from contextlib import asynccontextmanager
 from pathlib import Path
 import time
+import sys
 
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from .core.hardware import get_hardware_manager
+from .core.log_stream import get_log_broadcaster
 from .api import websocket, http
 
 # 后端 logger 引用
@@ -25,6 +27,11 @@ async def lifespan(app: FastAPI):
     """应用生命周期管理"""
     global _backend_logger
     
+    # 先启用日志流广播（这样后面的日志都能被捕获）
+    broadcaster = get_log_broadcaster()
+    broadcaster.enable()
+    sys._log_broadcaster = broadcaster
+    
     hardware = get_hardware_manager()
     hardware.setup_logging()
     
@@ -33,6 +40,7 @@ async def lifespan(app: FastAPI):
     
     if _backend_logger:
         _backend_logger.info("Backend starting...")
+        _backend_logger.info("Log stream broadcaster enabled")
     
     await hardware.initialize()
     
@@ -43,6 +51,10 @@ async def lifespan(app: FastAPI):
     
     if _backend_logger:
         _backend_logger.info("Backend shutting down...")
+    
+    # 禁用日志流广播
+    broadcaster.disable()
+    
     await hardware.shutdown()
     
     if _backend_logger:

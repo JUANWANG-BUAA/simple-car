@@ -1,0 +1,24 @@
+10:55:35 [20260322_105512.sensor] INFO [SIMULATION] Starting sensors...
+10:55:36 [20260322_105512.sensor] INFO [SIMULATION] roscore started
+10:55:36 [20260322_105512.sensor] INFO [SIMULATION] Node 'sensorgps' started (PID: 18432)
+10:55:36 [20260322_105512.sensor] INFO [SIMULATION] Node 'camera_publisher' started (PID: 18642)
+10:55:37 [20260322_105512.sensor] INFO [SIMULATION] Node 'zed2' started (PID: 18855)
+10:55:37 [20260322_105512.sensor] INFO [SIMULATION] Node 'camera_compress' started (PID: 19067)
+10:55:37 [20260322_105512.sensor] INFO [SIMULATION] Node 'livox' started (PID: 19279)
+10:55:37 [20260322_105512.sensor] INFO [SIMULATION] All 5 nodes started
+10:55:39 [20260322_105512.sensor] INFO [SIMULATION] Starting recording...
+10:55:39 [20260322_105512.sensor] INFO [SIMULATION] Recording started
+10:56:50 [20260322_105512.sensor] INFO [SIMULATION] Stopping sensors...
+10:56:50 [20260322_105512.sensor] INFO [SIMULATION] Node 'sensorgps' stopped
+10:56:50 [20260322_105512.sensor] INFO [SIMULATION] Node 'camera_publisher' stopped
+10:56:50 [20260322_105512.sensor] INFO [SIMULATION] Node 'zed2' stopped
+10:56:50 [20260322_105512.sensor] INFO [SIMULATION] Node 'camera_compress' stopped
+10:56:50 [20260322_105512.sensor] INFO [SIMULATION] Node 'livox' stopped
+10:56:50 [20260322_105512.sensor] INFO [SIMULATION] All nodes stopped
+10:57:30 [20260322_105512.sensor] INFO [SIMULATION] Stopping sensors...
+10:57:30 [20260322_105512.sensor] INFO [SIMULATION] Node 'sensorgps' stopped
+10:57:30 [20260322_105512.sensor] INFO [SIMULATION] Node 'camera_publisher' stopped
+10:57:30 [20260322_105512.sensor] INFO [SIMULATION] Node 'zed2' stopped
+10:57:30 [20260322_105512.sensor] INFO [SIMULATION] Node 'camera_compress' stopped
+10:57:30 [20260322_105512.sensor] INFO [SIMULATION] Node 'livox' stopped
+10:57:30 [20260322_105512.sensor] INFO [SIMULATION] All nodes stopped

@@ -6,6 +6,8 @@ import ChassisView from '../views/ChassisView.vue'
 import SequenceView from '../views/SequenceView.vue'
 import SequenceEditorView from '../views/SequenceEditorView.vue'
 import LogsView from '../views/LogsView.vue'
+import SensorView from '../views/SensorView.vue'
+import LogStreamView from '../views/LogStreamView.vue'
 
 const routes = [
   {
@@ -33,6 +35,12 @@ const routes = [
     meta: { title: '底盘控制', icon: '🚗' }
   },
   {
+    path: '/sensors',
+    name: 'sensors',
+    component: SensorView,
+    meta: { title: '传感器', icon: '📡' }
+  },
+  {
     path: '/sequence',
     name: 'sequence',
     component: SequenceView,
@@ -49,6 +57,12 @@ const routes = [
     name: 'logs',
     component: LogsView,
     meta: { title: '日志查看', icon: '📜' }
+  },
+  {
+    path: '/log-stream',
+    name: 'log-stream',
+    component: LogStreamView,
+    meta: { title: '实时日志', icon: '📺' }
   }
 ]
 

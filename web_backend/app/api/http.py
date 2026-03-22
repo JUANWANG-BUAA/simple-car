@@ -151,3 +151,61 @@ async def save_sequence(sequence: SequenceData):
         return {"success": True, "file": file_name}
     except Exception as e:
         return {"success": False, "message": str(e)}
+
+
+# ==================== 传感器管理 API ====================
+
+@router.get("/api/sensors/status")
+async def get_sensor_status():
+    """获取传感器状态"""
+    status = await get_hw().sensor_status()
+    return status
+
+
+@router.post("/api/sensors/start")
+async def start_sensors():
+    """启动传感器"""
+    result = await get_hw().sensor_start()
+    return {"success": result}
+
+
+@router.post("/api/sensors/stop")
+async def stop_sensors():
+    """停止传感器"""
+    result = await get_hw().sensor_stop()
+    return {"success": result}
+
+
+@router.post("/api/sensors/record")
+async def start_recording():
+    """开始录制"""
+    result = await get_hw().sensor_record()
+    return {"success": result}
+
+
+@router.post("/api/sensors/stop_record")
+async def stop_recording():
+    """停止录制"""
+    result = await get_hw().sensor_stop_record()
+    return {"success": result}
+
+
+@router.post("/api/sensors/replay")
+async def start_replay(bag_file: str = None, loop: bool = False):
+    """开始回放"""
+    result = await get_hw().sensor_replay(bag_file, loop)
+    return {"success": result}
+
+
+@router.post("/api/sensors/stop_replay")
+async def stop_replay():
+    """停止回放"""
+    result = await get_hw().sensor_stop_replay()
+    return {"success": result}
+
+
+@router.post("/api/sensors/kill_all")
+async def kill_all_sensors():
+    """强制停止所有传感器"""
+    result = await get_hw().sensor_kill_all()
+    return {"success": result}

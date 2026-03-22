@@ -1,11 +1,12 @@
 """
-WebSocket路由 - 处理前端命令
+WebSocket路由 - 处理前端命令和日志流
 """
 import asyncio
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from ..services.websocket import get_connection_manager
 from ..core.hardware import get_hardware_manager
+from ..core.log_stream import WebSocketLogHandler
 
 router = APIRouter()
 manager = get_connection_manager()
@@ -42,6 +43,39 @@ async def websocket_endpoint(websocket: WebSocket):
         if logger:
             logger.error(f"WebSocket error: {e}")
         await manager.disconnect(websocket)
+
+
+@router.websocket("/ws/logs")
+async def log_stream_endpoint(websocket: WebSocket):
+    """日志流 WebSocket 端点 - 实时推送后端日志"""
+    await websocket.accept()
+    
+    logger = get_backend_logger()
+    if logger:
+        logger.info("Log stream WebSocket connected")
+    
+    # 创建日志处理器
+    log_handler = WebSocketLogHandler(websocket)
+    await log_handler.start()
+    
+    try:
+        # 保持连接打开，等待客户端断开
+        while True:
+            # 接收心跳或断开信号
+            data = await websocket.receive_text()
+            if data == "ping":
+                await websocket.send_text("pong")
+            elif data == "close":
+                break
+    except WebSocketDisconnect:
+        pass
+    except Exception as e:
+        if logger:
+            logger.error(f"Log stream error: {e}")
+    finally:
+        log_handler.stop()
+        if logger:
+            logger.info("Log stream WebSocket disconnected")
 
 
 async def handle_command(websocket: WebSocket, message: dict):
@@ -228,6 +262,80 @@ async def handle_command(websocket: WebSocket, message: dict):
             await manager.send_personal(websocket, {
                 'type': 'state',
                 'data': state.to_dict()
+            })
+        
+        # ==================== 传感器管理命令 ====================
+        elif cmd_type == 'sensor.start':
+            result = await hardware.sensor_start()
+            await manager.send_personal(websocket, {
+                'type': 'sensor.start.result',
+                'data': {'success': result}
+            })
+        
+        elif cmd_type == 'sensor.stop':
+            result = await hardware.sensor_stop()
+            await manager.send_personal(websocket, {
+                'type': 'sensor.stop.result',
+                'data': {'success': result}
+            })
+        
+        elif cmd_type == 'sensor.record':
+            result = await hardware.sensor_record()
+            await manager.send_personal(websocket, {
+                'type': 'sensor.record.result',
+                'data': {'success': result}
+            })
+        
+        elif cmd_type == 'sensor.stop_record':
+            result = await hardware.sensor_stop_record()
+            await manager.send_personal(websocket, {
+                'type': 'sensor.stop_record.result',
+                'data': {'success': result}
+            })
+        
+        elif cmd_type == 'sensor.replay':
+            result = await hardware.sensor_replay(
+                bag_file=data.get('bag_file'),
+                loop=data.get('loop', False)
+            )
+            await manager.send_personal(websocket, {
+                'type': 'sensor.replay.result',
+                'data': {'success': result}
+            })
+        
+        elif cmd_type == 'sensor.stop_replay':
+            result = await hardware.sensor_stop_replay()
+            await manager.send_personal(websocket, {
+                'type': 'sensor.stop_replay.result',
+                'data': {'success': result}
+            })
+        
+        elif cmd_type == 'sensor.kill_all':
+            result = await hardware.sensor_kill_all()
+            await manager.send_personal(websocket, {
+                'type': 'sensor.kill_all.result',
+                'data': {'success': result}
+            })
+        
+        elif cmd_type == 'sensor.status':
+            status = await hardware.sensor_status()
+            await manager.send_personal(websocket, {
+                'type': 'sensor.status',
+                'data': status
+            })
+        
+        elif cmd_type == 'sensor.subscribe':
+            # 注册传感器状态广播回调
+            async def sensor_callback(status_data):
+                await manager.send_personal(websocket, {
+                    'type': 'sensor.status.update',
+                    'data': status_data
+                })
+            
+            hardware.register_sensor_callback(sensor_callback)
+            await manager.send_personal(websocket, {
+                'type': 'sensor.subscribe.result',
+                'data': {'success': True}
             })
         
         else:

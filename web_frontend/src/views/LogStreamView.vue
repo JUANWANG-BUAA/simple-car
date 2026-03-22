@@ -1,0 +1,443 @@
+<template>
+  <div class="log-stream-view">
+    <!-- 顶部工具栏 -->
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <h2>后端日志实时流</h2>
+        <span class="status-badge" :class="{ connected: isConnected }">
+          {{ isConnected ? '已连接' : '断开' }}
+        </span>
+      </div>
+      <div class="toolbar-right">
+        <button class="btn btn-secondary" @click="clearLogs" title="清空">
+          <span class="icon">🗑️</span> 清空
+        </button>
+        <button class="btn btn-secondary" @click="togglePause" :title="isPaused ? '继续' : '暂停'">
+          <span class="icon">{{ isPaused ? '▶️' : '⏸️' }}</span> {{ isPaused ? '继续' : '暂停' }}
+        </button>
+        <button class="btn btn-primary" @click="reconnect" :disabled="isConnected" title="重新连接">
+          <span class="icon">🔄</span> 重连
+        </button>
+        <div class="autoscroll-toggle">
+          <label>
+            <input type="checkbox" v-model="autoScroll" />
+            自动滚动
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- 日志显示区域 -->
+    <div class="log-container" ref="logContainer">
+      <div v-if="logs.length === 0" class="empty-state">
+        <span class="empty-icon">📋</span>
+        <span class="empty-text">等待日志输出...</span>
+      </div>
+      <div 
+        v-for="(log, index) in logs" 
+        :key="index"
+        class="log-line"
+        v-html="renderAnsi(log)"
+      ></div>
+      <div ref="logEnd" class="log-end"></div>
+    </div>
+
+    <!-- 底部统计 -->
+    <div class="status-bar">
+      <span>行数: {{ logs.length }}</span>
+      <span v-if="pendingCount > 0" class="pending-badge">待处理: {{ pendingCount }}</span>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
+
+// 状态
+const logs = ref([])
+const isConnected = ref(false)
+const isPaused = ref(false)
+const autoScroll = ref(true)
+const pendingCount = ref(0)
+const logContainer = ref(null)
+const logEnd = ref(null)
+
+// WebSocket
+let ws = null
+let reconnectTimer = null
+let heartbeatTimer = null
+
+// ANSI 颜色代码映射到 CSS 类
+const ansiToCss = {
+  // 重置
+  '\x1b[0m': '</span>',
+  '\x1b[m': '</span>',
+  
+  // 颜色
+  '\x1b[30m': '<span class="ansi-black">',
+  '\x1b[31m': '<span class="ansi-red">',
+  '\x1b[32m': '<span class="ansi-green">',
+  '\x1b[33m': '<span class="ansi-yellow">',
+  '\x1b[34m': '<span class="ansi-blue">',
+  '\x1b[35m': '<span class="ansi-magenta">',
+  '\x1b[36m': '<span class="ansi-cyan">',
+  '\x1b[37m': '<span class="ansi-white">',
+  
+  // 亮色
+  '\x1b[90m': '<span class="ansi-bright-black">',
+  '\x1b[91m': '<span class="ansi-bright-red">',
+  '\x1b[92m': '<span class="ansi-bright-green">',
+  '\x1b[93m': '<span class="ansi-bright-yellow">',
+  '\x1b[94m': '<span class="ansi-bright-blue">',
+  '\x1b[95m': '<span class="ansi-bright-magenta">',
+  '\x1b[96m': '<span class="ansi-bright-cyan">',
+  '\x1b[97m': '<span class="ansi-bright-white">',
+  
+  // 样式
+  '\x1b[1m': '<span class="ansi-bold">',
+  '\x1b[2m': '<span class="ansi-dim">',
+}
+
+// 将 ANSI 转义序列转换为 HTML
+function renderAnsi(text) {
+  if (!text) return ''
+  
+  // 转义 HTML 特殊字符
+  let html = text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+  
+  // 转换 ANSI 代码
+  for (const [ansi, css] of Object.entries(ansiToCss)) {
+    html = html.split(ansi).join(css)
+  }
+  
+  // 处理未关闭的标签
+  const openTags = (html.match(/<span class="ansi-/g) || []).length
+  const closeTags = (html.match(/<\/span>/g) || []).length
+  for (let i = 0; i < openTags - closeTags; i++) {
+    html += '</span>'
+  }
+  
+  return html
+}
+
+// 滚动到底部
+function scrollToBottom() {
+  if (autoScroll.value && logEnd.value) {
+    logEnd.value.scrollIntoView({ behavior: 'smooth' })
+  }
+}
+
+// 连接 WebSocket
+function connect() {
+  if (ws?.readyState === WebSocket.OPEN) {
+    return
+  }
+  
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+  const wsUrl = `${protocol}//${window.location.host}/ws/logs`
+  
+  ws = new WebSocket(wsUrl)
+  
+  ws.onopen = () => {
+    isConnected.value = true
+    pendingCount.value = 0
+    // 启动心跳
+    heartbeatTimer = setInterval(() => {
+      if (ws?.readyState === WebSocket.OPEN) {
+        ws.send('ping')
+      }
+    }, 30000)
+  }
+  
+  ws.onmessage = (event) => {
+    if (event.data === 'pong') return
+    
+    if (isPaused.value) {
+      pendingCount.value++
+    } else {
+      logs.value.push(event.data)
+      // 限制日志数量
+      if (logs.value.length > 5000) {
+        logs.value = logs.value.slice(-4000)
+      }
+      nextTick(() => {
+        scrollToBottom()
+      })
+    }
+  }
+  
+  ws.onclose = () => {
+    isConnected.value = false
+    clearInterval(heartbeatTimer)
+    // 自动重连
+    reconnectTimer = setTimeout(() => {
+      if (!isConnected.value) {
+        connect()
+      }
+    }, 3000)
+  }
+  
+  ws.onerror = (error) => {
+    console.error('Log stream WebSocket error:', error)
+  }
+}
+
+// 断开连接
+function disconnect() {
+  clearInterval(heartbeatTimer)
+  clearTimeout(reconnectTimer)
+  if (ws) {
+    ws.close()
+    ws = null
+  }
+}
+
+// 重新连接
+function reconnect() {
+  disconnect()
+  logs.value = []
+  connect()
+}
+
+// 清空日志
+function clearLogs() {
+  logs.value = []
+  pendingCount.value = 0
+}
+
+// 暂停/继续
+function togglePause() {
+  isPaused.value = !isPaused.value
+  if (!isPaused.value && pendingCount.value > 0) {
+    // 恢复时不清除待处理计数，让用户知道错过了多少
+  }
+}
+
+// 监听暂停状态变化
+watch(isPaused, (paused) => {
+  if (!paused && pendingCount.value > 0) {
+    pendingCount.value = 0
+  }
+})
+
+onMounted(() => {
+  connect()
+})
+
+onUnmounted(() => {
+  disconnect()
+})
+</script>
+
+<style scoped>
+.log-stream-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: #1e1e1e;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+/* 工具栏 */
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: #2d2d2d;
+  border-bottom: 1px solid #3d3d3d;
+}
+
+.toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.toolbar-left h2 {
+  margin: 0;
+  font-size: 16px;
+  color: #fff;
+}
+
+.status-badge {
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 500;
+  background: #ef4444;
+  color: white;
+}
+
+.status-badge.connected {
+  background: #10b981;
+}
+
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-primary {
+  background: #4f46e5;
+  color: white;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #4338ca;
+}
+
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  background: #3d3d3d;
+  color: #e5e5e5;
+}
+
+.btn-secondary:hover {
+  background: #4d4d4d;
+}
+
+.icon {
+  font-size: 14px;
+}
+
+.autoscroll-toggle {
+  display: flex;
+  align-items: center;
+  margin-left: 8px;
+  padding-left: 12px;
+  border-left: 1px solid #3d3d3d;
+}
+
+.autoscroll-toggle label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #a3a3a3;
+  cursor: pointer;
+}
+
+.autoscroll-toggle input[type="checkbox"] {
+  cursor: pointer;
+}
+
+/* 日志容器 */
+.log-container {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 16px;
+  font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: #6b7280;
+}
+
+.empty-icon {
+  font-size: 48px;
+  margin-bottom: 12px;
+}
+
+.empty-text {
+  font-size: 14px;
+}
+
+.log-line {
+  white-space: pre-wrap;
+  word-break: break-all;
+  padding: 2px 0;
+  color: #e5e5e5;
+}
+
+.log-end {
+  height: 1px;
+}
+
+/* 状态栏 */
+.status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+  background: #2d2d2d;
+  border-top: 1px solid #3d3d3d;
+  font-size: 12px;
+  color: #a3a3a3;
+}
+
+.pending-badge {
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: #f59e0b;
+  color: white;
+}
+
+/* ANSI 颜色样式 */
+:deep(.ansi-black) { color: #000000; }
+:deep(.ansi-red) { color: #cd3131; }
+:deep(.ansi-green) { color: #0dbc79; }
+:deep(.ansi-yellow) { color: #e5e510; }
+:deep(.ansi-blue) { color: #2472c8; }
+:deep(.ansi-magenta) { color: #bc3fbc; }
+:deep(.ansi-cyan) { color: #11a8cd; }
+:deep(.ansi-white) { color: #e5e5e5; }
+
+:deep(.ansi-bright-black) { color: #666666; }
+:deep(.ansi-bright-red) { color: #f14c4c; }
+:deep(.ansi-bright-green) { color: #23d18b; }
+:deep(.ansi-bright-yellow) { color: #f5f543; }
+:deep(.ansi-bright-blue) { color: #3b8eea; }
+:deep(.ansi-bright-magenta) { color: #d670d6; }
+:deep(.ansi-bright-cyan) { color: #29b8db; }
+:deep(.ansi-bright-white) { color: #ffffff; }
+
+:deep(.ansi-bold) { font-weight: bold; }
+:deep(.ansi-dim) { opacity: 0.6; }
+
+/* 滚动条 */
+.log-container::-webkit-scrollbar {
+  width: 10px;
+}
+
+.log-container::-webkit-scrollbar-track {
+  background: #1e1e1e;
+}
+
+.log-container::-webkit-scrollbar-thumb {
+  background: #4d4d4d;
+  border-radius: 5px;
+}
+
+.log-container::-webkit-scrollbar-thumb:hover {
+  background: #5d5d5d;
+}
+</style>

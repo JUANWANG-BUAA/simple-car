@@ -13,6 +13,7 @@ SimpleCar is a Python-based control system for an automated data collection vehi
 - **Chassis (底盘/车辆控制)**: Vehicle movement, steering, speed control, battery monitoring, wheel speed feedback, and odometry tracking
 - **Damiao (达妙/云台控制)**: 3-axis gimbal stabilization (Yaw/Pitch/Roll) using DM10010L servo motors
 - **Lift (升降控制)**: Vertical height adjustment for sensor platform with relative/absolute position modes
+- **Sensors (传感器管理)**: ROS-based sensor node management with simulation mode support (GPS, Camera, ZED2, LiDAR)
 
 ### Key Capabilities
 
@@ -28,6 +29,11 @@ SimpleCar is a Python-based control system for an automated data collection vehi
 - **Odometer functionality** for tracking vehicle position in real-time
 - **Trajectory tracking controller** with EMA smoothing for coordinated multi-axis movement
 - **Optimized UI** - Top action bar for quick access (no scrolling needed)
+- **Sensor Management** - ROS sensor node control with automatic simulation mode
+  - Start/stop sensor nodes (GPS, Camera, ZED2, LiDAR)
+  - Record/replay sensor data (rosbag/kitti format)
+  - Real-time PID/PGID process monitoring
+  - Cross-platform support (Windows/Linux with or without ROS)
 
 ---
 
@@ -105,6 +111,11 @@ SimpleCar/
 │   ├── config.py              # CAN IDs, SDO commands, units
 │   └── enums.py               # ControlMode enum (RELATIVE/ABSOLUTE)
 │
+├── sensor_manager_module/      # ROS sensor management package
+│   ├── __init__.py            # Exports manager singleton
+│   ├── sensor_manager.py      # Original SensorManager class
+│   └── sensor_manager_v2.py   # Enhanced V2 with simulation mode
+│
 ├── log/                        # Colorful logging system
 │   ├── __init__.py            # Exports Logger, ModuleInterface
 │   └── core.py                # Logger with ANSI colors
@@ -135,7 +146,19 @@ SimpleCar/
 │       ├── main.js            # JavaScript entry point
 │       ├── router/            # Vue Router
 │       ├── stores/            # Pinia state management
+│       │   ├── hardware.js    # Hardware state (gimbal/lift/chassis)
+│       │   ├── sensors.js     # Sensor management state
+│       │   ├── logs.js        # Log viewer state
+│       │   └── settings.js    # User settings
 │       ├── views/             # Page components
+│       │   ├── DashboardView.vue
+│       │   ├── GimbalView.vue
+│       │   ├── LiftView.vue
+│       │   ├── ChassisView.vue
+│       │   ├── SensorView.vue     # Sensor management page
+│       │   ├── SequenceView.vue
+│       │   ├── SequenceEditorView.vue
+│       │   └── LogsView.vue
 │       └── components/        # Vue components
 │
 ├── integrate/                 # Legacy GUI + utilities
@@ -185,9 +208,9 @@ SimpleCar/
 
 | Axis | CAN ID | Master ID | Range |
 |------|--------|-----------|-------|
-| Yaw (偏航角) | 0x001 | 0x701 | ±22.5° |
-| Pitch (俯仰角) | 0x002 | 0x702 | ±15° |
-| Roll (翻滚角) | 0x003 | 0x703 | ±15° |
+| Yaw (偏航角) | 0x001 | 0x701 | ±30° |
+| Pitch (俯仰角) | 0x002 | 0x702 | ±30° |
+| Roll (翻滚角) | 0x003 | 0x703 | ±30° |
 
 **Lift System:**
 
@@ -354,6 +377,78 @@ damiao_log.can_rx(0x701, b'\x05\x06\x07\x08')
 # Close session
 log.close()
 ```
+
+### Sensor Management (传感器管理)
+
+```python
+from sensor_manager_module.sensor_manager_v2 import get_sensor_manager
+
+# Get singleton instance (auto-detects simulation mode)
+sensors = get_sensor_manager()
+
+# Check mode
+print(f"Mode: {sensors.mode}")  # 'real' or 'simulation'
+print(f"Available: {sensors.available}")
+
+# Start all sensor nodes
+sensors.start()  # Returns True/False
+
+# Check status
+status = sensors.status()  # Returns SensorManagerState
+print(f"roscore PID: {status.roscore.pid}")
+for name, node in status.nodes.items():
+    print(f"{name}: {node.status} (PID: {node.process.pid})")
+
+# Start recording
+sensors.record()
+
+# Stop recording
+sensors.stop_record()
+
+# Replay latest bag file
+sensors.replay()
+
+# Stop all sensors
+sensors.stop()
+
+# Force kill all
+sensors.kill_all()
+
+# Status broadcast (for web interface)
+def on_status_update(status_dict):
+    print(f"Status update: {status_dict}")
+
+sensors.register_callback(on_status_update)
+sensors.start_status_broadcast(interval=1.0)  # 1Hz
+# ... later ...
+sensors.stop_status_broadcast()
+```
+
+**Simulation Mode Behavior:**
+- Windows: Automatically uses simulation mode
+- Linux without ROS: Uses simulation mode
+- Linux with ROS: Uses real mode
+
+**Web API Endpoints:**
+- `GET /api/sensors/status` - Get sensor status
+- `POST /api/sensors/start` - Start sensors
+- `POST /api/sensors/stop` - Stop sensors
+- `POST /api/sensors/record` - Start recording
+- `POST /api/sensors/stop_record` - Stop recording
+- `POST /api/sensors/replay` - Start replay
+- `POST /api/sensors/stop_replay` - Stop replay
+- `POST /api/sensors/kill_all` - Force kill all
+
+**WebSocket Commands:**
+- `sensor.start` / `sensor.start.result`
+- `sensor.stop` / `sensor.stop.result`
+- `sensor.record` / `sensor.record.result`
+- `sensor.stop_record` / `sensor.stop_record.result`
+- `sensor.replay` / `sensor.replay.result`
+- `sensor.stop_replay` / `sensor.stop_replay.result`
+- `sensor.kill_all` / `sensor.kill_all.result`
+- `sensor.status` / `sensor.status`
+- `sensor.subscribe` / `sensor.status.update` (broadcast)
 
 ---
 
@@ -542,6 +637,47 @@ python -m web_backend.run
 
 ## 12. Recent Changes
 
+### 2026-03-22
+
+- **Sensor Management Integration**: Added complete ROS sensor management to web interface
+  - New `sensor_manager_v2.py` with automatic simulation mode detection
+    - Windows: Auto simulation mode (no ROS required)
+    - Linux without ROS: Auto simulation mode
+    - Linux with ROS: Real mode with full functionality
+    - Command execution locks to prevent duplicate commands (anti-spam)
+  - Backend integration in `hardware.py`:
+    - Async sensor control methods (start/stop/record/replay/kill)
+    - 2Hz sensor status broadcast via WebSocket
+    - Colorful logging integration (yellow 'SENSOR' module)
+  - HTTP API endpoints (`/api/sensors/*`):
+    - `GET /status`, `POST /start`, `POST /stop`
+    - `POST /record`, `POST /stop_record`
+    - `POST /replay`, `POST /stop_replay`, `POST /kill_all`
+  - WebSocket commands:
+    - `sensor.start`, `sensor.stop`, `sensor.record`, `sensor.stop_record`
+    - `sensor.replay`, `sensor.stop_replay`, `sensor.kill_all`
+    - `sensor.status`, `sensor.subscribe` (for real-time updates)
+  - Frontend `SensorView.vue` page:
+    - Real-time display of all sensor nodes with PID/PGID
+    - Recording/replay controls with visual status indicators
+    - Bag file list display
+    - Mode indicator (simulation/real) with visual distinction
+    - Responsive design with action bar
+  - New Pinia store `sensors.js` for state management
+  - Updated router with `/sensors` route
+  - Updated AGENTS.md documentation with sensor API usage
+  - **Colorful logging** for sensor operations:
+    - `set_sensor_logger()` to set logger instance
+    - Logs to `sensor/app.log` with yellow module name
+    - Console output with timestamps and colors
+    - Logs include PID/PGID information for all processes
+  - **Real-time log streaming** to frontend:
+    - WebSocket endpoint `/ws/logs` for live log streaming
+    - New `LogStreamView.vue` page with ANSI color support
+    - Broadcasts all backend logs with colors preserved
+    - Features: pause/resume, auto-scroll, clear, reconnect
+    - Dark terminal-style UI with ANSI color rendering
+
 ### 2026-03-18
 
 - **Code cleanup**: Removed ~300 lines of dead/deprecated code:
@@ -578,5 +714,5 @@ python -m web_backend.run
 
 ---
 
-*Last Updated: 2026-03-19*  
+*Last Updated: 2026-03-22*  
 *Status: Production Ready*

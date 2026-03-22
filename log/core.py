@@ -164,6 +164,7 @@ class ModuleInterface:
         'chassis': Colors.BRIGHT_CYAN,
         'orchestrator': Colors.BRIGHT_YELLOW,
         'hardware': Colors.BRIGHT_GREEN,
+        'sensor': Colors.BRIGHT_YELLOW,
         'default': Colors.WHITE
     }
     
@@ -430,10 +431,26 @@ class ColoredConsoleHandler(logging.Handler):
             colored_module = colorize(f"[{self.module_name.upper()}]", self.module_color)
             colored_level = colorize(record.levelname, level_color)
             
-            print(f"{colored_ts} {colored_module} {colored_level} {colored_msg}")
+            output = f"{colored_ts} {colored_module} {colored_level} {colored_msg}"
+            print(output)
+            
+            # 广播到 WebSocket (保留 ANSI 颜色)
+            self._broadcast_to_websocket(output)
             
         except Exception:
             self.handleError(record)
+    
+    def _broadcast_to_websocket(self, message: str):
+        """广播到 WebSocket 客户端"""
+        try:
+            # 使用全局变量存储广播器，避免循环导入
+            import sys
+            if hasattr(sys, '_log_broadcaster'):
+                broadcaster = sys._log_broadcaster
+                if broadcaster and getattr(broadcaster, '_enabled', False):
+                    broadcaster.broadcast(message)
+        except Exception:
+            pass  # 广播失败不影响正常日志
     
     def _colorize_message(self, msg: str) -> str:
         """对消息内容进行着色处理"""
