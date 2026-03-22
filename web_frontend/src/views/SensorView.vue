@@ -16,6 +16,19 @@
         <span class="count-value">{{ sensorStore.runningNodesCount }}/{{ sensorStore.totalNodesCount }}</span>
         <span class="count-label">节点运行中</span>
       </div>
+      
+      <div class="ros-stats" v-if="sensorStore.hasAnyRunning">
+        <span class="ros-stat">
+          <span class="stat-icon">🌐</span>
+          <span class="stat-value">{{ sensorStore.runningRosNodesCount }}</span>
+          <span class="stat-label">ROS节点</span>
+        </span>
+        <span class="ros-stat">
+          <span class="stat-icon">📡</span>
+          <span class="stat-value">{{ sensorStore.activeTopicsCount }}</span>
+          <span class="stat-label">Topics</span>
+        </span>
+      </div>
     </div>
 
     <!-- 操作按钮区 -->
@@ -94,92 +107,260 @@
 
     <!-- 主内容区 -->
     <div class="main-grid">
-      <!-- 左侧：节点状态 -->
-      <div class="panel nodes-panel">
+      <!-- 左侧：ROS图（节点和Topic树形结构） -->
+      <div class="panel ros-graph-panel">
         <div class="panel-header">
-          <h3>传感器节点</h3>
-          <span class="panel-subtitle">PID/PGID 进程管理</span>
+          <h3>ROS计算图</h3>
+          <div class="panel-tabs">
+            <button 
+              class="tab-btn" 
+              :class="{ active: activeTab === 'nodes' }"
+              @click="activeTab = 'nodes'"
+            >
+              节点 ({{ sensorStore.rosNodes.length }})
+            </button>
+            <button 
+              class="tab-btn" 
+              :class="{ active: activeTab === 'topics' }"
+              @click="activeTab = 'topics'"
+            >
+              Topics ({{ sensorStore.rosTopics.length }})
+            </button>
+            <button 
+              class="tab-btn" 
+              :class="{ active: activeTab === 'processes' }"
+              @click="activeTab = 'processes'"
+            >
+              进程
+            </button>
+          </div>
         </div>
         
         <div class="panel-content">
-          <!-- roscore -->
-          <div class="node-item roscore" :class="{ 'running': sensorStore.roscore.alive }">
-            <div class="node-icon">🌐</div>
-            <div class="node-info">
-              <div class="node-name">roscore</div>
-              <div class="node-detail">ROS Master</div>
+          <!-- ROS节点树 -->
+          <div v-if="activeTab === 'nodes'" class="ros-tree">
+            <div v-if="sensorStore.rosNodes.length === 0" class="empty-state">
+              <span class="empty-icon">🌐</span>
+              <span class="empty-text">暂无ROS节点</span>
+              <span class="empty-hint">启动传感器后将自动发现节点</span>
             </div>
-            <div class="node-process">
-              <div v-if="sensorStore.roscore.alive" class="process-info">
-                <span class="pid-badge" title="Process ID">PID: {{ sensorStore.roscore.pid }}</span>
-                <span class="pgid-badge" title="Process Group ID">PGID: {{ sensorStore.roscore.pgid }}</span>
+            <div v-else class="tree-list">
+              <div 
+                v-for="node in sensorStore.rosNodes" 
+                :key="node.name"
+                class="tree-item"
+              >
+                <div 
+                  class="tree-header"
+                  @click="sensorStore.toggleNodeExpand(node.name)"
+                  :class="{ expanded: sensorStore.isNodeExpanded(node.name) }"
+                >
+                  <span class="tree-toggle">
+                    {{ sensorStore.isNodeExpanded(node.name) ? '▼' : '▶' }}
+                  </span>
+                  <span class="tree-icon">🟢</span>
+                  <span class="tree-name" :title="node.name">{{ node.name }}</span>
+                  <span class="tree-badge" v-if="node.publishing.length">Pub:{{ node.publishing.length }}</span>
+                  <span class="tree-badge sub" v-if="node.subscribing.length">Sub:{{ node.subscribing.length }}</span>
+                </div>
+                
+                <div v-if="sensorStore.isNodeExpanded(node.name)" class="tree-children">
+                  <!-- Publications -->
+                  <div v-if="node.publishing.length" class="tree-section">
+                    <div class="section-header">
+                      <span class="section-icon">📤</span>
+                      <span>发布 ({{ node.publishing.length }})</span>
+                    </div>
+                    <div 
+                      v-for="(topic, idx) in node.publishing" 
+                      :key="'pub-'+idx"
+                      class="tree-leaf"
+                    >
+                      <span class="leaf-icon">📡</span>
+                      <span class="leaf-name" :title="topic">{{ topic }}</span>
+                    </div>
+                  </div>
+                  
+                  <!-- Subscriptions -->
+                  <div v-if="node.subscribing.length" class="tree-section">
+                    <div class="section-header">
+                      <span class="section-icon">📥</span>
+                      <span>订阅 ({{ node.subscribing.length }})</span>
+                    </div>
+                    <div 
+                      v-for="(topic, idx) in node.subscribing" 
+                      :key="'sub-'+idx"
+                      class="tree-leaf"
+                    >
+                      <span class="leaf-icon">📡</span>
+                      <span class="leaf-name" :title="topic">{{ topic }}</span>
+                    </div>
+                  </div>
+                  
+                  <!-- Services -->
+                  <div v-if="node.services.length" class="tree-section">
+                    <div class="section-header">
+                      <span class="section-icon">🔧</span>
+                      <span>服务 ({{ node.services.length }})</span>
+                    </div>
+                    <div 
+                      v-for="(srv, idx) in node.services" 
+                      :key="'srv-'+idx"
+                      class="tree-leaf"
+                    >
+                      <span class="leaf-icon">⚙️</span>
+                      <span class="leaf-name" :title="srv">{{ srv }}</span>
+                    </div>
+                  </div>
+                </div>
               </div>
-              <span v-else class="status-badge stopped">已停止</span>
-            </div>
-            <div class="node-status" :class="{ 'alive': sensorStore.roscore.alive }">
-              {{ sensorStore.roscore.alive ? '运行中' : '停止' }}
             </div>
           </div>
           
-          <!-- 传感器节点 -->
-          <div 
-            v-for="node in sensorNodes" 
-            :key="node.name"
-            class="node-item"
-            :class="{ 'running': node.status === 'running' }"
-          >
-            <div class="node-icon">{{ nodeIcon(node.name) }}</div>
-            <div class="node-info">
-              <div class="node-name">{{ node.name }}</div>
-              <div class="node-detail">{{ node.package }}</div>
+          <!-- ROS Topics -->
+          <div v-else-if="activeTab === 'topics'" class="ros-tree">
+            <div v-if="sensorStore.rosTopics.length === 0" class="empty-state">
+              <span class="empty-icon">📡</span>
+              <span class="empty-text">暂无ROS Topics</span>
+              <span class="empty-hint">启动传感器后将自动发现Topics</span>
             </div>
-            <div class="node-process">
-              <div v-if="node.process?.alive" class="process-info">
-                <span class="pid-badge">PID: {{ node.process.pid }}</span>
-                <span class="pgid-badge">PGID: {{ node.process.pgid }}</span>
+            <div v-else class="tree-list">
+              <div 
+                v-for="topic in sensorStore.rosTopics" 
+                :key="topic.name"
+                class="tree-item"
+              >
+                <div 
+                  class="tree-header"
+                  @click="sensorStore.toggleTopicExpand(topic.name)"
+                  :class="{ expanded: sensorStore.isTopicExpanded(topic.name) }"
+                >
+                  <span class="tree-toggle">
+                    {{ sensorStore.isTopicExpanded(topic.name) ? '▼' : '▶' }}
+                  </span>
+                  <span class="tree-icon">📡</span>
+                  <span class="tree-name" :title="topic.name">{{ topic.name }}</span>
+                  <span class="tree-type" :title="topic.type">{{ formatTopicType(topic.type) }}</span>
+                </div>
+                
+                <div v-if="sensorStore.isTopicExpanded(topic.name)" class="tree-children">
+                  <!-- Publishers -->
+                  <div v-if="topic.publishers.length" class="tree-section">
+                    <div class="section-header">
+                      <span class="section-icon">📤</span>
+                      <span>发布者 ({{ topic.publishers.length }})</span>
+                    </div>
+                    <div 
+                      v-for="(pub, idx) in topic.publishers" 
+                      :key="'pub-'+idx"
+                      class="tree-leaf"
+                    >
+                      <span class="leaf-icon">🟢</span>
+                      <span class="leaf-name" :title="pub">{{ pub }}</span>
+                    </div>
+                  </div>
+                  
+                  <!-- Subscribers -->
+                  <div v-if="topic.subscribers.length" class="tree-section">
+                    <div class="section-header">
+                      <span class="section-icon">📥</span>
+                      <span>订阅者 ({{ topic.subscribers.length }})</span>
+                    </div>
+                    <div 
+                      v-for="(sub, idx) in topic.subscribers" 
+                      :key="'sub-'+idx"
+                      class="tree-leaf"
+                    >
+                      <span class="leaf-icon">🔵</span>
+                      <span class="leaf-name" :title="sub">{{ sub }}</span>
+                    </div>
+                  </div>
+                </div>
               </div>
-              <span v-else class="status-badge stopped">已停止</span>
-            </div>
-            <div class="node-status" :class="node.status">
-              {{ statusText(node.status) }}
             </div>
           </div>
           
-          <!-- 录制进程 -->
-          <div class="node-item recorder" :class="{ 'running': sensorStore.recordProcess.alive }">
-            <div class="node-icon">📹</div>
-            <div class="node-info">
-              <div class="node-name">kitti_recorder</div>
-              <div class="node-detail">数据录制</div>
-            </div>
-            <div class="node-process">
-              <div v-if="sensorStore.recordProcess.alive" class="process-info">
-                <span class="pid-badge">PID: {{ sensorStore.recordProcess.pid }}</span>
-                <span class="pgid-badge">PGID: {{ sensorStore.recordProcess.pgid }}</span>
+          <!-- 进程列表（原节点面板内容） -->
+          <div v-else class="process-list">
+            <!-- roscore -->
+            <div class="node-item roscore" :class="{ 'running': sensorStore.roscore.alive }">
+              <div class="node-icon">🌐</div>
+              <div class="node-info">
+                <div class="node-name">roscore</div>
+                <div class="node-detail">ROS Master</div>
               </div>
-              <span v-else class="status-badge stopped">空闲</span>
-            </div>
-            <div class="node-status" :class="{ 'alive': sensorStore.recordProcess.alive }">
-              {{ sensorStore.recordProcess.alive ? '录制中' : '空闲' }}
-            </div>
-          </div>
-          
-          <!-- 回放进程 -->
-          <div class="node-item replayer" :class="{ 'running': sensorStore.replayProcess.alive }">
-            <div class="node-icon">📼</div>
-            <div class="node-info">
-              <div class="node-name">rosbag_play</div>
-              <div class="node-detail">数据回放</div>
-            </div>
-            <div class="node-process">
-              <div v-if="sensorStore.replayProcess.alive" class="process-info">
-                <span class="pid-badge">PID: {{ sensorStore.replayProcess.pid }}</span>
-                <span class="pgid-badge">PGID: {{ sensorStore.replayProcess.pgid }}</span>
+              <div class="node-process">
+                <div v-if="sensorStore.roscore.alive" class="process-info">
+                  <span class="pid-badge" title="Process ID">PID: {{ sensorStore.roscore.pid }}</span>
+                  <span class="pgid-badge" title="Process Group ID">PGID: {{ sensorStore.roscore.pgid }}</span>
+                </div>
+                <span v-else class="status-badge stopped">已停止</span>
               </div>
-              <span v-else class="status-badge stopped">空闲</span>
+              <div class="node-status" :class="{ 'alive': sensorStore.roscore.alive }">
+                {{ sensorStore.roscore.alive ? '运行中' : '停止' }}
+              </div>
             </div>
-            <div class="node-status" :class="{ 'alive': sensorStore.replayProcess.alive }">
-              {{ sensorStore.replayProcess.alive ? '回放中' : '空闲' }}
+            
+            <!-- 传感器节点 -->
+            <div 
+              v-for="node in sensorNodes" 
+              :key="node.name"
+              class="node-item"
+              :class="{ 'running': node.status === 'running' }"
+            >
+              <div class="node-icon">{{ nodeIcon(node.name) }}</div>
+              <div class="node-info">
+                <div class="node-name">{{ node.name }}</div>
+                <div class="node-detail">{{ node.package }}</div>
+              </div>
+              <div class="node-process">
+                <div v-if="node.process?.alive" class="process-info">
+                  <span class="pid-badge">PID: {{ node.process.pid }}</span>
+                  <span class="pgid-badge">PGID: {{ node.process.pgid }}</span>
+                </div>
+                <span v-else class="status-badge stopped">已停止</span>
+              </div>
+              <div class="node-status" :class="node.status">
+                {{ statusText(node.status) }}
+              </div>
+            </div>
+            
+            <!-- 录制进程 -->
+            <div class="node-item recorder" :class="{ 'running': sensorStore.recordProcess.alive }">
+              <div class="node-icon">📹</div>
+              <div class="node-info">
+                <div class="node-name">kitti_recorder</div>
+                <div class="node-detail">数据录制</div>
+              </div>
+              <div class="node-process">
+                <div v-if="sensorStore.recordProcess.alive" class="process-info">
+                  <span class="pid-badge">PID: {{ sensorStore.recordProcess.pid }}</span>
+                  <span class="pgid-badge">PGID: {{ sensorStore.recordProcess.pgid }}</span>
+                </div>
+                <span v-else class="status-badge stopped">空闲</span>
+              </div>
+              <div class="node-status" :class="{ 'alive': sensorStore.recordProcess.alive }">
+                {{ sensorStore.recordProcess.alive ? '录制中' : '空闲' }}
+              </div>
+            </div>
+            
+            <!-- 回放进程 -->
+            <div class="node-item replayer" :class="{ 'running': sensorStore.replayProcess.alive }">
+              <div class="node-icon">📼</div>
+              <div class="node-info">
+                <div class="node-name">rosbag_play</div>
+                <div class="node-detail">数据回放</div>
+              </div>
+              <div class="node-process">
+                <div v-if="sensorStore.replayProcess.alive" class="process-info">
+                  <span class="pid-badge">PID: {{ sensorStore.replayProcess.pid }}</span>
+                  <span class="pgid-badge">PGID: {{ sensorStore.replayProcess.pgid }}</span>
+                </div>
+                <span v-else class="status-badge stopped">空闲</span>
+              </div>
+              <div class="node-status" :class="{ 'alive': sensorStore.replayProcess.alive }">
+                {{ sensorStore.replayProcess.alive ? '回放中' : '空闲' }}
+              </div>
             </div>
           </div>
         </div>
@@ -260,6 +441,7 @@ import wsClient from '../utils/websocket'
 
 const sensorStore = useSensorStore()
 const selectedBagFile = ref(null)
+const activeTab = ref('nodes') // 'nodes', 'topics', 'processes'
 
 // 计算属性
 const modeIcon = computed(() => {
@@ -302,6 +484,13 @@ function statusText(status) {
 function formatBagName(path) {
   if (!path) return ''
   const parts = path.split('/')
+  return parts[parts.length - 1]
+}
+
+// 格式化Topic类型（缩短显示）
+function formatTopicType(type) {
+  if (!type) return 'unknown'
+  const parts = type.split('/')
   return parts[parts.length - 1]
 }
 
@@ -497,7 +686,6 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-left: auto;
   font-size: 13px;
 }
 
@@ -507,6 +695,36 @@ onUnmounted(() => {
 }
 
 .count-label {
+  color: var(--text-secondary);
+}
+
+/* ROS统计 */
+.ros-stats {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-left: auto;
+  padding-left: 16px;
+  border-left: 1px solid var(--border-color);
+}
+
+.ros-stat {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.stat-icon {
+  font-size: 14px;
+}
+
+.stat-value {
+  font-weight: 700;
+  color: var(--primary-color);
+}
+
+.stat-label {
   color: var(--text-secondary);
 }
 
@@ -632,7 +850,7 @@ onUnmounted(() => {
 /* 主网格 */
 .main-grid {
   display: grid;
-  grid-template-columns: 1.5fr 1fr;
+  grid-template-columns: 1.8fr 1fr;
   gap: 16px;
   flex: 1;
   min-height: 0;
@@ -670,6 +888,32 @@ onUnmounted(() => {
   margin: 0;
 }
 
+.panel-tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.tab-btn {
+  padding: 4px 10px;
+  border: none;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  background: transparent;
+  color: var(--text-secondary);
+  transition: all 0.2s;
+}
+
+.tab-btn:hover {
+  background: rgba(0,0,0,0.05);
+}
+
+.tab-btn.active {
+  background: var(--primary-color);
+  color: white;
+}
+
 .panel-subtitle {
   font-size: 12px;
   color: var(--text-muted);
@@ -689,9 +933,157 @@ onUnmounted(() => {
   flex: 1;
 }
 
-/* 节点列表 */
-.nodes-panel {
-  max-height: 600px;
+/* ROS图面板 */
+.ros-graph-panel {
+  min-height: 400px;
+}
+
+/* ROS树形结构 */
+.ros-tree {
+  height: 100%;
+}
+
+.tree-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tree-item {
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.tree-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #f8fafc;
+  cursor: pointer;
+  transition: all 0.2s;
+  border-radius: 6px;
+}
+
+.tree-header:hover {
+  background: #e2e8f0;
+}
+
+.tree-header.expanded {
+  background: #e0e7ff;
+  border-radius: 6px 6px 0 0;
+}
+
+.tree-toggle {
+  font-size: 10px;
+  color: var(--text-muted);
+  width: 16px;
+  text-align: center;
+}
+
+.tree-icon {
+  font-size: 16px;
+}
+
+.tree-name {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: 'Consolas', monospace;
+}
+
+.tree-badge {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 10px;
+  background: #dbeafe;
+  color: #1e40af;
+  font-weight: 500;
+}
+
+.tree-badge.sub {
+  background: #fce7f3;
+  color: #be185d;
+}
+
+.tree-type {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #f3e8ff;
+  color: #7c3aed;
+  font-family: 'Consolas', monospace;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tree-children {
+  padding: 8px 12px 12px 36px;
+  background: #f8fafc;
+  border-radius: 0 0 6px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tree-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border-color);
+  margin-bottom: 4px;
+}
+
+.section-icon {
+  font-size: 12px;
+}
+
+.tree-leaf {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  border-radius: 4px;
+}
+
+.tree-leaf:hover {
+  background: rgba(0,0,0,0.03);
+}
+
+.leaf-icon {
+  font-size: 10px;
+}
+
+.leaf-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: 'Consolas', monospace;
+}
+
+/* 进程列表 */
+.process-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .node-item {
@@ -700,7 +1092,6 @@ onUnmounted(() => {
   gap: 12px;
   padding: 12px;
   border-radius: 8px;
-  margin-bottom: 8px;
   background: #f8fafc;
   transition: all 0.2s;
 }
@@ -815,6 +1206,32 @@ onUnmounted(() => {
   color: #991b1b;
 }
 
+/* 空状态 */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 32px;
+  color: var(--text-muted);
+}
+
+.empty-icon {
+  font-size: 48px;
+  margin-bottom: 12px;
+}
+
+.empty-text {
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 4px;
+}
+
+.empty-hint {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
 /* Bag文件列表 */
 .bag-panel {
   flex: 1;
@@ -856,24 +1273,6 @@ onUnmounted(() => {
   font-family: 'Consolas', monospace;
   color: var(--text-primary);
   word-break: break-all;
-}
-
-.empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 32px;
-  color: var(--text-muted);
-}
-
-.empty-icon {
-  font-size: 32px;
-  margin-bottom: 8px;
-}
-
-.empty-text {
-  font-size: 13px;
 }
 
 /* 错误面板 */
@@ -965,6 +1364,10 @@ onUnmounted(() => {
   }
   
   .divider, .spacer {
+    display: none;
+  }
+  
+  .ros-stats {
     display: none;
   }
 }

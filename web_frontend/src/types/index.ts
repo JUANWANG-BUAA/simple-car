@@ -32,6 +32,23 @@ export interface SystemState {
   timestamp: number
 }
 
+// ROS节点信息
+export interface RosNodeInfo {
+  name: string
+  publishing: string[]
+  subscribing: string[]
+  services: string[]
+  alive: boolean
+}
+
+// ROS话题信息
+export interface RosTopicInfo {
+  name: string
+  type: string
+  publishers: string[]
+  subscribers: string[]
+}
+
 // 传感器状态
 export interface ProcessInfo {
   pid: number | null
@@ -60,6 +77,8 @@ export interface SensorManagerState {
   replay_process: ProcessInfo
   bag_files: string[]
   error_message: string | null
+  ros_nodes?: RosNodeInfo[]
+  ros_topics?: RosTopicInfo[]
 }
 
 // 序列

@@ -700,6 +700,33 @@ python -m web_backend.run
     - Features: pause/resume, auto-scroll, clear, reconnect
     - Dark terminal-style UI with ANSI color rendering
 
+### 2026-03-22
+
+- **传感器界面优化与ROS计算图显示**:
+  - **后端自动状态更新**: `sensor_manager_v2.py` 在 `start()` 后自动启动后台线程，每1秒查询一次ROS节点和Topic状态
+    - `_start_auto_update()` / `_stop_auto_update()`: 控制自动更新线程
+    - `_auto_update_loop()`: 主循环，1秒间隔
+    - `_query_ros_nodes()`: 使用 `rosnode` 和 `rosnode info` 命令查询
+    - `_query_ros_topics()`: 使用 `rostopic` 和 `rostopic info` 命令查询
+    - `_sim_update_ros_info()`: 模拟模式下生成模拟数据
+    - `get_ros_graph()`: 获取完整的ROS图信息
+  - **前端树形结构显示**: `SensorView.vue` 重新设计，使用标签页切换三种视图
+    - **ROS节点标签页**: 树形结构显示所有节点，可展开查看发布/订阅/服务
+    - **Topics标签页**: 树形结构显示所有Topics，可展开查看发布者和订阅者
+    - **进程标签页**: 保留原有的PID/PGID进程列表
+    - 新增顶部统计栏显示ROS节点数和Topic数
+    - 节点和Topic支持展开/折叠的交互式树形结构
+  - **类型定义更新**: `types/index.ts` 添加 `RosNodeInfo` 和 `RosTopicInfo` 接口
+  - **Store更新**: `sensors.ts` 添加ROS图相关状态和操作
+    - `rosNodes`, `rosTopics`: 存储ROS图数据
+    - `expandedNodes`, `expandedTopics`: 管理展开状态
+    - `toggleNodeExpand()`, `toggleTopicExpand()`: 展开/折叠操作
+  - **模拟模式增强**: 
+    - 模拟模式现在也会启动自动更新线程
+    - 生成完整的模拟ROS节点和Topic数据（6个节点，11+个topics）
+    - 支持录制和回放状态的模拟节点显示
+    - 模拟数据包含正确的消息类型和发布/订阅关系
+
 ### 2026-03-18
 
 - **Code cleanup**: Removed ~300 lines of dead/deprecated code:
@@ -733,6 +760,29 @@ python -m web_backend.run
 - **Enhanced simulation logs** for damiao, lift, and chassis modules
 - **Removed real-time log window** (simplified architecture)
 - **Cleaned up project** by removing obsolete review documents
+
+### 2026-03-22
+
+- **传感器界面优化与ROS计算图显示**:
+  - **后端自动状态更新**: `sensor_manager_v2.py` 在 `start()` 后自动启动后台线程，每1秒查询一次ROS节点和Topic状态
+    - `_start_auto_update()` / `_stop_auto_update()`: 控制自动更新线程
+    - `_auto_update_loop()`: 主循环，1秒间隔
+    - `_query_ros_nodes()` / `_query_ros_topics()`: 使用 `rosnode` 和 `rostopic` 命令查询
+    - `_get_node_info()`: 获取单个节点的发布/订阅/服务详情
+    - `_get_topic_info()`: 获取单个Topic的类型和发布/订阅者
+    - `_sim_update_ros_info()`: 模拟模式下生成模拟数据
+    - `get_ros_graph()`: 获取完整的ROS图信息
+  - **前端树形结构显示**: `SensorView.vue` 重新设计，使用标签页切换三种视图
+    - **ROS节点标签页**: 显示所有ROS节点，可展开查看发布/订阅/服务
+    - **Topics标签页**: 显示所有Topics，可展开查看发布者和订阅者
+    - **进程标签页**: 保留原有的PID/PGID进程列表
+    - 新增顶部统计栏显示ROS节点数和Topic数
+    - 节点和Topic支持展开/折叠的交互式树形结构
+  - **类型定义更新**: `types/index.ts` 添加 `RosNodeInfo` 和 `RosTopicInfo` 接口
+  - **Store更新**: `sensors.ts` 添加ROS图相关状态和操作
+    - `rosNodes`, `rosTopics`: 存储ROS图数据
+    - `expandedNodes`, `expandedTopics`: 管理展开状态
+    - `toggleNodeExpand()`, `toggleTopicExpand()`: 展开/折叠操作
 
 ---
 

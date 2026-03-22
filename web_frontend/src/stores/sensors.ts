@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import type { SensorManagerState, SensorNodeInfo, ProcessInfo } from '@/types'
+import type { SensorManagerState, SensorNodeInfo, ProcessInfo, RosNodeInfo, RosTopicInfo } from '@/types'
 
 export const useSensorStore = defineStore('sensors', () => {
   // ==================== State ====================
@@ -75,6 +75,12 @@ export const useSensorStore = defineStore('sensors', () => {
   const errorMessage = ref<string | null>(null)
   const loading = ref(false)
   const lastUpdate = ref(Date.now())
+  
+  // ROS图信息
+  const rosNodes = ref<RosNodeInfo[]>([])
+  const rosTopics = ref<RosTopicInfo[]>([])
+  const expandedNodes = ref<Set<string>>(new Set())
+  const expandedTopics = ref<Set<string>>(new Set())
 
   // ==================== Getters ====================
   const isSimulation = computed(() => mode.value === 'simulation')
@@ -88,6 +94,25 @@ export const useSensorStore = defineStore('sensors', () => {
   const hasAnyRunning = computed(() => {
     return roscore.value.alive || runningNodesCount.value > 0
   })
+  
+  // 按包名分组的节点
+  const groupedNodes = computed(() => {
+    const groups: Record<string, SensorNodeInfo[]> = {}
+    Object.values(nodes.value).forEach(node => {
+      const pkg = node.package
+      if (!groups[pkg]) {
+        groups[pkg] = []
+      }
+      groups[pkg].push(node)
+    })
+    return groups
+  })
+  
+  // 运行中的ROS节点数
+  const runningRosNodesCount = computed(() => rosNodes.value.filter(n => n.alive).length)
+  
+  // 活跃的Topic数
+  const activeTopicsCount = computed(() => rosTopics.value.length)
   const statusText = computed(() => {
     if (isRecording.value) return '录制中'
     if (isReplaying.value) return '回放中'
@@ -126,6 +151,14 @@ export const useSensorStore = defineStore('sensors', () => {
     }
     if (status.bag_files) {
       bagFiles.value = status.bag_files
+    }
+    
+    // 更新ROS图信息
+    if (status.ros_nodes) {
+      rosNodes.value = status.ros_nodes
+    }
+    if (status.ros_topics) {
+      rosTopics.value = status.ros_topics
     }
     
     lastUpdate.value = Date.now()
@@ -168,6 +201,36 @@ export const useSensorStore = defineStore('sensors', () => {
     replayProcess.value = { pid: null, pgid: null, name: 'rosbag_play', alive: false }
     errorMessage.value = null
     loading.value = false
+    rosNodes.value = []
+    rosTopics.value = []
+    expandedNodes.value.clear()
+    expandedTopics.value.clear()
+  }
+  
+  // ROS节点展开/折叠
+  function toggleNodeExpand(nodeName: string) {
+    if (expandedNodes.value.has(nodeName)) {
+      expandedNodes.value.delete(nodeName)
+    } else {
+      expandedNodes.value.add(nodeName)
+    }
+  }
+  
+  function isNodeExpanded(nodeName: string): boolean {
+    return expandedNodes.value.has(nodeName)
+  }
+  
+  // ROS Topic展开/折叠
+  function toggleTopicExpand(topicName: string) {
+    if (expandedTopics.value.has(topicName)) {
+      expandedTopics.value.delete(topicName)
+    } else {
+      expandedTopics.value.add(topicName)
+    }
+  }
+  
+  function isTopicExpanded(topicName: string): boolean {
+    return expandedTopics.value.has(topicName)
   }
 
   return {
@@ -182,6 +245,10 @@ export const useSensorStore = defineStore('sensors', () => {
     errorMessage,
     loading,
     lastUpdate,
+    rosNodes,
+    rosTopics,
+    expandedNodes,
+    expandedTopics,
     isSimulation,
     isReal,
     isRecording,
@@ -190,11 +257,18 @@ export const useSensorStore = defineStore('sensors', () => {
     totalNodesCount,
     hasAnyRunning,
     statusText,
+    groupedNodes,
+    runningRosNodesCount,
+    activeTopicsCount,
     updateStatus,
     setLoading,
     setNodeStatus,
     setRecordStatus,
     clearError,
-    reset
+    reset,
+    toggleNodeExpand,
+    isNodeExpanded,
+    toggleTopicExpand,
+    isTopicExpanded
   }
 })

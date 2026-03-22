@@ -1,0 +1,29 @@
+17:12:16 [20260322_171210.sensor] INFO [SIMULATION] Starting sensors...
+17:12:16 [20260322_171210.sensor] INFO [SIMULATION] roscore started
+17:12:16 [20260322_171210.sensor] INFO [SIMULATION] Node 'sensorgps' started (PID: 9071)
+17:12:17 [20260322_171210.sensor] INFO [SIMULATION] Node 'camera_publisher' started (PID: 9273)
+17:12:17 [20260322_171210.sensor] INFO [SIMULATION] Node 'zed2' started (PID: 9477)
+17:12:17 [20260322_171210.sensor] INFO [SIMULATION] Node 'camera_compress' started (PID: 9680)
+17:12:17 [20260322_171210.sensor] INFO [SIMULATION] Node 'livox' started (PID: 9882)
+17:12:17 [20260322_171210.sensor] INFO Auto update thread started (1s interval)
+17:12:17 [20260322_171210.sensor] INFO [SIMULATION] All 5 nodes started
+17:12:42 [20260322_171210.sensor] INFO [SIMULATION] Starting recording...
+17:12:42 [20260322_171210.sensor] INFO [SIMULATION] Recording started
+17:12:58 [20260322_171210.sensor] INFO [SIMULATION] Stopping recording...
+17:12:58 [20260322_171210.sensor] INFO [SIMULATION] Recording stopped
+17:13:09 [20260322_171210.sensor] INFO Auto update thread stopped
+17:13:09 [20260322_171210.sensor] INFO [SIMULATION] Stopping sensors...
+17:13:09 [20260322_171210.sensor] INFO [SIMULATION] Node 'sensorgps' stopped
+17:13:09 [20260322_171210.sensor] INFO [SIMULATION] Node 'camera_publisher' stopped
+17:13:09 [20260322_171210.sensor] INFO [SIMULATION] Node 'zed2' stopped
+17:13:09 [20260322_171210.sensor] INFO [SIMULATION] Node 'camera_compress' stopped
+17:13:09 [20260322_171210.sensor] INFO [SIMULATION] Node 'livox' stopped
+17:13:09 [20260322_171210.sensor] INFO [SIMULATION] All nodes stopped
+17:14:34 [20260322_171210.sensor] INFO Auto update thread stopped
+17:14:34 [20260322_171210.sensor] INFO [SIMULATION] Stopping sensors...
+17:14:34 [20260322_171210.sensor] INFO [SIMULATION] Node 'sensorgps' stopped
+17:14:34 [20260322_171210.sensor] INFO [SIMULATION] Node 'camera_publisher' stopped
+17:14:34 [20260322_171210.sensor] INFO [SIMULATION] Node 'zed2' stopped
+17:14:34 [20260322_171210.sensor] INFO [SIMULATION] Node 'camera_compress' stopped
+17:14:34 [20260322_171210.sensor] INFO [SIMULATION] Node 'livox' stopped
+17:14:34 [20260322_171210.sensor] INFO [SIMULATION] All nodes stopped

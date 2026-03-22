@@ -1,0 +1,88 @@
+17:08:53 [20260322_170853.backend] INFO Backend starting...
+17:08:53 [20260322_170853.backend] INFO Log stream broadcaster enabled
+17:08:53 [20260322_170853.backend] INFO [LIFT] Simulation mode active
+17:08:54 [20260322_170853.backend] INFO [LIFT] Initialized (mode=ABS)
+17:08:54 [20260322_170853.backend] INFO [DAMIAO] Simulation mode
+17:08:54 [20260322_170853.backend] INFO [DAMIAO] Simulation mode active
+17:08:54 [20260322_170853.backend] INFO [DAMIAO] All motors enabled
+17:08:54 [20260322_170853.backend] INFO [CHASSIS] Simulation mode
+17:08:54 [20260322_170853.backend] INFO [CHASSIS] Simulation mode active
+17:08:54 [20260322_170853.backend] INFO [HARDWARE] HardwareManager: All singletons initialized (sensor mode: simulation)
+17:08:54 [20260322_170853.backend] INFO Backend ready
+17:08:55 [20260322_170853.backend] INFO HTTP GET /sequence - 200 - 63.72ms - 127.0.0.1
+17:08:55 [20260322_170853.backend] INFO HTTP GET /assets/index-adb57da9.js - 200 - 2.72ms - 127.0.0.1
+17:08:55 [20260322_170853.backend] INFO HTTP GET /assets/index-429f5c6e.css - 200 - 2.41ms - 127.0.0.1
+17:08:55 [20260322_170853.backend] INFO HTTP GET /api/network - 200 - 21.72ms - 127.0.0.1
+17:08:55 [20260322_170853.backend] INFO HTTP GET /api/sequences - 200 - 4.00ms - 127.0.0.1
+17:08:55 [20260322_170853.backend] INFO WebSocket connected: 127.0.0.1
+17:08:56 [20260322_170853.backend] INFO HTTP GET /favicon.ico - 200 - 2.01ms - 127.0.0.1
+17:08:58 [20260322_170853.backend] INFO WebSocket recv: sensor.status from 127.0.0.1
+17:08:58 [20260322_170853.backend] INFO WebSocket recv: sensor.subscribe from 127.0.0.1
+17:09:02 [20260322_170853.backend] INFO WebSocket recv: sensor.start from 127.0.0.1
+17:09:02 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Starting sensors...
+17:09:02 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] roscore started
+17:09:03 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Node 'sensorgps' started (PID: 11839)
+17:09:03 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Node 'camera_publisher' started (PID: 12044)
+17:09:03 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Node 'zed2' started (PID: 12261)
+17:09:03 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Node 'camera_compress' started (PID: 12464)
+17:09:03 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Node 'livox' started (PID: 12680)
+17:09:03 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] All 5 nodes started
+17:09:03 [20260322_170853.backend] INFO WebSocket recv: sensor.status from 127.0.0.1
+17:09:17 [20260322_170853.backend] INFO WebSocket recv: sensor.record from 127.0.0.1
+17:09:17 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Starting recording...
+17:09:17 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Recording started
+17:09:17 [20260322_170853.backend] INFO WebSocket recv: sensor.status from 127.0.0.1
+17:09:19 [20260322_170853.backend] INFO WebSocket recv: sensor.stop from 127.0.0.1
+17:09:19 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Stopping sensors...
+17:09:19 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Node 'sensorgps' stopped
+17:09:19 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Node 'camera_publisher' stopped
+17:09:19 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Node 'zed2' stopped
+17:09:19 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Node 'camera_compress' stopped
+17:09:19 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Node 'livox' stopped
+17:09:19 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] All nodes stopped
+17:09:19 [20260322_170853.backend] INFO WebSocket recv: sensor.status from 127.0.0.1
+17:09:23 [20260322_170853.backend] INFO WebSocket recv: sensor.start from 127.0.0.1
+17:09:23 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Starting sensors...
+17:09:23 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] roscore started
+17:09:23 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Node 'sensorgps' started (PID: 32750)
+17:09:24 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Node 'camera_publisher' started (PID: 32953)
+17:09:24 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Node 'zed2' started (PID: 33155)
+17:09:24 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Node 'camera_compress' started (PID: 33359)
+17:09:24 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Node 'livox' started (PID: 33561)
+17:09:24 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] All 5 nodes started
+17:09:24 [20260322_170853.backend] INFO WebSocket recv: sensor.status from 127.0.0.1
+17:09:25 [20260322_170853.backend] INFO WebSocket recv: sensor.record from 127.0.0.1
+17:09:25 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Starting recording...
+17:09:25 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Recording started
+17:09:25 [20260322_170853.backend] INFO WebSocket recv: sensor.status from 127.0.0.1
+17:09:28 [20260322_170853.backend] INFO WebSocket recv: sensor.stop_record from 127.0.0.1
+17:09:28 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Stopping recording...
+17:09:28 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Recording stopped
+17:09:28 [20260322_170853.backend] INFO WebSocket recv: sensor.status from 127.0.0.1
+17:09:29 [20260322_170853.backend] INFO WebSocket recv: sensor.stop from 127.0.0.1
+17:09:29 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Stopping sensors...
+17:09:29 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Node 'sensorgps' stopped
+17:09:29 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Node 'camera_publisher' stopped
+17:09:29 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Node 'zed2' stopped
+17:09:29 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Node 'camera_compress' stopped
+17:09:29 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Node 'livox' stopped
+17:09:29 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] All nodes stopped
+17:09:29 [20260322_170853.backend] INFO WebSocket recv: sensor.status from 127.0.0.1
+17:09:32 [20260322_170853.backend] INFO HTTP GET /favicon.ico - 200 - 2.33ms - 127.0.0.1
+17:09:32 [20260322_170853.backend] INFO Log stream WebSocket connected
+17:10:05 [20260322_170853.backend] INFO Log stream WebSocket disconnected
+17:10:05 [20260322_170853.backend] INFO WebSocket disconnected: 127.0.0.1
+17:10:05 [20260322_170853.backend] INFO Backend shutting down...
+17:10:05 [20260322_170853.backend] INFO [DAMIAO] All motors disabled
+17:10:05 [20260322_170853.backend] INFO [DAMIAO] Closed
+17:10:05 [20260322_170853.backend] INFO [LIFT] Closed
+17:10:06 [20260322_170853.backend] INFO [CHASSIS] Closed
+17:10:06 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Stopping sensors...
+17:10:06 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Node 'sensorgps' stopped
+17:10:06 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Node 'camera_publisher' stopped
+17:10:06 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Node 'zed2' stopped
+17:10:06 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Node 'camera_compress' stopped
+17:10:06 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] Node 'livox' stopped
+17:10:06 [20260322_170853.backend] INFO [SENSOR] [SIMULATION] All nodes stopped
+17:10:06 [20260322_170853.backend] INFO [HARDWARE] HardwareManager: All hardware closed
+17:10:06 [20260322_170853.backend] INFO Backend closed
