@@ -11,6 +11,7 @@ import LogStreamView from '../views/LogStreamView.vue'
 
 interface RouteMeta {
   title: string
+  shortTitle?: string
   icon: string
 }
 
@@ -19,49 +20,49 @@ const routes: Array<RouteRecordRaw & { meta: RouteMeta }> = [
     path: '/',
     name: 'dashboard',
     component: DashboardView,
-    meta: { title: '总览', icon: '📊' }
+    meta: { title: '总览', shortTitle: '总览', icon: '📊' }
   },
   {
     path: '/gimbal',
     name: 'gimbal',
     component: GimbalView,
-    meta: { title: '云台', icon: '🎥' }
+    meta: { title: '云台控制', shortTitle: '云台', icon: '🎥' }
   },
   {
     path: '/lift',
     name: 'lift',
     component: LiftView,
-    meta: { title: '升降', icon: '⬆️' }
+    meta: { title: '升降控制', shortTitle: '升降', icon: '⬆️' }
   },
   {
     path: '/chassis',
     name: 'chassis',
     component: ChassisView,
-    meta: { title: '底盘', icon: '🚗' }
+    meta: { title: '底盘控制', shortTitle: '底盘', icon: '🚗' }
   },
   {
     path: '/sensors',
     name: 'sensors',
     component: SensorView,
-    meta: { title: '传感器', icon: '📡' }
+    meta: { title: '传感器', shortTitle: '传感器', icon: '📡' }
   },
   {
     path: '/sequence',
     name: 'sequence',
     component: SequenceManageView,
-    meta: { title: '序列', icon: '▶️' }
+    meta: { title: '序列管理', shortTitle: '序列', icon: '▶️' }
   },
   {
     path: '/logs',
     name: 'logs',
     component: LogsView,
-    meta: { title: '日志', icon: '📜' }
+    meta: { title: '日志浏览', shortTitle: '日志', icon: '📜' }
   },
   {
     path: '/log-stream',
     name: 'log-stream',
     component: LogStreamView,
-    meta: { title: '终端', icon: '📺' }
+    meta: { title: '实时日志', shortTitle: '终端', icon: '📺' }
   }
 ]
 

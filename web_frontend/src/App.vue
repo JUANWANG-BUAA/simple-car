@@ -1,9 +1,9 @@
 <template>
-  <div class="app">
-    <!-- 顶部导航栏 - Liquid Glass 效果 -->
+  <div class="app" :class="{ 'is-mobile': isMobile }">
+    <!-- 顶部导航栏 - 响应式设计 -->
     <header class="top-bar">
       <div class="top-bar-content">
-        <!-- Brand - Apple 风格 -->
+        <!-- Brand -->
         <div class="brand">
           <div class="brand-icon">
             <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -20,8 +20,8 @@
           <span class="brand-text">SimpleCar</span>
         </div>
 
-        <!-- Navigation - iOS 风格 -->
-        <nav class="top-nav">
+        <!-- Desktop: 完整导航 -->
+        <nav v-if="!isMobile" class="top-nav">
           <router-link
             v-for="route in routes"
             :key="route.path"
@@ -34,6 +34,11 @@
           </router-link>
         </nav>
 
+        <!-- Mobile: 当前页面标题 -->
+        <div v-else class="page-title-mobile">
+          {{ currentRouteTitle }}
+        </div>
+
         <!-- Actions -->
         <div class="top-actions">
           <button class="btn-emergency" @click="emergencyStop">
@@ -41,7 +46,7 @@
               <circle cx="12" cy="12" r="10"/>
               <rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor"/>
             </svg>
-            <span class="btn-text">紧急停止</span>
+            <span class="btn-text">紧急</span>
           </button>
         </div>
       </div>
@@ -56,8 +61,8 @@
       </router-view>
     </main>
 
-    <!-- 底部状态栏 - Liquid Glass -->
-    <footer class="status-bar">
+    <!-- Desktop: 底部状态栏 -->
+    <footer v-if="!isMobile" class="status-bar">
       <div class="status-bar-content">
         <div class="status-group">
           <!-- 连接状态 -->
@@ -93,7 +98,7 @@
           </div>
 
           <!-- IP -->
-          <div class="status-item hide-mobile">
+          <div class="status-item">
             <span class="status-label">IP</span>
             <span class="status-value font-mono text-accent">{{ localIP }}</span>
           </div>
@@ -106,6 +111,60 @@
         </div>
       </div>
     </footer>
+
+    <!-- Mobile: 简化状态栏（可展开） -->
+    <footer v-else class="status-bar-mobile">
+      <div class="status-bar-mobile-content" @click="toggleStatusExpanded">
+        <!-- 始终显示：连接状态 + 电池 -->
+        <div class="status-compact">
+          <div class="connection-status" :class="{ connected: hardware.connected }">
+            <span class="status-dot"></span>
+            <span class="status-text">{{ hardware.connected ? '已连' : '断连' }}</span>
+          </div>
+          <div class="battery-compact">
+            <span class="battery-icon-small">
+              <span class="battery-level-small" :style="{ width: hardware.chassis.battery_soc + '%' }"></span>
+            </span>
+            <span class="battery-text">{{ hardware.chassis.battery_soc.toFixed(0) }}%</span>
+          </div>
+          <span class="expand-hint">{{ statusExpanded ? '▼' : '▲' }}</span>
+        </div>
+        
+        <!-- 展开后显示更多信息 -->
+        <div v-if="statusExpanded" class="status-expanded">
+          <div class="status-row">
+            <span class="status-label">电压</span>
+            <span class="status-value">{{ hardware.chassis.battery_voltage.toFixed(1) }}V</span>
+          </div>
+          <div class="status-row">
+            <span class="status-label">网络</span>
+            <span class="status-value">{{ networkStatus }}</span>
+          </div>
+          <div class="status-row">
+            <span class="status-label">IP</span>
+            <span class="status-value font-mono">{{ localIP }}</span>
+          </div>
+          <div class="status-row">
+            <span class="status-label">时间</span>
+            <span class="status-value">{{ currentTime }}</span>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Mobile: 底部导航栏 -->
+    <nav v-if="isMobile" class="bottom-nav">
+      <router-link
+        v-for="route in mainRoutes"
+        :key="route.path"
+        :to="route.path"
+        class="bottom-nav-item"
+        :class="{ active: $route.path === route.path }"
+      >
+        <span class="bottom-nav-icon">{{ route.meta.icon }}</span>
+        <span class="bottom-nav-label">{{ route.meta.shortTitle || route.meta.title }}</span>
+      </router-link>
+    </nav>
   </div>
 </template>
 
@@ -117,6 +176,32 @@ import router from './router'
 
 const hardware = useHardwareStore()
 const routes = router.getRoutes().filter(r => r.meta?.title)
+
+// 移动端检测
+const isMobile = ref(false)
+const statusExpanded = ref(false)
+
+function checkMobile() {
+  isMobile.value = window.innerWidth <= 768
+}
+
+function toggleStatusExpanded() {
+  statusExpanded.value = !statusExpanded.value
+}
+
+// 主路由（手机端底部导航只显示主要的5个）
+const mainRoutes = computed(() => {
+  const priority = ['dashboard', 'gimbal', 'lift', 'chassis', 'sensors']
+  return routes
+    .filter(r => priority.includes(r.name))
+    .sort((a, b) => priority.indexOf(a.name) - priority.indexOf(b.name))
+})
+
+// 当前页面标题
+const currentRouteTitle = computed(() => {
+  const current = routes.find(r => r.path === router.currentRoute.value.path)
+  return current?.meta?.title || 'SimpleCar'
+})
 
 // 网络状态
 const networkStatus = ref('检测中...')
@@ -139,7 +224,6 @@ async function fetchNetworkInfo() {
     const response = await fetch('/api/network')
     if (response.ok) {
       const data = await response.json()
-      // 优先显示 Tailscale IP，然后是主 IP，最后是 hostname
       localIP.value = data.tailscale_ip || data.primary_ip || window.location.hostname
     } else {
       localIP.value = window.location.hostname
@@ -181,6 +265,9 @@ function emergencyStop() {
 const handlers = {}
 
 onMounted(() => {
+  checkMobile()
+  window.addEventListener('resize', checkMobile)
+  
   checkNetwork()
   fetchNetworkInfo()
   updateTime()
@@ -202,6 +289,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  window.removeEventListener('resize', checkMobile)
   if (timeTimer) clearInterval(timeTimer)
   window.removeEventListener('online', checkNetwork)
   window.removeEventListener('offline', checkNetwork)
@@ -215,7 +303,6 @@ onUnmounted(() => {
 </script>
 
 <style lang="scss">
-// 导入新设计系统
 @use './styles/design-system.scss' as *;
 @use './styles/mixins-v2.scss' as *;
 @use './styles/global.scss';
@@ -225,10 +312,15 @@ onUnmounted(() => {
   flex-direction: column;
   min-height: 100vh;
   background: var(--bg-primary);
+  
+  // 手机端需要为底部导航栏留出空间
+  &.is-mobile {
+    padding-bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 // ============================================
-// 顶部导航栏 - Liquid Glass 效果
+// 顶部导航栏 - 响应式
 // ============================================
 
 .top-bar {
@@ -240,6 +332,10 @@ onUnmounted(() => {
   height: var(--nav-height);
   @include liquid-glass(0.72, 24px);
   border-bottom: 0.5px solid var(--separator);
+  
+  @include mobile {
+    height: var(--mobile-header-height);
+  }
 }
 
 .top-bar-content {
@@ -250,9 +346,15 @@ onUnmounted(() => {
   margin: 0 auto;
   padding: 0 var(--page-padding);
   gap: var(--space-6);
+  
+  @include mobile {
+    padding: 0 var(--space-4);
+    gap: var(--space-3);
+    justify-content: space-between;
+  }
 }
 
-// Brand - Apple 风格
+// Brand
 .brand {
   @include flex(row, center, flex-start, var(--space-2));
   flex-shrink: 0;
@@ -266,6 +368,11 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   box-shadow: 0 2px 8px rgba(88, 86, 214, 0.3);
+  
+  @include mobile {
+    width: 32px;
+    height: 32px;
+  }
 
   svg {
     width: 100%;
@@ -278,9 +385,13 @@ onUnmounted(() => {
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--text-primary);
+  
+  @include mobile {
+    font-size: 18px;
+  }
 }
 
-// Navigation - iOS 风格
+// Desktop Navigation
 .top-nav {
   @include flex(row, center, flex-start, var(--space-1));
   flex: 1;
@@ -314,13 +425,19 @@ onUnmounted(() => {
   .nav-icon {
     font-size: 18px;
   }
+}
 
-  @include mobile {
-    .nav-title {
-      display: none;
-    }
-    padding: var(--space-2);
-  }
+// Mobile Page Title
+.page-title-mobile {
+  flex: 1;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 var(--space-2);
 }
 
 // Actions
@@ -352,6 +469,11 @@ onUnmounted(() => {
     border-radius: 50%;
     background: currentColor;
   }
+  
+  @include mobile {
+    padding: var(--space-1) var(--space-2);
+    font-size: 12px;
+  }
 }
 
 .btn-emergency {
@@ -366,10 +488,11 @@ onUnmounted(() => {
   }
 
   @include mobile {
+    padding: var(--space-2);
+    
     .btn-text {
       display: none;
     }
-    padding: var(--space-2);
   }
 }
 
@@ -380,13 +503,17 @@ onUnmounted(() => {
 .main-content {
   flex: 1;
   margin-top: var(--nav-height);
-  margin-bottom: var(--status-bar-height);
   overflow-y: auto;
   @include scrollbar;
+  
+  @include mobile {
+    margin-top: var(--mobile-header-height);
+    margin-bottom: calc(var(--mobile-status-height) + var(--mobile-nav-height));
+  }
 }
 
 // ============================================
-// 底部状态栏 - Liquid Glass
+// Desktop 底部状态栏
 // ============================================
 
 .status-bar {
@@ -437,7 +564,7 @@ onUnmounted(() => {
   }
 }
 
-// 电池指示器 - iOS 风格
+// 电池指示器
 .battery-indicator {
   @include flex(row, center, flex-start, var(--space-1));
 
@@ -483,7 +610,156 @@ onUnmounted(() => {
 }
 
 // ============================================
-// 页面切换动画 - Apple 风格
+// Mobile 简化状态栏
+// ============================================
+
+.status-bar-mobile {
+  position: fixed;
+  bottom: var(--mobile-nav-height);
+  left: 0;
+  right: 0;
+  z-index: var(--z-fixed);
+  background: var(--bg-secondary);
+  border-top: 0.5px solid var(--separator);
+  box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.05);
+}
+
+.status-bar-mobile-content {
+  padding: var(--space-2) var(--space-4);
+}
+
+.status-compact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.battery-compact {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: 1;
+  justify-content: center;
+}
+
+.battery-icon-small {
+  width: 22px;
+  height: 10px;
+  border: 1px solid var(--text-tertiary);
+  border-radius: 2px;
+  padding: 1px;
+  position: relative;
+  
+  &::after {
+    content: '';
+    position: absolute;
+    right: -3px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 1.5px;
+    height: 4px;
+    background: var(--text-tertiary);
+    border-radius: 0 1px 1px 0;
+  }
+}
+
+.battery-level-small {
+  display: block;
+  height: 100%;
+  background: var(--success);
+  border-radius: 1px;
+  min-width: 2px;
+}
+
+.battery-text {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.expand-hint {
+  font-size: 10px;
+  color: var(--text-tertiary);
+  padding: var(--space-1);
+}
+
+.status-expanded {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 0.5px solid var(--separator);
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-2);
+}
+
+.status-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  
+  .status-label {
+    color: var(--text-tertiary);
+  }
+  
+  .status-value {
+    color: var(--text-secondary);
+    font-weight: 500;
+  }
+}
+
+// ============================================
+// Mobile 底部导航栏
+// ============================================
+
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: var(--z-fixed);
+  height: var(--mobile-nav-height);
+  background: var(--bg-secondary);
+  border-top: 0.5px solid var(--separator);
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.bottom-nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  flex: 1;
+  height: 100%;
+  color: var(--text-tertiary);
+  text-decoration: none;
+  font-size: 10px;
+  font-weight: 500;
+  transition: color var(--duration-fast) var(--ease-out);
+  padding: var(--space-1) 0;
+
+  &:hover,
+  &.active {
+    color: var(--accent);
+  }
+
+  .bottom-nav-icon {
+    font-size: 20px;
+    line-height: 1;
+  }
+
+  .bottom-nav-label {
+    white-space: nowrap;
+  }
+}
+
+// ============================================
+// 页面切换动画
 // ============================================
 
 .page-enter-active,
@@ -501,11 +777,5 @@ onUnmounted(() => {
 .page-leave-to {
   opacity: 0;
   transform: translateY(-12px) scale(0.98);
-}
-
-// 确保页面内容在动画期间不会溢出
-.page-enter-active .dashboard,
-.page-leave-active .dashboard {
-  overflow: hidden;
 }
 </style>
