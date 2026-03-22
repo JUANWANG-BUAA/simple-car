@@ -281,6 +281,48 @@ function clearLogs() {
   font-weight: 400;
 }
 
+// 移动端标题优化
+@include mobile {
+  .page-header {
+    margin-bottom: var(--space-3);
+  }
+  
+  .page-title {
+    font-size: 28px;
+  }
+  
+  .page-subtitle {
+    font-size: 15px;
+  }
+  
+  .stat-card {
+    padding: var(--space-4);
+  }
+  
+  .stat-icon-wrapper {
+    width: 44px;
+    height: 44px;
+    
+    .stat-icon {
+      font-size: 22px;
+    }
+  }
+  
+  .stat-value {
+    font-size: 20px;
+  }
+  
+  .card-title-section {
+    h3 {
+      font-size: 18px;
+    }
+    
+    .subtitle {
+      font-size: 13px;
+    }
+  }
+}
+
 // 统计网格 - Apple 风格卡片
 .stats-grid {
   display: grid;

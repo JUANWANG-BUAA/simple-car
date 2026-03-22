@@ -8,7 +8,7 @@
 
 ## 1. Project Overview
 
-SimpleCar is a Python-based control system for an automated data collection vehicle platform. It manages three main subsystems via CAN bus communication:
+SimpleCar is a Python-based control system for an automated data collection vehicle platform. It manages four main subsystems via CAN bus communication:
 
 - **Chassis (底盘/车辆控制)**: Vehicle movement, steering, speed control, battery monitoring, wheel speed feedback, and odometry tracking
 - **Damiao (达妙/云台控制)**: 3-axis gimbal stabilization (Yaw/Pitch/Roll) using DM10010L servo motors
@@ -113,8 +113,7 @@ SimpleCar/
 │
 ├── sensor_manager_module/      # ROS sensor management package
 │   ├── __init__.py            # Exports manager singleton
-│   ├── sensor_manager.py      # Original SensorManager class
-│   └── sensor_manager_v2.py   # Enhanced V2 with simulation mode
+│   └── sensor_manager_v2.py   # SensorManagerV2 with simulation mode
 │
 ├── log/                        # Colorful logging system
 │   ├── __init__.py            # Exports Logger, ModuleInterface

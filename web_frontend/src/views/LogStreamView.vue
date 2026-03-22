@@ -423,6 +423,67 @@ onUnmounted(() => {
 :deep(.ansi-bold) { font-weight: bold; }
 :deep(.ansi-dim) { opacity: 0.6; }
 
+/* 移动端适配 */
+@media (max-width: 768px) {
+  .log-stream-view {
+    border-radius: 0;
+  }
+  
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 12px;
+  }
+  
+  .toolbar-left {
+    justify-content: space-between;
+  }
+  
+  .toolbar-left h2 {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  
+  .toolbar-right {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  
+  .btn {
+    flex: 1;
+    min-width: 70px;
+    padding: 10px 12px;
+    font-size: 13px;
+    justify-content: center;
+  }
+  
+  .btn .icon {
+    font-size: 16px;
+  }
+  
+  .autoscroll-toggle {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: none;
+    flex-basis: 100%;
+    justify-content: center;
+    padding-top: 8px;
+    border-top: 1px solid #3d3d3d;
+  }
+  
+  .log-container {
+    padding: 8px 12px;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  
+  .status-bar {
+    padding: 8px 12px;
+    font-size: 11px;
+  }
+}
+
 /* 滚动条 */
 .log-container::-webkit-scrollbar {
   width: 10px;

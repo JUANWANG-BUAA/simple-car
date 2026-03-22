@@ -41,6 +41,14 @@
 
         <!-- Actions -->
         <div class="top-actions">
+          <!-- Mobile: 菜单按钮 -->
+          <button v-if="isMobile" class="btn-menu" @click="toggleMenu" :class="{ active: menuOpen }">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="3" y1="6" x2="21" y2="6"/>
+              <line x1="3" y1="12" x2="21" y2="12"/>
+              <line x1="3" y1="18" x2="21" y2="18"/>
+            </svg>
+          </button>
           <button class="btn-emergency" @click="emergencyStop">
             <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <circle cx="12" cy="12" r="10"/>
@@ -152,19 +160,41 @@
       </div>
     </footer>
 
-    <!-- Mobile: 底部导航栏 -->
-    <nav v-if="isMobile" class="bottom-nav">
-      <router-link
-        v-for="route in mainRoutes"
-        :key="route.path"
-        :to="route.path"
-        class="bottom-nav-item"
-        :class="{ active: $route.path === route.path }"
-      >
-        <span class="bottom-nav-icon">{{ route.meta.icon }}</span>
-        <span class="bottom-nav-label">{{ route.meta.shortTitle || route.meta.title }}</span>
-      </router-link>
-    </nav>
+    <!-- Mobile: 抽屉式导航菜单 -->
+    <Teleport to="body">
+      <!-- 遮罩层 -->
+      <Transition name="fade">
+        <div v-if="isMobile && menuOpen" class="menu-overlay" @click="closeMenu"></div>
+      </Transition>
+      <!-- 抽屉 -->
+      <Transition name="slide">
+        <nav v-if="isMobile && menuOpen" class="mobile-drawer">
+          <div class="drawer-header">
+            <span class="drawer-title">导航菜单</span>
+            <button class="drawer-close" @click="closeMenu">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="18" y1="6" x2="6" y2="18"/>
+                <line x1="6" y1="6" x2="18" y2="18"/>
+              </svg>
+            </button>
+          </div>
+          <div class="drawer-content">
+            <router-link
+              v-for="route in routes"
+              :key="route.path"
+              :to="route.path"
+              class="drawer-item"
+              :class="{ active: $route.path === route.path }"
+              @click="closeMenu"
+            >
+              <span class="drawer-icon">{{ route.meta.icon }}</span>
+              <span class="drawer-label">{{ route.meta.title }}</span>
+              <span v-if="$route.path === route.path" class="drawer-indicator"></span>
+            </router-link>
+          </div>
+        </nav>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
@@ -173,6 +203,7 @@ import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useHardwareStore } from './stores/hardware'
 import wsClient from './utils/websocket'
 import router from './router'
+import { Teleport } from 'vue'
 
 const hardware = useHardwareStore()
 const routes = router.getRoutes().filter(r => r.meta?.title)
@@ -180,6 +211,7 @@ const routes = router.getRoutes().filter(r => r.meta?.title)
 // 移动端检测
 const isMobile = ref(false)
 const statusExpanded = ref(false)
+const menuOpen = ref(false)
 
 function checkMobile() {
   isMobile.value = window.innerWidth <= 768
@@ -189,13 +221,13 @@ function toggleStatusExpanded() {
   statusExpanded.value = !statusExpanded.value
 }
 
-// 主路由（手机端底部导航只显示主要的5个）
-const mainRoutes = computed(() => {
-  const priority = ['dashboard', 'gimbal', 'lift', 'chassis', 'sensors']
-  return routes
-    .filter(r => priority.includes(r.name))
-    .sort((a, b) => priority.indexOf(a.name) - priority.indexOf(b.name))
-})
+function toggleMenu() {
+  menuOpen.value = !menuOpen.value
+}
+
+function closeMenu() {
+  menuOpen.value = false
+}
 
 // 当前页面标题
 const currentRouteTitle = computed(() => {
@@ -313,9 +345,9 @@ onUnmounted(() => {
   min-height: 100vh;
   background: var(--bg-primary);
   
-  // 手机端需要为底部导航栏留出空间
+  // 手机端不需要底部导航栏空间
   &.is-mobile {
-    padding-bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px));
+    padding-bottom: 0;
   }
 }
 
@@ -508,7 +540,7 @@ onUnmounted(() => {
   
   @include mobile {
     margin-top: var(--mobile-header-height);
-    margin-bottom: calc(var(--mobile-status-height) + var(--mobile-nav-height));
+    margin-bottom: var(--mobile-status-height);
   }
 }
 
@@ -615,13 +647,14 @@ onUnmounted(() => {
 
 .status-bar-mobile {
   position: fixed;
-  bottom: var(--mobile-nav-height);
+  bottom: 0;
   left: 0;
   right: 0;
   z-index: var(--z-fixed);
   background: var(--bg-secondary);
   border-top: 0.5px solid var(--separator);
   box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.05);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 .status-bar-mobile-content {
@@ -710,52 +743,167 @@ onUnmounted(() => {
 }
 
 // ============================================
-// Mobile 底部导航栏
+// Mobile 菜单按钮
 // ============================================
 
-.bottom-nav {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  z-index: var(--z-fixed);
-  height: var(--mobile-nav-height);
-  background: var(--bg-secondary);
-  border-top: 0.5px solid var(--separator);
+.btn-menu {
+  @include btn-secondary;
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  min-width: 40px;
+  min-height: 40px;
   display: flex;
-  justify-content: space-around;
-  align-items: center;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-}
-
-.bottom-nav-item {
-  display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  flex: 1;
-  height: 100%;
-  color: var(--text-tertiary);
-  text-decoration: none;
-  font-size: 10px;
-  font-weight: 500;
-  transition: color var(--duration-fast) var(--ease-out);
-  padding: var(--space-1) 0;
-
-  &:hover,
+  
+  .btn-icon {
+    width: 20px;
+    height: 20px;
+  }
+  
   &.active {
+    background: var(--accent-subtle);
     color: var(--accent);
   }
+}
 
-  .bottom-nav-icon {
-    font-size: 20px;
-    line-height: 1;
-  }
+// ============================================
+// Mobile 抽屉式导航菜单
+// ============================================
 
-  .bottom-nav-label {
-    white-space: nowrap;
+.menu-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(4px);
+  z-index: var(--z-modal-backdrop);
+}
+
+.mobile-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 280px;
+  max-width: 80vw;
+  background: var(--bg-primary);
+  z-index: var(--z-modal);
+  display: flex;
+  flex-direction: column;
+  box-shadow: -4px 0 24px rgba(0, 0, 0, 0.15);
+}
+
+.drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 0.5px solid var(--separator);
+  background: var(--bg-secondary);
+}
+
+.drawer-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.drawer-close {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-out);
+  
+  &:hover {
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
   }
+  
+  svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+.drawer-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-3);
+}
+
+.drawer-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-4);
+  border-radius: var(--radius-lg);
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-size: 16px;
+  font-weight: 500;
+  transition: all var(--duration-fast) var(--ease-out);
+  position: relative;
+  margin-bottom: var(--space-1);
+  
+  &:hover {
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+  }
+  
+  &.active {
+    background: var(--accent-subtle);
+    color: var(--accent);
+  }
+  
+  .drawer-icon {
+    font-size: 22px;
+    width: 32px;
+    text-align: center;
+  }
+  
+  .drawer-label {
+    flex: 1;
+  }
+  
+  .drawer-indicator {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+}
+
+// 抽屉动画
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+.slide-enter-active,
+.slide-leave-active {
+  transition: transform var(--duration-normal) var(--ease-spring);
+}
+
+.slide-enter-from,
+.slide-leave-to {
+  transform: translateX(100%);
+}
+
+// 移动端状态栏调整
+.status-bar-mobile {
+  bottom: 0;
 }
 
 // ============================================

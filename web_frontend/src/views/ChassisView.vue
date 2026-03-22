@@ -480,4 +480,151 @@ function resetOdometry() {
   color: #fff;
   transform: translateY(-2px);
 }
+
+/* 移动端适配 */
+@media (max-width: 768px) {
+  .chassis-view {
+    padding: var(--space-sm);
+  }
+  
+  .page-title {
+    font-size: 20px;
+    margin-bottom: 12px;
+    padding-left: 12px;
+  }
+  
+  .page-title::before {
+    height: 20px;
+  }
+  
+  .control-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  
+  .card-header {
+    padding: 14px 16px;
+  }
+  
+  .card-header h3 {
+    font-size: 15px;
+  }
+  
+  .card-body {
+    padding: 16px;
+  }
+  
+  .status-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  
+  .status-item {
+    padding: 12px 8px;
+  }
+  
+  .status-label {
+    font-size: 10px;
+    margin-bottom: 6px;
+  }
+  
+  .status-value {
+    font-size: 16px;
+  }
+  
+  .gear {
+    font-size: 20px;
+  }
+  
+  .odom-section {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 12px;
+    font-size: 12px;
+  }
+  
+  .odom-value {
+    font-size: 11px;
+    word-break: break-all;
+  }
+  
+  .btn-text {
+    align-self: flex-end;
+  }
+  
+  /* 方向控制优化 */
+  .dpad {
+    gap: 12px;
+  }
+  
+  .dpad-row {
+    gap: 12px;
+  }
+  
+  .dpad-btn {
+    width: 80px;
+    height: 80px;
+    font-size: 28px;
+    border-radius: 16px;
+  }
+  
+  /* 参数设置优化 */
+  .control-group {
+    margin-bottom: 20px;
+  }
+  
+  .control-group label {
+    font-size: 14px;
+    margin-bottom: 10px;
+  }
+  
+  .input-row {
+    flex-direction: column;
+    gap: 10px;
+    align-items: stretch;
+  }
+  
+  .input-row input[type="range"] {
+    width: 100%;
+  }
+  
+  .unit {
+    text-align: center;
+    font-size: 14px;
+    min-width: auto;
+  }
+  
+  /* 预设按钮优化 */
+  .preset-row {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  
+  .btn-preset {
+    padding: 14px 8px;
+    font-size: 13px;
+  }
+  
+  /* 转向预设优化 */
+  .steering-presets {
+    justify-content: center;
+  }
+  
+  .preset-label {
+    width: 100%;
+    text-align: center;
+    margin-bottom: 8px;
+  }
+  
+  .btn-steer {
+    flex: 1;
+    min-width: 60px;
+    padding: 12px 8px;
+    font-size: 13px;
+  }
+}
 </style>

@@ -335,18 +335,125 @@ function disableMotors() {
 }
 
 @media (max-width: 768px) {
+  .gimbal-view {
+    padding: var(--space-sm);
+  }
+  
+  .page-title {
+    font-size: 20px;
+    margin-bottom: 12px;
+    padding-left: 12px;
+  }
+  
+  .page-title::before {
+    height: 20px;
+  }
+  
   .control-grid {
     grid-template-columns: 1fr;
+    gap: 12px;
   }
   
   .action-bar {
     flex-direction: column;
     gap: 12px;
+    padding: 12px;
   }
   
   .action-group {
     flex-wrap: wrap;
     justify-content: center;
+    gap: 8px;
+  }
+  
+  .action-label {
+    width: 100%;
+    text-align: center;
+    margin-bottom: 4px;
+  }
+  
+  .btn-action {
+    flex: 1;
+    min-width: 80px;
+    padding: 12px 16px;
+    font-size: 14px;
+  }
+  
+  .status-indicator {
+    width: 100%;
+    text-align: center;
+    padding: 10px;
+    font-size: 14px;
+  }
+  
+  .card-header {
+    padding: 14px 16px;
+  }
+  
+  .card-header h3 {
+    font-size: 15px;
+  }
+  
+  .card-body {
+    padding: 16px;
+  }
+  
+  .readout-item {
+    padding: 16px;
+  }
+  
+  .readout-label {
+    font-size: 15px;
+  }
+  
+  .readout-value {
+    font-size: 20px;
+  }
+  
+  .control-group {
+    margin-bottom: 20px;
+  }
+  
+  .control-group label {
+    font-size: 14px;
+    margin-bottom: 10px;
+  }
+  
+  .input-row {
+    flex-direction: column;
+    gap: 10px;
+  }
+  
+  .input-row input[type="range"] {
+    width: 100%;
+  }
+  
+  .input-row .num-input {
+    width: 100%;
+    padding: 12px;
+    font-size: 16px;
+    text-align: center;
+  }
+  
+  .input-row .unit {
+    text-align: center;
+    font-size: 14px;
+  }
+  
+  .btn-primary {
+    width: 100%;
+    padding: 14px;
+    font-size: 15px;
+  }
+  
+  .preset-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+  
+  .btn-preset {
+    padding: 14px 8px;
+    font-size: 14px;
   }
 }
 

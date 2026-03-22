@@ -397,18 +397,146 @@ onUnmounted(() => {
 }
 
 @media (max-width: 768px) {
+  .lift-view {
+    padding: var(--space-sm);
+  }
+  
+  .page-title {
+    font-size: 20px;
+    margin-bottom: 12px;
+    padding-left: 12px;
+  }
+  
+  .page-title::before {
+    height: 20px;
+  }
+  
   .control-grid {
     grid-template-columns: 1fr;
+    gap: 12px;
   }
   
   .action-bar {
     flex-direction: column;
     gap: 12px;
+    padding: 12px;
   }
   
   .action-group {
     flex-wrap: wrap;
     justify-content: center;
+    gap: 8px;
+  }
+  
+  .action-label {
+    width: 100%;
+    text-align: center;
+    margin-bottom: 4px;
+  }
+  
+  .btn-action {
+    flex: 1;
+    min-width: 80px;
+    padding: 12px 16px;
+    font-size: 14px;
+  }
+  
+  .manual-controls {
+    gap: 12px;
+  }
+  
+  .btn-up, .btn-down {
+    width: 56px;
+    height: 56px;
+    font-size: 24px;
+  }
+  
+  .status-indicator {
+    width: 100%;
+    text-align: center;
+    padding: 10px;
+    font-size: 14px;
+  }
+  
+  .card-header {
+    padding: 14px 16px;
+  }
+  
+  .card-header h3 {
+    font-size: 15px;
+  }
+  
+  .card-body {
+    padding: 16px;
+  }
+  
+  .position-display {
+    padding: 20px;
+  }
+  
+  .position-value {
+    font-size: 36px;
+  }
+  
+  .position-label {
+    font-size: 14px;
+  }
+  
+  .position-slider {
+    margin-top: 16px;
+  }
+  
+  .slider-labels {
+    font-size: 12px;
+  }
+  
+  .control-group {
+    margin-bottom: 20px;
+  }
+  
+  .control-group label {
+    font-size: 14px;
+    margin-bottom: 10px;
+  }
+  
+  .input-row {
+    flex-direction: column;
+    gap: 10px;
+  }
+  
+  .input-row input[type="range"] {
+    width: 100%;
+  }
+  
+  .input-row input[type="number"] {
+    width: 100%;
+    padding: 12px;
+    font-size: 16px;
+    text-align: center;
+  }
+  
+  .btn-primary {
+    width: 100%;
+    padding: 14px;
+    font-size: 15px;
+  }
+  
+  .presets-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  
+  .btn-preset {
+    padding: 14px 8px;
+    font-size: 14px;
+  }
+  
+  .btn-preset .preset-name {
+    font-size: 13px;
+  }
+  
+  .btn-preset .preset-value {
+    font-size: 11px;
   }
 }
 

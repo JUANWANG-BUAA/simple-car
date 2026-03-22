@@ -798,6 +798,204 @@ onMounted(() => {
   }
 }
 
+// 移动端适配优化
+@media (max-width: 768px) {
+  .sequence-manage {
+    padding: var(--space-sm);
+  }
+  
+  // 工具栏优化
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space);
+    padding: var(--space);
+    
+    .toolbar-left {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      
+      h1 {
+        font-size: 20px;
+      }
+      
+      .subtitle {
+        font-size: 13px;
+      }
+    }
+    
+    .toolbar-right {
+      .btn {
+        width: 100%;
+        justify-content: center;
+        padding: 12px;
+        font-size: 15px;
+      }
+    }
+  }
+  
+  // 面板优化
+  .panel {
+    .panel-header {
+      padding: var(--space);
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      
+      h3 {
+        font-size: 15px;
+      }
+      
+      .header-actions {
+        width: 100%;
+        justify-content: flex-end;
+        
+        .btn {
+          flex: 1;
+          justify-content: center;
+          padding: 10px 16px;
+        }
+      }
+    }
+    
+    .panel-body {
+      padding: 0 var(--space);
+    }
+    
+    .panel-footer {
+      padding: var(--space);
+      
+      .btn {
+        width: 100%;
+        justify-content: center;
+        padding: 12px;
+      }
+    }
+  }
+  
+  // 序列列表优化
+  .sequence-item {
+    padding: var(--space);
+    
+    .seq-name {
+      font-size: 15px;
+    }
+    
+    .seq-meta {
+      font-size: 13px;
+    }
+  }
+  
+  // 详情面板优化
+  .status-card {
+    padding: var(--space);
+    
+    .status-icon {
+      font-size: 28px;
+    }
+    
+    .status-text {
+      font-size: 15px;
+    }
+  }
+  
+  .info-grid {
+    grid-template-columns: 1fr;
+    gap: var(--space);
+  }
+  
+  .info-item {
+    label {
+      font-size: 13px;
+    }
+    
+    input, textarea {
+      padding: 10px 12px;
+      font-size: 15px;
+    }
+  }
+  
+  // 统计行优化
+  .stats-row {
+    gap: var(--space-sm);
+  }
+  
+  .stat-item {
+    padding: var(--space);
+    
+    .stat-value {
+      font-size: 24px;
+    }
+    
+    .stat-label {
+      font-size: 13px;
+    }
+  }
+  
+  // 时间线优化
+  .timeline-point {
+    .point-header {
+      padding: var(--space);
+      
+      .point-index {
+        font-size: 15px;
+      }
+      
+      .point-time {
+        font-size: 13px;
+      }
+      
+      .point-actions {
+        .btn-icon {
+          width: 36px;
+          height: 36px;
+          font-size: 16px;
+        }
+      }
+    }
+    
+    .point-content {
+      padding: var(--space);
+    }
+  }
+  
+  .control-section {
+    .section-title {
+      font-size: 14px;
+      margin-bottom: var(--space);
+    }
+  }
+  
+  .control-row {
+    grid-template-columns: 1fr;
+    gap: var(--space);
+  }
+  
+  .control-field {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-sm);
+    
+    label {
+      font-size: 13px;
+      min-width: 50px;
+      flex-shrink: 0;
+    }
+    
+    input, select {
+      flex: 1;
+      padding: 10px 12px;
+      font-size: 15px;
+    }
+    
+    .unit {
+      font-size: 13px;
+      min-width: 30px;
+      text-align: right;
+    }
+  }
+}
+
 .status-badge {
   @include status-badge(var(--success-bg), var(--success));
   

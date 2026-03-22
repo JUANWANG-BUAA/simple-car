@@ -1252,4 +1252,201 @@ onMounted(() => {
     max-height: 400px;
   }
 }
+
+/* 移动端适配 */
+@media (max-width: 768px) {
+  .logs-view {
+    height: auto;
+    min-height: calc(100vh - 120px);
+  }
+  
+  .page-title {
+    font-size: 20px;
+    margin-bottom: 12px;
+    padding-left: 12px;
+  }
+  
+  .page-title::before {
+    height: 20px;
+  }
+  
+  .logs-layout {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  
+  .sidebar {
+    max-height: none;
+    border-radius: 12px;
+  }
+  
+  /* 筛选器横向排列 */
+  .filter-section {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    padding: 12px;
+  }
+  
+  .filter-group {
+    margin-bottom: 0;
+  }
+  
+  .filter-group label {
+    font-size: 11px;
+    margin-bottom: 4px;
+  }
+  
+  .filter-select {
+    padding: 8px;
+    font-size: 13px;
+  }
+  
+  .btn-refresh,
+  .btn-flush {
+    grid-column: span 1;
+    margin-top: 0;
+    padding: 10px;
+    font-size: 13px;
+  }
+  
+  /* 文件列表 */
+  .list-header {
+    padding: 12px;
+    font-size: 13px;
+  }
+  
+  .date-header {
+    padding: 10px 12px;
+    font-size: 13px;
+  }
+  
+  .file-item {
+    padding: 10px 12px 10px 16px;
+  }
+  
+  .file-icon {
+    width: 28px;
+    height: 28px;
+    font-size: 14px;
+  }
+  
+  .file-name {
+    font-size: 13px;
+  }
+  
+  .file-meta {
+    font-size: 11px;
+  }
+  
+  /* 内容区域 */
+  .content-area {
+    border-radius: 12px;
+    min-height: 400px;
+  }
+  
+  .content-header {
+    padding: 12px;
+  }
+  
+  .file-path {
+    font-size: 11px;
+    margin-bottom: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  
+  .content-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  
+  .search-box {
+    width: 100%;
+  }
+  
+  .search-box input {
+    padding: 10px 12px;
+    font-size: 14px;
+  }
+  
+  .btn-search {
+    padding: 10px 16px;
+    font-size: 14px;
+  }
+  
+  .view-options {
+    justify-content: space-around;
+    gap: 12px;
+  }
+  
+  .checkbox {
+    font-size: 13px;
+  }
+  
+  /* 日志查看器 */
+  .log-viewer {
+    font-size: 11px;
+    line-height: 1.5;
+    min-height: 300px;
+  }
+  
+  .empty-icon {
+    font-size: 48px;
+  }
+  
+  .log-line {
+    padding: 6px 12px;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  
+  .line-num {
+    width: 45px;
+    margin-right: 8px;
+    font-size: 10px;
+  }
+  
+  .line-time {
+    margin-right: 8px;
+    font-size: 10px;
+  }
+  
+  .line-level {
+    width: 45px;
+    margin-right: 8px;
+    font-size: 10px;
+  }
+  
+  .line-text {
+    flex-basis: 100%;
+    margin-top: 2px;
+    padding-left: 53px;
+  }
+  
+  /* 底部 */
+  .content-footer {
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px;
+    text-align: center;
+  }
+  
+  .footer-stats {
+    font-size: 12px;
+  }
+  
+  .footer-actions {
+    width: 100%;
+    justify-content: center;
+  }
+  
+  .btn-footer {
+    flex: 1;
+    padding: 10px 16px;
+    font-size: 13px;
+  }
+}
 </style>
