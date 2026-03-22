@@ -1291,6 +1291,19 @@ class SensorManagerV2:
             _log_warning(f"Failed to get system resources: {e}")
             return SystemResources()
     
+    def _parse_folder_time(self, folder_name: str) -> tuple:
+        """从文件夹名解析时间，返回 (timestamp, time_str)"""
+        try:
+            # 格式: 2025-11-04_15-00
+            from datetime import datetime
+            dt = datetime.strptime(folder_name, '%Y-%m-%d_%H-%M')
+            return dt.timestamp(), dt.strftime('%Y-%m-%d %H:%M')
+        except ValueError:
+            # 解析失败，返回当前时间
+            import time
+            now = time.time()
+            return now, time.strftime('%Y-%m-%d %H:%M', time.localtime(now))
+    
     def get_recording_folders(self) -> List[Dict]:
         """获取所有录制文件夹列表（按时间排序）"""
         try:
@@ -1301,19 +1314,20 @@ class SensorManagerV2:
             folders = []
             for folder in base_path.iterdir():
                 if folder.is_dir() and '_' in folder.name:
-                    # 解析时间戳格式: 2026-03-22_18-32
                     try:
                         stat = folder.stat()
+                        # 从文件夹名解析时间
+                        parsed_ts, parsed_str = self._parse_folder_time(folder.name)
                         folders.append({
                             'name': folder.name,
                             'path': str(folder),
-                            'created': stat.st_ctime,
-                            'created_str': time.strftime('%Y-%m-%d %H:%M', time.localtime(stat.st_ctime))
+                            'created': parsed_ts,  # 使用解析的时间戳用于排序
+                            'created_str': parsed_str  # 使用解析的时间字符串
                         })
                     except OSError:
                         continue
             
-            # 按创建时间倒序（最新的在前）
+            # 按解析的时间倒序（最新的在前）
             folders.sort(key=lambda x: x['created'], reverse=True)
             return folders
             
