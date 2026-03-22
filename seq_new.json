@@ -1,0 +1,54 @@
+{
+  "name": "新序列",
+  "description": "",
+  "timeline": [
+    {
+      "time": 0,
+      "car": {
+        "speed": 0,
+        "direction": "forward",
+        "steering": 0
+      },
+      "gimbal": {
+        "yaw": 0,
+        "pitch": 0,
+        "roll": 0
+      },
+      "lift": {
+        "height": 0
+      }
+    },
+    {
+      "time": 5,
+      "car": {
+        "speed": 0,
+        "direction": "forward",
+        "steering": 0
+      },
+      "gimbal": {
+        "yaw": 0,
+        "pitch": 0,
+        "roll": 0
+      },
+      "lift": {
+        "height": 0
+      }
+    },
+    {
+      "time": 10,
+      "car": {
+        "speed": 0,
+        "direction": "forward",
+        "steering": 0
+      },
+      "gimbal": {
+        "yaw": 0,
+        "pitch": 0,
+        "roll": 0
+      },
+      "lift": {
+        "height": 0
+      }
+    }
+  ]
+}
