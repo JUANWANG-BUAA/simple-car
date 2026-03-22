@@ -1,0 +1,11 @@
+11:49:38 [20260322_114938.backend] INFO Backend starting...
+11:49:38 [20260322_114938.backend] INFO Log stream broadcaster enabled
+11:49:38 [20260322_114938.backend] INFO [LIFT] Simulation mode active
+11:49:39 [20260322_114938.backend] INFO [LIFT] Initialized (mode=ABS)
+11:49:39 [20260322_114938.backend] INFO [DAMIAO] Simulation mode
+11:49:39 [20260322_114938.backend] INFO [DAMIAO] Simulation mode active
+11:49:39 [20260322_114938.backend] INFO [DAMIAO] All motors enabled
+11:49:39 [20260322_114938.backend] INFO [CHASSIS] Simulation mode
+11:49:39 [20260322_114938.backend] INFO [CHASSIS] Simulation mode active
+11:49:39 [20260322_114938.backend] INFO [HARDWARE] HardwareManager: All singletons initialized (sensor mode: simulation)
+11:49:39 [20260322_114938.backend] INFO Backend ready

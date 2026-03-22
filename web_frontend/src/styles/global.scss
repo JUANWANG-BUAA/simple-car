@@ -1,0 +1,288 @@
+/**
+ * Global Styles - Apple 风格浅色主题
+ */
+
+@use './design-system.scss' as *;
+@use './mixins-v2.scss' as *;
+@use './animations.scss' as *;
+
+// ============================================
+// 1. CSS Reset & Base - Apple 风格
+// ============================================
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: 
+    -apple-system, 
+    BlinkMacSystemFont, 
+    'SF Pro Display',
+    'SF Pro Text',
+    'Segoe UI', 
+    Roboto, 
+    'Helvetica Neue', 
+    Arial,
+    'PingFang SC',
+    'Microsoft YaHei',
+    sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--text-primary);
+  background: var(--bg-primary);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+// 等宽数字
+body {
+  font-feature-settings: 'tnum' 1;
+}
+
+// 选中文字样式
+::selection {
+  background: var(--accent-subtle);
+  color: var(--accent);
+}
+
+// ============================================
+// 2. 滚动条全局样式
+// ============================================
+
+@include scrollbar;
+
+// ============================================
+// 3. 链接样式 - Apple 风格
+// ============================================
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+  transition: color var(--duration-fast) var(--ease-out);
+
+  &:hover {
+    color: var(--accent-hover);
+  }
+}
+
+// ============================================
+// 4. 表单元素基础样式
+// ============================================
+
+input, textarea, select {
+  font-family: inherit;
+  font-size: inherit;
+}
+
+button {
+  font-family: inherit;
+}
+
+// ============================================
+// 5. 图片和多媒体
+// ============================================
+
+img, video {
+  max-width: 100%;
+  height: auto;
+}
+
+// ============================================
+// 6. 工具类 (Utility Classes)
+// ============================================
+
+// 文字工具类
+.text-primary { color: var(--text-primary); }
+.text-secondary { color: var(--text-secondary); }
+.text-tertiary { color: var(--text-tertiary); }
+.text-accent { color: var(--accent); }
+.text-success { color: var(--success); }
+.text-warning { color: var(--warning); }
+.text-danger { color: var(--danger); }
+
+.text-sm { font-size: 14px; }
+.text-base { font-size: 16px; }
+.text-lg { font-size: 20px; }
+.text-xl { font-size: 24px; }
+.text-2xl { font-size: 32px; }
+
+.font-medium { font-weight: 500; }
+.font-semibold { font-weight: 600; }
+.font-bold { font-weight: 700; }
+
+.font-mono {
+  @include font-mono;
+}
+
+// 间距工具类
+.m-0 { margin: var(--space-0); }
+.m-1 { margin: var(--space-1); }
+.m-2 { margin: var(--space-2); }
+.m-3 { margin: var(--space-3); }
+.m-4 { margin: var(--space-4); }
+.m-5 { margin: var(--space-5); }
+.m-6 { margin: var(--space-6); }
+
+.p-0 { padding: var(--space-0); }
+.p-1 { padding: var(--space-1); }
+.p-2 { padding: var(--space-2); }
+.p-3 { padding: var(--space-3); }
+.p-4 { padding: var(--space-4); }
+.p-5 { padding: var(--space-5); }
+.p-6 { padding: var(--space-6); }
+
+// Flex 工具类
+.flex { display: flex; }
+.flex-col { flex-direction: column; }
+.items-center { align-items: center; }
+.items-start { align-items: flex-start; }
+.items-end { align-items: flex-end; }
+.justify-center { justify-content: center; }
+.justify-between { justify-content: space-between; }
+.flex-1 { flex: 1; }
+.gap-1 { gap: var(--space-1); }
+.gap-2 { gap: var(--space-2); }
+.gap-3 { gap: var(--space-3); }
+.gap-4 { gap: var(--space-4); }
+
+// 布局工具类
+.w-full { width: 100%; }
+.h-full { height: 100%; }
+.block { display: block; }
+.inline-block { display: inline-block; }
+.hidden { display: none; }
+
+// 文字截断
+.truncate {
+  @include text-ellipsis;
+}
+
+// 玻璃拟态工具类
+.glass {
+  @include liquid-glass;
+}
+
+.glass-card {
+  @include glass-card;
+}
+
+// ============================================
+// 7. 通用组件类
+// ============================================
+
+// 按钮类
+.btn {
+  @include btn-secondary;
+}
+
+.btn-primary {
+  @include btn-primary;
+}
+
+.btn-ghost {
+  @include btn-ghost;
+}
+
+.btn-danger {
+  @include btn-danger;
+}
+
+// 卡片类
+.card {
+  @include card;
+}
+
+.card-header {
+  @include card-header;
+}
+
+// 输入框类
+.input {
+  @include input;
+}
+
+// 徽章类
+.badge {
+  @include badge(var(--text-secondary));
+}
+
+.badge-success {
+  @include badge(var(--success));
+}
+
+.badge-warning {
+  @include badge(var(--warning));
+}
+
+.badge-danger {
+  @include badge(var(--danger));
+}
+
+.badge-accent {
+  @include badge(var(--accent));
+}
+
+// 分隔线
+.divider {
+  height: 1px;
+  background: var(--separator);
+  margin: var(--space-4) 0;
+}
+
+// ============================================
+// 8. 动画关键帧
+// ============================================
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+@keyframes bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-25%); }
+}
+
+.animate-spin {
+  animation: spin 1s linear infinite;
+}
+
+.animate-pulse {
+  animation: pulse 2s ease-in-out infinite;
+}
+
+.animate-bounce {
+  animation: bounce 1s ease-in-out infinite;
+}
+
+// ============================================
+// 9. 响应式工具类
+// ============================================
+
+@include mobile {
+  .hide-mobile {
+    display: none !important;
+  }
+}
+
+@include desktop {
+  .hide-desktop {
+    display: none !important;
+  }
+}

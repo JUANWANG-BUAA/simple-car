@@ -61,7 +61,7 @@ uvicorn[standard]==0.27.0
 python-multipart==0.0.6
 websockets==12.0
 python-can==4.6.1
-numpy==2.3.4
+numpy
 ```
 
 PyQt6 is recommended to install via conda:
@@ -133,33 +133,38 @@ SimpleCar/
 │       │   ├── http.py        # HTTP API routes
 │       │   └── websocket.py   # WebSocket command handlers
 │       ├── core/
-│       │   └── hardware.py    # HardwareManager singleton
+│       │   ├── hardware.py    # HardwareManager singleton
+│       │   └── log_stream.py  # Log streaming for WebSocket
 │       └── services/
 │           └── websocket.py   # WebSocket connection manager
 │
 ├── web_frontend/              # Vue.js frontend for web control
 │   ├── index.html             # HTML entry point
 │   ├── package.json           # NPM dependencies
-│   ├── vite.config.js         # Vite build configuration
+│   ├── vite.config.ts         # Vite build configuration
 │   └── src/
 │       ├── App.vue            # Root component
-│       ├── main.js            # JavaScript entry point
+│       ├── main.ts            # TypeScript entry point
 │       ├── router/            # Vue Router
+│       │   └── index.ts       # Route definitions
 │       ├── stores/            # Pinia state management
-│       │   ├── hardware.js    # Hardware state (gimbal/lift/chassis)
-│       │   ├── sensors.js     # Sensor management state
-│       │   ├── logs.js        # Log viewer state
-│       │   └── settings.js    # User settings
+│       │   ├── hardware.ts    # Hardware state (gimbal/lift/chassis)
+│       │   ├── sensors.ts     # Sensor management state
+│       │   ├── logs.ts        # Log viewer state
+│       │   └── settings.ts    # User settings
 │       ├── views/             # Page components
 │       │   ├── DashboardView.vue
 │       │   ├── GimbalView.vue
 │       │   ├── LiftView.vue
 │       │   ├── ChassisView.vue
 │       │   ├── SensorView.vue     # Sensor management page
-│       │   ├── SequenceView.vue
-│       │   ├── SequenceEditorView.vue
-│       │   └── LogsView.vue
-│       └── components/        # Vue components
+│       │   ├── SequenceManageView.vue
+│       │   ├── LogsView.vue
+│       │   └── LogStreamView.vue  # Real-time log streaming
+│       ├── types/             # TypeScript type definitions
+│       │   └── index.ts
+│       └── utils/             # Utility functions
+│           └── websocket.ts   # WebSocket client
 │
 ├── integrate/                 # Legacy GUI + utilities
 │   ├── remoteCtl.py           # Main GUI application (PyQt6) - DEPRECATED

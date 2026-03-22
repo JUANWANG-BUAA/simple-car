@@ -1,0 +1,196 @@
+/**
+ * SimpleCar Design System 2025 - Apple Style
+ * 浅色主题 + Liquid Glass 液态玻璃设计
+ * 
+ * 设计理念（参考 iOS 18 / macOS Sonoma）：
+ * - 浅色优先，纯净白色背景
+ * - Liquid Glass 液态玻璃效果 - 半透明、折射、多层深度
+ * - 大圆角 - 20-28px 卡片圆角
+ * - 柔和阴影 - 多层微妙阴影创造深度
+ * - 精致排版 - SF Pro 风格，大标题、清晰层次
+ * - 高饱和度强调色 - 系统蓝、紫、绿
+ * - 物理动效 - 弹簧动画、流畅过渡
+ */
+
+// ============================================
+// 1. 色彩系统 - Apple 风格浅色主题
+// ============================================
+
+:root {
+  // 背景色系统 - 纯净层次
+  --bg-primary: #F5F5F7;           // iOS 系统灰背景
+  --bg-secondary: #FFFFFF;          // 纯白卡片
+  --bg-tertiary: #F0F0F2;           // 微妙灰
+  --bg-grouped: #F2F2F6;            // 分组背景
+  --bg-elevated: #FFFFFF;           // 悬浮层
+
+  // Liquid Glass 玻璃效果 - 浅色模式
+  --glass-bg: rgba(255, 255, 255, 0.72);
+  --glass-bg-hover: rgba(255, 255, 255, 0.85);
+  --glass-bg-active: rgba(255, 255, 255, 0.95);
+  --glass-border: rgba(255, 255, 255, 0.4);
+  --glass-border-strong: rgba(255, 255, 255, 0.6);
+  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+
+  // 文字色 - 高对比度
+  --text-primary: #000000;          // 纯黑主文字
+  --text-secondary: #3C3C43;        // 深灰次级
+  --text-tertiary: #8E8E93;         // 中灰辅助
+  --text-quaternary: #C7C7CC;       // 浅灰禁用
+  --text-inverse: #FFFFFF;          // 反色文字
+
+  // Apple 系统强调色
+  --accent-blue: #007AFF;           // iOS 蓝
+  --accent-purple: #AF52DE;         // iOS 紫
+  --accent-pink: #FF2D55;           // iOS 粉红
+  --accent-red: #FF3B30;            // iOS 红
+  --accent-orange: #FF9500;         // iOS 橙
+  --accent-yellow: #FFCC00;         // iOS 黄
+  --accent-green: #34C759;          // iOS 绿
+  --accent-teal: #5AC8FA;           // iOS 青
+  --accent-indigo: #5856D6;         // iOS 靛蓝
+
+  // 主强调色（靛蓝紫）
+  --accent: #5856D6;
+  --accent-hover: #6B69E0;
+  --accent-active: #4745C0;
+  --accent-subtle: rgba(88, 86, 214, 0.12);
+  --accent-glow: rgba(88, 86, 214, 0.3);
+
+  // 功能色
+  --success: #34C759;
+  --success-subtle: rgba(52, 199, 89, 0.12);
+  --warning: #FF9500;
+  --warning-subtle: rgba(255, 149, 0, 0.12);
+  --danger: #FF3B30;
+  --danger-subtle: rgba(255, 59, 48, 0.12);
+  --info: #007AFF;
+  --info-subtle: rgba(0, 122, 255, 0.12);
+
+  // 边框和分割线 - 微妙
+  --border-subtle: rgba(0, 0, 0, 0.05);
+  --border-default: rgba(0, 0, 0, 0.08);
+  --border-strong: rgba(0, 0, 0, 0.12);
+  --border-focus: rgba(88, 86, 214, 0.4);
+
+  // 分隔线
+  --separator: rgba(0, 0, 0, 0.06);
+
+  // ============================================
+  // 2. 间距系统 - 8px Grid (Apple 风格)
+  // ============================================
+  
+  --space-0: 0;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+
+  // ============================================
+  // 3. 圆角系统 - Apple 大圆角风格
+  // ============================================
+  
+  --radius-sm: 8px;                 // 小按钮
+  --radius-md: 12px;                // 按钮、输入框
+  --radius-lg: 16px;                // 小卡片
+  --radius-xl: 20px;                // 卡片
+  --radius-2xl: 24px;               // 大卡片
+  --radius-3xl: 28px;               // 超大卡片
+  --radius-full: 9999px;            // 全圆角
+
+  // ============================================
+  // 4. 阴影系统 - Apple 多层柔和阴影
+  // ============================================
+  
+  // 基础阴影
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.08);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.1);
+  --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.12);
+  
+  // 卡片阴影 - 悬浮感
+  --shadow-card: 
+    0 1px 2px rgba(0, 0, 0, 0.02),
+    0 4px 12px rgba(0, 0, 0, 0.04),
+    0 12px 24px rgba(0, 0, 0, 0.06);
+  
+  // 悬浮阴影
+  --shadow-hover:
+    0 2px 4px rgba(0, 0, 0, 0.02),
+    0 8px 16px rgba(0, 0, 0, 0.06),
+    0 20px 40px rgba(0, 0, 0, 0.08);
+
+  // ============================================
+  // 5. 过渡动画 - Apple 物理动效
+  // ============================================
+  
+  --duration-instant: 0ms;
+  --duration-fast: 150ms;
+  --duration-normal: 250ms;
+  --duration-slow: 350ms;
+  --duration-slower: 500ms;
+
+  // Apple 风格缓动曲线
+  --ease-out: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --ease-in-out: cubic-bezier(0.42, 0, 0.58, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-apple: cubic-bezier(0.4, 0.0, 0.2, 1);
+  --ease-bounce: cubic-bezier(0.68, -0.55, 0.265, 1.55);
+
+  // ============================================
+  // 6. 布局尺寸
+  // ============================================
+  
+  --nav-height: 64px;
+  --status-bar-height: 48px;
+  --sidebar-width: 260px;
+  --content-max-width: 1200px;
+  --page-padding: var(--space-6);
+
+  // ============================================
+  // 7. Z-Index 层级
+  // ============================================
+  
+  --z-base: 0;
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-fixed: 300;
+  --z-modal-backdrop: 400;
+  --z-modal: 500;
+  --z-popover: 600;
+  --z-tooltip: 700;
+}
+
+// ============================================
+// SCSS 变量映射
+// ============================================
+
+$bg-primary: #F5F5F7;
+$bg-secondary: #FFFFFF;
+$bg-tertiary: #F0F0F2;
+
+$text-primary: #000000;
+$text-secondary: #3C3C43;
+$text-tertiary: #8E8E93;
+
+$accent: #5856D6;
+$accent-hover: #6B69E0;
+
+$success: #34C759;
+$warning: #FF9500;
+$danger: #FF3B30;
+
+$border-default: rgba(0, 0, 0, 0.08);
+$radius-xl: 20px;
+$radius-2xl: 24px;
+
+$nav-height: 64px;
+$status-bar-height: 48px;

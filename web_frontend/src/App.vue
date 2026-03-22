@@ -1,36 +1,53 @@
 <template>
   <div class="app">
-    <!-- 顶部导航栏 -->
+    <!-- 顶部导航栏 - Liquid Glass 效果 -->
     <header class="top-bar">
-      <div class="brand">
-        <div class="brand-icon">
-          <span class="icon-diamond">◆</span>
+      <div class="top-bar-content">
+        <!-- Brand - Apple 风格 -->
+        <div class="brand">
+          <div class="brand-icon">
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="3" y="3" width="18" height="18" rx="5" fill="url(#brand-gradient)"/>
+              <path d="M8 12L11 15L16 9" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <defs>
+                <linearGradient id="brand-gradient" x1="3" y1="3" x2="21" y2="21">
+                  <stop stop-color="#5856D6"/>
+                  <stop offset="1" stop-color="#AF52DE"/>
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+          <span class="brand-text">SimpleCar</span>
         </div>
-        <span class="brand-text">SimpleCar</span>
-      </div>
-      
-      <nav class="top-nav">
-        <router-link 
-          v-for="route in routes" 
-          :key="route.path"
-          :to="route.path"
-          class="nav-item"
-          :class="{ active: $route.path === route.path }"
-        >
-          <span class="nav-icon">{{ route.meta.icon }}</span>
-          <span class="nav-title">{{ route.meta.title }}</span>
-        </router-link>
-      </nav>
-      
-      <div class="top-actions">
-        <div class="connection-status" :class="{ connected: hardware.connected }">
-          <span class="status-dot"></span>
-          <span class="status-text">{{ hardware.connected ? '已连接' : '未连接' }}</span>
+
+        <!-- Navigation - iOS 风格 -->
+        <nav class="top-nav">
+          <router-link
+            v-for="route in routes"
+            :key="route.path"
+            :to="route.path"
+            class="nav-item"
+            :class="{ active: $route.path === route.path }"
+          >
+            <span class="nav-icon">{{ route.meta.icon }}</span>
+            <span class="nav-title">{{ route.meta.title }}</span>
+          </router-link>
+        </nav>
+
+        <!-- Actions -->
+        <div class="top-actions">
+          <div class="connection-status" :class="{ connected: hardware.connected }">
+            <span class="status-dot"></span>
+            <span class="status-text">{{ hardware.connected ? '已连接' : '未连接' }}</span>
+          </div>
+          <button class="btn-emergency" @click="emergencyStop">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <circle cx="12" cy="12" r="10"/>
+              <rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor"/>
+            </svg>
+            <span class="btn-text">紧急停止</span>
+          </button>
         </div>
-        <button class="btn-emergency" @click="emergencyStop">
-          <span class="btn-icon">🛑</span>
-          <span class="btn-text">紧急停止</span>
-        </button>
       </div>
     </header>
 
@@ -39,38 +56,45 @@
       <router-view />
     </main>
 
-    <!-- 底部状态栏 -->
+    <!-- 底部状态栏 - Liquid Glass -->
     <footer class="status-bar">
-      <div class="status-group">
-        <div class="status-item">
-          <span class="status-label">电池</span>
-          <div class="battery-indicator" :class="batteryStatusClass">
-            <div class="battery-icon">
-              <div class="battery-level" :style="{ width: hardware.chassis.battery_soc + '%' }"></div>
+      <div class="status-bar-content">
+        <div class="status-group">
+          <!-- 电池状态 -->
+          <div class="status-item">
+            <span class="status-label">电池</span>
+            <div class="battery-indicator" :class="batteryStatusClass">
+              <div class="battery-icon">
+                <div class="battery-level" :style="{ width: hardware.chassis.battery_soc + '%' }"></div>
+              </div>
+              <span class="status-value">{{ hardware.chassis.battery_soc.toFixed(0) }}%</span>
             </div>
-            <span class="status-value">{{ hardware.chassis.battery_soc.toFixed(0) }}%</span>
+          </div>
+
+          <!-- 电压 -->
+          <div class="status-item">
+            <span class="status-label">电压</span>
+            <span class="status-value font-mono">{{ hardware.chassis.battery_voltage.toFixed(1) }}V</span>
+          </div>
+
+          <!-- 网络 -->
+          <div class="status-item">
+            <span class="status-label">网络</span>
+            <span class="status-value" :class="{ 'status-ok': networkStatus === '正常' }">{{ networkStatus }}</span>
+          </div>
+
+          <!-- IP -->
+          <div class="status-item hide-mobile">
+            <span class="status-label">IP</span>
+            <span class="status-value font-mono text-accent">{{ localIP }}</span>
           </div>
         </div>
-        
-        <div class="status-item">
-          <span class="status-label">电压</span>
-          <span class="status-value">{{ hardware.chassis.battery_voltage.toFixed(1) }}V</span>
+
+        <!-- 时间 -->
+        <div class="status-item time">
+          <span class="status-label">时间</span>
+          <span class="status-value font-mono">{{ currentTime }}</span>
         </div>
-        
-        <div class="status-item">
-          <span class="status-label">网络</span>
-          <span class="status-value" :class="{ 'status-ok': networkStatus === '正常' }">{{ networkStatus }}</span>
-        </div>
-        
-        <div class="status-item">
-          <span class="status-label">IP</span>
-          <span class="status-value ip">{{ localIP }}</span>
-        </div>
-      </div>
-      
-      <div class="status-item time">
-        <span class="status-label">时间</span>
-        <span class="status-value">{{ currentTime }}</span>
       </div>
     </footer>
   </div>
@@ -89,7 +113,6 @@ const routes = router.getRoutes().filter(r => r.meta?.title)
 const networkStatus = ref('检测中...')
 const localIP = ref('-')
 
-// 检测网络状态
 function checkNetwork() {
   const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection
   if (connection) {
@@ -102,7 +125,6 @@ function checkNetwork() {
   }
 }
 
-// 获取本地IP
 function getLocalIP() {
   localIP.value = window.location.hostname
 }
@@ -143,19 +165,19 @@ onMounted(() => {
   getLocalIP()
   updateTime()
   timeTimer = setInterval(updateTime, 1000)
-  
+
   window.addEventListener('online', checkNetwork)
   window.addEventListener('offline', checkNetwork)
-  
+
   handlers.status = (data) => hardware.updateState(data)
   handlers.connected = () => hardware.setConnected(true)
   handlers.disconnected = () => hardware.setConnected(false)
   handlers.emergency_stop = () => alert('EMERGENCY STOP triggered!')
-  
+
   Object.entries(handlers).forEach(([type, handler]) => {
     wsClient.on(type, handler)
   })
-  
+
   wsClient.connect()
 })
 
@@ -163,260 +185,250 @@ onUnmounted(() => {
   if (timeTimer) clearInterval(timeTimer)
   window.removeEventListener('online', checkNetwork)
   window.removeEventListener('offline', checkNetwork)
-  
+
   Object.entries(handlers).forEach(([type, handler]) => {
     wsClient.off(type, handler)
   })
-  
+
   wsClient.disconnect()
 })
 </script>
 
 <style lang="scss">
-@use './styles/variables.scss' as *;
-@use './styles/mixins.scss' as *;
-
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
-
-body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  background: var(--bg-primary);
-  color: var(--text-primary);
-  font-size: 14px;
-  line-height: 1.5;
-}
+// 导入新设计系统
+@use './styles/design-system.scss' as *;
+@use './styles/mixins-v2.scss' as *;
+@use './styles/global.scss';
 
 .app {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+  background: var(--bg-primary);
 }
 
-// 顶部导航栏
+// ============================================
+// 顶部导航栏 - Liquid Glass 效果
+// ============================================
+
 .top-bar {
-  display: flex;
-  align-items: center;
-  height: $nav-height;
-  padding: 0 var(--space-lg);
-  background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
-  color: var(--text-inverse);
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  z-index: 100;
-  box-shadow: var(--shadow);
+  z-index: var(--z-fixed);
+  height: var(--nav-height);
+  @include liquid-glass(0.72, 24px);
+  border-bottom: 0.5px solid var(--separator);
 }
 
-.brand {
+.top-bar-content {
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
-  margin-right: var(--space-xl);
+  height: 100%;
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+  padding: 0 var(--page-padding);
+  gap: var(--space-6);
+}
+
+// Brand - Apple 风格
+.brand {
+  @include flex(row, center, flex-start, var(--space-2));
+  flex-shrink: 0;
 }
 
 .brand-icon {
   width: 36px;
   height: 36px;
-  background: linear-gradient(135deg, $primary 0%, #8b5cf6 100%);
-  border-radius: var(--border-radius-sm);
+  border-radius: var(--radius-lg);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 8px rgba($primary, 0.4);
-  
-  .icon-diamond {
-    font-size: 18px;
-    color: white;
+  box-shadow: 0 2px 8px rgba(88, 86, 214, 0.3);
+
+  svg {
+    width: 100%;
+    height: 100%;
   }
 }
 
 .brand-text {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
-  letter-spacing: 0.5px;
-  background: linear-gradient(135deg, #fff 0%, #e2e8f0 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
 }
 
-// 导航菜单
+// Navigation - iOS 风格
 .top-nav {
-  display: flex;
-  gap: var(--space-xs);
+  @include flex(row, center, flex-start, var(--space-1));
   flex: 1;
   overflow-x: auto;
-  @include scrollbar;
+  @include scrollbar-thin;
 }
 
 .nav-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 16px;
-  border-radius: var(--border-radius-sm);
-  color: rgba(255, 255, 255, 0.7);
+  @include flex(row, center, center, var(--space-1));
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
   text-decoration: none;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 500;
-  transition: all var(--transition-fast);
   white-space: nowrap;
-  
+  transition: 
+    background var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+
   &:hover {
-    color: white;
-    background: rgba(255, 255, 255, 0.1);
+    color: var(--text-primary);
+    background: rgba(0, 0, 0, 0.04);
   }
-  
+
   &.active {
-    color: white;
-    background: rgba(255, 255, 255, 0.15);
-    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.2);
+    color: var(--accent);
+    background: var(--accent-subtle);
   }
-  
+
   .nav-icon {
-    font-size: 16px;
+    font-size: 18px;
   }
-  
-  .nav-title {
-    @include mobile {
+
+  @include mobile {
+    .nav-title {
       display: none;
     }
+    padding: var(--space-2);
   }
 }
 
-// 顶部操作区
+// Actions
 .top-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space);
-  margin-left: auto;
+  @include flex(row, center, flex-end, var(--space-3));
+  flex-shrink: 0;
 }
 
 .connection-status {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 20px;
-  background: rgba(239, 68, 68, 0.2);
-  font-size: 12px;
+  @include flex(row, center, center, var(--space-1));
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--danger-subtle);
+  font-size: 13px;
   font-weight: 500;
-  
+  color: var(--danger);
+  transition: 
+    background var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+
   &.connected {
-    background: rgba(16, 185, 129, 0.2);
+    background: var(--success-subtle);
+    color: var(--success);
   }
-  
+
   .status-dot {
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: #ef4444;
-    animation: pulse 2s infinite;
-    
-    .connected & {
-      background: #10b981;
-    }
+    background: currentColor;
   }
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
 }
 
 .btn-emergency {
-  @include button-base;
-  @include button-gradient(#ef4444, #dc2626);
-  padding: 8px 16px;
-  font-size: 13px;
-  
+  @include btn-danger;
+  padding: var(--space-2) var(--space-3);
+  font-size: 14px;
+  border-radius: var(--radius-md);
+
   .btn-icon {
-    font-size: 14px;
+    width: 16px;
+    height: 16px;
   }
-  
+
   @include mobile {
     .btn-text {
       display: none;
     }
+    padding: var(--space-2);
   }
 }
 
+// ============================================
 // 主内容区
+// ============================================
+
 .main-content {
   flex: 1;
-  margin-top: $nav-height;
-  margin-bottom: $status-bar-height;
+  margin-top: var(--nav-height);
+  margin-bottom: var(--status-bar-height);
   overflow-y: auto;
   @include scrollbar;
 }
 
-// 底部状态栏
+// ============================================
+// 底部状态栏 - Liquid Glass
+// ============================================
+
 .status-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: $status-bar-height;
-  padding: 0 var(--space-lg);
-  background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
-  color: var(--text-inverse);
   position: fixed;
   bottom: 0;
   left: 0;
   right: 0;
-  font-size: 12px;
-  z-index: 100;
-  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.1);
+  z-index: var(--z-fixed);
+  height: var(--status-bar-height);
+  @include liquid-glass(0.72, 20px);
+  border-top: 0.5px solid var(--separator);
+}
+
+.status-bar-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 100%;
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+  padding: 0 var(--page-padding);
 }
 
 .status-group {
-  display: flex;
-  align-items: center;
-  gap: var(--space-lg);
+  @include flex(row, center, flex-start, var(--space-6));
 }
 
 .status-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  @include flex(row, center, flex-start, var(--space-2));
+  font-size: 13px;
 }
 
 .status-label {
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--text-tertiary);
   font-weight: 500;
 }
 
 .status-value {
-  color: rgba(255, 255, 255, 0.9);
+  color: var(--text-secondary);
   font-weight: 600;
-  font-family: 'Consolas', monospace;
-  
+
   &.status-ok {
-    color: #34d399;
+    color: var(--success);
   }
-  
-  &.ip {
-    color: #60a5fa;
+
+  &.text-accent {
+    color: var(--accent);
   }
 }
 
-// 电池指示器
+// 电池指示器 - iOS 风格
 .battery-indicator {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  
+  @include flex(row, center, flex-start, var(--space-1));
+
   .battery-icon {
-    width: 24px;
-    height: 12px;
-    border: 2px solid rgba(255, 255, 255, 0.3);
-    border-radius: 2px;
+    width: 27px;
+    height: 13px;
+    border: 1.5px solid var(--text-tertiary);
+    border-radius: 3px;
     position: relative;
-    padding: 1px;
-    
+    padding: 2px;
+
     &::after {
       content: '';
       position: absolute;
@@ -424,25 +436,25 @@ body {
       top: 50%;
       transform: translateY(-50%);
       width: 2px;
-      height: 6px;
-      background: rgba(255, 255, 255, 0.3);
+      height: 5px;
+      background: var(--text-tertiary);
       border-radius: 0 1px 1px 0;
     }
-    
+
     .battery-level {
       height: 100%;
-      background: #10b981;
+      background: var(--success);
       border-radius: 1px;
-      transition: width var(--transition-fast);
+      transition: width var(--duration-fast) var(--ease-out);
     }
   }
-  
+
   &.medium .battery-level {
-    background: #f59e0b;
+    background: var(--warning);
   }
-  
+
   &.low .battery-level {
-    background: #ef4444;
+    background: var(--danger);
   }
 }
 

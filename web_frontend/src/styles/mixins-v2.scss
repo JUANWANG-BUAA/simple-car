@@ -1,0 +1,455 @@
+/**
+ * Mixins V2 - Apple 风格设计系统
+ * Liquid Glass 液态玻璃效果 + 大圆角 + 柔和阴影
+ */
+
+@use './design-system.scss' as *;
+
+// ============================================
+// 1. Liquid Glass 液态玻璃效果
+// ============================================
+
+@mixin liquid-glass($opacity: 0.72, $blur: 24px) {
+  background: rgba(255, 255, 255, $opacity);
+  backdrop-filter: saturate(180%) blur($blur);
+  -webkit-backdrop-filter: saturate(180%) blur($blur);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+@mixin liquid-glass-hover {
+  background: rgba(255, 255, 255, 0.85);
+  border-color: rgba(255, 255, 255, 0.6);
+}
+
+@mixin liquid-glass-active {
+  background: rgba(255, 255, 255, 0.95);
+  transform: scale(0.97);
+}
+
+// 玻璃卡片 - Apple 风格
+@mixin glass-card {
+  background: var(--bg-secondary);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-card);
+  border: 0.5px solid var(--border-subtle);
+  transition: 
+    transform var(--duration-fast) var(--ease-spring),
+    box-shadow var(--duration-normal) var(--ease-out);
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-hover);
+  }
+
+  &:active {
+    transform: scale(0.98);
+    box-shadow: var(--shadow-md);
+  }
+}
+
+// 玻璃面板 - 导航栏/状态栏用
+@mixin glass-panel {
+  @include liquid-glass(0.72, 24px);
+  border-bottom: 1px solid var(--separator);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset;
+}
+
+// ============================================
+// 2. 按钮 Mixins - Apple 风格
+// ============================================
+
+@mixin btn-base {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border: none;
+  border-radius: var(--radius-md);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: 
+    background var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-spring),
+    box-shadow var(--duration-normal) var(--ease-out);
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+}
+
+// 填充按钮 - iOS 风格
+@mixin btn-filled($bg-color: var(--accent)) {
+  @include btn-base;
+  background: $bg-color;
+  color: white;
+  box-shadow: 
+    0 1px 2px rgba(0, 0, 0, 0.1),
+    0 0 0 0.5px rgba(0, 0, 0, 0.05) inset;
+
+  &:hover:not(:disabled) {
+    background: var(--accent-hover);
+    box-shadow: 
+      0 4px 12px rgba(88, 86, 214, 0.25),
+      0 0 0 0.5px rgba(0, 0, 0, 0.05) inset;
+  }
+
+  &:active:not(:disabled) {
+    background: var(--accent-active);
+  }
+}
+
+@mixin btn-primary {
+  @include btn-filled(var(--accent));
+}
+
+// 灰色按钮 - iOS 次级按钮
+@mixin btn-secondary {
+  @include btn-base;
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+
+  &:hover:not(:disabled) {
+    background: var(--bg-primary);
+  }
+
+  &:active:not(:disabled) {
+    background: #E5E5E9;
+  }
+}
+
+// 幽灵按钮
+@mixin btn-ghost {
+  @include btn-base;
+  background: transparent;
+  color: var(--accent);
+
+  &:hover:not(:disabled) {
+    background: var(--accent-subtle);
+  }
+}
+
+// 危险按钮
+@mixin btn-danger {
+  @include btn-base;
+  background: var(--danger-subtle);
+  color: var(--danger);
+
+  &:hover:not(:disabled) {
+    background: var(--danger);
+    color: white;
+    box-shadow: 0 4px 12px rgba(255, 59, 48, 0.25);
+  }
+}
+
+// ============================================
+// 3. 卡片 Mixins - Apple 大圆角风格
+// ============================================
+
+@mixin card {
+  @include glass-card;
+  padding: var(--space-6);
+}
+
+@mixin card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+  margin-bottom: var(--space-4);
+  border-bottom: 1px solid var(--separator);
+
+  h3 {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin: 0;
+    letter-spacing: -0.02em;
+  }
+
+  .subtitle {
+    font-size: 14px;
+    color: var(--text-tertiary);
+    margin-top: var(--space-1);
+  }
+}
+
+@mixin card-body {
+  color: var(--text-secondary);
+}
+
+// ============================================
+// 4. 输入框 Mixins - iOS 风格
+// ============================================
+
+@mixin input {
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-tertiary);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 400;
+  transition: 
+    background var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+
+  &::placeholder {
+    color: var(--text-quaternary);
+  }
+
+  &:hover {
+    background: var(--bg-primary);
+    border-color: var(--border-default);
+  }
+
+  &:focus {
+    outline: none;
+    background: var(--bg-secondary);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 4px var(--accent-subtle);
+  }
+
+  &:disabled {
+    background: var(--bg-tertiary);
+    color: var(--text-quaternary);
+    cursor: not-allowed;
+  }
+}
+
+// ============================================
+// 5. 状态徽章 Mixins
+// ============================================
+
+@mixin badge($color, $bg-opacity: 0.12) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 500;
+  background: rgba($color, $bg-opacity);
+  color: $color;
+}
+
+@mixin badge-dot($color) {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: $color;
+}
+
+// ============================================
+// 6. 滚动条 Mixins
+// ============================================
+
+@mixin scrollbar {
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--text-quaternary);
+    border-radius: var(--radius-full);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+
+    &:hover {
+      background: var(--text-tertiary);
+    }
+  }
+}
+
+@mixin scrollbar-thin {
+  ::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+}
+
+// ============================================
+// 7. 布局 Mixins
+// ============================================
+
+@mixin flex($dir: row, $align: center, $justify: flex-start, $gap: var(--space-2)) {
+  display: flex;
+  flex-direction: $dir;
+  align-items: $align;
+  justify-content: $justify;
+  gap: $gap;
+}
+
+@mixin grid($cols: 2, $gap: var(--space-4)) {
+  display: grid;
+  grid-template-columns: repeat($cols, 1fr);
+  gap: $gap;
+}
+
+@mixin page-container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: var(--page-padding);
+  min-height: calc(100vh - var(--nav-height) - var(--status-bar-height));
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+  width: 100%;
+}
+
+// ============================================
+// 8. 文字 Mixins
+// ============================================
+
+@mixin text-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@mixin text-ellipsis-multi($lines: 2) {
+  display: -webkit-box;
+  -webkit-line-clamp: $lines;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+@mixin font-mono {
+  font-family: 'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace;
+  font-feature-settings: 'tnum';
+}
+
+// ============================================
+// 9. 响应式 Mixins
+// ============================================
+
+@mixin mobile {
+  @media (max-width: 768px) {
+    @content;
+  }
+}
+
+@mixin tablet {
+  @media (max-width: 1024px) {
+    @content;
+  }
+}
+
+@mixin desktop {
+  @media (min-width: 1025px) {
+    @content;
+  }
+}
+
+// ============================================
+// 10. 动画 Mixins
+// ============================================
+
+@mixin fade-in($duration: var(--duration-normal)) {
+  animation: fadeIn $duration var(--ease-out);
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}
+
+@mixin slide-up($duration: var(--duration-normal)) {
+  animation: slideUp $duration var(--ease-spring);
+
+  @keyframes slideUp {
+    from {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+@mixin scale-in($duration: var(--duration-normal)) {
+  animation: scaleIn $duration var(--ease-spring);
+
+  @keyframes scaleIn {
+    from {
+      opacity: 0;
+      transform: scale(0.9);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+}
+
+// ============================================
+// 11. 工具 Mixins
+// ============================================
+
+@mixin focus-ring {
+  outline: none;
+  box-shadow: 0 0 0 4px var(--accent-subtle);
+}
+
+@mixin visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+// iOS 风格开关
+@mixin ios-switch {
+  position: relative;
+  width: 51px;
+  height: 31px;
+  background: var(--text-quaternary);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-out);
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 27px;
+    height: 27px;
+    background: white;
+    border-radius: 50%;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+    transition: transform var(--duration-fast) var(--ease-spring);
+  }
+
+  &.checked {
+    background: var(--accent);
+
+    &::after {
+      transform: translateX(20px);
+    }
+  }
+}
