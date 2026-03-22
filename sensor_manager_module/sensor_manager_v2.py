@@ -192,7 +192,7 @@ class SensorManagerV2:
     
     # 传感器节点配置
     SENSOR_NODES = [
-        ("sensorgps", "sensorgpsstar", "sensorgps.launch"),
+        ("sensorgps", "sensorgps", "sensorgps.launch"),
         ("camera_publisher", "opencv_camera_publisher", "camera_publisher.launch"),
         ("zed2", "zed_wrapper", "zed2.launch"),
         ("camera_compress", "opencv_camera_publisher", "camera_compress.launch"),
