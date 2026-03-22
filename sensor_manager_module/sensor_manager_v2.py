@@ -22,6 +22,7 @@ import concurrent.futures
 from typing import List, Dict, Optional, Union, Callable
 from dataclasses import dataclass, asdict
 from enum import Enum
+from pathlib import Path
 
 # 日志模块
 _logger = None

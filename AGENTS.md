@@ -63,6 +63,7 @@ python-multipart==0.0.6
 websockets==12.0
 python-can==4.6.1
 numpy
+psutil>=5.9.0
 ```
 
 PyQt6 is recommended to install via conda:
@@ -81,7 +82,9 @@ Web frontend dependencies (from `web_frontend/package.json`):
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^4.6.2",
-    "vite": "^4.5.2"
+    "vite": "^4.5.2",
+    "typescript": "~5.3.0",
+    "sass": "^1.71.0"
   }
 }
 ```
@@ -134,7 +137,8 @@ SimpleCar/
 │       │   └── websocket.py   # WebSocket command handlers
 │       ├── core/
 │       │   ├── hardware.py    # HardwareManager singleton
-│       │   └── log_stream.py  # Log streaming for WebSocket
+│       │   ├── log_stream.py  # Log streaming for WebSocket
+│       │   └── cleanup.py     # Resource cleanup manager
 │       └── services/
 │           └── websocket.py   # WebSocket connection manager
 │
@@ -214,9 +218,9 @@ SimpleCar/
 
 | Axis | CAN ID | Master ID | Range |
 |------|--------|-----------|-------|
-| Yaw (偏航角) | 0x001 | 0x701 | ±30° |
-| Pitch (俯仰角) | 0x002 | 0x702 | ±30° |
-| Roll (翻滚角) | 0x003 | 0x703 | ±30° |
+| Yaw (偏航角) | 0x001 | 0x701 | ±22.5° |
+| Pitch (俯仰角) | 0x002 | 0x702 | ±15° |
+| Roll (翻滚角) | 0x003 | 0x703 | ±15° |
 
 **Lift System:**
 
@@ -224,11 +228,14 @@ SimpleCar/
 - Position unit: pulses (10000 pulses = 1mm, 10,000,000 pulses = 1m)
 - Speed range: 1-1200 (arbitrary units)
 - Control modes: Relative position (mode=0), Absolute position (mode=1)
+- Position range: -500mm to 1000mm (supports negative positions below zero)
 
 **Vehicle System:**
 
 - CAN ID: 0x98C4D2D0 (Control Command TX)
 - Feedback IDs: Battery, Wheel speeds (FL/RL/RR/FR)
+- Max speed: 2.0 m/s
+- Gear: P (Park), R (Reverse), N (Neutral), D (Drive)
 
 ---
 
@@ -286,6 +293,7 @@ python run.py
 python tests/test_chassis_simple.py
 python tests/test_damiao_lift.py
 python tests/test_complex_motion.py
+python tests/test_openloop_orchestrator.py
 
 # Main demo
 python main.py
@@ -339,7 +347,10 @@ motors.close()
 ### Lift (升降系统)
 
 ```python
-from lift import lift, mm_to_pulse
+from lift import lift, mm_to_pulse, ControlMode
+
+# Set mode
+lift.set_mode(ControlMode.ABSOLUTE)
 
 # Relative mode
 lift.up(distance=100000)   # Move up 100000 pulses (~10mm)
@@ -775,29 +786,6 @@ python -m web_backend.run
 - **Enhanced simulation logs** for damiao, lift, and chassis modules
 - **Removed real-time log window** (simplified architecture)
 - **Cleaned up project** by removing obsolete review documents
-
-### 2026-03-22
-
-- **传感器界面优化与ROS计算图显示**:
-  - **后端自动状态更新**: `sensor_manager_v2.py` 在 `start()` 后自动启动后台线程，每1秒查询一次ROS节点和Topic状态
-    - `_start_auto_update()` / `_stop_auto_update()`: 控制自动更新线程
-    - `_auto_update_loop()`: 主循环，1秒间隔
-    - `_query_ros_nodes()` / `_query_ros_topics()`: 使用 `rosnode` 和 `rostopic` 命令查询
-    - `_get_node_info()`: 获取单个节点的发布/订阅/服务详情
-    - `_get_topic_info()`: 获取单个Topic的类型和发布/订阅者
-    - `_sim_update_ros_info()`: 模拟模式下生成模拟数据
-    - `get_ros_graph()`: 获取完整的ROS图信息
-  - **前端树形结构显示**: `SensorView.vue` 重新设计，使用标签页切换三种视图
-    - **ROS节点标签页**: 显示所有ROS节点，可展开查看发布/订阅/服务
-    - **Topics标签页**: 显示所有Topics，可展开查看发布者和订阅者
-    - **进程标签页**: 保留原有的PID/PGID进程列表
-    - 新增顶部统计栏显示ROS节点数和Topic数
-    - 节点和Topic支持展开/折叠的交互式树形结构
-  - **类型定义更新**: `types/index.ts` 添加 `RosNodeInfo` 和 `RosTopicInfo` 接口
-  - **Store更新**: `sensors.ts` 添加ROS图相关状态和操作
-    - `rosNodes`, `rosTopics`: 存储ROS图数据
-    - `expandedNodes`, `expandedTopics`: 管理展开状态
-    - `toggleNodeExpand()`, `toggleTopicExpand()`: 展开/折叠操作
 
 ---
 
