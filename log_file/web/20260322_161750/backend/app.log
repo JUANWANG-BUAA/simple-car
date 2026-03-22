@@ -1,0 +1,20 @@
+16:17:50 [20260322_161750.backend] INFO Backend starting...
+16:17:50 [20260322_161750.backend] INFO Log stream broadcaster enabled
+16:17:50 [20260322_161750.backend] INFO [LIFT] Simulation mode active
+16:17:51 [20260322_161750.backend] INFO [LIFT] Initialized (mode=ABS)
+16:17:51 [20260322_161750.backend] INFO [DAMIAO] Simulation mode
+16:17:51 [20260322_161750.backend] INFO [DAMIAO] Simulation mode active
+16:17:51 [20260322_161750.backend] INFO [DAMIAO] All motors enabled
+16:17:51 [20260322_161750.backend] INFO [CHASSIS] Simulation mode
+16:17:51 [20260322_161750.backend] INFO [CHASSIS] Simulation mode active
+16:17:51 [20260322_161750.backend] INFO [HARDWARE] HardwareManager: All singletons initialized (sensor mode: simulation)
+16:17:51 [20260322_161750.backend] INFO Backend ready
+16:18:47 [20260322_161750.backend] INFO HTTP GET /lift - 200 - 95.18ms - 127.0.0.1
+16:18:47 [20260322_161750.backend] INFO HTTP GET /assets/index-e69483f5.js - 200 - 3.17ms - 127.0.0.1
+16:18:47 [20260322_161750.backend] INFO HTTP GET /assets/index-3fef4d40.css - 200 - 3.26ms - 127.0.0.1
+16:18:47 [20260322_161750.backend] INFO HTTP GET /api/network - 200 - 30.67ms - 127.0.0.1
+16:18:47 [20260322_161750.backend] INFO WebSocket connected: 127.0.0.1
+16:18:47 [20260322_161750.backend] INFO HTTP GET /favicon.ico - 200 - 1.77ms - 127.0.0.1
+16:18:49 [20260322_161750.backend] INFO Log stream WebSocket connected
+16:18:55 [20260322_161750.backend] INFO Log stream WebSocket disconnected
+16:18:55 [20260322_161750.backend] INFO WebSocket disconnected: 127.0.0.1

@@ -78,13 +78,14 @@ log/
 ```
 orchestrator/
 ├── __init__.py            # 模块导出
-└── core.py                # Orchestrator, TrajectoryController 类
+└── core.py                # Orchestrator 类（开环速度预设）
 ```
 
 **功能**:
 - JSON 时序文件执行
-- 轨迹跟踪控制
-- EMA 平滑处理
+- 开环速度预设（velocity = distance / time）
+- 单位换算（deg/s→rad/s, mm→pulse）
+- time0 初始定位（闭环）
 
 ### web_backend/ - FastAPI 后端
 ```

@@ -248,9 +248,10 @@ class HardwareManager:
         """禁用云台电机（不关闭CAN连接，用于手动停止）"""
         await self._exec_async(self._motors.disable)
 
-    # ==================== 升降控制 (mm, 0-1200) ====================
+    # ==================== 升降控制 (mm, -500 to 1000) ====================
     async def lift_move_to(self, position_mm: float, speed: Optional[int] = None) -> bool:
-        position_mm = max(0, min(1000, position_mm))
+        # 支持负位置：-500mm 到 1000mm
+        position_mm = max(-500, min(1000, position_mm))
         if speed is not None:
             speed = max(0, min(1200, int(speed)))
         return await self._exec_async(

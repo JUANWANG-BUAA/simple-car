@@ -25,9 +25,10 @@ SimpleCar is a Python-based control system for an automated data collection vehi
   - Backend log aggregation in `backend/` module
   - HTTP/WebSocket request logging
   - Frontend colorful log display (module names, numbers, status words)
+  - Real-time log streaming via WebSocket (`/ws/logs`)
 - **Modular motor control packages** with thread-safe singletons (`chassis/`, `damiao/`, `lift/`)
 - **Odometer functionality** for tracking vehicle position in real-time
-- **Trajectory tracking controller** with EMA smoothing for coordinated multi-axis movement
+- **Open-loop sequence orchestrator** with velocity preset for coordinated multi-axis movement
 - **Optimized UI** - Top action bar for quick access (no scrolling needed)
 - **Sensor Management** - ROS sensor node control with automatic simulation mode
   - Start/stop sensor nodes (GPS, Camera, ZED2, LiDAR)
@@ -120,8 +121,8 @@ SimpleCar/
 │   └── core.py                # Logger with ANSI colors
 │
 ├── orchestrator/               # Sequence execution orchestrator
-│   ├── __init__.py            # Exports Orchestrator, TrajectoryController
-│   └── core.py                # Trajectory tracking controller
+│   ├── __init__.py            # Exports Orchestrator, Point
+│   └── core.py                # Open-loop orchestrator with velocity preset
 │
 ├── web_backend/               # FastAPI backend for web control
 │   ├── run.py                 # Entry point for web backend
@@ -180,7 +181,8 @@ SimpleCar/
 ├── tests/                     # Test files
 │   ├── test_chassis_simple.py    # Chassis simple test
 │   ├── test_complex_motion.py    # Complex motion test
-│   └── test_damiao_lift.py       # Damiao + Lift integration test
+│   ├── test_damiao_lift.py       # Damiao + Lift integration test
+│   └── test_openloop_orchestrator.py # Open-loop orchestrator test
 │
 ├── docs/                      # Documentation
 │   ├── API_REFERENCE.md       # Complete API documentation
@@ -514,6 +516,7 @@ Each subsystem has dedicated test files:
 - `tests/test_chassis_simple.py` - Basic vehicle movement
 - `tests/test_damiao_lift.py` - Gimbal + Lift integration
 - `tests/test_complex_motion.py` - Multi-axis coordinated motion
+- `tests/test_openloop_orchestrator.py` - Open-loop sequence execution
 
 ### Simulation Mode
 
@@ -640,6 +643,21 @@ python -m web_backend.run
 ---
 
 ## 12. Recent Changes
+
+### 2026-03-22
+
+- **Open-loop Orchestrator**: Rewrote sequence execution logic
+  - **Removed closed-loop TrajectoryController**: Eliminated EMA smoothing and position feedback-based velocity adjustment
+  - **Open-loop velocity preset**: Calculate velocity = distance / duration
+    - Gimbal: Set target position with velocity (deg/s converted to rad/s)
+    - Lift: Calculate speed_param (1-1200) based on distance and duration
+  - **Unit conversion**:
+    - Gimbal velocity: deg/s → rad/s (using `math.radians()`)
+    - Lift position: mm → pulses (using `mm_to_pulse()`)
+    - Lift speed: pulses/s → speed_param (distance / (duration * 100))
+  - **Preserved time0 initial positioning**: Initial move to first point (t=0) still uses closed-loop positioning with timeout
+  - **Simplified architecture**: Removed ~100 lines of complex trajectory tracking code
+  - **Updated exports**: `orchestrator/__init__.py` no longer exports `TrajectoryController`
 
 ### 2026-03-22
 

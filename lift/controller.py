@@ -10,7 +10,7 @@ from typing import Optional, Any
 from can import Bus, Message
 
 from .enums import ControlMode
-from .config import CanId, SDOCommands, ControlParams, CAN_CHANNEL, BITRATE
+from .config import CanId, SDOCommands, ControlParams, CAN_CHANNEL, BITRATE, PositionLimits
 
 
 class _DummyLog:
@@ -318,6 +318,9 @@ class LiftController:
             return
         
         target = start_pos + distance
+        # 限制最大位置
+        target = min(target, PositionLimits.MAX_POSITION_PULSE)
+        
         with self._lock:
             self._target_position = target
         
@@ -339,15 +342,14 @@ class LiftController:
     def down(self, distance=100000, speed=None):
         """下降
         
+        支持下降到负位置（零位以下），最低可到 -500mm
+        
         Args:
             distance: 下降距离(脉冲)，默认100000
             speed: 速度参数(1-1200)，None使用默认值
         """
         distance = max(ControlParams.DISTANCE_MIN, distance)
         speed = speed if speed else self.default_speed
-        
-        # 清除停止事件，允许运动
-        self._stop_event.clear()
         
         # 先查询当前位置
         start_pos = self.query()
@@ -356,6 +358,9 @@ class LiftController:
             return
         
         target = start_pos - distance
+        # 限制最小位置（支持负位置）
+        target = max(target, PositionLimits.MIN_POSITION_PULSE)
+        
         with self._lock:
             self._target_position = target
         
@@ -377,13 +382,19 @@ class LiftController:
     def move_to(self, position, speed=None):
         """移动到绝对位置
         
+        支持负位置，范围: -500mm 到 1000mm
+        
         Args:
-            position: 目标位置(脉冲)
+            position: 目标位置(脉冲)，范围: -5,000,000 到 10,000,000
             speed: 速度参数(1-1200)，None使用默认值
         """
         if self.mode != ControlMode.ABSOLUTE:
             self.log.error('move_to requires absolute mode')
             return
+        
+        # 限制位置范围（支持负位置）
+        position = max(PositionLimits.MIN_POSITION_PULSE, 
+                      min(PositionLimits.MAX_POSITION_PULSE, position))
         
         speed = speed if speed else self.default_speed
         

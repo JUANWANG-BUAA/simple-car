@@ -1,5 +1,11 @@
 """
-极简编排器模块 - 序列执行
+开环编排器模块 - 序列执行
+
+基于速度预设的开环控制逻辑：
+- 计算速度 = 距离 / 时间
+- 云台：直接设置目标位置和速度（deg/s 转 rad/s）
+- 升降：计算 speed_param，使用绝对位置模式
+- 保留 time0 先到位的逻辑
 
 Usage:
     from orchestrator import Orchestrator, set_orchestrator_logger
@@ -24,7 +30,7 @@ Usage:
         orch.run()
 """
 from typing import Optional, Any
-from .core import Orchestrator, Point, TrajectoryController
+from .core import Orchestrator, Point
 
 # 模块级日志接口
 _orchestrator_logger: Optional[Any] = None
@@ -49,4 +55,4 @@ def get_orchestrator_logger():
     """获取当前日志接口"""
     return _orchestrator_logger
 
-__all__ = ['Orchestrator', 'Point', 'TrajectoryController', 'set_orchestrator_logger', 'get_orchestrator_logger']
+__all__ = ['Orchestrator', 'Point', 'set_orchestrator_logger', 'get_orchestrator_logger']

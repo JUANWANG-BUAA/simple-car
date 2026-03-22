@@ -1,0 +1,7 @@
+16:06:11 [20260322_160610.sensor] INFO [SIMULATION] Stopping sensors...
+16:06:11 [20260322_160610.sensor] INFO [SIMULATION] Node 'sensorgps' stopped
+16:06:11 [20260322_160610.sensor] INFO [SIMULATION] Node 'camera_publisher' stopped
+16:06:11 [20260322_160610.sensor] INFO [SIMULATION] Node 'zed2' stopped
+16:06:11 [20260322_160610.sensor] INFO [SIMULATION] Node 'camera_compress' stopped
+16:06:11 [20260322_160610.sensor] INFO [SIMULATION] Node 'livox' stopped
+16:06:11 [20260322_160610.sensor] INFO [SIMULATION] All nodes stopped

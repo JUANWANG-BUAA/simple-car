@@ -39,7 +39,6 @@
         class="log-line"
         v-html="renderAnsi(log)"
       ></div>
-      <div ref="logEnd" class="log-end"></div>
     </div>
 
     <!-- 底部统计 -->
@@ -123,10 +122,10 @@ function renderAnsi(text) {
   return html
 }
 
-// 滚动到底部
-function scrollToBottom() {
-  if (autoScroll.value && logEnd.value) {
-    logEnd.value.scrollIntoView({ behavior: 'smooth' })
+// 滚动到顶部（因为日志是倒序显示的）
+function scrollToTop() {
+  if (autoScroll.value && logContainer.value) {
+    logContainer.value.scrollTop = 0
   }
 }
 
@@ -158,13 +157,14 @@ function connect() {
     if (isPaused.value) {
       pendingCount.value++
     } else {
-      logs.value.push(event.data)
+      // 新日志插入到最前面（倒序显示）
+      logs.value.unshift(event.data)
       // 限制日志数量
       if (logs.value.length > 5000) {
-        logs.value = logs.value.slice(-4000)
+        logs.value = logs.value.slice(0, 4000)
       }
       nextTick(() => {
-        scrollToBottom()
+        scrollToTop()
       })
     }
   }
@@ -236,7 +236,7 @@ onUnmounted(() => {
 .log-stream-view {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  height: calc(100vh - 140px);
   background: #1e1e1e;
   border-radius: 12px;
   overflow: hidden;

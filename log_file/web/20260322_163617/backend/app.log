@@ -1,0 +1,82 @@
+16:36:17 [20260322_163617.backend] INFO Backend starting...
+16:36:17 [20260322_163617.backend] INFO Log stream broadcaster enabled
+16:36:17 [20260322_163617.backend] INFO [LIFT] Simulation mode active
+16:36:18 [20260322_163617.backend] INFO [LIFT] Initialized (mode=ABS)
+16:36:18 [20260322_163617.backend] INFO [DAMIAO] Simulation mode
+16:36:18 [20260322_163617.backend] INFO [DAMIAO] Simulation mode active
+16:36:18 [20260322_163617.backend] INFO [DAMIAO] All motors enabled
+16:36:18 [20260322_163617.backend] INFO [CHASSIS] Simulation mode
+16:36:18 [20260322_163617.backend] INFO [CHASSIS] Simulation mode active
+16:36:18 [20260322_163617.backend] INFO [HARDWARE] HardwareManager: All singletons initialized (sensor mode: simulation)
+16:36:18 [20260322_163617.backend] INFO Backend ready
+16:36:30 [20260322_163617.backend] INFO HTTP GET /log-stream - 200 - 100.89ms - 127.0.0.1
+16:36:30 [20260322_163617.backend] INFO HTTP GET /assets/index-e69483f5.js - 200 - 4.96ms - 127.0.0.1
+16:36:30 [20260322_163617.backend] INFO HTTP GET /assets/index-3fef4d40.css - 200 - 3.92ms - 127.0.0.1
+16:36:30 [20260322_163617.backend] INFO HTTP GET /api/network - 200 - 29.45ms - 127.0.0.1
+16:36:31 [20260322_163617.backend] INFO WebSocket connected: 127.0.0.1
+16:36:31 [20260322_163617.backend] INFO Log stream WebSocket connected
+16:36:31 [20260322_163617.backend] INFO HTTP GET /favicon.ico - 200 - 0.00ms - 127.0.0.1
+16:36:33 [20260322_163617.backend] INFO Log stream WebSocket disconnected
+16:36:35 [20260322_163617.backend] INFO Log stream WebSocket connected
+16:36:36 [20260322_163617.backend] INFO Log stream WebSocket connected
+16:36:40 [20260322_163617.backend] INFO Log stream WebSocket disconnected
+16:36:42 [20260322_163617.backend] INFO Log stream WebSocket connected
+16:36:43 [20260322_163617.backend] INFO Log stream WebSocket connected
+16:36:45 [20260322_163617.backend] INFO Log stream WebSocket disconnected
+16:36:48 [20260322_163617.backend] INFO Log stream WebSocket connected
+16:36:49 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:49 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:49 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:49 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:49 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:50 [20260322_163617.backend] INFO [LIFT] Moving DOWN: -0.001m
+16:36:50 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:50 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:50 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:50 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:50 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:50 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:50 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:50 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:50 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:51 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:51 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:51 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:51 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:51 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:51 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:51 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:51 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:51 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:52 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:52 [20260322_163617.backend] INFO [LIFT] Moving DOWN: -0.008m
+16:36:52 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:52 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:52 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:52 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:52 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:52 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:52 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:52 [20260322_163617.backend] INFO WebSocket recv: lift.stop from 127.0.0.1
+16:36:52 [20260322_163617.backend] INFO [LIFT] Stopped
+16:36:54 [20260322_163617.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:36:56 [20260322_163617.backend] INFO [LIFT] Moving UP: -0.005m
+16:36:57 [20260322_163617.backend] INFO [LIFT] Arrived at target: 0.000m (UP)
+16:37:09 [20260322_163617.backend] INFO Log stream WebSocket disconnected
+16:37:09 [20260322_163617.backend] INFO WebSocket disconnected: 127.0.0.1
+16:37:09 [20260322_163617.backend] INFO Log stream WebSocket disconnected
+16:37:09 [20260322_163617.backend] INFO Log stream WebSocket disconnected
+16:37:11 [20260322_163617.backend] INFO Backend shutting down...
+16:37:11 [20260322_163617.backend] INFO [DAMIAO] All motors disabled
+16:37:11 [20260322_163617.backend] INFO [DAMIAO] Closed
+16:37:11 [20260322_163617.backend] INFO [LIFT] Closed
+16:37:11 [20260322_163617.backend] INFO [CHASSIS] Closed
+16:37:11 [20260322_163617.backend] INFO [SENSOR] [SIMULATION] Stopping sensors...
+16:37:12 [20260322_163617.backend] INFO [SENSOR] [SIMULATION] Node 'sensorgps' stopped
+16:37:12 [20260322_163617.backend] INFO [SENSOR] [SIMULATION] Node 'camera_publisher' stopped
+16:37:12 [20260322_163617.backend] INFO [SENSOR] [SIMULATION] Node 'zed2' stopped
+16:37:12 [20260322_163617.backend] INFO [SENSOR] [SIMULATION] Node 'camera_compress' stopped
+16:37:12 [20260322_163617.backend] INFO [SENSOR] [SIMULATION] Node 'livox' stopped
+16:37:12 [20260322_163617.backend] INFO [SENSOR] [SIMULATION] All nodes stopped
+16:37:12 [20260322_163617.backend] INFO [HARDWARE] HardwareManager: All hardware closed
+16:37:12 [20260322_163617.backend] INFO Backend closed

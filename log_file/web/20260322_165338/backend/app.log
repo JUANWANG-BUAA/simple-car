@@ -1,0 +1,96 @@
+16:53:38 [20260322_165338.backend] INFO Backend starting...
+16:53:38 [20260322_165338.backend] INFO Log stream broadcaster enabled
+16:53:38 [20260322_165338.backend] INFO [LIFT] Simulation mode active
+16:53:38 [20260322_165338.backend] INFO [LIFT] Initialized (mode=ABS)
+16:53:38 [20260322_165338.backend] INFO [DAMIAO] Simulation mode
+16:53:38 [20260322_165338.backend] INFO [DAMIAO] Simulation mode active
+16:53:39 [20260322_165338.backend] INFO [DAMIAO] All motors enabled
+16:53:39 [20260322_165338.backend] INFO [CHASSIS] Simulation mode
+16:53:39 [20260322_165338.backend] INFO [CHASSIS] Simulation mode active
+16:53:39 [20260322_165338.backend] INFO [HARDWARE] HardwareManager: All singletons initialized (sensor mode: simulation)
+16:53:39 [20260322_165338.backend] INFO Backend ready
+16:53:39 [20260322_165338.backend] INFO WebSocket connected: 127.0.0.1
+16:53:40 [20260322_165338.backend] INFO Log stream WebSocket connected
+16:53:41 [20260322_165338.backend] INFO Log stream WebSocket connected
+16:53:42 [20260322_165338.backend] INFO Log stream WebSocket disconnected
+16:53:43 [20260322_165338.backend] INFO HTTP GET /favicon.ico - 200 - 95.39ms - 127.0.0.1
+16:53:44 [20260322_165338.backend] INFO Log stream WebSocket connected
+16:53:48 [20260322_165338.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:53:50 [20260322_165338.backend] INFO [LIFT] Moving UP: 0.004m
+16:53:50 [20260322_165338.backend] INFO Log stream WebSocket connected
+16:53:51 [20260322_165338.backend] INFO WebSocket recv: lift.move_to from 127.0.0.1
+16:53:52 [20260322_165338.backend] INFO [LIFT] Moving UP: 0.013m
+16:53:54 [20260322_165338.backend] INFO [LIFT] Moving UP: 0.029m
+16:53:55 [20260322_165338.backend] INFO Log stream WebSocket connected
+16:53:56 [20260322_165338.backend] INFO [LIFT] Moving UP: 0.044m
+16:53:58 [20260322_165338.backend] INFO [LIFT] Moving UP: 0.059m
+16:54:00 [20260322_165338.backend] INFO [LIFT] Moving UP: 0.075m
+16:54:00 [20260322_165338.backend] INFO [LIFT] Arrived at target: 0.079m (UP)
+16:54:05 [20260322_165338.backend] INFO Log stream WebSocket disconnected
+16:54:05 [20260322_165338.backend] INFO HTTP GET /api/sequences - 200 - 4.23ms - 127.0.0.1
+16:54:06 [20260322_165338.backend] INFO HTTP GET /api/sequence - 200 - 4.01ms - 127.0.0.1
+16:54:08 [20260322_165338.backend] INFO WebSocket recv: sequence.run from 127.0.0.1
+16:54:08 [20260322_165338.backend] INFO [ORCHESTRATOR] Loaded 2 points from seq_landing.json
+16:54:08 [20260322_165338.backend] INFO [ORCHESTRATOR] Checking hardware status...
+16:54:08 [20260322_165338.backend] INFO [ORCHESTRATOR] Gimbal enabled: True, Lift enabled: True
+16:54:08 [20260322_165338.backend] INFO [ORCHESTRATOR] Starting sequence: 2 points
+16:54:08 [20260322_165338.backend] INFO [ORCHESTRATOR] Moving to initial position (t=0)...
+16:54:08 [20260322_165338.backend] INFO [ORCHESTRATOR] [Car] Initial move: speed=0.00m/s, steering=0.0°
+16:54:08 [20260322_165338.backend] INFO [ORCHESTRATOR] [Gimbal] Initial move: {'yaw': 0.0, 'pitch': 0.0, 'roll': 0.0} -> {'yaw': 0.0, 'pitch': 10.0, 'roll': 0.0}
+16:54:08 [20260322_165338.backend] INFO [ORCHESTRATOR] [Lift] Initial move: 79.0mm -> 100.0mm
+16:54:08 [20260322_165338.backend] INFO [LIFT] Moving UP: 0.079m
+16:54:08 [20260322_165338.backend] INFO [DAMIAO] Motor 0x002 arrived at 10.00 deg
+16:54:08 [20260322_165338.backend] INFO [ORCHESTRATOR] [Gimbal] Initial position reached: {'yaw': 0.0, 'pitch': 10.0, 'roll': 0.0}
+16:54:08 [20260322_165338.backend] INFO Log stream WebSocket connected
+16:54:10 [20260322_165338.backend] INFO [ORCHESTRATOR] [Car] Initial position reached
+16:54:10 [20260322_165338.backend] INFO [LIFT] Moving UP: 0.095m
+16:54:10 [20260322_165338.backend] INFO [LIFT] Arrived at target: 0.100m (UP)
+16:54:11 [20260322_165338.backend] INFO [ORCHESTRATOR] [Lift] Initial position reached: 1.000m
+16:54:11 [20260322_165338.backend] INFO [ORCHESTRATOR] Initial position reached. Starting timeline execution...
+16:54:11 [20260322_165338.backend] INFO [ORCHESTRATOR] Point 1/2: t=0s (initial position)
+16:54:11 [20260322_165338.backend] INFO [ORCHESTRATOR] Point 2/2: t=10.0s, duration=10.0s
+16:54:11 [20260322_165338.backend] INFO [ORCHESTRATOR] [Car] Command: speed=0.00m/s, steering=0.0°
+16:54:11 [20260322_165338.backend] INFO [ORCHESTRATOR] [Gimbal] Command: targets={'yaw': 0.0, 'pitch': 15.0, 'roll': 0.0}, speeds={'yaw': 0.0, 'pitch': 0.5, 'roll': 0.0}
+16:54:11 [20260322_165338.backend] INFO [ORCHESTRATOR] [Lift] Command: target=80.0mm (800000 pulses), speed_param=200
+16:54:12 [20260322_165338.backend] INFO [LIFT] Moving DOWN: 0.099m
+16:54:13 [20260322_165338.backend] INFO [DAMIAO] Motor 0x002 moving: 11.3 -> 15.0 deg
+16:54:13 [20260322_165338.backend] INFO [DAMIAO] Motor 0x002 moving: 11.3 -> 15.0 deg
+16:54:14 [20260322_165338.backend] INFO [LIFT] Moving DOWN: 0.096m
+16:54:15 [20260322_165338.backend] INFO [DAMIAO] Motor 0x002 moving: 12.6 -> 15.0 deg
+16:54:15 [20260322_165338.backend] INFO [DAMIAO] Motor 0x002 moving: 12.6 -> 15.0 deg
+16:54:16 [20260322_165338.backend] INFO [LIFT] Moving DOWN: 0.093m
+16:54:17 [20260322_165338.backend] INFO [DAMIAO] Motor 0x002 moving: 13.9 -> 15.0 deg
+16:54:17 [20260322_165338.backend] INFO [DAMIAO] Motor 0x002 moving: 13.9 -> 15.0 deg
+16:54:18 [20260322_165338.backend] INFO [LIFT] Moving DOWN: 0.091m
+16:54:18 [20260322_165338.backend] INFO [DAMIAO] Motor 0x002 arrived at 15.00 deg
+16:54:20 [20260322_165338.backend] INFO [LIFT] Moving DOWN: 0.088m
+16:54:20 [20260322_165338.backend] INFO Log stream WebSocket connected
+16:54:21 [20260322_165338.backend] INFO [ORCHESTRATOR] Completed point 2 at t=10.0s
+16:54:21 [20260322_165338.backend] INFO [ORCHESTRATOR] Sequence completed
+16:54:22 [20260322_165338.backend] INFO [LIFT] Moving DOWN: 0.086m
+16:54:24 [20260322_165338.backend] INFO [LIFT] Moving DOWN: 0.083m
+16:54:26 [20260322_165338.backend] INFO [LIFT] Moving DOWN: 0.080m
+16:54:26 [20260322_165338.backend] INFO [LIFT] Arrived at target: 0.080m (DOWN)
+16:55:03 [20260322_165338.backend] INFO Log stream WebSocket disconnected
+16:55:06 [20260322_165338.backend] INFO Log stream WebSocket connected
+16:55:10 [20260322_165338.backend] INFO HTTP GET /api/sequences - 200 - 2.53ms - 127.0.0.1
+16:55:41 [20260322_165338.backend] INFO Log stream WebSocket disconnected
+16:55:41 [20260322_165338.backend] INFO Log stream WebSocket disconnected
+16:55:41 [20260322_165338.backend] INFO WebSocket disconnected: 127.0.0.1
+16:55:41 [20260322_165338.backend] INFO Log stream WebSocket disconnected
+16:55:41 [20260322_165338.backend] INFO Log stream WebSocket disconnected
+16:55:41 [20260322_165338.backend] INFO Log stream WebSocket disconnected
+16:55:41 [20260322_165338.backend] INFO Backend shutting down...
+16:55:41 [20260322_165338.backend] INFO [DAMIAO] All motors disabled
+16:55:41 [20260322_165338.backend] INFO [DAMIAO] Closed
+16:55:41 [20260322_165338.backend] INFO [LIFT] Closed
+16:55:41 [20260322_165338.backend] INFO [CHASSIS] Closed
+16:55:41 [20260322_165338.backend] INFO [SENSOR] [SIMULATION] Stopping sensors...
+16:55:42 [20260322_165338.backend] INFO [SENSOR] [SIMULATION] Node 'sensorgps' stopped
+16:55:42 [20260322_165338.backend] INFO [SENSOR] [SIMULATION] Node 'camera_publisher' stopped
+16:55:42 [20260322_165338.backend] INFO [SENSOR] [SIMULATION] Node 'zed2' stopped
+16:55:42 [20260322_165338.backend] INFO [SENSOR] [SIMULATION] Node 'camera_compress' stopped
+16:55:42 [20260322_165338.backend] INFO [SENSOR] [SIMULATION] Node 'livox' stopped
+16:55:42 [20260322_165338.backend] INFO [SENSOR] [SIMULATION] All nodes stopped
+16:55:42 [20260322_165338.backend] INFO [HARDWARE] HardwareManager: All hardware closed
+16:55:42 [20260322_165338.backend] INFO Backend closed

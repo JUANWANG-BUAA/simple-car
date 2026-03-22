@@ -43,18 +43,26 @@
           <div class="readout">
             <div class="readout-item">
               <span class="readout-label">当前位置</span>
-              <span class="readout-value">{{ hardware.lift.position_mm.toFixed(1) }} mm</span>
+              <span class="readout-value" :class="{ 'negative': hardware.lift.position_mm < 0 }">
+                {{ hardware.lift.position_mm.toFixed(1) }} mm
+              </span>
             </div>
             <div class="readout-item">
               <span class="readout-label">目标位置</span>
-              <span class="readout-value">{{ hardware.lift.target_mm.toFixed(1) }} mm</span>
+              <span class="readout-value" :class="{ 'negative': hardware.lift.target_mm < 0 }">
+                {{ hardware.lift.target_mm.toFixed(1) }} mm
+              </span>
             </div>
           </div>
           <div class="progress-section">
             <div class="progress-bar">
-              <div class="progress-fill" :style="{ width: (hardware.lift.position_mm / 1000 * 100) + '%' }"></div>
+              <div class="progress-fill" :style="{ 
+                width: getProgressWidth() + '%',
+                marginLeft: getProgressOffset() + '%'
+              }"></div>
             </div>
             <div class="progress-labels">
+              <span>-500</span>
               <span>0</span>
               <span>500</span>
               <span>1000 mm</span>
@@ -70,10 +78,10 @@
         </div>
         <div class="card-body">
           <div class="control-group">
-            <label>目标位置 (0-1000mm)</label>
+            <label>目标位置 (-500 到 1000mm)</label>
             <div class="input-row">
-              <input type="range" min="0" max="1000" step="1" v-model.number="targetPosition" />
-              <input type="number" v-model.number="targetPosition" class="num-input" />
+              <input type="range" min="-500" max="1000" step="1" v-model.number="targetPosition" />
+              <input type="number" v-model.number="targetPosition" class="num-input" :class="{ 'negative': targetPosition < 0 }" />
               <span class="unit">mm</span>
             </div>
           </div>
@@ -130,8 +138,8 @@ function loadCachedValues() {
     if (cached) {
       const values = JSON.parse(cached)
       return {
-        position: values.position ?? 0,
-        speed: values.speed ?? 500
+        position: Number(values.position ?? 0),
+        speed: Number(values.speed ?? 500)
       }
     }
   } catch (e) {
@@ -157,6 +165,7 @@ watch([targetPosition, speed], ([pos, spd]) => {
 }, { deep: true })
 
 const presets = [
+  { name: '负极限', value: -500 },
   { name: '最低位', value: 0 },
   { name: '低位', value: 250 },
   { name: '中位', value: 500 },
@@ -165,22 +174,24 @@ const presets = [
 ]
 
 function moveToPosition() {
+  const pos = Number(targetPosition.value)
   wsClient.send('lift.move_to', {
-    position_mm: parseFloat(targetPosition.value),
+    position_mm: pos,
     speed: parseInt(speed.value)
   })
 }
 
 function moveToPreset(position) {
-  targetPosition.value = position
+  const pos = Number(position)
+  targetPosition.value = pos
   wsClient.send('lift.move_to', {
-    position_mm: position,
+    position_mm: pos,
     speed: parseInt(speed.value)
   })
 }
 
 function goHome() {
-  wsClient.send('lift.home')
+  wsClient.send('lift.move_to', { position_mm: 0, speed: parseInt(speed.value) })
   targetPosition.value = 0
 }
 
@@ -190,7 +201,8 @@ function startMove(direction) {
   stopMove()
   const step = direction === 'up' ? 10 : -10
   moveInterval = setInterval(() => {
-    const newPos = Math.max(0, Math.min(1000, hardware.lift.position_mm + step))
+    // 支持负位置：-500 到 1000
+    const newPos = Math.max(-500, Math.min(1000, hardware.lift.position_mm + step))
     wsClient.send('lift.move_to', {
       position_mm: newPos,
       speed: parseInt(speed.value)
@@ -220,6 +232,25 @@ function enableLift() {
 
 function disableLift() {
   wsClient.send('lift.disable')
+}
+
+// 计算进度条宽度（考虑负位置范围）
+function getProgressWidth() {
+  const pos = hardware.lift.position_mm
+  // 总范围 1500mm (-500 到 1000)
+  return Math.abs(pos + 500) / 1500 * 100
+}
+
+// 计算进度条偏移（负位置时）
+function getProgressOffset() {
+  const pos = hardware.lift.position_mm
+  if (pos >= 0) {
+    // 正位置：从33.33%开始（-500到0占33.33%）
+    return 33.33
+  } else {
+    // 负位置：按比例偏移
+    return (pos + 500) / 1500 * 100
+  }
 }
 
 onUnmounted(() => {
@@ -628,6 +659,11 @@ onUnmounted(() => {
   text-shadow: 0 0 20px rgba(16, 185, 129, 0.3);
 }
 
+.readout-value.negative {
+  color: #3b82f6;
+  text-shadow: 0 0 20px rgba(59, 130, 246, 0.3);
+}
+
 .progress-section {
   margin-top: 16px;
 }
@@ -684,6 +720,10 @@ onUnmounted(() => {
   text-align: right;
   font-family: 'Consolas', monospace;
   font-weight: 600;
+}
+
+.num-input.negative {
+  color: #3b82f6;
 }
 
 .unit {

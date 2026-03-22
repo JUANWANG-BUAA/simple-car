@@ -1,0 +1,27 @@
+16:36:19.887 position_mm=0.000 position_m=0.000 speed_pps=0 direction=STOP status=IDLE
+16:36:21.894 position_mm=0.000 position_m=0.000 speed_pps=0 direction=STOP status=IDLE
+16:36:23.907 position_mm=0.000 position_m=0.000 speed_pps=0 direction=STOP status=IDLE
+16:36:25.916 position_mm=0.000 position_m=0.000 speed_pps=0 direction=STOP status=IDLE
+16:36:27.930 position_mm=0.000 position_m=0.000 speed_pps=0 direction=STOP status=IDLE
+16:36:29.934 position_mm=0.000 position_m=0.000 speed_pps=0 direction=STOP status=IDLE
+16:36:31.940 position_mm=0.000 position_m=0.000 speed_pps=0 direction=STOP status=IDLE
+16:36:33.949 position_mm=0.000 position_m=0.000 speed_pps=0 direction=STOP status=IDLE
+16:36:35.959 position_mm=0.000 position_m=0.000 speed_pps=0 direction=STOP status=IDLE
+16:36:37.974 position_mm=0.000 position_m=0.000 speed_pps=0 direction=STOP status=IDLE
+16:36:39.976 position_mm=0.000 position_m=0.000 speed_pps=0 direction=STOP status=IDLE
+16:36:41.980 position_mm=0.000 position_m=0.000 speed_pps=0 direction=STOP status=IDLE
+16:36:43.993 position_mm=0.000 position_m=0.000 speed_pps=0 direction=STOP status=IDLE
+16:36:46.009 position_mm=0.000 position_m=0.000 speed_pps=0 direction=STOP status=IDLE
+16:36:48.014 position_mm=0.000 position_m=0.000 speed_pps=0 direction=STOP status=IDLE
+16:36:50.029 position_mm=-1.400 position_m=-0.001 speed_pps=-50000 direction=DOWN status=MOVING
+16:36:52.033 position_mm=-7.800 position_m=-0.008 speed_pps=-50000 direction=DOWN status=MOVING
+16:36:54.046 position_mm=-10.500 position_m=-0.011 speed_pps=0 direction=STOP status=IDLE
+16:36:56.057 position_mm=-4.700 position_m=-0.005 speed_pps=50000 direction=UP status=MOVING
+16:36:57.520 position_mm=0.000 position_m=0.000 status=ARRIVED_UP
+16:36:58.065 position_mm=0.000 position_m=0.000 speed_pps=0 direction=STOP status=IDLE
+16:37:00.078 position_mm=0.000 position_m=0.000 speed_pps=0 direction=STOP status=IDLE
+16:37:02.093 position_mm=0.000 position_m=0.000 speed_pps=0 direction=STOP status=IDLE
+16:37:04.097 position_mm=0.000 position_m=0.000 speed_pps=0 direction=STOP status=IDLE
+16:37:06.102 position_mm=0.000 position_m=0.000 speed_pps=0 direction=STOP status=IDLE
+16:37:08.105 position_mm=0.000 position_m=0.000 speed_pps=0 direction=STOP status=IDLE
+16:37:10.119 position_mm=0.000 position_m=0.000 speed_pps=0 direction=STOP status=IDLE

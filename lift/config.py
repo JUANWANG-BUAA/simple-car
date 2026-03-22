@@ -79,3 +79,29 @@ class Units:
     PULSES_PER_MM = 10000   # 10000脉冲 = 1mm
     MM_PER_PULSE = 0.0001   # 1脉冲 = 0.0001mm = 0.1微米
     PULSES_PER_M = 10000000 # 10,000,000脉冲 = 1m
+
+
+# 位置限制
+class PositionLimits:
+    """
+    位置限制（支持负位置）
+    
+    负位置允许升降平台下降到零位以下：
+    - MIN_POSITION_MM = -500 mm (-0.5m)
+    - MAX_POSITION_MM = 1000 mm (1m)
+    - HOME_POSITION = 0 mm (零位)
+    
+    脉冲换算：
+    - -500 mm = -5,000,000 脉冲
+    - 0 mm = 0 脉冲
+    - 1000 mm = 10,000,000 脉冲
+    """
+    MIN_POSITION_MM = -500      # 最小位置 -500mm (-0.5m)
+    MAX_POSITION_MM = 1000      # 最大位置 1000mm (1m)
+    HOME_POSITION_MM = 0        # 零位位置 0mm
+    
+    MIN_POSITION_PULSE = -5000000   # -500mm 对应的脉冲
+    MAX_POSITION_PULSE = 10000000   # 1000mm 对应的脉冲
+    
+    NEGATIVE_RANGE_MM = 500     # 负位置范围 500mm
+    TOTAL_RANGE_MM = 1500       # 总范围 1500mm (从-500到1000)
