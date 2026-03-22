@@ -1,0 +1,3 @@
+17:42:13 [20260322_174213.hardware] INFO HardwareManager logging initialized
+17:42:14 [20260322_174213.hardware] INFO HardwareManager: All singletons initialized (sensor mode: simulation)
+17:42:16 [20260322_174213.hardware] INFO HardwareManager: All hardware closed

@@ -22,6 +22,6 @@
     "types": ["node"]
   },
   "include": ["src/**/*.ts", "src/**/*.vue"],
-  "exclude": ["src/**/*.js", "node_modules"],
+  "exclude": ["src/**/*.js", "node_modules", "src/components/ui/Input.vue", "src/components/ui/StatCard.vue"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

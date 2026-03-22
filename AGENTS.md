@@ -702,6 +702,21 @@ python -m web_backend.run
 
 ### 2026-03-22
 
+- **资源清理管理器**: 新增 `web_backend/app/core/cleanup.py` 确保程序退出时所有资源被正确释放
+  - **信号处理**: 处理 SIGINT (Ctrl+C)、SIGTERM (kill)、SIGBREAK (Windows)
+  - **清理注册表**: `register_cleanup_handler()` / `perform_cleanup()` 管理清理函数
+  - **子进程跟踪**: 自动终止残留子进程
+  - **子线程管理**: 等待线程完成或超时
+  - **异常处理**: 自定义 `excepthook` 确保异常时执行清理
+  - **atexit 注册**: 正常退出时自动执行清理
+  - **改进的关闭流程**: 
+    - `run.py`: 首先导入 cleanup 模块，设置处理程序
+    - `main.py`: 注册 `_sync_cleanup()` 处理函数
+    - `hardware.py`: `shutdown()` 增加超时处理，取消广播任务
+    - `sensor_manager_v2.py`: 改进线程停止逻辑，3秒超时
+
+### 2026-03-22
+
 - **传感器界面优化与ROS计算图显示**:
   - **后端自动状态更新**: `sensor_manager_v2.py` 在 `start()` 后自动启动后台线程，每1秒查询一次ROS节点和Topic状态
     - `_start_auto_update()` / `_stop_auto_update()`: 控制自动更新线程

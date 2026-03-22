@@ -196,7 +196,6 @@ class HardwareManager:
             except asyncio.CancelledError:
                 pass
         
-        # 取消传感器广播
         if self._sensor_broadcast_task:
             self._sensor_broadcast_task.cancel()
             try:

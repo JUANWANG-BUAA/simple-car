@@ -20,9 +20,34 @@ def get_backend_logger():
     return _get_logger()
 
 
-def broadcast_ws_log(message: str):
-    """广播 WebSocket 日志到实时日志流"""
-    log_broadcaster.broadcast(message)
+def broadcast_ws_log(message: str, msg_type: str = "INFO"):
+    """广播 WebSocket 日志到实时日志流（带颜色）"""
+    import time
+    
+    time_str = time.strftime("%H:%M:%S")
+    reset = "\x1b[0m"
+    dim = "\x1b[2m"
+    bold = "\x1b[1m"
+    
+    # 根据消息类型选择颜色
+    type_colors = {
+        "CONNECT": "\x1b[32m",   # 绿色
+        "DISCONNECT": "\x1b[31m", # 红色
+        "ERROR": "\x1b[31m",      # 红色
+        "CMD": "\x1b[36m",        # 青色
+        "INFO": "\x1b[33m",       # 黄色
+    }
+    type_color = type_colors.get(msg_type, "\x1b[33m")
+    
+    # 格式化消息
+    formatted = (
+        f"{dim}[{time_str}]{reset} "
+        f"{bold}\x1b[35m[WebSocket]{reset} "
+        f"{type_color}{msg_type:10}{reset} "
+        f"{message}"
+    )
+    
+    log_broadcaster.broadcast(formatted + "\n")
 
 
 @router.websocket("/ws")
@@ -32,16 +57,14 @@ async def websocket_endpoint(websocket: WebSocket):
     logger = get_backend_logger()
     
     # 广播 WebSocket 连接日志
-    connect_msg = f"[WS] Client connected: {client_host}"
-    broadcast_ws_log(connect_msg)
+    broadcast_ws_log(f"Client connected: {client_host}", "CONNECT")
     
     try:
         await manager.connect(websocket)
         if logger:
             logger.info(f"WebSocket connected: {client_host}")
     except Exception as e:
-        error_msg = f"[WS] Connection error from {client_host}: {e}"
-        broadcast_ws_log(error_msg)
+        broadcast_ws_log(f"Connection error from {client_host}: {e}", "ERROR")
         if logger:
             logger.error(f"WebSocket connection error: {e}")
         return
@@ -52,19 +75,17 @@ async def websocket_endpoint(websocket: WebSocket):
             cmd_type = message.get('type')
             # 广播收到的命令（可选，避免日志过多）
             if cmd_type and not cmd_type.endswith('.result'):
-                broadcast_ws_log(f"[WS] Command from {client_host}: {cmd_type}")
+                broadcast_ws_log(f"Command from {client_host}: {cmd_type}", "CMD")
             if logger:
                 logger.info(f"WebSocket recv: {cmd_type} from {client_host}")
             await handle_command(websocket, message)
     except WebSocketDisconnect:
-        disconnect_msg = f"[WS] Client disconnected: {client_host}"
-        broadcast_ws_log(disconnect_msg)
+        broadcast_ws_log(f"Client disconnected: {client_host}", "DISCONNECT")
         if logger:
             logger.info(f"WebSocket disconnected: {client_host}")
         await manager.disconnect(websocket)
     except Exception as e:
-        error_msg = f"[WS] Error from {client_host}: {e}"
-        broadcast_ws_log(error_msg)
+        broadcast_ws_log(f"Error from {client_host}: {e}", "ERROR")
         if logger:
             logger.error(f"WebSocket error: {e}")
         await manager.disconnect(websocket)
@@ -79,7 +100,7 @@ async def log_stream_endpoint(websocket: WebSocket):
     client_host = websocket.client.host if websocket.client else "unknown"
     
     # 广播日志流连接事件
-    broadcast_ws_log(f"[WS/Logs] Log stream connected: {client_host}")
+    broadcast_ws_log(f"Log stream connected: {client_host}", "CONNECT")
     if logger:
         logger.info("Log stream WebSocket connected")
     
@@ -103,7 +124,7 @@ async def log_stream_endpoint(websocket: WebSocket):
             logger.error(f"Log stream error: {e}")
     finally:
         log_handler.stop()
-        broadcast_ws_log(f"[WS/Logs] Log stream disconnected: {client_host}")
+        broadcast_ws_log(f"Log stream disconnected: {client_host}", "DISCONNECT")
         if logger:
             logger.info("Log stream WebSocket disconnected")
 

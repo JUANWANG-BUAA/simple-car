@@ -240,7 +240,11 @@ class ModuleInterface:
     def _can_flush_loop(self):
         while self.logger._running:
             time.sleep(0.5)
-            self._flush_can()
+            try:
+                self._flush_can()
+            except Exception:
+                # 文件可能已关闭，退出循环
+                break
     
     def _flush_can(self):
         with self.can_lock:
@@ -274,15 +278,29 @@ class ModuleInterface:
             self._flush_can()
     
     def close(self):
+        # 先标记logger停止，让线程自然退出
+        if self.can_enabled and hasattr(self, '_can_thread'):
+            # 等待线程结束
+            self._can_thread.join(timeout=1)
+        
         self.flush()
         
         if self.can_enabled:
-            self.can_file.close()
+            try:
+                self.can_file.close()
+            except Exception:
+                pass
         
-        self.state_file.close()
+        try:
+            self.state_file.close()
+        except Exception:
+            pass
         
         if self.sensor_enabled:
-            self.sensor_file.close()
+            try:
+                self.sensor_file.close()
+            except Exception:
+                pass
     
     def _log(self, level: str, msg: str):
         if level == 'DEBUG':

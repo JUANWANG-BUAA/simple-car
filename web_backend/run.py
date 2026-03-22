@@ -5,15 +5,17 @@ SimpleCar Web Control System - Backend
 import sys
 from pathlib import Path
 
-# 添加项目根目录到路径
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import uvicorn
 
 if __name__ == "__main__":
-    print("Starting SimpleCar Control System...")
+    print("=" * 60)
+    print("SimpleCar Control System - Backend")
+    print("=" * 60)
     print("Open browser: http://localhost:8000")
     print("Press Ctrl+C to stop")
+    print("=" * 60)
     
     uvicorn.run(
         "app.main:app",
