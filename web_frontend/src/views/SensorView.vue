@@ -48,7 +48,7 @@
           :disabled="sensorStore.hasAnyRunning || sensorStore.loading"
         >
           <span class="btn-icon">▶️</span>
-          <span class="btn-label">打开</span>
+          <span class="btn-label">打开传感器</span>
         </button>
         <button 
           class="btn btn-danger"
@@ -56,7 +56,7 @@
           :disabled="!sensorStore.hasAnyRunning || sensorStore.loading"
         >
           <span class="btn-icon">⏹️</span>
-          <span class="btn-label">关闭</span>
+          <span class="btn-label">关闭传感器</span>
         </button>
       </div>
       
@@ -69,7 +69,7 @@
           :class="{ 'recording': sensorStore.isRecording }"
         >
           <span class="btn-icon">⏺️</span>
-          <span class="btn-label">{{ sensorStore.isRecording ? '录制' : '录制' }}</span>
+          <span class="btn-label">开始录制</span>
         </button>
         <button 
           class="btn btn-secondary"
@@ -77,7 +77,7 @@
           :disabled="!sensorStore.isRecording || sensorStore.loading"
         >
           <span class="btn-icon">⏹️</span>
-          <span class="btn-label">停止</span>
+          <span class="btn-label">停止录制</span>
         </button>
       </div>
       
@@ -90,7 +90,7 @@
           :class="{ 'replaying': sensorStore.isReplaying }"
         >
           <span class="btn-icon">▶️</span>
-          <span class="btn-label">回放</span>
+          <span class="btn-label">开始回放</span>
         </button>
         <button 
           class="btn btn-secondary"
@@ -98,7 +98,7 @@
           :disabled="!sensorStore.isReplaying || sensorStore.loading"
         >
           <span class="btn-icon">⏹️</span>
-          <span class="btn-label">停止</span>
+          <span class="btn-label">停止回放</span>
         </button>
       </div>
       
@@ -111,7 +111,7 @@
         :disabled="sensorStore.loading"
       >
         <span class="btn-icon">💀</span>
-        <span class="btn-label">强制</span>
+        <span class="btn-label">强制停止</span>
       </button>
     </div>
 
@@ -1930,7 +1930,7 @@ onUnmounted(() => {
   /* 操作栏优化 - 重新设计为网格布局 */
   .action-bar {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: 1fr;
     gap: 10px;
     padding: 12px;
     justify-content: stretch;
@@ -1940,28 +1940,45 @@ onUnmounted(() => {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 2px;
-    padding: 2px;
-    border-radius: 10px;
+    padding: 3px;
+    border-radius: 12px;
   }
   
   .btn-group .btn {
-    padding: 12px 8px;
-    font-size: 13px;
-    min-height: 48px;
-    border-radius: 8px;
+    flex: 1;
+    padding: 12px 4px;
+    font-size: 12px;
+    min-height: 56px;
+    border-radius: 9px;
+    flex-direction: row;
+    gap: 4px;
+    justify-content: center;
   }
   
   .btn-icon {
-    font-size: 18px;
+    font-size: 16px;
   }
   
   .btn-label {
-    font-size: 13px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
   }
   
   .btn-kill {
     grid-column: span 1;
-    padding: 12px 8px;
+    flex-direction: row;
+    padding: 14px 20px;
+    justify-content: center;
+    gap: 8px;
+  }
+  
+  .btn-kill .btn-icon {
+    font-size: 20px;
+  }
+  
+  .btn-kill .btn-label {
+    font-size: 15px;
   }
   
   .spacer {
@@ -2189,27 +2206,28 @@ onUnmounted(() => {
     font-size: 12px;
   }
   
-  /* 操作栏 - 更紧凑的网格 */
+  /* 操作栏 - 更紧凑的布局 */
   .action-bar {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: 1fr;
     gap: 8px;
     padding: 10px;
   }
   
   .btn-group {
-    border-radius: 8px;
+    border-radius: 10px;
+    padding: 2px;
   }
   
   .btn-group .btn {
-    padding: 10px 6px;
-    font-size: 12px;
-    min-height: 44px;
-    flex-direction: column;
-    gap: 2px;
+    padding: 10px 2px;
+    font-size: 11px;
+    min-height: 48px;
+    flex-direction: row;
+    gap: 3px;
   }
   
   .btn-icon {
-    font-size: 16px;
+    font-size: 14px;
   }
   
   .btn-label {
@@ -2217,9 +2235,8 @@ onUnmounted(() => {
   }
   
   .btn-kill {
-    grid-column: span 2;
-    flex-direction: row;
-    padding: 10px;
+    grid-column: span 1;
+    padding: 12px 16px;
   }
   
   .panel-content {

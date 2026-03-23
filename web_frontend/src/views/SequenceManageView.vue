@@ -3,27 +3,30 @@
     <!-- 顶部工具栏 -->
     <div class="toolbar">
       <div class="toolbar-left">
-        <h1>序列管理</h1>
-        <span class="subtitle">执行与编辑自动化序列</span>
+        <h1>📝 序列管理</h1>
+        <span class="subtitle">{{ sequences.length }}个序列可用</span>
       </div>
       <div class="toolbar-right">
-        <button class="btn btn-secondary" @click="createNewSequence">
+        <button class="btn btn-primary" @click="createNewSequence">
           <span class="icon">+</span> 新建序列
         </button>
       </div>
     </div>
 
-    <div class="main-grid">
+    <!-- 主内容区 -->
+    <div class="main-content">
       <!-- 左侧：序列列表 -->
-      <div class="panel sequences-panel">
+      <div class="panel sequences-panel" :class="{ 'mobile-hidden': showEditor }">
         <div class="panel-header">
-          <h3>可用序列</h3>
-          <span class="count">{{ sequences.length }} 个</span>
+          <h3>📋 序列列表</h3>
         </div>
         <div class="panel-body">
           <div v-if="sequences.length === 0" class="empty-state">
             <span class="empty-icon">📋</span>
             <span>暂无序列文件</span>
+            <button class="btn btn-primary btn-small" @click="createNewSequence">
+              创建第一个序列
+            </button>
           </div>
           <div v-else class="sequence-list">
             <div 
@@ -36,191 +39,196 @@
               }"
               @click="selectSequence(seq)"
             >
+              <div class="seq-icon">
+                {{ hardware.sequenceRunning && hardware.selectedSequenceFile === seq.file ? '▶️' : '📄' }}
+              </div>
               <div class="seq-info">
                 <span class="seq-name">{{ seq.name }}</span>
-                <span class="seq-meta">{{ seq.steps }}步 · {{ seq.duration }}秒</span>
+                <span class="seq-meta">{{ seq.steps }}步 · {{ seq.duration }}秒 · {{ formatFileSize(seq.size) }}</span>
               </div>
               <div class="seq-status" v-if="hardware.sequenceRunning && hardware.selectedSequenceFile === seq.file">
-                <span class="status-badge running">运行中</span>
+                <span class="status-badge running">运行</span>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- 中间：序列详情与执行 -->
-      <div class="panel details-panel">
-        <div class="panel-header">
-          <h3>序列详情</h3>
-          <div class="header-actions" v-if="selectedSequence">
-            <button 
-              class="btn btn-primary"
-              :disabled="hardware.sequenceRunning"
-              @click="runSequence"
-            >
-              <span class="icon">▶</span>
-              {{ hardware.sequenceRunning ? '运行中...' : '执行' }}
+      <!-- 右侧：序列编辑器 -->
+      <div class="panel editor-panel" :class="{ 'mobile-full': showEditor }">
+        <!-- 移动端返回按钮 -->
+        <div class="mobile-back" v-if="showEditor" @click="closeEditor">
+          <span class="icon">←</span> 返回列表
+        </div>
+
+        <div v-if="!selectedSequence && !isCreating" class="empty-state">
+          <span class="empty-icon">📝</span>
+          <span>选择左侧序列进行编辑</span>
+          <span class="empty-hint">或点击右上角"新建序列"</span>
+        </div>
+
+        <template v-else-if="sequenceData">
+          <!-- 基本信息区域 -->
+          <div class="editor-section">
+            <div class="section-header">
+              <h3>📝 基本信息</h3>
+              <div class="section-actions">
+                <button class="btn btn-primary" @click="runSequence" v-if="selectedFile && !hardware.sequenceRunning">
+                  <span class="icon">▶</span> 执行
+                </button>
+                <button class="btn btn-danger" @click="stopSequence" v-if="hardware.sequenceRunning">
+                  <span class="icon">⏹</span> 停止
+                </button>
+              </div>
+            </div>
+            
+            <div class="form-grid">
+              <div class="form-item">
+                <label>序列名称</label>
+                <input v-model="sequenceData.name" type="text" placeholder="输入序列名称">
+              </div>
+              <div class="form-item">
+                <label>文件名</label>
+                <input v-model="fileName" type="text" placeholder="seq_xxx.json">
+              </div>
+              <div class="form-item full-width">
+                <label>描述</label>
+                <textarea v-model="sequenceData.description" rows="2" placeholder="输入序列描述"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <!-- 统计信息 -->
+          <div class="stats-bar" v-if="sequenceData.timeline">
+            <div class="stat">
+              <span class="stat-value">{{ sequenceData.timeline.length }}</span>
+              <span class="stat-label">关键点</span>
+            </div>
+            <div class="stat">
+              <span class="stat-value">{{ totalDuration }}s</span>
+              <span class="stat-label">总时长</span>
+            </div>
+            <div class="stat">
+              <span class="stat-value">{{ hasCarControl ? '有' : '无' }}</span>
+              <span class="stat-label">车辆控制</span>
+            </div>
+            <div class="stat">
+              <span class="stat-value">{{ hasGimbalControl ? '有' : '无' }}</span>
+              <span class="stat-label">云台控制</span>
+            </div>
+          </div>
+
+          <!-- 时间线编辑区域 -->
+          <div class="editor-section timeline-section" v-if="sequenceData.timeline">
+            <div class="section-header">
+              <h3>⏱️ 时间线</h3>
+              <button class="btn btn-small btn-primary" @click="addPoint">
+                <span class="icon">+</span> 添加关键点
+              </button>
+            </div>
+
+            <div v-if="sequenceData.timeline.length === 0" class="empty-state small">
+              <span>点击"添加关键点"创建第一个时间点</span>
+            </div>
+
+            <div v-else class="timeline-list">
+              <div 
+                v-for="(point, index) in sequenceData.timeline" 
+                :key="index"
+                class="timeline-card"
+                :class="{ expanded: expandedPoint === index }"
+              >
+                <!-- 卡片头部 -->
+                <div class="card-header" @click="togglePoint(index)">
+                  <div class="point-badge">#{{ index + 1 }}</div>
+                  <div class="point-time">
+                    <span class="time-value">{{ point.time }}s</span>
+                  </div>
+                  <div class="point-preview">
+                    <span v-if="point.car && point.car.speed > 0" class="preview-tag car">🚗</span>
+                    <span v-if="point.gimbal && (point.gimbal.yaw !== 0 || point.gimbal.pitch !== 0)" class="preview-tag gimbal">🎥</span>
+                    <span v-if="point.lift && point.lift.height > 0" class="preview-tag lift">⬆️</span>
+                  </div>
+                  <div class="card-actions" @click.stop>
+                    <button class="btn-icon" @click="movePoint(index, -1)" :disabled="index === 0" title="上移">↑</button>
+                    <button class="btn-icon" @click="movePoint(index, 1)" :disabled="index === sequenceData.timeline.length - 1" title="下移">↓</button>
+                    <button class="btn-icon delete" @click="removePoint(index)" title="删除">×</button>
+                  </div>
+                </div>
+
+                <!-- 卡片内容（展开时显示） -->
+                <div class="card-content" v-show="expandedPoint === index" v-if="point.car && point.gimbal && point.lift">
+                  <!-- 车辆控制 -->
+                  <div class="control-block">
+                    <div class="block-title">🚗 车辆控制</div>
+                    <div class="control-grid">
+                      <div class="control-item">
+                        <label>速度 (m/s)</label>
+                        <input v-model.number="point.car.speed" type="number" step="0.1" min="0" max="2">
+                      </div>
+                      <div class="control-item">
+                        <label>方向</label>
+                        <select v-model="point.car.direction">
+                          <option value="forward">前进</option>
+                          <option value="backward">后退</option>
+                        </select>
+                      </div>
+                      <div class="control-item">
+                        <label>转向 (°)</label>
+                        <input v-model.number="point.car.steering" type="number" step="1" min="-30" max="30">
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- 云台控制 -->
+                  <div class="control-block">
+                    <div class="block-title">🎥 云台控制</div>
+                    <div class="control-grid">
+                      <div class="control-item">
+                        <label>偏航 (°)</label>
+                        <input v-model.number="point.gimbal.yaw" type="number" step="1" min="-30" max="30">
+                      </div>
+                      <div class="control-item">
+                        <label>俯仰 (°)</label>
+                        <input v-model.number="point.gimbal.pitch" type="number" step="1" min="-30" max="30">
+                      </div>
+                      <div class="control-item">
+                        <label>翻滚 (°)</label>
+                        <input v-model.number="point.gimbal.roll" type="number" step="1" min="-30" max="30">
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- 升降控制 -->
+                  <div class="control-block">
+                    <div class="block-title">⬆️ 升降控制</div>
+                    <div class="control-grid single">
+                      <div class="control-item">
+                        <label>高度 (mm)</label>
+                        <input v-model.number="point.lift.height" type="number" step="10" min="0" max="1000">
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 底部保存按钮 -->
+          <div class="editor-footer">
+            <button class="btn btn-secondary" @click="cancelEdit">
+              取消
             </button>
-            <button 
-              v-if="hardware.sequenceRunning"
-              class="btn btn-danger"
-              @click="stopSequence"
-            >
-              <span class="icon">⏹</span> 停止
+            <button class="btn btn-primary" @click="saveSequence" :disabled="!canSave">
+              <span class="icon">💾</span> 保存序列
             </button>
           </div>
-        </div>
-        <div class="panel-body">
-          <div v-if="!selectedSequence" class="empty-state">
-            <span class="empty-icon">📋</span>
-            <span>请选择或创建一个序列</span>
-          </div>
-          <div v-else-if="sequenceData" class="details-content">
-            <!-- 执行状态 -->
-            <div class="status-card" :class="{ running: hardware.sequenceRunning }">
-              <div class="status-icon">
-                {{ hardware.sequenceRunning ? '▶' : '⏸' }}
-              </div>
-              <div class="status-text">
-                {{ hardware.sequenceRunning ? '正在执行序列...' : '就绪' }}
-              </div>
-            </div>
-
-            <!-- 基本信息 -->
-            <div class="info-section">
-              <h4>基本信息</h4>
-              <div class="info-grid">
-                <div class="info-item">
-                  <label>序列名称</label>
-                  <input v-model="sequenceData.name" type="text" placeholder="输入名称">
-                </div>
-                <div class="info-item">
-                  <label>文件名</label>
-                  <input v-model="fileName" type="text" placeholder="seq_xxx.json">
-                </div>
-                <div class="info-item full-width">
-                  <label>描述</label>
-                  <textarea v-model="sequenceData.description" rows="2" placeholder="输入描述"></textarea>
-                </div>
-              </div>
-            </div>
-
-            <!-- 统计信息 -->
-            <div class="stats-row">
-              <div class="stat-item">
-                <span class="stat-value">{{ selectedSequence.steps }}</span>
-                <span class="stat-label">步骤</span>
-              </div>
-              <div class="stat-item">
-                <span class="stat-value">{{ selectedSequence.duration }}s</span>
-                <span class="stat-label">时长</span>
-              </div>
-              <div class="stat-item">
-                <span class="stat-value">{{ formatFileSize(selectedSequence.size) }}</span>
-                <span class="stat-label">大小</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 右侧：时间线编辑 -->
-      <div class="panel timeline-panel" v-if="sequenceData">
-        <div class="panel-header">
-          <h3>时间线</h3>
-          <button class="btn btn-small btn-primary" @click="addPoint">
-            <span class="icon">+</span> 添加
-          </button>
-        </div>
-        <div class="panel-body">
-          <div v-if="!sequenceData.timeline || sequenceData.timeline.length === 0" class="empty-state">
-            <span>点击"添加"创建关键点</span>
-          </div>
-          <div v-else class="timeline-list">
-            <div 
-              v-for="(point, index) in sequenceData.timeline" 
-              :key="index"
-              class="timeline-point"
-              :class="{ expanded: expandedPoint === index }"
-            >
-              <div class="point-header" @click="togglePoint(index)">
-                <div class="point-info">
-                  <span class="point-index">#{{ index + 1 }}</span>
-                  <span class="point-time">{{ point.time }}s</span>
-                </div>
-                <div class="point-actions">
-                  <button class="btn-icon" @click.stop="movePoint(index, -1)" :disabled="index === 0">↑</button>
-                  <button class="btn-icon" @click.stop="movePoint(index, 1)" :disabled="index === sequenceData.timeline.length - 1">↓</button>
-                  <button class="btn-icon delete" @click.stop="removePoint(index)">×</button>
-                </div>
-              </div>
-              
-              <div class="point-content" v-show="expandedPoint === index">
-                <!-- 车辆控制 -->
-                <div class="control-section" v-if="point.car">
-                  <div class="section-title">🚗 车辆</div>
-                  <div class="control-row">
-                    <div class="control-field">
-                      <label>速度</label>
-                      <input v-model.number="point.car.speed" type="number" step="0.1" min="0" max="1">
-                      <span class="unit">m/s</span>
-                    </div>
-                    <div class="control-field">
-                      <label>方向</label>
-                      <select v-model="point.car.direction">
-                        <option value="forward">前进</option>
-                        <option value="backward">后退</option>
-                      </select>
-                    </div>
-                    <div class="control-field">
-                      <label>转向</label>
-                      <input v-model.number="point.car.steering" type="number" step="1" min="-30" max="30">
-                      <span class="unit">°</span>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- 云台控制 -->
-                <div class="control-section" v-if="point.gimbal">
-                  <div class="section-title">🎥 云台</div>
-                  <div class="control-row">
-                    <div class="control-field">
-                      <label>偏航</label>
-                      <input v-model.number="point.gimbal.yaw" type="number" step="1" min="-30" max="30">
-                      <span class="unit">°</span>
-                    </div>
-                    <div class="control-field">
-                      <label>俯仰</label>
-                      <input v-model.number="point.gimbal.pitch" type="number" step="1" min="-30" max="30">
-                      <span class="unit">°</span>
-                    </div>
-                    <div class="control-field">
-                      <label>翻滚</label>
-                      <input v-model.number="point.gimbal.roll" type="number" step="1" min="-30" max="30">
-                      <span class="unit">°</span>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- 升降控制 -->
-                <div class="control-section" v-if="point.lift">
-                  <div class="section-title">⬆️ 升降</div>
-                  <div class="control-row">
-                    <div class="control-field">
-                      <label>高度</label>
-                      <input v-model.number="point.lift.height" type="number" step="10" min="0" max="1000">
-                      <span class="unit">mm</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="panel-footer" v-if="sequenceData.timeline.length > 0">
-          <button class="btn btn-primary" @click="saveSequence">
-            <span class="icon">💾</span> 保存序列
-          </button>
+        </template>
+        
+        <!-- 加载中状态 -->
+        <div v-else class="empty-state">
+          <span class="empty-icon">⏳</span>
+          <span>加载中...</span>
         </div>
       </div>
     </div>
@@ -228,7 +236,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
 import wsClient from '../utils/websocket'
 
@@ -241,15 +249,30 @@ const selectedFile = ref('')
 const sequenceData = ref(null)
 const fileName = ref('')
 const expandedPoint = ref(0)
+const isCreating = ref(false)
+const showEditor = ref(false)
 
 // 计算属性
 const selectedSequence = computed(() => {
   return sequences.value.find(s => s.file === selectedFile.value)
 })
 
-const statusText = computed(() => {
-  if (hardware.sequenceRunning) return '运行中'
-  return '就绪'
+const totalDuration = computed(() => {
+  if (!sequenceData.value?.timeline?.length) return 0
+  const lastPoint = sequenceData.value.timeline[sequenceData.value.timeline.length - 1]
+  return lastPoint?.time || 0
+})
+
+const hasCarControl = computed(() => {
+  return sequenceData.value?.timeline?.some(p => p.car && p.car.speed > 0)
+})
+
+const hasGimbalControl = computed(() => {
+  return sequenceData.value?.timeline?.some(p => p.gimbal && (p.gimbal.yaw !== 0 || p.gimbal.pitch !== 0))
+})
+
+const canSave = computed(() => {
+  return sequenceData.value?.name && fileName.value && sequenceData.value?.timeline?.length > 0
 })
 
 // 加载序列列表
@@ -265,26 +288,62 @@ async function loadSequences() {
 // 选择序列
 async function selectSequence(seq) {
   selectedFile.value = seq.file
+  isCreating.value = false
+  showEditor.value = true
   try {
     const res = await fetch(`${API_BASE}/sequence?file=${encodeURIComponent(seq.file)}`)
-    sequenceData.value = await res.json()
+    const data = await res.json()
+    // 确保数据格式正确，添加默认值
+    sequenceData.value = {
+      name: data.name || '未命名序列',
+      description: data.description || '',
+      timeline: Array.isArray(data.timeline) ? data.timeline.map(point => ({
+        time: point.time || 0,
+        car: point.car || { speed: 0, direction: 'forward', steering: 0 },
+        gimbal: point.gimbal || { yaw: 0, pitch: 0, roll: 0 },
+        lift: point.lift || { height: 0 }
+      })) : []
+    }
     fileName.value = seq.file
     expandedPoint.value = 0
   } catch (e) {
     console.error('Failed to load sequence:', e)
+    // 加载失败时显示空序列
+    sequenceData.value = {
+      name: '加载失败',
+      description: '',
+      timeline: []
+    }
   }
 }
 
 // 创建新序列
 function createNewSequence() {
   selectedFile.value = ''
-  fileName.value = 'seq_new.json'
+  isCreating.value = true
+  showEditor.value = true
+  fileName.value = `seq_${Date.now()}.json`
   sequenceData.value = {
     name: '新序列',
     description: '',
     timeline: []
   }
   expandedPoint.value = -1
+}
+
+// 取消编辑
+function cancelEdit() {
+  if (isCreating.value) {
+    selectedFile.value = ''
+    sequenceData.value = null
+    isCreating.value = false
+  }
+  showEditor.value = false
+}
+
+// 关闭编辑器（移动端）
+function closeEditor() {
+  showEditor.value = false
 }
 
 // 添加关键点
@@ -294,25 +353,16 @@ function addPoint() {
   
   sequenceData.value.timeline.push({
     time: newTime,
-    car: {
-      speed: 0,
-      direction: 'forward',
-      steering: 0
-    },
-    gimbal: {
-      yaw: 0,
-      pitch: 0,
-      roll: 0
-    },
-    lift: {
-      height: 0
-    }
+    car: { speed: 0, direction: 'forward', steering: 0 },
+    gimbal: { yaw: 0, pitch: 0, roll: 0 },
+    lift: { height: 0 }
   })
   expandedPoint.value = sequenceData.value.timeline.length - 1
 }
 
 // 删除关键点
 function removePoint(index) {
+  if (!confirm('确定删除这个关键点吗？')) return
   sequenceData.value.timeline.splice(index, 1)
   if (expandedPoint.value >= sequenceData.value.timeline.length) {
     expandedPoint.value = sequenceData.value.timeline.length - 1
@@ -350,6 +400,10 @@ async function saveSequence() {
     if (result.success) {
       alert('保存成功')
       loadSequences()
+      if (isCreating.value) {
+        isCreating.value = false
+        selectedFile.value = fileName.value
+      }
     } else {
       alert('保存失败: ' + result.message)
     }
@@ -389,6 +443,7 @@ onMounted(() => {
 .sequence-manage {
   @include page-container;
   padding: var(--space);
+  gap: var(--space);
 }
 
 // 工具栏
@@ -398,9 +453,10 @@ onMounted(() => {
   background: var(--bg-card);
   border-radius: var(--border-radius);
   box-shadow: var(--shadow-sm);
+  flex-shrink: 0;
   
   .toolbar-left {
-    @include flex(row, baseline);
+    @include flex(row, baseline, flex-start, var(--space-sm));
     
     h1 {
       font-size: 20px;
@@ -414,59 +470,45 @@ onMounted(() => {
       font-size: 14px;
     }
   }
+  
+  .toolbar-right {
+    .btn {
+      padding: 10px 20px;
+      font-size: 14px;
+    }
+  }
 }
 
-// 主网格布局
-.main-grid {
+// 主内容区
+.main-content {
   display: grid;
-  grid-template-columns: 280px 1fr 400px;
+  grid-template-columns: 320px 1fr;
   gap: var(--space);
   flex: 1;
   min-height: 0;
-  
-  @include tablet {
-    grid-template-columns: 240px 1fr;
-    
-    .timeline-panel {
-      grid-column: 1 / -1;
-    }
-  }
-  
-  @include mobile {
-    grid-template-columns: 1fr;
-    
-    .sequences-panel,
-    .details-panel,
-    .timeline-panel {
-      grid-column: 1;
-    }
-  }
+  overflow: hidden;
 }
 
-// 面板样式
+// 面板基础样式
 .panel {
-  @include panel;
+  background: var(--bg-card);
+  border-radius: var(--border-radius);
+  box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   
   .panel-header {
     padding: var(--space) var(--space-lg);
+    border-bottom: 1px solid var(--border-color);
+    @include flex(row, center, space-between);
+    flex-shrink: 0;
     
     h3 {
-      font-size: 14px;
+      font-size: 15px;
       font-weight: 600;
-    }
-    
-    .count {
-      font-size: 12px;
-      color: var(--text-muted);
-      background: var(--bg-hover);
-      padding: 2px 8px;
-      border-radius: 10px;
-    }
-    
-    .header-actions {
-      @include flex;
+      color: var(--text-primary);
+      margin: 0;
     }
   }
   
@@ -474,12 +516,7 @@ onMounted(() => {
     flex: 1;
     overflow-y: auto;
     @include scrollbar;
-  }
-  
-  .panel-footer {
-    padding: var(--space) var(--space-lg);
-    border-top: 1px solid var(--border-color);
-    @include flex(row, center, flex-end);
+    padding: var(--space);
   }
 }
 
@@ -496,36 +533,58 @@ onMounted(() => {
   background: var(--bg-hover);
   cursor: pointer;
   transition: all var(--transition-fast);
-  @include flex(row, center, space-between);
+  @include flex(row, center, flex-start, var(--space));
   
   &:hover {
     background: var(--bg-primary);
-    box-shadow: var(--shadow-sm);
+    transform: translateX(4px);
   }
   
   &.active {
     background: var(--primary-light);
-    border: 1px solid var(--primary);
+    border: 2px solid var(--primary);
   }
   
   &.running {
     animation: pulse-border 2s infinite;
   }
   
+  .seq-icon {
+    font-size: 24px;
+    width: 40px;
+    height: 40px;
+    @include flex(column, center, center);
+    background: var(--bg-card);
+    border-radius: var(--border-radius-sm);
+  }
+  
   .seq-info {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 4px;
+    flex: 1;
+    min-width: 0;
   }
   
   .seq-name {
     font-weight: 600;
     color: var(--text-primary);
+    font-size: 14px;
+    @include text-ellipsis;
   }
   
   .seq-meta {
     font-size: 12px;
     color: var(--text-muted);
+  }
+  
+  .status-badge {
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 500;
+    background: var(--success-bg);
+    color: var(--success);
   }
 }
 
@@ -534,240 +593,298 @@ onMounted(() => {
   50% { border-color: var(--success); }
 }
 
-// 详情面板
-.details-content {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-lg);
-}
-
-.status-card {
-  @include flex(row, center, center, var(--space));
-  padding: var(--space-lg);
-  border-radius: var(--border-radius);
-  background: var(--bg-hover);
-  
-  &.running {
-    background: linear-gradient(135deg, var(--success-bg) 0%, var(--bg-hover) 100%);
-  }
-  
-  .status-icon {
-    font-size: 32px;
-  }
-  
-  .status-text {
-    font-size: 16px;
-    font-weight: 600;
-  }
-}
-
-.info-section {
-  h4 {
-    font-size: 14px;
-    font-weight: 600;
-    margin-bottom: var(--space);
-    color: var(--text-secondary);
-  }
-}
-
-.info-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space);
-  
-  .full-width {
-    grid-column: 1 / -1;
-  }
-}
-
-.info-item {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-  
-  label {
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--text-secondary);
-  }
-  
-  input, textarea {
-    padding: 8px 12px;
-    border: 1px solid var(--border-color);
-    border-radius: var(--border-radius-sm);
-    font-size: 14px;
+// 编辑器面板
+.editor-panel {
+  .editor-section {
+    padding: var(--space-lg);
+    border-bottom: 1px solid var(--border-color);
     
-    &:focus {
-      outline: none;
-      border-color: var(--primary);
+    &:last-child {
+      border-bottom: none;
+    }
+    
+    .section-header {
+      @include flex(row, center, space-between);
+      margin-bottom: var(--space);
+      
+      h3 {
+        font-size: 16px;
+        font-weight: 600;
+        margin: 0;
+      }
+      
+      .section-actions {
+        @include flex(row, center, flex-end, var(--space-sm));
+      }
+    }
+  }
+  
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space);
+    
+    .full-width {
+      grid-column: 1 / -1;
+    }
+  }
+  
+  .form-item {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    
+    label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+    
+    input, textarea {
+      padding: 10px 14px;
+      border: 1px solid var(--border-color);
+      border-radius: var(--border-radius-sm);
+      font-size: 14px;
+      background: var(--bg-secondary);
+      
+      &:focus {
+        outline: none;
+        border-color: var(--primary);
+      }
+    }
+    
+    textarea {
+      resize: vertical;
+      min-height: 60px;
     }
   }
 }
 
-.stats-row {
+// 统计条
+.stats-bar {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: var(--space);
-}
-
-.stat-item {
-  @include flex(column, center, center, var(--space-xs));
-  padding: var(--space);
+  padding: var(--space) var(--space-lg);
   background: var(--bg-hover);
-  border-radius: var(--border-radius-sm);
+  border-bottom: 1px solid var(--border-color);
   
-  .stat-value {
-    font-size: 20px;
-    font-weight: 700;
-    color: var(--primary);
-  }
-  
-  .stat-label {
-    font-size: 12px;
-    color: var(--text-muted);
+  .stat {
+    @include flex(column, center, center, var(--space-xs));
+    
+    .stat-value {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+    
+    .stat-label {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
   }
 }
 
-// 时间线面板
-.timeline-list {
+// 时间线区域
+.timeline-section {
+  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: var(--space-sm);
+  min-height: 0;
+  
+  .timeline-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space);
+    overflow-y: auto;
+    @include scrollbar;
+    padding-right: var(--space-sm);
+  }
 }
 
-.timeline-point {
+// 时间线卡片
+.timeline-card {
   border: 1px solid var(--border-color);
-  border-radius: var(--border-radius-sm);
+  border-radius: var(--border-radius);
+  background: var(--bg-secondary);
   overflow: hidden;
+  transition: all var(--transition-fast);
   
   &.expanded {
     border-color: var(--primary);
     box-shadow: var(--shadow-sm);
   }
-}
-
-.point-header {
-  @include flex(row, center, space-between);
-  padding: var(--space);
-  background: var(--bg-hover);
-  cursor: pointer;
   
-  &:hover {
-    background: var(--bg-primary);
-  }
-  
-  .point-info {
-    @include flex;
-  }
-  
-  .point-index {
-    font-weight: 600;
-    color: var(--primary);
-  }
-  
-  .point-time {
-    font-size: 12px;
-    color: var(--text-muted);
-    background: var(--bg-card);
-    padding: 2px 8px;
-    border-radius: 10px;
-  }
-  
-  .point-actions {
-    @include flex;
+  .card-header {
+    @include flex(row, center, space-between, var(--space));
+    padding: var(--space);
+    background: var(--bg-hover);
+    cursor: pointer;
     
-    .btn-icon {
-      width: 28px;
-      height: 28px;
-      border: none;
-      border-radius: var(--border-radius-sm);
-      background: transparent;
-      cursor: pointer;
+    &:hover {
+      background: var(--bg-primary);
+    }
+    
+    .point-badge {
+      width: 32px;
+      height: 32px;
+      @include flex(column, center, center);
+      background: var(--primary);
+      color: white;
+      border-radius: 50%;
+      font-weight: 700;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+    
+    .point-time {
+      flex: 1;
       
-      &:hover:not(:disabled) {
+      .time-value {
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+    }
+    
+    .point-preview {
+      @include flex(row, center, flex-start, 4px);
+      
+      .preview-tag {
+        font-size: 16px;
+        padding: 4px 8px;
         background: var(--bg-card);
+        border-radius: var(--border-radius-sm);
       }
+    }
+    
+    .card-actions {
+      @include flex(row, center, flex-end, var(--space-xs));
       
-      &:disabled {
-        opacity: 0.3;
-        cursor: not-allowed;
-      }
-      
-      &.delete {
-        color: var(--danger);
+      .btn-icon {
+        width: 32px;
+        height: 32px;
+        border: none;
+        border-radius: var(--border-radius-sm);
+        background: transparent;
+        cursor: pointer;
+        font-size: 16px;
+        @include flex(column, center, center);
         
-        &:hover {
-          background: var(--danger-bg);
+        &:hover:not(:disabled) {
+          background: var(--bg-card);
+        }
+        
+        &:disabled {
+          opacity: 0.3;
+          cursor: not-allowed;
+        }
+        
+        &.delete {
+          color: var(--danger);
+          
+          &:hover {
+            background: var(--danger-bg);
+          }
         }
       }
     }
   }
+  
+  .card-content {
+    padding: var(--space);
+    border-top: 1px solid var(--border-color);
+  }
 }
 
-.point-content {
-  padding: var(--space);
-  border-top: 1px solid var(--border-color);
-}
-
-.control-section {
+// 控制块
+.control-block {
   margin-bottom: var(--space);
+  padding-bottom: var(--space);
+  border-bottom: 1px solid var(--border-color);
   
   &:last-child {
     margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: none;
   }
   
-  .section-title {
-    font-size: 12px;
+  .block-title {
+    font-size: 14px;
     font-weight: 600;
     color: var(--text-secondary);
-    margin-bottom: var(--space-sm);
-  }
-}
-
-.control-row {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-sm);
-}
-
-.control-field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  
-  label {
-    font-size: 11px;
-    color: var(--text-muted);
+    margin-bottom: var(--space);
   }
   
-  input, select {
-    padding: 6px 8px;
-    border: 1px solid var(--border-color);
-    border-radius: var(--border-radius-sm);
-    font-size: 13px;
+  .control-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--space);
     
-    &:focus {
-      outline: none;
-      border-color: var(--primary);
+    &.single {
+      grid-template-columns: 200px;
     }
   }
   
-  .unit {
-    font-size: 11px;
-    color: var(--text-muted);
-    margin-left: 4px;
+  .control-item {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    
+    label {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    
+    input, select {
+      padding: 8px 12px;
+      border: 1px solid var(--border-color);
+      border-radius: var(--border-radius-sm);
+      font-size: 14px;
+      background: var(--bg-card);
+      
+      &:focus {
+        outline: none;
+        border-color: var(--primary);
+      }
+    }
+  }
+}
+
+// 编辑器底部
+.editor-footer {
+  @include flex(row, center, flex-end, var(--space));
+  padding: var(--space) var(--space-lg);
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-hover);
+  
+  .btn {
+    padding: 12px 24px;
+    font-size: 14px;
   }
 }
 
 // 空状态
 .empty-state {
-  @include flex(column, center, center);
+  @include flex(column, center, center, var(--space));
   padding: var(--space-xl);
   color: var(--text-muted);
+  text-align: center;
+  height: 100%;
+  
+  &.small {
+    padding: var(--space-lg);
+    font-size: 14px;
+  }
   
   .empty-icon {
-    font-size: 32px;
+    font-size: 48px;
     margin-bottom: var(--space);
+  }
+  
+  .empty-hint {
+    font-size: 13px;
+    opacity: 0.7;
   }
 }
 
@@ -793,214 +910,171 @@ onMounted(() => {
   }
   
   &.btn-small {
-    padding: 6px 12px;
-    font-size: 12px;
+    padding: 8px 16px;
+    font-size: 13px;
   }
 }
 
-// 移动端适配优化
+// 移动端返回按钮
+.mobile-back {
+  display: none;
+  padding: var(--space) var(--space-lg);
+  background: var(--bg-hover);
+  border-bottom: 1px solid var(--border-color);
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--primary);
+  @include flex(row, center, flex-start, var(--space-xs));
+  
+  &:hover {
+    background: var(--bg-primary);
+  }
+  
+  .icon {
+    font-size: 18px;
+  }
+}
+
+// 响应式设计
+@media (max-width: 1024px) {
+  .main-content {
+    grid-template-columns: 280px 1fr;
+  }
+  
+  .control-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+}
+
 @media (max-width: 768px) {
   .sequence-manage {
     padding: var(--space-sm);
   }
   
-  // 工具栏优化
   .toolbar {
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--space);
     padding: var(--space);
     
     .toolbar-left {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 4px;
-      
       h1 {
-        font-size: 20px;
+        font-size: 18px;
       }
       
       .subtitle {
-        font-size: 13px;
+        display: none;
       }
     }
     
-    .toolbar-right {
-      .btn {
-        width: 100%;
-        justify-content: center;
-        padding: 12px;
-        font-size: 15px;
-      }
-    }
-  }
-  
-  // 面板优化
-  .panel {
-    .panel-header {
-      padding: var(--space);
-      flex-wrap: wrap;
-      gap: var(--space-sm);
-      
-      h3 {
-        font-size: 15px;
-      }
-      
-      .header-actions {
-        width: 100%;
-        justify-content: flex-end;
-        
-        .btn {
-          flex: 1;
-          justify-content: center;
-          padding: 10px 16px;
-        }
-      }
-    }
-    
-    .panel-body {
-      padding: 0 var(--space);
-    }
-    
-    .panel-footer {
-      padding: var(--space);
-      
-      .btn {
-        width: 100%;
-        justify-content: center;
-        padding: 12px;
-      }
-    }
-  }
-  
-  // 序列列表优化
-  .sequence-item {
-    padding: var(--space);
-    
-    .seq-name {
-      font-size: 15px;
-    }
-    
-    .seq-meta {
+    .toolbar-right .btn {
+      padding: 10px 16px;
       font-size: 13px;
     }
   }
   
-  // 详情面板优化
-  .status-card {
-    padding: var(--space);
-    
-    .status-icon {
-      font-size: 28px;
-    }
-    
-    .status-text {
-      font-size: 15px;
-    }
-  }
-  
-  .info-grid {
+  .main-content {
     grid-template-columns: 1fr;
-    gap: var(--space);
-  }
-  
-  .info-item {
-    label {
-      font-size: 13px;
+    
+    .sequences-panel {
+      &.mobile-hidden {
+        display: none;
+      }
     }
     
-    input, textarea {
-      padding: 10px 12px;
-      font-size: 15px;
+    .editor-panel {
+      &.mobile-full {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 100;
+        border-radius: 0;
+      }
     }
   }
   
-  // 统计行优化
-  .stats-row {
-    gap: var(--space-sm);
+  .mobile-back {
+    display: flex;
   }
   
-  .stat-item {
+  .stats-bar {
+    grid-template-columns: repeat(2, 1fr);
     padding: var(--space);
     
-    .stat-value {
+    .stat .stat-value {
       font-size: 24px;
     }
-    
-    .stat-label {
-      font-size: 13px;
-    }
   }
   
-  // 时间线优化
-  .timeline-point {
-    .point-header {
+  .editor-panel {
+    .editor-section {
       padding: var(--space);
       
-      .point-index {
-        font-size: 15px;
+      .form-grid {
+        grid-template-columns: 1fr;
       }
+    }
+  }
+  
+  .control-grid {
+    grid-template-columns: 1fr !important;
+    
+    &.single {
+      grid-template-columns: 1fr !important;
+    }
+  }
+  
+  .timeline-card {
+    .card-header {
+      flex-wrap: wrap;
       
-      .point-time {
-        font-size: 13px;
-      }
-      
-      .point-actions {
-        .btn-icon {
-          width: 36px;
-          height: 36px;
-          font-size: 16px;
-        }
+      .point-preview {
+        order: 3;
+        width: 100%;
+        margin-top: var(--space-xs);
       }
     }
-    
-    .point-content {
-      padding: var(--space);
-    }
   }
   
-  .control-section {
-    .section-title {
-      font-size: 14px;
-      margin-bottom: var(--space);
-    }
-  }
-  
-  .control-row {
-    grid-template-columns: 1fr;
-    gap: var(--space);
-  }
-  
-  .control-field {
-    flex-direction: row;
-    align-items: center;
-    gap: var(--space-sm);
+  .editor-footer {
+    padding: var(--space);
     
-    label {
-      font-size: 13px;
-      min-width: 50px;
-      flex-shrink: 0;
-    }
-    
-    input, select {
+    .btn {
       flex: 1;
-      padding: 10px 12px;
-      font-size: 15px;
-    }
-    
-    .unit {
-      font-size: 13px;
-      min-width: 30px;
-      text-align: right;
+      justify-content: center;
     }
   }
 }
 
-.status-badge {
-  @include status-badge(var(--success-bg), var(--success));
+@media (max-width: 480px) {
+  .toolbar {
+    .toolbar-left h1 {
+      font-size: 16px;
+    }
+  }
   
-  &.running {
-    @include status-badge(var(--success-bg), var(--success));
+  .sequence-item {
+    .seq-icon {
+      width: 36px;
+      height: 36px;
+      font-size: 20px;
+    }
+    
+    .seq-name {
+      font-size: 14px;
+    }
+  }
+  
+  .timeline-card {
+    .card-header {
+      .point-time .time-value {
+        font-size: 16px;
+      }
+      
+      .card-actions .btn-icon {
+        width: 36px;
+        height: 36px;
+      }
+    }
   }
 }
 </style>
