@@ -127,6 +127,9 @@ ws.onmessage = (event) => {
 ## 文档
 
 - [API 参考](./docs/API_REFERENCE.md) - 完整 API 文档
+- [代码质量报告](./docs/CODE_QUALITY_REPORT.md) - 代码评估与改进建议
+- [CLAUDE.md](./CLAUDE.md) - Claude Code 开发指南
+- [AGENTS.md](./AGENTS.md) - AI Agent 知识库- [API 参考](./docs/API_REFERENCE.md) - 完整 API 文档
 - [CLAUDE.md](./CLAUDE.md) - Claude Code 开发指南
 - [AGENTS.md](./AGENTS.md) - AI Agent 知识库
 

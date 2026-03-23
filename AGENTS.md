@@ -25,6 +25,8 @@ SimpleCar is a Python-based control system for an automated data collection vehi
   - Backend log aggregation in `backend/` module
   - HTTP/WebSocket request logging
   - Frontend colorful log display (module names, numbers, status words)
+  - Reverse log order (newest first)
+  - Flush button for manual refresh
   - Real-time log streaming via WebSocket (`/ws/logs`)
 - **Modular motor control packages** with thread-safe singletons (`chassis/`, `damiao/`, `lift/`)
 - **Odometer functionality** for tracking vehicle position in real-time
@@ -218,9 +220,9 @@ SimpleCar/
 
 | Axis | CAN ID | Master ID | Range |
 |------|--------|-----------|-------|
-| Yaw (偏航角) | 0x001 | 0x701 | ±22.5° |
-| Pitch (俯仰角) | 0x002 | 0x702 | ±15° |
-| Roll (翻滚角) | 0x003 | 0x703 | ±15° |
+| Yaw (偏航角) | 0x001 | 0x701 | ±30° |
+| Pitch (俯仰角) | 0x002 | 0x702 | ±30° |
+| Roll (翻滚角) | 0x003 | 0x703 | ±30° |
 
 **Lift System:**
 
@@ -773,6 +775,11 @@ python -m web_backend.run
 
 ### 2026-03-17
 
+- **Web interface**: Added sequence editor for visual JSON timeline editing
+- **Bug fixes**: Fixed unit errors, enable/disable control issues
+
+### 2026-03-16
+
 - **Code optimization**: Reduced ~130 lines of duplicate code:
   - `web_backend/app/core/hardware.py`: Added `_exec_async()` helper, simplified 14 async wrapper methods
   - `chassis/controller.py`: Added `_drive_with_duration()` helper, unified forward/backward/stop
@@ -789,5 +796,5 @@ python -m web_backend.run
 
 ---
 
-*Last Updated: 2026-03-22*  
+*Last Updated: 2026-03-23*  
 *Status: Production Ready*

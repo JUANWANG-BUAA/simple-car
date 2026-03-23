@@ -30,31 +30,34 @@ sudo bash integrate/setup_can.sh
 
 ### Running Applications
 ```bash
-# Web backend (recommended)
+# Web backend (Terminal 1)
 cd web_backend
-python run.py        # Terminal 1
+python run.py
 
-# Web frontend
+# Web frontend development (Terminal 2)
 cd web_frontend
-npm run dev         # Terminal 2 (dev mode)
-npm run build       # Production build
+npm install           # First time only
+npm run dev           # Dev server with hot reload
+npm run build         # Production build to web_backend/app/static
+npm run type-check    # TypeScript validation
 
 # Access at http://localhost:8000
 ```
 
 ### Testing
 ```bash
-# Module tests (simulation mode on Windows)
+# Run from project root to ensure correct imports
 python tests/test_chassis_simple.py
 python tests/test_damiao_lift.py
 python tests/test_complex_motion.py
+python tests/test_openloop_orchestrator.py
 ```
 
 ---
 
 ## Architecture
 
-### Three CAN Bus Subsystems
+### CAN Bus Subsystems
 
 | Interface | Subsystem | Baud Rate | Python Module |
 |-----------|-----------|-----------|---------------|
@@ -62,87 +65,34 @@ python tests/test_complex_motion.py
 | `can2` | Vehicle Control | 500,000 | `chassis/` |
 | `can3` | Gimbal Motors | 250,000 | `damiao/` |
 
-### High-Level Structure
+### Directory Structure
 
 ```
 SimpleCar/
-├── chassis/           # Vehicle movement (speed, steering, odometry)
-├── damiao/           # 3-axis gimbal (Yaw/Pitch/Roll) motor control
-├── lift/             # Vertical lift actuator control
-├── log/              # Colorful logging with ANSI colors
-├── orchestrator/     # Sequence execution + trajectory tracking
-├── web_backend/     # FastAPI + WebSocket control server
-├── web_frontend/     # Vue.js + Pinia control interface
-├── tests/            # Test files
-├── docs/             # Documentation
-└── integrate/        # Legacy PyQt6 GUI (deprecated)
+├── chassis/              # Vehicle movement (speed, steering, odometry)
+├── damiao/               # 3-axis gimbal (Yaw/Pitch/Roll) motor control
+├── lift/                 # Vertical lift actuator control
+├── log/                  # Colorful logging with ANSI colors
+├── orchestrator/         # Sequence execution + trajectory tracking
+├── sensor_manager_module/ # ROS sensor management (simulation support)
+├── web_backend/          # FastAPI + WebSocket control server
+│   ├── run.py            # Entry point
+│   └── app/
+│       ├── api/          # HTTP + WebSocket routes
+│       └── core/         # HardwareManager, cleanup, log streaming
+├── web_frontend/         # Vue.js + Pinia control interface
+├── tests/                # Test files
+└── integrate/            # Legacy PyQt6 GUI (deprecated)
 ```
 
 ### Key Architecture Patterns
 
-1. **Thread-safe singletons**: Each hardware module (`chassis`, `damiao`, `lift`) exports a singleton instance
+1. **Thread-safe singletons**: Each hardware module exports a singleton via `__init__.py`
 2. **Simulation mode**: Auto-detected on Windows; pass `simulation=True` to force
 3. **WebSocket control**: Real-time command streaming via `web_backend/app/api/websocket.py`
 4. **HardwareManager**: Unified async interface in `web_backend/app/core/hardware.py`
 5. **State broadcast**: 20Hz real-time state updates via WebSocket
-6. **Log aggregation**: `backend` module collects logs from all modules
-
----
-
-## Recent Changes (2026-03-18)
-
-### Code Cleanup
-- Removed ~300 lines of dead/deprecated code
-- Consolidated duplicate code in `chassis`, `damiao`, `lift` modules
-- Removed unused methods: `turn_left/right/left_backward/right_backward` from chassis
-- Removed unused SDO query methods from damiao
-
-### Log System Enhancement
-- Backend logs now aggregated in `backend/` module
-- HTTP and WebSocket requests logged
-- Frontend: Colorful log display (module names purple, numbers cyan, status words colored)
-- Frontend: Reverse log order (newest first)
-- Frontend: Flush button for manual refresh
-
-### UI Optimization
-- Gimbal/Lift pages: Action buttons moved to top action bar
-- No scrolling needed for common operations
-- Status indicator shows enable/disable state
-
----
-
-## Hardware Configuration
-
-### Gimbal Motors (DM10010L)
-- Yaw (0x001): ±22.5°
-- Pitch (0x002): ±15°
-- Roll (0x003): ±15°
-
-### Lift System
-- Position: 10000 pulses = 1mm
-- Speed: 1-1200 (arbitrary units)
-- Modes: Relative (0) / Absolute (1)
-
-### Vehicle
-- Max speed: 2.0 m/s
-- CAN ID: 0x98C4D2D0
-
----
-
-## API Reference
-
-### HTTP API
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/api/state` | 获取系统状态 |
-| POST | `/api/emergency_stop` | 紧急停止 |
-| GET | `/api/logs` | 获取日志文件列表 |
-| GET | `/api/logs/{path}` | 读取日志文件 |
-| GET | `/api/sequences` | 获取序列文件列表 |
-
-### WebSocket
-- URL: `ws://localhost:8000/ws`
-- See `docs/API_REFERENCE.md` for full message format
+6. **Resource cleanup**: `web_backend/app/core/cleanup.py` handles graceful shutdown (signals, subprocesses, threads)
 
 ---
 
@@ -155,29 +105,26 @@ SimpleCar/
 - **Private methods**: leading underscore (`_setup_can_interface`)
 
 ### Module Structure Pattern
-Each hardware module follows this pattern:
+Each hardware module (`chassis/`, `damiao/`, `lift/`) follows this pattern:
 ```python
-# module/__init__.py
-from .enums import SomeEnum
-from .config import SomeConfig
+# module/__init__.py exports singleton
 from .controller import SomeController
 
-# Thread-safe singleton wrapper
 class _ModuleSingleton:
     _instance = None
     _lock = threading.Lock()
-    
+
     @classmethod
-    def _get_instance(cls):
-        # Double-checked locking
+    def _get_instance(cls, simulation=False):
+        # Double-checked locking pattern
         ...
-    
+
     @classmethod
     def some_method(cls, ...):
         return cls._get_instance().some_method(...)
 
-# Export singleton
-module = _ModuleSingleton
+# Usage: from module import module_singleton
+module_singleton = _ModuleSingleton
 ```
 
 ---
@@ -186,7 +133,8 @@ module = _ModuleSingleton
 
 - **Windows = Simulation**: All hardware modules auto-detect Windows and run in simulation mode
 - **CAN requires root**: Linux CAN interfaces need root or `can` group membership
-- **WebSocket latency**: Default broadcast frequency is 20Hz in `web_backend/app/core/hardware.py`
+- **PYTHONPATH**: Run commands from project root or ensure `PYTHONPATH` includes the project directory
+- **WebSocket latency**: Default broadcast frequency is 20Hz in `hardware.py`
 - **Sequence JSON**: Timeline format documented in `integrate/README_sequence.md`
 - **integrate/ deprecated**: Legacy PyQt6 GUI, use web interface instead
 
@@ -196,5 +144,4 @@ module = _ModuleSingleton
 
 - `docs/API_REFERENCE.md` - Complete API documentation
 - `docs/PROJECT_STRUCTURE.md` - Detailed project structure
-- `AGENTS.md` - Comprehensive knowledge base with testing strategy, deployment guide
-- `README.md` - User-facing documentation
+- `AGENTS.md` - Comprehensive knowledge base with testing strategy, deployment guide, and recent changes
