@@ -1,83 +1,54 @@
 """
-WebSocket路由 - 处理前端命令和日志流
+WebSocket routes - Simplified with command registry.
+
+This version uses a command registry pattern to eliminate repetitive
+if/elif chains and response formatting code.
 """
+
 import asyncio
-from typing import Dict, Callable, Any
+import time
+from typing import Dict, Callable, Any, Optional
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from ..services.websocket import get_connection_manager
 from ..core.hardware import get_hardware_manager
-from ..core.log_stream import WebSocketLogHandler, get_log_broadcaster
+from ..core.log_stream import get_log_broadcaster, WebSocketLogHandler
 
 router = APIRouter()
 manager = get_connection_manager()
 hardware = get_hardware_manager()
 log_broadcaster = get_log_broadcaster()
 
-# 存储每个 WebSocket 连接的传感器回调函数
-# key: websocket id, value: callback function
-_sensor_callbacks: Dict[int, Callable[[dict], None]] = {}
-
 
 def get_backend_logger():
-    """延迟导入避免循环导入"""
+    """Get backend logger (lazy import to avoid circular imports)."""
     from ..main import get_backend_logger as _get_logger
     return _get_logger()
 
 
-def _create_sensor_callback(websocket: WebSocket) -> Callable[[dict], None]:
-    """创建传感器状态回调函数并存储引用
-    
-    使用 websocket id 作为 key 存储回调函数，确保可以正确注销
-    """
-    ws_id = id(websocket)
-    
-    async def sensor_callback(status_data: dict):
-        try:
-            await manager.send_personal(websocket, {
-                'type': 'sensor.status.update',
-                'data': status_data
-            })
-        except Exception:
-            # WebSocket 可能已关闭，注销回调
-            _remove_sensor_callback(ws_id)
-    
-    # 存储回调函数
-    _sensor_callbacks[ws_id] = sensor_callback
-    return sensor_callback
-
-
-def _remove_sensor_callback(ws_id: int):
-    """移除传感器状态回调函数"""
-    if ws_id in _sensor_callbacks:
-        callback = _sensor_callbacks.pop(ws_id)
-        try:
-            hardware.unregister_sensor_callback(callback)
-        except Exception:
-            # 回调可能未注册或已被移除，忽略错误
-            pass
-
-
 def broadcast_ws_log(message: str, msg_type: str = "INFO"):
-    """广播 WebSocket 日志到实时日志流（带颜色）"""
-    import time
+    """Broadcast WebSocket log with colors.
     
+    Args:
+        message: Log message
+        msg_type: Message type (CONNECT, DISCONNECT, ERROR, CMD, INFO)
+    """
     time_str = time.strftime("%H:%M:%S")
     reset = "\x1b[0m"
     dim = "\x1b[2m"
     bold = "\x1b[1m"
     
-    # 根据消息类型选择颜色
+    # Color map
     type_colors = {
-        "CONNECT": "\x1b[32m",   # 绿色
-        "DISCONNECT": "\x1b[31m", # 红色
-        "ERROR": "\x1b[31m",      # 红色
-        "CMD": "\x1b[36m",        # 青色
-        "INFO": "\x1b[33m",       # 黄色
+        "CONNECT": "\x1b[32m",    # Green
+        "DISCONNECT": "\x1b[31m", # Red
+        "ERROR": "\x1b[31m",      # Red
+        "CMD": "\x1b[36m",        # Cyan
+        "INFO": "\x1b[33m",       # Yellow
     }
     type_color = type_colors.get(msg_type, "\x1b[33m")
     
-    # 格式化消息
+    # Format: [time] [WebSocket] TYPE message
     formatted = (
         f"{dim}[{time_str}]{reset} "
         f"{bold}\x1b[35m[WebSocket]{reset} "
@@ -87,14 +58,239 @@ def broadcast_ws_log(message: str, msg_type: str = "INFO"):
     
     log_broadcaster.broadcast(formatted + "\n")
 
+# Command registry: maps command type to (handler, response_type)
+CommandHandler = Callable[..., Any]
+CommandRegistry = Dict[str, tuple[CommandHandler, str]]
+
+
+# ==================== Command Handlers ====================
+
+async def handle_gimbal_set_pos(data: dict) -> bool:
+    return await hardware.gimbal_set_pos(
+        axis=data['axis'],
+        degrees=data['degrees'],
+        velocity=data.get('velocity')
+    )
+
+
+async def handle_gimbal_set_multi(data: dict) -> bool:
+    return await hardware.gimbal_set_multi(
+        positions=data['positions'],
+        velocity=data.get('velocity')
+    )
+
+
+async def handle_gimbal_home(data: dict) -> bool:
+    await hardware.gimbal_home()
+    return True
+
+
+async def handle_gimbal_stop(data: dict) -> bool:
+    await hardware.gimbal_stop()
+    return True
+
+
+async def handle_gimbal_enable(data: dict) -> bool:
+    await hardware.gimbal_enable()
+    return True
+
+
+async def handle_gimbal_disable(data: dict) -> bool:
+    await hardware.gimbal_disable()
+    return True
+
+
+async def handle_lift_move_to(data: dict) -> bool:
+    return await hardware.lift_move_to(
+        position_mm=data['position_mm'],
+        speed=data.get('speed')
+    )
+
+
+async def handle_lift_home(data: dict) -> bool:
+    await hardware.lift_home()
+    return True
+
+
+async def handle_lift_stop(data: dict) -> bool:
+    await hardware.lift_stop()
+    return True
+
+
+async def handle_lift_enable(data: dict) -> bool:
+    await hardware.lift_enable()
+    return True
+
+
+async def handle_lift_disable(data: dict) -> bool:
+    await hardware.lift_disable()
+    return True
+
+
+async def handle_chassis_move(data: dict) -> bool:
+    return await hardware.chassis_move(
+        direction=data['direction'],
+        speed=data['speed'],
+        steering=data.get('steering', 0)
+    )
+
+
+async def handle_chassis_stop(data: dict) -> bool:
+    await hardware.chassis_stop()
+    return True
+
+
+async def handle_chassis_reset_odometry(data: dict) -> bool:
+    await hardware.chassis_reset_odometry()
+    return True
+
+
+async def handle_sequence_run(data: dict) -> bool:
+    sequence_file = data.get('file', 'SequenceExample.json')
+    # Run in background task
+    asyncio.create_task(run_sequence_task(sequence_file))
+    return True
+
+
+async def handle_sequence_stop(data: dict) -> bool:
+    await hardware.stop_sequence()
+    return True
+
+
+async def handle_enable_all(data: dict) -> bool:
+    return await hardware.enable_all()
+
+
+async def handle_disable_all(data: dict) -> bool:
+    return await hardware.disable_all()
+
+
+async def handle_emergency_stop(data: dict) -> bool:
+    await hardware.emergency_stop()
+    # Broadcast emergency stop to ALL clients
+    await manager.broadcast({
+        'type': 'emergency_stop',
+        'data': {'triggered': True, 'by': 'user'}
+    })
+    return True
+
+
+async def handle_sensor_start(data: dict) -> bool:
+    return await hardware.sensor_start()
+
+
+async def handle_sensor_stop(data: dict) -> bool:
+    return await hardware.sensor_stop()
+
+
+async def handle_sensor_record(data: dict) -> bool:
+    return await hardware.sensor_record()
+
+
+async def handle_sensor_stop_record(data: dict) -> bool:
+    return await hardware.sensor_stop_record()
+
+
+async def handle_sensor_replay(data: dict) -> bool:
+    return await hardware.sensor_replay(
+        bag_file=data.get('bag_file'),
+        loop=data.get('loop', False)
+    )
+
+
+async def handle_sensor_stop_replay(data: dict) -> bool:
+    return await hardware.sensor_stop_replay()
+
+
+async def handle_sensor_kill_all(data: dict) -> bool:
+    return await hardware.sensor_kill_all()
+
+
+async def handle_sensor_status(data: dict) -> dict:
+    return await hardware.sensor_status()
+
+
+async def handle_sensor_subscribe(data: dict) -> bool:
+    # Handled separately in websocket_endpoint
+    return True
+
+
+async def handle_sequence_status(data: dict) -> dict:
+    """Get sequence execution status."""
+    return {
+        'running': hardware.is_sequence_running(),
+        'status': 'running' if hardware.is_sequence_running() else 'idle'
+    }
+
+
+async def handle_get_enabled_status(data: dict) -> dict:
+    """Get hardware enabled status."""
+    return await hardware.get_enabled_status()
+
+
+async def handle_get_state(data: dict) -> dict:
+    """Get full system state."""
+    state = await hardware.get_state()
+    return state.to_dict()
+
+
+# ==================== Command Registry ====================
+
+# Maps command type to handler function
+COMMAND_HANDLERS: CommandRegistry = {
+    # Gimbal
+    'gimbal.set_pos': (handle_gimbal_set_pos, 'gimbal.set_pos.result'),
+    'gimbal.set_multi': (handle_gimbal_set_multi, 'gimbal.set_multi.result'),
+    'gimbal.home': (handle_gimbal_home, 'gimbal.home.result'),
+    'gimbal.stop': (handle_gimbal_stop, 'gimbal.stop.result'),
+    'gimbal.enable': (handle_gimbal_enable, 'gimbal.enable.result'),
+    'gimbal.disable': (handle_gimbal_disable, 'gimbal.disable.result'),
+    
+    # Lift
+    'lift.move_to': (handle_lift_move_to, 'lift.move_to.result'),
+    'lift.home': (handle_lift_home, 'lift.home.result'),
+    'lift.stop': (handle_lift_stop, 'lift.stop.result'),
+    'lift.enable': (handle_lift_enable, 'lift.enable.result'),
+    'lift.disable': (handle_lift_disable, 'lift.disable.result'),
+    
+    # Chassis
+    'chassis.move': (handle_chassis_move, 'chassis.move.result'),
+    'chassis.stop': (handle_chassis_stop, 'chassis.stop.result'),
+    'chassis.reset_odometry': (handle_chassis_reset_odometry, 'chassis.reset_odometry.result'),
+    
+    # Sequence
+    'sequence.run': (handle_sequence_run, 'sequence.run.result'),
+    'sequence.stop': (handle_sequence_stop, 'sequence.stop.result'),
+    'sequence.status': (handle_sequence_status, 'sequence.status'),
+    
+    # System
+    'enable_all': (handle_enable_all, 'enable_all.result'),
+    'disable_all': (handle_disable_all, 'disable_all.result'),
+    'emergency_stop': (handle_emergency_stop, 'emergency_stop.result'),
+    'get_enabled_status': (handle_get_enabled_status, 'get_enabled_status.result'),
+    'get_state': (handle_get_state, 'state.update'),
+    
+    # Sensors
+    'sensor.start': (handle_sensor_start, 'sensor.start.result'),
+    'sensor.stop': (handle_sensor_stop, 'sensor.stop.result'),
+    'sensor.record': (handle_sensor_record, 'sensor.record.result'),
+    'sensor.stop_record': (handle_sensor_stop_record, 'sensor.stop_record.result'),
+    'sensor.replay': (handle_sensor_replay, 'sensor.replay.result'),
+    'sensor.stop_replay': (handle_sensor_stop_replay, 'sensor.stop_replay.result'),
+    'sensor.kill_all': (handle_sensor_kill_all, 'sensor.kill_all.result'),
+    'sensor.status': (handle_sensor_status, 'sensor.status'),
+    'sensor.subscribe': (handle_sensor_subscribe, 'sensor.subscribe.result'),
+}
+
+
+# ==================== WebSocket Endpoints ====================
 
 @router.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
+    """Main WebSocket endpoint for command handling."""
     client_host = websocket.client.host if websocket.client else "unknown"
     
     logger = get_backend_logger()
-    
-    # 广播 WebSocket 连接日志
     broadcast_ws_log(f"Client connected: {client_host}", "CONNECT")
     
     try:
@@ -107,343 +303,103 @@ async def websocket_endpoint(websocket: WebSocket):
             logger.error(f"WebSocket connection error: {e}")
         return
     
+    # Setup sensor callback if needed
+    sensor_callback = None
+    
     try:
         while True:
             message = await websocket.receive_json()
             cmd_type = message.get('type')
-            # 广播收到的命令（可选，避免日志过多）
+            
+            # Log command (optional, avoid flooding)
             if cmd_type and not cmd_type.endswith('.result'):
                 broadcast_ws_log(f"Command from {client_host}: {cmd_type}", "CMD")
             if logger:
                 logger.info(f"WebSocket recv: {cmd_type} from {client_host}")
-            await handle_command(websocket, message)
+            
+            await handle_message(websocket, message)
+            
     except WebSocketDisconnect:
         broadcast_ws_log(f"Client disconnected: {client_host}", "DISCONNECT")
         if logger:
             logger.info(f"WebSocket disconnected: {client_host}")
-        # 清理传感器回调
-        _remove_sensor_callback(id(websocket))
+        if sensor_callback:
+            hardware.unregister_sensor_callback(sensor_callback)
         await manager.disconnect(websocket)
     except Exception as e:
         broadcast_ws_log(f"Error from {client_host}: {e}", "ERROR")
         if logger:
             logger.error(f"WebSocket error: {e}")
-        # 清理传感器回调
-        _remove_sensor_callback(id(websocket))
+        if sensor_callback:
+            hardware.unregister_sensor_callback(sensor_callback)
         await manager.disconnect(websocket)
 
 
-@router.websocket("/ws/logs")
-async def log_stream_endpoint(websocket: WebSocket):
-    """日志流 WebSocket 端点 - 实时推送后端日志"""
-    await websocket.accept()
-    
-    logger = get_backend_logger()
-    client_host = websocket.client.host if websocket.client else "unknown"
-    
-    # 广播日志流连接事件
-    broadcast_ws_log(f"Log stream connected: {client_host}", "CONNECT")
-    if logger:
-        logger.info("Log stream WebSocket connected")
-    
-    # 创建日志处理器
-    log_handler = WebSocketLogHandler(websocket)
-    await log_handler.start()
-    
-    try:
-        # 保持连接打开，等待客户端断开
-        while True:
-            # 接收心跳或断开信号
-            data = await websocket.receive_text()
-            if data == "ping":
-                await websocket.send_text("pong")
-            elif data == "close":
-                break
-    except WebSocketDisconnect:
-        pass
-    except Exception as e:
-        if logger:
-            logger.error(f"Log stream error: {e}")
-    finally:
-        log_handler.stop()
-        broadcast_ws_log(f"Log stream disconnected: {client_host}", "DISCONNECT")
-        if logger:
-            logger.info("Log stream WebSocket disconnected")
-
-
-async def handle_command(websocket: WebSocket, message: dict):
-    """处理前端命令"""
+async def handle_message(websocket: WebSocket, message: dict):
+    """Handle a single message using command registry."""
     cmd_type = message.get('type')
     data = message.get('data', {})
     
-    try:
-        # 云台控制
-        if cmd_type == 'gimbal.set_pos':
-            result = await hardware.gimbal_set_pos(
-                axis=data['axis'],
-                degrees=data['degrees'],
-                velocity=data.get('velocity')
-            )
-            await manager.send_personal(websocket, {
-                'type': 'gimbal.set_pos.result',
-                'data': {'success': result}
-            })
-        
-        elif cmd_type == 'gimbal.set_multi':
-            result = await hardware.gimbal_set_multi(
-                positions=data['positions'],
-                velocity=data.get('velocity')
-            )
-            await manager.send_personal(websocket, {
-                'type': 'gimbal.set_multi.result',
-                'data': {'success': result}
-            })
-        
-        elif cmd_type == 'gimbal.home':
-            await hardware.gimbal_home()
-            await manager.send_personal(websocket, {
-                'type': 'gimbal.home.result',
-                'data': {'success': True}
-            })
-        
-        elif cmd_type == 'gimbal.stop':
-            await hardware.gimbal_stop()
-            await manager.send_personal(websocket, {
-                'type': 'gimbal.stop.result',
-                'data': {'success': True}
-            })
-        
-        elif cmd_type == 'gimbal.enable':
-            await hardware.gimbal_enable()
-            await manager.send_personal(websocket, {
-                'type': 'gimbal.enable.result',
-                'data': {'success': True}
-            })
-        
-        elif cmd_type == 'gimbal.disable':
-            await hardware.gimbal_disable()
-            await manager.send_personal(websocket, {
-                'type': 'gimbal.disable.result',
-                'data': {'success': True}
-            })
-        
-        # 升降控制
-        elif cmd_type == 'lift.move_to':
-            result = await hardware.lift_move_to(
-                position_mm=data['position_mm'],
-                speed=data.get('speed')
-            )
-            await manager.send_personal(websocket, {
-                'type': 'lift.move_to.result',
-                'data': {'success': result}
-            })
-        
-        elif cmd_type == 'lift.home':
-            await hardware.lift_home()
-            await manager.send_personal(websocket, {
-                'type': 'lift.home.result',
-                'data': {'success': True}
-            })
-        
-        elif cmd_type == 'lift.stop':
-            await hardware.lift_stop()
-            await manager.send_personal(websocket, {
-                'type': 'lift.stop.result',
-                'data': {'success': True}
-            })
-        
-        elif cmd_type == 'lift.enable':
-            await hardware.lift_enable()
-            await manager.send_personal(websocket, {
-                'type': 'lift.enable.result',
-                'data': {'success': True}
-            })
-        
-        elif cmd_type == 'lift.disable':
-            await hardware.lift_disable()
-            await manager.send_personal(websocket, {
-                'type': 'lift.disable.result',
-                'data': {'success': True}
-            })
-        
-        # 底盘控制
-        elif cmd_type == 'chassis.move':
-            await hardware.chassis_move(
-                direction=data['direction'],
-                speed=data['speed'],
-                steering=data.get('steering', 0.0)
-            )
-            await manager.send_personal(websocket, {
-                'type': 'chassis.move.result',
-                'data': {'success': True}
-            })
-        
-        elif cmd_type == 'chassis.stop':
-            await hardware.chassis_stop()
-            await manager.send_personal(websocket, {
-                'type': 'chassis.stop.result',
-                'data': {'success': True}
-            })
-        
-        elif cmd_type == 'chassis.reset_odometry':
-            await hardware.chassis_reset_odometry()
-            await manager.send_personal(websocket, {
-                'type': 'chassis.reset_odometry.result',
-                'data': {'success': True}
-            })
-        
-        # 紧急停止
-        elif cmd_type == 'emergency_stop':
-            await hardware.emergency_stop()
-            await manager.broadcast({
-                'type': 'emergency_stop',
-                'data': {'triggered': True, 'by': 'user'}
-            })
-        
-        # 序列执行
-        elif cmd_type == 'sequence.run':
-            if hardware.is_sequence_running():
-                await manager.send_personal(websocket, {
-                    'type': 'sequence.run.result',
-                    'data': {'success': False, 'error': 'Sequence already running'}
-                })
-            else:
-                asyncio.create_task(run_sequence_task(data.get('file')))
-                await manager.send_personal(websocket, {
-                    'type': 'sequence.run.result',
-                    'data': {'success': True, 'started': True}
-                })
-        
-        elif cmd_type == 'sequence.status':
-            await manager.send_personal(websocket, {
-                'type': 'sequence.status.result',
-                'data': {'running': hardware.is_sequence_running()}
-            })
-
-        elif cmd_type == 'sequence.stop':
-            await hardware.stop_sequence()
-            await manager.send_personal(websocket, {
-                'type': 'sequence.stop.result',
-                'data': {'success': True}
-            })
-
-        # 统一使能管理
-        elif cmd_type == 'enable_all':
-            result = await hardware.enable_all()
-            await manager.send_personal(websocket, {
-                'type': 'enable_all.result',
-                'data': result
-            })
-
-        elif cmd_type == 'disable_all':
-            result = await hardware.disable_all()
-            await manager.send_personal(websocket, {
-                'type': 'disable_all.result',
-                'data': result
-            })
-
-        elif cmd_type == 'get_enabled_status':
-            status = await hardware.get_enabled_status()
-            await manager.send_personal(websocket, {
-                'type': 'enabled_status',
-                'data': status
-            })
-
-        # 状态查询
-        elif cmd_type == 'get_state':
-            state = await hardware.get_state()
-            await manager.send_personal(websocket, {
-                'type': 'state',
-                'data': state.to_dict()
-            })
-        
-        # ==================== 传感器管理命令 ====================
-        elif cmd_type == 'sensor.start':
-            result = await hardware.sensor_start()
-            await manager.send_personal(websocket, {
-                'type': 'sensor.start.result',
-                'data': {'success': result}
-            })
-        
-        elif cmd_type == 'sensor.stop':
-            result = await hardware.sensor_stop()
-            await manager.send_personal(websocket, {
-                'type': 'sensor.stop.result',
-                'data': {'success': result}
-            })
-        
-        elif cmd_type == 'sensor.record':
-            result = await hardware.sensor_record()
-            await manager.send_personal(websocket, {
-                'type': 'sensor.record.result',
-                'data': {'success': result}
-            })
-        
-        elif cmd_type == 'sensor.stop_record':
-            result = await hardware.sensor_stop_record()
-            await manager.send_personal(websocket, {
-                'type': 'sensor.stop_record.result',
-                'data': {'success': result}
-            })
-        
-        elif cmd_type == 'sensor.replay':
-            result = await hardware.sensor_replay(
-                bag_file=data.get('bag_file'),
-                loop=data.get('loop', False)
-            )
-            await manager.send_personal(websocket, {
-                'type': 'sensor.replay.result',
-                'data': {'success': result}
-            })
-        
-        elif cmd_type == 'sensor.stop_replay':
-            result = await hardware.sensor_stop_replay()
-            await manager.send_personal(websocket, {
-                'type': 'sensor.stop_replay.result',
-                'data': {'success': result}
-            })
-        
-        elif cmd_type == 'sensor.kill_all':
-            result = await hardware.sensor_kill_all()
-            await manager.send_personal(websocket, {
-                'type': 'sensor.kill_all.result',
-                'data': {'success': result}
-            })
-        
-        elif cmd_type == 'sensor.status':
-            status = await hardware.sensor_status()
-            await manager.send_personal(websocket, {
-                'type': 'sensor.status',
-                'data': status
-            })
-        
-        elif cmd_type == 'sensor.subscribe':
-            # 注册传感器状态广播回调
-            callback = _create_sensor_callback(websocket)
-            hardware.register_sensor_callback(callback)
-            await manager.send_personal(websocket, {
-                'type': 'sensor.subscribe.result',
-                'data': {'success': True}
-            })
-        
-        else:
-            await manager.send_personal(websocket, {
-                'type': 'error',
-                'data': {'message': f'Unknown command: {cmd_type}'}
-            })
+    # Special handling for sensor.subscribe
+    if cmd_type == 'sensor.subscribe':
+        callback = create_sensor_callback(websocket)
+        hardware.register_sensor_callback(callback)
+        await manager.send_personal(websocket, {
+            'type': 'sensor.subscribe.result',
+            'data': {'success': True}
+        })
+        return
     
+    # Look up handler in registry
+    handler_info = COMMAND_HANDLERS.get(cmd_type)
+    if not handler_info:
+        await manager.send_personal(websocket, {
+            'type': 'error',
+            'data': {'message': f'Unknown command: {cmd_type}'}
+        })
+        return
+    
+    handler, response_type = handler_info
+    
+    try:
+        result = await handler(data)
+        
+        # Format response
+        if isinstance(result, dict):
+            response_data = result
+        elif isinstance(result, bool):
+            response_data = {'success': result}
+        else:
+            response_data = {'success': True, 'data': result}
+        
+        await manager.send_personal(websocket, {
+            'type': response_type,
+            'data': response_data
+        })
+        
     except Exception as e:
-        logger = get_backend_logger()
-        if logger:
-            logger.error(f"Command error ({cmd_type}): {e}")
         await manager.send_personal(websocket, {
             'type': 'error',
             'data': {'message': str(e)}
         })
 
 
+def create_sensor_callback(websocket: WebSocket) -> Callable:
+    """Create callback for sensor status updates."""
+    async def callback(status_data: dict):
+        try:
+            await manager.send_personal(websocket, {
+                'type': 'sensor.status.update',
+                'data': status_data
+            })
+        except Exception:
+            # WebSocket closed, will be cleaned up
+            pass
+    return callback
+
+
 async def run_sequence_task(sequence_file: str):
-    """后台运行序列"""
+    """Run sequence in background task."""
     async def status_callback(update: dict):
         await manager.broadcast({
             'type': 'sequence.update',
@@ -457,3 +413,30 @@ async def run_sequence_task(sequence_file: str):
             'type': 'sequence.update',
             'data': {'status': 'error', 'error': str(e)}
         })
+
+
+@router.websocket("/ws/logs")
+async def log_stream_endpoint(websocket: WebSocket):
+    """Log streaming WebSocket endpoint."""
+    await websocket.accept()
+    
+    logger = get_backend_logger()
+    client_host = websocket.client.host if websocket.client else "unknown"
+    
+    broadcast_ws_log(f"Log stream connected: {client_host}", "CONNECT")
+    if logger:
+        logger.info("Log stream WebSocket connected")
+    
+    handler = WebSocketLogHandler(websocket)
+    await handler.start()
+    
+    try:
+        while True:
+            # Keep connection alive
+            await asyncio.sleep(1)
+    except WebSocketDisconnect:
+        handler.stop()
+    except Exception:
+        handler.stop()
+
+

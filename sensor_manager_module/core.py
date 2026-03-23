@@ -333,14 +333,21 @@ class SensorManagerV2:
             with self._lock:
                 if self._mode == 'simulation':
                     if self._sim_state['recording']:
+                        _log_warning("[SIMULATION] Already recording")
                         return False
+                    _log_info("[SIMULATION] Starting recording...")
                     self._sim_state['recording'] = True
+                    _log_info("[SIMULATION] Recording started")
                     return True
                 
                 if "kitti_recorder" in self._nodes:
+                    _log_warning("Already recording")
                     return False
                 
+                _log_info("Starting recording...")
                 self._nodes["kitti_recorder"] = self._rosrun("kitti_recorder", "recorder.launch")
+                if self._nodes["kitti_recorder"]:
+                    _log_info(f"Recording started (PID: {self._nodes['kitti_recorder'].pid})")
                 return True
         finally:
             self._cmd_locks['record'].release()
@@ -353,12 +360,17 @@ class SensorManagerV2:
         try:
             with self._lock:
                 if self._mode == 'simulation':
-                    self._sim_state['recording'] = False
+                    if self._sim_state['recording']:
+                        _log_info("[SIMULATION] Stopping recording...")
+                        self._sim_state['recording'] = False
+                        _log_info("[SIMULATION] Recording stopped")
                     return True
                 
                 if "kitti_recorder" in self._nodes:
+                    _log_info("Stopping recording...")
                     self._kill(self._nodes["kitti_recorder"], "kitti_recorder")
                     del self._nodes["kitti_recorder"]
+                    _log_info("Recording stopped")
                 return True
         finally:
             self._cmd_locks['stop_record'].release()
