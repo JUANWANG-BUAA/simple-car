@@ -40,75 +40,78 @@
 
     <!-- 操作按钮区 -->
     <div class="action-bar">
-      <button 
-        class="btn btn-primary"
-        @click="startSensors"
-        :disabled="sensorStore.hasAnyRunning || sensorStore.loading"
-      >
-        <span class="btn-icon">▶️</span>
-        打开传感器
-      </button>
+      <!-- 传感器控制组 -->
+      <div class="btn-group">
+        <button 
+          class="btn btn-primary"
+          @click="startSensors"
+          :disabled="sensorStore.hasAnyRunning || sensorStore.loading"
+        >
+          <span class="btn-icon">▶️</span>
+          <span class="btn-label">打开</span>
+        </button>
+        <button 
+          class="btn btn-danger"
+          @click="stopSensors"
+          :disabled="!sensorStore.hasAnyRunning || sensorStore.loading"
+        >
+          <span class="btn-icon">⏹️</span>
+          <span class="btn-label">关闭</span>
+        </button>
+      </div>
       
-      <button 
-        class="btn btn-danger"
-        @click="stopSensors"
-        :disabled="!sensorStore.hasAnyRunning || sensorStore.loading"
-      >
-        <span class="btn-icon">⏹️</span>
-        关闭传感器
-      </button>
+      <!-- 录制控制组 -->
+      <div class="btn-group">
+        <button 
+          class="btn btn-record"
+          @click="startRecord"
+          :disabled="!sensorStore.hasAnyRunning || sensorStore.isRecording || sensorStore.loading"
+          :class="{ 'recording': sensorStore.isRecording }"
+        >
+          <span class="btn-icon">⏺️</span>
+          <span class="btn-label">{{ sensorStore.isRecording ? '录制' : '录制' }}</span>
+        </button>
+        <button 
+          class="btn btn-secondary"
+          @click="stopRecord"
+          :disabled="!sensorStore.isRecording || sensorStore.loading"
+        >
+          <span class="btn-icon">⏹️</span>
+          <span class="btn-label">停止</span>
+        </button>
+      </div>
       
-      <div class="divider"></div>
-      
-      <button 
-        class="btn btn-record"
-        @click="startRecord"
-        :disabled="!sensorStore.hasAnyRunning || sensorStore.isRecording || sensorStore.loading"
-        :class="{ 'recording': sensorStore.isRecording }"
-      >
-        <span class="btn-icon">⏺️</span>
-        {{ sensorStore.isRecording ? '录制中' : '开始录制' }}
-      </button>
-      
-      <button 
-        class="btn btn-secondary"
-        @click="stopRecord"
-        :disabled="!sensorStore.isRecording || sensorStore.loading"
-      >
-        <span class="btn-icon">⏹️</span>
-        停止录制
-      </button>
-      
-      <div class="divider"></div>
-      
-      <button 
-        class="btn btn-replay"
-        @click="startReplay"
-        :disabled="sensorStore.hasAnyRunning || sensorStore.loading || sensorStore.bagFiles.length === 0"
-        :class="{ 'replaying': sensorStore.isReplaying }"
-      >
-        <span class="btn-icon">▶️</span>
-        {{ sensorStore.isReplaying ? '回放中' : '回放' }}
-      </button>
-      
-      <button 
-        class="btn btn-secondary"
-        @click="stopReplay"
-        :disabled="!sensorStore.isReplaying || sensorStore.loading"
-      >
-        <span class="btn-icon">⏹️</span>
-        停止回放
-      </button>
+      <!-- 回放控制组 -->
+      <div class="btn-group">
+        <button 
+          class="btn btn-replay"
+          @click="startReplay"
+          :disabled="sensorStore.hasAnyRunning || sensorStore.loading || sensorStore.bagFiles.length === 0"
+          :class="{ 'replaying': sensorStore.isReplaying }"
+        >
+          <span class="btn-icon">▶️</span>
+          <span class="btn-label">回放</span>
+        </button>
+        <button 
+          class="btn btn-secondary"
+          @click="stopReplay"
+          :disabled="!sensorStore.isReplaying || sensorStore.loading"
+        >
+          <span class="btn-icon">⏹️</span>
+          <span class="btn-label">停止</span>
+        </button>
+      </div>
       
       <div class="spacer"></div>
       
+      <!-- 强制停止 -->
       <button 
-        class="btn btn-warning"
+        class="btn btn-warning btn-kill"
         @click="killAll"
         :disabled="sensorStore.loading"
       >
         <span class="btn-icon">💀</span>
-        强制停止
+        <span class="btn-label">强制</span>
       </button>
     </div>
 
@@ -384,8 +387,8 @@
             </button>
           </div>
           <div class="panel-content recording-browser">
-            <!-- 文件夹选择 -->
-            <div class="folder-select">
+            <!-- 文件夹选择 - 下拉框版本 -->
+            <div class="folder-select folder-select-dropdown">
               <select v-model="selectedFolderName" @change="onFolderSelect" class="folder-dropdown">
                 <option value="">选择录制时间...</option>
                 <option 
@@ -396,6 +399,23 @@
                   {{ folder.created_str }} - {{ folder.name }}
                 </option>
               </select>
+            </div>
+            
+            <!-- 文件夹选择 - 卡片列表版本（仅移动端显示） -->
+            <div class="folder-select-cards">
+              <div 
+                v-for="folder in sensorStore.recordingFolders.slice(0, 5)" 
+                :key="folder.name"
+                class="folder-card"
+                :class="{ 'active': selectedFolderName === folder.name }"
+                @click="selectFolderCard(folder.name)"
+              >
+                <span class="folder-card-date">{{ folder.created_str }}</span>
+                <span class="folder-card-name">{{ folder.name }}</span>
+              </div>
+              <div v-if="sensorStore.recordingFolders.length === 0" class="folder-card-empty">
+                暂无录制文件
+              </div>
             </div>
             
             <!-- 文件夹内容 -->
@@ -414,8 +434,10 @@
                     <span class="content-icon">
                       {{ item.name === 'rosbag' ? '🎬' : (item.name.startsWith('image') ? '🖼️' : (item.name === 'velodyne_points' ? '☁️' : '📄')) }}
                     </span>
-                    <span class="content-name">{{ item.name }}</span>
-                    <span class="content-size">{{ item.size_str }}</span>
+                    <div class="content-info">
+                      <span class="content-name">{{ item.name }}</span>
+                      <span class="content-meta">{{ item.size_str }}</span>
+                    </div>
                     <span v-if="item.bag_files?.some(f => f.is_active)" class="recording-badge">● 录制中</span>
                     <span class="expand-icon">{{ expandedContents.has(item.name) ? '▼' : '▶' }}</span>
                   </div>
@@ -427,11 +449,13 @@
                       :key="bag.name"
                       class="bag-file-item"
                       :class="{ 'active': bag.is_active, 'selected': selectedBagFile === bag.name }"
-                      @click="selectBagFile(bag.name)"
+                      @click.stop="selectBagFile(bag.name)"
                     >
                       <span class="bag-status">{{ bag.is_active ? '🔴' : '⭕' }}</span>
-                      <span class="bag-file-name">{{ bag.name }}</span>
-                      <span class="bag-file-size">{{ bag.size_str }}</span>
+                      <div class="bag-file-info">
+                        <span class="bag-file-name">{{ formatBagName(bag.name) }}</span>
+                        <span class="bag-file-size">{{ bag.size_str }}</span>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -563,6 +587,11 @@ function onFolderSelect() {
   } else {
     sensorStore.selectFolder(null)
   }
+}
+
+function selectFolderCard(folderName) {
+  selectedFolderName.value = folderName
+  sensorStore.selectFolder(folderName)
 }
 
 function toggleExpand(itemName) {
@@ -911,7 +940,7 @@ onUnmounted(() => {
 .action-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   padding: 12px 16px;
   background: var(--bg-card);
   border-radius: var(--border-radius);
@@ -919,23 +948,41 @@ onUnmounted(() => {
   flex-wrap: wrap;
 }
 
+/* 按钮组 */
+.btn-group {
+  display: flex;
+  gap: 2px;
+  background: var(--bg-secondary);
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+}
+
 .btn {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 10px 16px;
+  padding: 10px 18px;
   border: none;
   border-radius: 8px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s;
   white-space: nowrap;
+  min-height: 42px;
 }
 
 .btn:disabled {
-  opacity: 0.5;
+  opacity: 0.4;
   cursor: not-allowed;
+  filter: grayscale(0.5);
+}
+
+.btn-group .btn {
+  border-radius: 7px;
+  padding: 10px 16px;
 }
 
 .btn-primary {
@@ -993,12 +1040,12 @@ onUnmounted(() => {
 }
 
 .btn-secondary {
-  background: #f3f4f6;
-  color: #374151;
+  background: #e5e7eb;
+  color: #4b5563;
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: #e5e7eb;
+  background: #d1d5db;
 }
 
 .btn-warning {
@@ -1011,11 +1058,8 @@ onUnmounted(() => {
   box-shadow: 0 4px 12px rgba(249, 115, 22, 0.4);
 }
 
-.divider {
-  width: 1px;
-  height: 24px;
-  background: var(--border-color);
-  margin: 0 4px;
+.btn-kill {
+  padding: 10px 20px;
 }
 
 .spacer {
@@ -1023,6 +1067,10 @@ onUnmounted(() => {
 }
 
 .btn-icon {
+  font-size: 16px;
+}
+
+.btn-label {
   font-size: 14px;
 }
 
@@ -1486,6 +1534,71 @@ onUnmounted(() => {
   border-color: var(--accent);
 }
 
+/* 文件夹卡片列表 - 默认隐藏 */
+.folder-select-cards {
+  display: none;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.folder-select-cards::-webkit-scrollbar {
+  display: none;
+}
+
+.folder-card {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 14px;
+  background: var(--bg-secondary);
+  border: 2px solid transparent;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.2s;
+  min-width: 120px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.folder-card:hover {
+  background: var(--bg-tertiary);
+}
+
+.folder-card.active {
+  border-color: var(--primary-color);
+  background: rgba(59, 130, 246, 0.1);
+}
+
+.folder-card-date {
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.folder-card-name {
+  font-size: 12px;
+  color: var(--text-primary);
+  font-weight: 600;
+  font-family: 'Consolas', monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 150px;
+}
+
+.folder-card-empty {
+  flex-shrink: 0;
+  padding: 12px 16px;
+  background: var(--bg-secondary);
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
 .btn-refresh {
   background: none;
   border: none;
@@ -1561,25 +1674,48 @@ onUnmounted(() => {
 .content-main {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   padding: 10px 12px;
   cursor: pointer;
   transition: all 0.2s;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
 }
 
 .content-main:hover {
   background: rgba(0,0,0,0.05);
 }
 
+.content-main:active {
+  background: rgba(0,0,0,0.1);
+}
+
 .content-icon {
-  font-size: 16px;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.content-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 .content-name {
-  flex: 1;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.content-meta {
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-family: 'Consolas', monospace;
 }
 
 .content-size {
@@ -1615,11 +1751,13 @@ onUnmounted(() => {
 .bag-file-item {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px 8px 36px;
+  gap: 10px;
+  padding: 10px 12px 10px 40px;
   cursor: pointer;
   transition: all 0.2s;
   border-bottom: 1px solid rgba(0,0,0,0.05);
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
 }
 
 .bag-file-item:last-child {
@@ -1628,6 +1766,10 @@ onUnmounted(() => {
 
 .bag-file-item:hover {
   background: rgba(0,0,0,0.05);
+}
+
+.bag-file-item:active {
+  background: rgba(0,0,0,0.1);
 }
 
 .bag-file-item.selected {
@@ -1639,15 +1781,25 @@ onUnmounted(() => {
 }
 
 .bag-status {
-  font-size: 10px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.bag-file-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 .bag-file-name {
-  flex: 1;
-  font-size: 11px;
+  font-size: 13px;
   font-family: 'Consolas', monospace;
   color: var(--text-primary);
-  word-break: break-all;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .bag-file-size {
@@ -1722,7 +1874,7 @@ onUnmounted(() => {
   color: #92400e;
 }
 
-/* 响应式 */
+/* 响应式 - 平板 */
 @media (max-width: 1024px) {
   .main-grid {
     grid-template-columns: 1fr;
@@ -1733,23 +1885,390 @@ onUnmounted(() => {
     flex-wrap: wrap;
   }
   
-  .bag-panel, .help-panel {
+  .recording-browser-panel, .help-panel {
     flex: 1;
     min-width: 280px;
   }
 }
 
+/* 响应式 - 手机 */
 @media (max-width: 768px) {
-  .action-bar {
-    justify-content: center;
+  .sensor-view {
+    gap: 12px;
   }
   
-  .divider, .spacer {
-    display: none;
+  /* 状态栏优化 */
+  .status-header {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  
+  .mode-badge {
+    font-size: 12px;
+    padding: 4px 10px;
+  }
+  
+  .status-info {
+    font-size: 12px;
+    padding: 4px 10px;
+  }
+  
+  .node-count {
+    font-size: 12px;
+  }
+  
+  .recording-duration {
+    font-size: 12px;
+    padding: 4px 10px;
   }
   
   .ros-stats {
     display: none;
+  }
+  
+  /* 操作栏优化 - 重新设计为网格布局 */
+  .action-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    padding: 12px;
+    justify-content: stretch;
+  }
+  
+  .btn-group {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 10px;
+  }
+  
+  .btn-group .btn {
+    padding: 12px 8px;
+    font-size: 13px;
+    min-height: 48px;
+    border-radius: 8px;
+  }
+  
+  .btn-icon {
+    font-size: 18px;
+  }
+  
+  .btn-label {
+    font-size: 13px;
+  }
+  
+  .btn-kill {
+    grid-column: span 1;
+    padding: 12px 8px;
+  }
+  
+  .spacer {
+    display: none;
+  }
+  
+  /* 主内容区优化 */
+  .main-grid {
+    gap: 12px;
+  }
+  
+  .right-column {
+    flex-direction: column;
+    gap: 12px;
+  }
+  
+  /* 录制文件浏览器手机优化 */
+  .recording-browser-panel {
+    min-height: auto;
+  }
+  
+  .panel-header {
+    padding: 10px 12px;
+  }
+  
+  .panel-header h3 {
+    font-size: 13px;
+  }
+  
+  .panel-content {
+    padding: 10px;
+  }
+  
+  /* 文件夹选择下拉框优化 - 隐藏下拉框，显示卡片 */
+  .folder-select-dropdown {
+    display: none;
+  }
+  
+  .folder-select-cards {
+    display: flex;
+  }
+  
+  .folder-card {
+    padding: 12px 16px;
+    min-width: 140px;
+  }
+  
+  .folder-card-date {
+    font-size: 12px;
+  }
+  
+  .folder-card-name {
+    font-size: 13px;
+    max-width: 180px;
+  }
+  
+  /* 文件夹内容列表优化 */
+  .contents-list {
+    gap: 10px;
+  }
+  
+  .content-item {
+    border-radius: 10px;
+  }
+  
+  .content-main {
+    padding: 14px 12px;
+    min-height: 56px;
+  }
+  
+  .content-icon {
+    font-size: 22px;
+  }
+  
+  .content-name {
+    font-size: 15px;
+  }
+  
+  .content-meta {
+    font-size: 12px;
+  }
+  
+  .expand-icon {
+    font-size: 14px;
+    width: 24px;
+  }
+  
+  .recording-badge {
+    font-size: 12px;
+    padding: 3px 8px;
+    border-radius: 10px;
+    background: rgba(220, 38, 38, 0.1);
+  }
+  
+  /* Bag文件列表优化 */
+  .bag-files {
+    background: rgba(255,255,255,0.7);
+  }
+  
+  .bag-file-item {
+    padding: 14px 12px 14px 48px;
+    min-height: 52px;
+  }
+  
+  .bag-file-name {
+    font-size: 14px;
+  }
+  
+  .bag-file-size {
+    font-size: 12px;
+  }
+  
+  .bag-status {
+    font-size: 14px;
+  }
+  
+  /* 空状态优化 */
+  .empty-state {
+    padding: 32px 20px;
+  }
+  
+  .empty-icon {
+    font-size: 36px;
+  }
+  
+  .empty-text {
+    font-size: 13px;
+  }
+  
+  /* 帮助面板优化 */
+  .help-panel {
+    display: none; /* 手机上隐藏帮助面板以节省空间 */
+  }
+  
+  /* ROS图面板优化 */
+  .ros-graph-panel {
+    min-height: 300px;
+  }
+  
+  .tab-btn {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  
+  .tree-header {
+    padding: 12px;
+    min-height: 44px;
+  }
+  
+  .tree-icon {
+    font-size: 18px;
+  }
+  
+  .tree-name {
+    font-size: 14px;
+  }
+  
+  .tree-toggle {
+    font-size: 12px;
+    width: 20px;
+  }
+  
+  .tree-badge, .tree-type {
+    font-size: 11px;
+    padding: 3px 8px;
+  }
+  
+  .tree-children {
+    padding: 10px 12px 12px 40px;
+  }
+  
+  .tree-leaf {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  
+  /* 进程列表优化 */
+  .node-item {
+    padding: 10px;
+    gap: 10px;
+  }
+  
+  .node-icon {
+    width: 36px;
+    height: 36px;
+    font-size: 18px;
+  }
+  
+  .node-name {
+    font-size: 13px;
+  }
+  
+  .node-detail {
+    font-size: 11px;
+  }
+  
+  .pid-badge, .pgid-badge {
+    font-size: 10px;
+  }
+  
+  .node-status {
+    font-size: 11px;
+    padding: 4px 8px;
+    min-width: 48px;
+  }
+}
+
+/* 小屏手机额外优化 */
+@media (max-width: 480px) {
+  .status-header {
+    padding: 8px 10px;
+  }
+  
+  .mode-badge, .status-info {
+    font-size: 11px;
+    padding: 3px 8px;
+  }
+  
+  .recording-duration {
+    font-size: 11px;
+    padding: 3px 8px;
+  }
+  
+  .duration-value {
+    font-size: 12px;
+  }
+  
+  /* 操作栏 - 更紧凑的网格 */
+  .action-bar {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    padding: 10px;
+  }
+  
+  .btn-group {
+    border-radius: 8px;
+  }
+  
+  .btn-group .btn {
+    padding: 10px 6px;
+    font-size: 12px;
+    min-height: 44px;
+    flex-direction: column;
+    gap: 2px;
+  }
+  
+  .btn-icon {
+    font-size: 16px;
+  }
+  
+  .btn-label {
+    font-size: 11px;
+  }
+  
+  .btn-kill {
+    grid-column: span 2;
+    flex-direction: row;
+    padding: 10px;
+  }
+  
+  .panel-content {
+    padding: 8px;
+  }
+  
+  .folder-card {
+    padding: 10px 12px;
+    min-width: 120px;
+  }
+  
+  .folder-card-date {
+    font-size: 11px;
+  }
+  
+  .folder-card-name {
+    font-size: 12px;
+    max-width: 140px;
+  }
+  
+  .content-main {
+    padding: 12px 10px;
+    min-height: 52px;
+    gap: 8px;
+  }
+  
+  .content-icon {
+    font-size: 20px;
+  }
+  
+  .content-name {
+    font-size: 14px;
+  }
+  
+  .bag-file-item {
+    padding: 12px 10px 12px 40px;
+    min-height: 48px;
+  }
+  
+  .bag-file-name {
+    font-size: 13px;
+  }
+  
+  .tree-header {
+    padding: 10px;
+  }
+  
+  .tree-children {
+    padding: 8px 10px 10px 32px;
   }
 }
 </style>

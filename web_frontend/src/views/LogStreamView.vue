@@ -4,23 +4,23 @@
     <div class="toolbar">
       <div class="toolbar-left">
         <h2>后端日志实时流</h2>
-        <span class="status-badge" :class="{ connected: isConnected }">
-          {{ isConnected ? '已连接' : '断开' }}
+        <span class="status-badge" :class="{ connected: logStore.isConnected }">
+          {{ logStore.isConnected ? '已连接' : '断开' }}
         </span>
       </div>
       <div class="toolbar-right">
         <button class="btn btn-secondary" @click="clearLogs" title="清空">
           <span class="icon">🗑️</span> 清空
         </button>
-        <button class="btn btn-secondary" @click="togglePause" :title="isPaused ? '继续' : '暂停'">
-          <span class="icon">{{ isPaused ? '▶️' : '⏸️' }}</span> {{ isPaused ? '继续' : '暂停' }}
+        <button class="btn btn-secondary" @click="togglePause" :title="logStore.isPaused ? '继续' : '暂停'">
+          <span class="icon">{{ logStore.isPaused ? '▶️' : '⏸️' }}</span> {{ logStore.isPaused ? '继续' : '暂停' }}
         </button>
-        <button class="btn btn-primary" @click="reconnect" :disabled="isConnected" title="重新连接">
+        <button class="btn btn-primary" @click="reconnect" :disabled="logStore.isConnected" title="重新连接">
           <span class="icon">🔄</span> 重连
         </button>
         <div class="autoscroll-toggle">
           <label>
-            <input type="checkbox" v-model="autoScroll" />
+            <input type="checkbox" v-model="logStore.autoScroll" />
             自动滚动
           </label>
         </div>
@@ -29,12 +29,12 @@
 
     <!-- 日志显示区域 -->
     <div class="log-container" ref="logContainer">
-      <div v-if="logs.length === 0" class="empty-state">
+      <div v-if="logStore.logs.length === 0" class="empty-state">
         <span class="empty-icon">📋</span>
         <span class="empty-text">等待日志输出...</span>
       </div>
       <div 
-        v-for="(log, index) in logs" 
+        v-for="(log, index) in logStore.logs" 
         :key="index"
         class="log-line"
         v-html="renderAnsi(log)"
@@ -43,23 +43,21 @@
 
     <!-- 底部统计 -->
     <div class="status-bar">
-      <span>行数: {{ logs.length }}</span>
-      <span v-if="pendingCount > 0" class="pending-badge">待处理: {{ pendingCount }}</span>
+      <span>行数: {{ logStore.logCount }}</span>
+      <span v-if="logStore.pendingCount > 0" class="pending-badge">待处理: {{ logStore.pendingCount }}</span>
     </div>
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
+import { useLogStreamStore } from '../stores/logStream'
 
-// 状态
-const logs = ref([])
-const isConnected = ref(false)
-const isPaused = ref(false)
-const autoScroll = ref(true)
-const pendingCount = ref(0)
+// Store
+const logStore = useLogStreamStore()
+
+// 本地状态
 const logContainer = ref(null)
-const logEnd = ref(null)
 
 // WebSocket
 let ws = null
@@ -124,7 +122,7 @@ function renderAnsi(text) {
 
 // 滚动到顶部（因为日志是倒序显示的）
 function scrollToTop() {
-  if (autoScroll.value && logContainer.value) {
+  if (logStore.autoScroll && logContainer.value) {
     logContainer.value.scrollTop = 0
   }
 }
@@ -141,8 +139,8 @@ function connect() {
   ws = new WebSocket(wsUrl)
   
   ws.onopen = () => {
-    isConnected.value = true
-    pendingCount.value = 0
+    logStore.setConnected(true)
+    logStore.setPendingCount(0)
     // 启动心跳
     heartbeatTimer = setInterval(() => {
       if (ws?.readyState === WebSocket.OPEN) {
@@ -154,27 +152,19 @@ function connect() {
   ws.onmessage = (event) => {
     if (event.data === 'pong') return
     
-    if (isPaused.value) {
-      pendingCount.value++
-    } else {
-      // 新日志插入到最前面（倒序显示）
-      logs.value.unshift(event.data)
-      // 限制日志数量
-      if (logs.value.length > 5000) {
-        logs.value = logs.value.slice(0, 4000)
-      }
-      nextTick(() => {
-        scrollToTop()
-      })
-    }
+    logStore.addLog(event.data)
+    
+    nextTick(() => {
+      scrollToTop()
+    })
   }
   
   ws.onclose = () => {
-    isConnected.value = false
+    logStore.setConnected(false)
     clearInterval(heartbeatTimer)
     // 自动重连
     reconnectTimer = setTimeout(() => {
-      if (!isConnected.value) {
+      if (!logStore.isConnected) {
         connect()
       }
     }, 3000)
@@ -198,33 +188,44 @@ function disconnect() {
 // 重新连接
 function reconnect() {
   disconnect()
-  logs.value = []
+  logStore.clearLogs()
   connect()
 }
 
 // 清空日志
 function clearLogs() {
-  logs.value = []
-  pendingCount.value = 0
+  logStore.clearLogs()
 }
 
 // 暂停/继续
 function togglePause() {
-  isPaused.value = !isPaused.value
-  if (!isPaused.value && pendingCount.value > 0) {
-    // 恢复时不清除待处理计数，让用户知道错过了多少
-  }
+  logStore.togglePause()
 }
 
 // 监听暂停状态变化
-watch(isPaused, (paused) => {
-  if (!paused && pendingCount.value > 0) {
-    pendingCount.value = 0
+watch(() => logStore.isPaused, (paused) => {
+  if (!paused && logStore.pendingCount > 0) {
+    // 恢复时清除待处理计数
+    logStore.setPendingCount(0)
+    nextTick(() => {
+      scrollToTop()
+    })
   }
 })
 
 onMounted(() => {
+  // 更新最后访问时间
+  logStore.updateLastVisitTime()
+  
+  // 连接 WebSocket
   connect()
+  
+  // 如果有现有日志且开启了自动滚动，滚动到顶部
+  if (logStore.logs.length > 0 && logStore.autoScroll) {
+    nextTick(() => {
+      scrollToTop()
+    })
+  }
 })
 
 onUnmounted(() => {
@@ -427,6 +428,7 @@ onUnmounted(() => {
 @media (max-width: 768px) {
   .log-stream-view {
     border-radius: 0;
+    height: calc(100vh - 120px);
   }
   
   .toolbar {
@@ -456,6 +458,7 @@ onUnmounted(() => {
     padding: 10px 12px;
     font-size: 13px;
     justify-content: center;
+    min-height: 40px;
   }
   
   .btn .icon {
@@ -480,6 +483,38 @@ onUnmounted(() => {
   
   .status-bar {
     padding: 8px 12px;
+    font-size: 11px;
+  }
+}
+
+/* 小屏手机 */
+@media (max-width: 480px) {
+  .toolbar {
+    padding: 10px;
+    gap: 10px;
+  }
+  
+  .toolbar-left h2 {
+    font-size: 14px;
+  }
+  
+  .status-badge {
+    font-size: 11px;
+    padding: 3px 8px;
+  }
+  
+  .btn {
+    padding: 8px 10px;
+    font-size: 12px;
+    min-height: 38px;
+  }
+  
+  .btn .icon {
+    font-size: 14px;
+  }
+  
+  .log-container {
+    padding: 6px 10px;
     font-size: 11px;
   }
 }
