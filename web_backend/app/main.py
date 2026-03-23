@@ -35,6 +35,10 @@ def _cleanup():
     # 直接调用同步关闭（信号处理中不能使用async）
     hardware._do_shutdown()
     
+    # 关闭 logger（会打印 Session Closed 信息）
+    if hardware._logger:
+        hardware._logger.close()
+    
     print("[Main] Cleanup done")
 
 

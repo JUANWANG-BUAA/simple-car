@@ -17,6 +17,13 @@
         <span class="count-label">节点运行中</span>
       </div>
       
+      <!-- 录制时长显示 -->
+      <div v-if="sensorStore.recordingDurationText" class="recording-duration" :class="{ 'recording': sensorStore.isRecording }">
+        <span class="duration-icon">⏱️</span>
+        <span class="duration-label">{{ sensorStore.isRecording ? '录制中' : '已录制' }}</span>
+        <span class="duration-value">{{ sensorStore.recordingDurationText }}</span>
+      </div>
+      
       <div class="ros-stats" v-if="sensorStore.hasAnyRunning">
         <span class="ros-stat">
           <span class="stat-icon">🌐</span>
@@ -485,9 +492,11 @@
 <script setup>
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useSensorStore } from '../stores/sensors'
+import { useToastStore } from '../stores/toast'
 import wsClient from '../utils/websocket'
 
 const sensorStore = useSensorStore()
+const toastStore = useToastStore()
 const selectedBagFile = ref(null)
 const activeTab = ref('nodes') // 'nodes', 'topics', 'processes'
 
@@ -620,6 +629,17 @@ function killAll() {
 // WebSocket 处理器
 const handlers = {}
 
+// 操作名称映射
+const operationNames = {
+  'sensor.start.result': '打开传感器',
+  'sensor.stop.result': '关闭传感器',
+  'sensor.record.result': '开始录制',
+  'sensor.stop_record.result': '停止录制',
+  'sensor.replay.result': '开始回放',
+  'sensor.stop_replay.result': '停止回放',
+  'sensor.kill_all.result': '强制停止'
+}
+
 onMounted(() => {
   // 请求初始状态
   wsClient.send('sensor.status')
@@ -664,9 +684,25 @@ onMounted(() => {
   resultTypes.forEach(type => {
     handlers[type] = (data) => {
       sensorStore.setLoading(false)
-      if (!data.success) {
-        console.warn(`${type} failed:`, data)
+      const opName = operationNames[type] || '操作'
+      
+      if (data.success) {
+        // 成功提示
+        toastStore.success(`${opName}成功`, data.message)
+        
+        // 特殊处理：关闭传感器或强制停止时清除录制时长
+        if (type === 'sensor.stop.result' || type === 'sensor.kill_all.result') {
+          sensorStore.clearRecordingDuration()
+        }
+        // 特殊处理：开始录制成功时清除上次的时长记录
+        if (type === 'sensor.record.result') {
+          sensorStore.lastRecordingDuration = 0
+        }
+      } else {
+        // 失败提示
+        toastStore.error(`${opName}失败`, data.message || data.error || '请检查后端日志')
       }
+      
       // 操作完成后刷新状态
       wsClient.send('sensor.status')
       // 录制相关操作后刷新文件夹列表
@@ -796,6 +832,49 @@ onUnmounted(() => {
 
 .count-label {
   color: var(--text-secondary);
+}
+
+/* 录制时长显示 */
+.recording-duration {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 13px;
+  background: #f3f4f6;
+  color: #6b7280;
+  transition: all 0.3s ease;
+}
+
+.recording-duration.recording {
+  background: #fee2e2;
+  color: #991b1b;
+  animation: recording-pulse 2s infinite;
+}
+
+@keyframes recording-pulse {
+  0%, 100% { 
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4);
+  }
+  50% { 
+    box-shadow: 0 0 0 6px rgba(239, 68, 68, 0);
+  }
+}
+
+.duration-icon {
+  font-size: 14px;
+}
+
+.duration-label {
+  font-weight: 500;
+}
+
+.duration-value {
+  font-weight: 700;
+  font-family: 'Consolas', monospace;
+  font-size: 14px;
+  letter-spacing: 0.5px;
 }
 
 /* ROS统计 */

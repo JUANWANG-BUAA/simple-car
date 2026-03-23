@@ -2,6 +2,13 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { SensorManagerState, SensorNodeInfo, ProcessInfo, RosNodeInfo, RosTopicInfo } from '@/types'
 
+// 格式化录制时长为 mm:ss
+function formatDuration(seconds: number): string {
+  const mins = Math.floor(seconds / 60)
+  const secs = Math.floor(seconds % 60)
+  return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
+}
+
 export const useSensorStore = defineStore('sensors', () => {
   // ==================== State ====================
   const mode = ref<'real' | 'simulation'>('simulation')
@@ -90,6 +97,12 @@ export const useSensorStore = defineStore('sensors', () => {
   const loading = ref(false)
   const lastUpdate = ref(Date.now())
   
+  // 录制计时
+  const recordingStartTime = ref<number | null>(null)
+  const recordingDuration = ref(0)  // 秒
+  const recordingTimer = ref<ReturnType<typeof setInterval> | null>(null)
+  const lastRecordingDuration = ref(0)  // 上次录制时长，用于停止后显示
+  
   // 系统资源信息
   const systemResources = ref<{
     cpu_percent: number
@@ -144,6 +157,18 @@ export const useSensorStore = defineStore('sensors', () => {
     if (hasAnyRunning.value) return '运行中'
     return '已停止'
   })
+  
+  // 录制时长显示文本
+  const recordingDurationText = computed(() => {
+    if (isRecording.value && recordingStartTime.value) {
+      return formatDuration(recordingDuration.value)
+    }
+    // 停止录制后显示上次录制时长
+    if (lastRecordingDuration.value > 0) {
+      return formatDuration(lastRecordingDuration.value)
+    }
+    return null
+  })
 
   // ==================== Actions ====================
   function updateStatus(status: Partial<SensorManagerState>) {
@@ -166,7 +191,8 @@ export const useSensorStore = defineStore('sensors', () => {
     }
     
     if (status.record_status) {
-      recordStatus.value = status.record_status as 'idle' | 'recording' | 'replaying'
+      // 使用 setRecordStatus 来触发自制计时器
+      setRecordStatus(status.record_status as 'idle' | 'recording' | 'replaying')
     }
     if (status.record_process) {
       recordProcess.value = { ...recordProcess.value, ...status.record_process }
@@ -205,7 +231,59 @@ export const useSensorStore = defineStore('sensors', () => {
   }
   
   function setRecordStatus(status: 'idle' | 'recording' | 'replaying') {
+    const prevStatus = recordStatus.value
     recordStatus.value = status
+    
+    // 开始录制 - 启动计时（如果已经在录制但计时器没启动，也重新启动）
+    if (status === 'recording') {
+      if (prevStatus !== 'recording' || !recordingTimer.value) {
+        startRecordingTimer()
+      }
+    }
+    // 停止录制 - 停止计时并保存时长
+    else if (prevStatus === 'recording') {
+      stopRecordingTimer()
+    }
+  }
+  
+  // 启动录制计时
+  function startRecordingTimer() {
+    // 清除之前的时长记录
+    lastRecordingDuration.value = 0
+    recordingStartTime.value = Date.now()
+    recordingDuration.value = 0
+    
+    // 每秒更新一次
+    recordingTimer.value = setInterval(() => {
+      if (recordingStartTime.value) {
+        recordingDuration.value = Math.floor((Date.now() - recordingStartTime.value) / 1000)
+      }
+    }, 1000)
+  }
+  
+  // 停止录制计时
+  function stopRecordingTimer() {
+    if (recordingTimer.value) {
+      clearInterval(recordingTimer.value)
+      recordingTimer.value = null
+    }
+    // 保存本次录制时长
+    if (recordingDuration.value > 0) {
+      lastRecordingDuration.value = recordingDuration.value
+    }
+    recordingStartTime.value = null
+    recordingDuration.value = 0
+  }
+  
+  // 清除录制时长记录（关闭传感器、强制停止或重新录制时调用）
+  function clearRecordingDuration() {
+    lastRecordingDuration.value = 0
+    recordingDuration.value = 0
+    recordingStartTime.value = null
+    if (recordingTimer.value) {
+      clearInterval(recordingTimer.value)
+      recordingTimer.value = null
+    }
   }
   
   function clearError() {
@@ -226,7 +304,7 @@ export const useSensorStore = defineStore('sensors', () => {
       nodes.value[key].status = 'stopped'
       nodes.value[key].process = { pid: null, pgid: null, name: key, alive: false }
     }
-    recordStatus.value = 'idle'
+    setRecordStatus('idle')
     recordProcess.value = { pid: null, pgid: null, name: 'kitti_recorder', alive: false }
     replayProcess.value = { pid: null, pgid: null, name: 'rosbag_play', alive: false }
     errorMessage.value = null
@@ -235,6 +313,8 @@ export const useSensorStore = defineStore('sensors', () => {
     rosTopics.value = []
     expandedNodes.value.clear()
     expandedTopics.value.clear()
+    // 清除录制计时
+    clearRecordingDuration()
   }
   
   // ROS节点展开/折叠
@@ -320,6 +400,9 @@ export const useSensorStore = defineStore('sensors', () => {
     errorMessage,
     loading,
     lastUpdate,
+    recordingStartTime,
+    recordingDuration,
+    lastRecordingDuration,
     systemResources,
     rosNodes,
     rosTopics,
@@ -333,6 +416,7 @@ export const useSensorStore = defineStore('sensors', () => {
     totalNodesCount,
     hasAnyRunning,
     statusText,
+    recordingDurationText,
     groupedNodes,
     runningRosNodesCount,
     activeTopicsCount,
@@ -340,6 +424,9 @@ export const useSensorStore = defineStore('sensors', () => {
     setLoading,
     setNodeStatus,
     setRecordStatus,
+    startRecordingTimer,
+    stopRecordingTimer,
+    clearRecordingDuration,
     clearError,
     reset,
     toggleNodeExpand,

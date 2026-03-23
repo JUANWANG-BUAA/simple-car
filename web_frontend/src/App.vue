@@ -222,6 +222,9 @@
         </nav>
       </Transition>
     </Teleport>
+
+    <!-- Toast 通知容器 -->
+    <ToastContainer />
   </div>
 </template>
 
@@ -232,6 +235,7 @@ import { useSensorStore } from './stores/sensors'
 import wsClient from './utils/websocket'
 import router from './router'
 import { Teleport } from 'vue'
+import ToastContainer from './components/ui/ToastContainer.vue'
 
 const hardware = useHardwareStore()
 const sensorStore = useSensorStore()

@@ -20,13 +20,21 @@ def register_cleanup(func):
 
 
 def _signal_handler(signum, frame):
-    """信号处理函数 - 仅设置标志，让 lifespan 处理实际关闭"""
+    """信号处理函数 - 执行清理并恢复默认处理"""
     sig_name = signal.Signals(signum).name
     print(f"\n[Cleanup] Received {sig_name}, shutting down gracefully...")
     
-    # 实际清理由 FastAPI lifespan 处理
-    # 这里只需要让信号正常传播给 Uvicorn
+    # 执行注册的清理函数
+    global _cleanup_func
+    if _cleanup_func:
+        try:
+            _cleanup_func()
+        except Exception as e:
+            print(f"[Cleanup] Error during cleanup: {e}")
+    
+    # 恢复默认信号处理并重新发送信号，让程序正常终止
     signal.signal(signum, signal.SIG_DFL)
+    os.kill(os.getpid(), signum)
 
 
 def setup():
