@@ -65,7 +65,7 @@ class SensorManagerV2:
         
         # 检测运行模式
         self._mode = self._detect_mode()
-        self._available = self._mode == 'real' or True  # 模拟模式也是可用的
+        self._available = True  # 模拟模式和真实模式都是可用的
         
         # 进程管理
         self._roscore: Optional[subprocess.Popen] = None
@@ -102,15 +102,15 @@ class SensorManagerV2:
         # 锁
         self._lock = threading.RLock()
         
-        # 命令执行状态锁
+        # 命令执行锁（防止重复执行同一命令）
         self._cmd_locks = {
-            'start': False,
-            'stop': False,
-            'record': False,
-            'stop_record': False,
-            'replay': False,
-            'stop_replay': False,
-            'kill_all': False,
+            'start': threading.Lock(),
+            'stop': threading.Lock(),
+            'record': threading.Lock(),
+            'stop_record': threading.Lock(),
+            'replay': threading.Lock(),
+            'stop_replay': threading.Lock(),
+            'kill_all': threading.Lock(),
         }
         
         # 初始化子模块
@@ -197,17 +197,16 @@ class SensorManagerV2:
     
     def start(self) -> bool:
         """启动传感器发布"""
-        if self._cmd_locks['start']:
+        if not self._cmd_locks['start'].acquire(blocking=False):
             return True
         
-        self._cmd_locks['start'] = True
         try:
             with self._lock:
                 if self._mode == 'simulation':
                     return self._sim_start()
                 return self._real_start()
         finally:
-            self._cmd_locks['start'] = False
+            self._cmd_locks['start'].release()
     
     def _sim_start(self) -> bool:
         """模拟模式启动"""
@@ -252,23 +251,22 @@ class SensorManagerV2:
             self._start_auto_update()
             _log_info("All sensor nodes started successfully")
             return True
-        except Exception as e:
+        except (subprocess.SubprocessError, OSError) as e:
             _log_error(f"Failed to start sensors: {e}")
             return False
     
     def stop(self) -> bool:
         """停止所有传感器节点"""
-        if self._cmd_locks['stop']:
+        if not self._cmd_locks['stop'].acquire(blocking=False):
             return True
         
-        self._cmd_locks['stop'] = True
         try:
             with self._lock:
                 if self._mode == 'simulation':
                     return self._sim_stop()
                 return self._real_stop()
         finally:
-            self._cmd_locks['stop'] = False
+            self._cmd_locks['stop'].release()
     
     def _sim_stop(self) -> bool:
         """模拟模式停止"""
@@ -320,7 +318,7 @@ class SensorManagerV2:
             
             _log_info("All sensors stopped")
             return True
-        except Exception as e:
+        except (OSError, subprocess.SubprocessError) as e:
             _log_error(f"Failed to stop sensors: {e}")
             return False
     
@@ -328,10 +326,9 @@ class SensorManagerV2:
     
     def record(self) -> bool:
         """开始录制"""
-        if self._cmd_locks['record']:
+        if not self._cmd_locks['record'].acquire(blocking=False):
             return True
         
-        self._cmd_locks['record'] = True
         try:
             with self._lock:
                 if self._mode == 'simulation':
@@ -346,14 +343,13 @@ class SensorManagerV2:
                 self._nodes["kitti_recorder"] = self._rosrun("kitti_recorder", "recorder.launch")
                 return True
         finally:
-            self._cmd_locks['record'] = False
+            self._cmd_locks['record'].release()
     
     def stop_record(self) -> bool:
         """停止录制"""
-        if self._cmd_locks['stop_record']:
+        if not self._cmd_locks['stop_record'].acquire(blocking=False):
             return True
         
-        self._cmd_locks['stop_record'] = True
         try:
             with self._lock:
                 if self._mode == 'simulation':
@@ -365,14 +361,13 @@ class SensorManagerV2:
                     del self._nodes["kitti_recorder"]
                 return True
         finally:
-            self._cmd_locks['stop_record'] = False
+            self._cmd_locks['stop_record'].release()
     
     def replay(self, bag_file: str = None, loop: bool = False) -> bool:
         """回放bag文件"""
-        if self._cmd_locks['replay']:
+        if not self._cmd_locks['replay'].acquire(blocking=False):
             return True
         
-        self._cmd_locks['replay'] = True
         try:
             with self._lock:
                 if self._mode == 'simulation':
@@ -385,19 +380,38 @@ class SensorManagerV2:
                         return False
                     bag_file = files[-1]
                 
-                loop_flag = "-l" if loop else ""
-                cmd = f"source {self.ros_path} && rosbag play {loop_flag} {bag_file}"
-                self._replay_proc = self._cmd(["bash", "-c", cmd], pipe=True)
+                # 验证 bag_file 路径安全（防止命令注入）
+                if bag_file:
+                    bag_path = Path(bag_file)
+                    # 确保路径在 bag_path 目录下
+                    try:
+                        bag_path.resolve().relative_to(Path(self.bag_path).resolve())
+                    except (ValueError, RuntimeError):
+                        _log_error(f"Invalid bag file path: {bag_file}")
+                        return False
+                    # 确保文件存在
+                    if not bag_path.exists():
+                        _log_error(f"Bag file not found: {bag_file}")
+                        return False
+                
+                loop_flag = ["-l"] if loop else []
+                cmd = [
+                    "bash", "-c",
+                    f"source {self.ros_path} && rosbag play",
+                    "--",
+                    *loop_flag,
+                    str(bag_file)
+                ]
+                self._replay_proc = self._cmd(cmd, pipe=True)
                 return True
         finally:
-            self._cmd_locks['replay'] = False
+            self._cmd_locks['replay'].release()
     
     def stop_replay(self) -> bool:
         """停止回放"""
-        if self._cmd_locks['stop_replay']:
+        if not self._cmd_locks['stop_replay'].acquire(blocking=False):
             return True
         
-        self._cmd_locks['stop_replay'] = True
         try:
             with self._lock:
                 if self._mode == 'simulation':
@@ -406,27 +420,33 @@ class SensorManagerV2:
                 
                 if self._replay_proc:
                     try:
-                        os.killpg(os.getpgid(self._replay_proc.pid), signal.SIGINT)
-                    except OSError:
+                        # 检查进程是否仍在运行
+                        if self._replay_proc.poll() is None:
+                            try:
+                                pgid = os.getpgid(self._replay_proc.pid)
+                                os.killpg(pgid, signal.SIGINT)
+                            except (OSError, ProcessLookupError):
+                                pass
+                    except (TypeError, ValueError, AttributeError):
                         pass
-                    self._replay_proc = None
+                    finally:
+                        self._replay_proc = None
                 return True
         finally:
-            self._cmd_locks['stop_replay'] = False
+            self._cmd_locks['stop_replay'].release()
     
     def kill_all(self) -> bool:
         """强制停止所有"""
-        if self._cmd_locks['kill_all']:
+        if not self._cmd_locks['kill_all'].acquire(blocking=False):
             return True
         
-        self._cmd_locks['kill_all'] = True
         try:
             self.stop()
             self.stop_record()
             self.stop_replay()
             return True
         finally:
-            self._cmd_locks['kill_all'] = False
+            self._cmd_locks['kill_all'].release()
     
     # ==================== 状态查询 ====================
     
@@ -641,38 +661,43 @@ class SensorManagerV2:
                 for callback in self._status_callbacks:
                     try:
                         callback(data)
-                    except Exception:
+                    except (TypeError, ValueError, AttributeError):
                         pass
                 
                 time.sleep(interval)
-            except Exception:
+            except (OSError, RuntimeError):
                 time.sleep(interval)
     
     # ==================== 自动状态更新 ====================
     
     def _start_auto_update(self):
-        """启动自动状态更新线程"""
-        if self._auto_update_thread is not None and self._auto_update_thread.is_alive():
-            return
-        
-        self._auto_update_running = True
-        self._executor = concurrent.futures.ThreadPoolExecutor(max_workers=2)
-        
-        self._auto_update_thread = threading.Thread(target=self._auto_update_loop)
-        self._auto_update_thread.daemon = True
-        self._auto_update_thread.start()
-        _log_info("Auto update thread started (1s interval, async ROS queries)")
+        """启动自动状态更新线程（线程安全）"""
+        with self._lock:
+            if self._auto_update_thread is not None and self._auto_update_thread.is_alive():
+                _log_info("Auto update thread already running")
+                return
+            
+            self._auto_update_running = True
+            self._executor = concurrent.futures.ThreadPoolExecutor(max_workers=2)
+            
+            self._auto_update_thread = threading.Thread(target=self._auto_update_loop)
+            self._auto_update_thread.daemon = True
+            self._auto_update_thread.start()
+            _log_info("Auto update thread started (1s interval, async ROS queries)")
     
     def _stop_auto_update(self):
         """停止自动状态更新线程"""
         self._auto_update_running = False
         if self._auto_update_thread:
-            self._auto_update_thread.join(timeout=2)
+            self._auto_update_thread.join(timeout=3)
         if self._executor:
             try:
-                self._executor.shutdown(wait=False)
-            except Exception:
+                # 等待正在执行的任务完成，但最多等待3秒
+                self._executor.shutdown(wait=True, cancel_futures=True)
+            except (RuntimeError, concurrent.futures.CancelledError):
                 pass
+            finally:
+                self._executor = None
             _log_info("Auto update thread stopped")
     
     def _auto_update_loop(self):
@@ -687,7 +712,7 @@ class SensorManagerV2:
                     self._sim_update_ros_info()
                 
                 time.sleep(self._auto_update_interval)
-            except Exception as e:
+            except (OSError, RuntimeError) as e:
                 _log_warning(f"Auto update error: {e}")
                 time.sleep(self._auto_update_interval)
     
@@ -696,7 +721,7 @@ class SensorManagerV2:
         try:
             self._ros_nodes = self._ros_query.query_ros_nodes()
             self._ros_topics = self._ros_query.query_ros_topics()
-        except Exception as e:
+        except (OSError, RuntimeError, subprocess.SubprocessError) as e:
             _log_warning(f"Async ROS info update error: {e}")
         finally:
             self._ros_info_updating = False
@@ -760,7 +785,7 @@ class SensorManagerV2:
                 kwargs["stdout"] = subprocess.DEVNULL
                 kwargs["stderr"] = subprocess.DEVNULL
             return subprocess.Popen(cmd, **kwargs)
-        except Exception:
+        except (OSError, subprocess.SubprocessError):
             return None
     
     def _kill(self, proc: subprocess.Popen, name: str = ""):
@@ -814,7 +839,7 @@ class SensorManagerV2:
         if self._executor:
             try:
                 self._executor.shutdown(wait=True)
-            except Exception:
+            except (RuntimeError, concurrent.futures.CancelledError):
                 pass
         _log_info("Sensor manager closed")
     
@@ -823,5 +848,5 @@ class SensorManagerV2:
         try:
             if self._executor:
                 self._executor.shutdown(wait=False)
-        except Exception:
+        except (RuntimeError, concurrent.futures.CancelledError):
             pass

@@ -39,6 +39,6 @@ def get_system_resources() -> SystemResources:
     except ImportError:
         # psutil 未安装，返回空值
         return SystemResources()
-    except Exception as e:
+    except (OSError, RuntimeError) as e:
         _log_warning(f"Failed to get system resources: {e}")
         return SystemResources()

@@ -53,7 +53,6 @@ async def lifespan(app: FastAPI):
     # 启用日志流广播
     broadcaster = get_log_broadcaster()
     broadcaster.enable()
-    sys._log_broadcaster = broadcaster
     
     hardware = get_hardware_manager()
     hardware.setup_logging()
@@ -87,11 +86,21 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+# CORS 配置 - 生产环境应限制为实际域名
+ALLOWED_ORIGINS = [
+    "http://localhost:5173",  # Vite 开发服务器
+    "http://localhost:8000",  # 生产环境
+    "http://127.0.0.1:5173",
+    "http://127.0.0.1:8000",
+    # 添加实际部署域名，例如:
+    # "http://192.168.1.100:8000",
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
     expose_headers=["*"]
 )

@@ -30,5 +30,6 @@ Usage:
     session.close()
 """
 from .core import Logger, ModuleInterface
+from .dummy import DummyLog, ChassisDummyLog, DamiaoDummyLog, LiftDummyLog, OrchestratorDummyLog
 
-__all__ = ['Logger', 'ModuleInterface']
+__all__ = ['Logger', 'ModuleInterface', 'DummyLog', 'ChassisDummyLog', 'DamiaoDummyLog', 'LiftDummyLog', 'OrchestratorDummyLog']

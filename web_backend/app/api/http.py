@@ -98,15 +98,32 @@ async def get_sequence(file: str):
     Args:
         file: 序列文件名（如 'seq_landing.json'）
     """
+    import re
+    
     project_root = get_project_root()
     
-    # 安全检查：文件名不能包含路径遍历
-    file_name = Path(file).name
-    file_path = project_root / file_name
+    # 安全检查：文件名不能包含路径遍历字符
+    if '..' in file or '/' in file or '\\' in file or '%' in file:
+        raise HTTPException(status_code=403, detail="Invalid file name")
     
-    # 安全检查：确保文件在项目根目录内
+    # 安全检查：文件名只能包含合法字符
+    if not re.match(r'^[\w\-\.]+$', file):
+        raise HTTPException(status_code=403, detail="Invalid file name format")
+    
+    # 安全检查：文件名必须是 .json 后缀
+    if not file.endswith('.json'):
+        raise HTTPException(status_code=400, detail="File must be a JSON file")
+    
+    file_path = project_root / file
+    
+    # 安全检查：确保文件在项目根目录内（解析后再次验证）
     try:
-        file_path.resolve().relative_to(project_root.resolve())
+        resolved_path = file_path.resolve()
+        resolved_root = project_root.resolve()
+        resolved_path.relative_to(resolved_root)
+        # 额外检查：确保是文件而不是目录
+        if not resolved_path.is_file():
+            raise HTTPException(status_code=404, detail="Not a file")
     except ValueError:
         raise HTTPException(status_code=403, detail="Access denied")
     
@@ -126,10 +143,20 @@ async def get_sequence(file: str):
 @router.post("/api/sequences/save")
 async def save_sequence(sequence: SequenceData):
     """保存序列文件"""
-    project_root = get_project_root()
+    import re
     
-    # 安全检查：文件名不能包含路径遍历
-    file_name = Path(sequence.file).name
+    project_root = get_project_root()
+    file_name = sequence.file
+    
+    # 安全检查：文件名不能包含路径遍历字符
+    if '..' in file_name or '/' in file_name or '\\' in file_name or '%' in file_name:
+        raise HTTPException(status_code=403, detail="Invalid file name")
+    
+    # 安全检查：文件名只能包含合法字符
+    if not re.match(r'^[\w\-\.]+$', file_name):
+        raise HTTPException(status_code=403, detail="Invalid file name format")
+    
+    # 确保 .json 后缀
     if not file_name.endswith('.json'):
         file_name += '.json'
     
@@ -139,9 +166,11 @@ async def save_sequence(sequence: SequenceData):
     
     file_path = project_root / file_name
     
-    # 安全检查：确保文件在项目根目录内
+    # 安全检查：确保文件在项目根目录内（解析后再次验证）
     try:
-        file_path.resolve().relative_to(project_root.resolve())
+        resolved_path = file_path.resolve()
+        resolved_root = project_root.resolve()
+        resolved_path.relative_to(resolved_root)
     except ValueError:
         raise HTTPException(status_code=403, detail="Access denied")
     
@@ -274,6 +303,4 @@ async def get_folder_contents(folder_name: str):
     contents = await get_hw().get_folder_contents(folder_name)
     if contents is None:
         raise HTTPException(status_code=404, detail="Folder not found")
-    return contents
-    
     return contents

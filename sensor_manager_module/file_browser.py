@@ -53,7 +53,7 @@ class RecordingFileBrowser:
             folders.sort(key=lambda x: x['created'], reverse=True)
             return folders
             
-        except Exception as e:
+        except (OSError, RuntimeError) as e:
             _log_warning(f"Failed to get recording folders: {e}")
             return []
     
@@ -110,7 +110,7 @@ class RecordingFileBrowser:
                 'created': folder_path.stat().st_ctime
             }
             
-        except Exception as e:
+        except (OSError, RuntimeError) as e:
             _log_warning(f"Failed to get folder contents: {e}")
             return None
     

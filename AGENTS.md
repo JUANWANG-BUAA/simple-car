@@ -119,14 +119,21 @@ SimpleCar/
 │
 ├── sensor_manager_module/      # ROS sensor management package
 │   ├── __init__.py            # Exports manager singleton
-│   └── sensor_manager_v2.py   # SensorManagerV2 with simulation mode
+│   ├── sensor_manager_v2.py   # SensorManagerV2 with simulation mode
+│   ├── core.py                # Core sensor management logic
+│   ├── models.py              # Data models (ProcessInfo, SensorNodeInfo, etc.)
+│   ├── enums.py               # SensorStatus, RecordStatus enums
+│   ├── ros_query.py           # ROS node/topic query functionality
+│   ├── file_browser.py        # Recording file browser
+│   ├── system_monitor.py      # System resource monitoring
+│   └── utils.py               # Utility functions
 │
 ├── log/                        # Colorful logging system
 │   ├── __init__.py            # Exports Logger, ModuleInterface
 │   └── core.py                # Logger with ANSI colors
 │
 ├── orchestrator/               # Sequence execution orchestrator
-│   ├── __init__.py            # Exports Orchestrator, Point
+│   ├── __init__.py            # Exports Orchestrator, Point, set_orchestrator_logger
 │   └── core.py                # Open-loop orchestrator with velocity preset
 │
 ├── web_backend/               # FastAPI backend for web control
@@ -148,6 +155,7 @@ SimpleCar/
 │   ├── index.html             # HTML entry point
 │   ├── package.json           # NPM dependencies
 │   ├── vite.config.ts         # Vite build configuration
+│   ├── tsconfig.json          # TypeScript configuration
 │   └── src/
 │       ├── App.vue            # Root component
 │       ├── main.ts            # TypeScript entry point
@@ -157,7 +165,9 @@ SimpleCar/
 │       │   ├── hardware.ts    # Hardware state (gimbal/lift/chassis)
 │       │   ├── sensors.ts     # Sensor management state
 │       │   ├── logs.ts        # Log viewer state
-│       │   └── settings.ts    # User settings
+│       │   ├── logStream.ts   # Real-time log stream state
+│       │   ├── settings.ts    # User settings
+│       │   └── toast.ts       # Toast notifications
 │       ├── views/             # Page components
 │       │   ├── DashboardView.vue
 │       │   ├── GimbalView.vue
@@ -400,7 +410,7 @@ log.close()
 ### Sensor Management (传感器管理)
 
 ```python
-from sensor_manager_module.sensor_manager_v2 import get_sensor_manager
+from sensor_manager_module import get_sensor_manager, set_sensor_logger
 
 # Get singleton instance (auto-detects simulation mode)
 sensors = get_sensor_manager()
@@ -457,6 +467,8 @@ sensors.stop_status_broadcast()
 - `POST /api/sensors/replay` - Start replay
 - `POST /api/sensors/stop_replay` - Stop replay
 - `POST /api/sensors/kill_all` - Force kill all
+- `GET /api/recordings/folders` - Get recording folders
+- `GET /api/recordings/folder/{name}` - Get folder contents
 
 **WebSocket Commands:**
 - `sensor.start` / `sensor.start.result`
@@ -688,6 +700,7 @@ python -m web_backend.run
     - `GET /status`, `POST /start`, `POST /stop`
     - `POST /record`, `POST /stop_record`
     - `POST /replay`, `POST /stop_replay`, `POST /kill_all`
+    - `GET /recordings/folders`, `GET /recordings/folder/{name}`
   - WebSocket commands:
     - `sensor.start`, `sensor.stop`, `sensor.record`, `sensor.stop_record`
     - `sensor.replay`, `sensor.stop_replay`, `sensor.kill_all`
@@ -698,6 +711,7 @@ python -m web_backend.run
     - Bag file list display
     - Mode indicator (simulation/real) with visual distinction
     - Responsive design with action bar
+    - Tree view for ROS nodes and topics
   - New Pinia store `sensors.js` for state management
   - Updated router with `/sensors` route
   - Updated AGENTS.md documentation with sensor API usage

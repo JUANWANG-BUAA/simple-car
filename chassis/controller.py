@@ -20,51 +20,7 @@ OdomDict = Dict[str, float]
 ControlStateDict = Dict[str, Any]
 
 
-class _DummyLog:
-    """虚拟日志 - 无日志时使用彩色print"""
-
-    # ANSI 颜色代码
-    CYAN: str = "\033[96m"
-    GREEN: str = "\033[92m"
-    YELLOW: str = "\033[93m"
-    RED: str = "\033[91m"
-    BRIGHT_CYAN: str = "\033[96m"
-    DIM: str = "\033[2m"
-    RESET: str = "\033[0m"
-
-    def info(self, msg: str) -> None:
-        print(f"{self.CYAN}[Chassis] {self.RESET}{msg}")
-
-    def debug(self, msg: str) -> None:
-        print(f"{self.DIM}[Chassis] {msg}{self.RESET}")
-
-    def warning(self, msg: str) -> None:
-        print(f"{self.YELLOW}[Chassis WARN] {self.RESET}{msg}")
-
-    def error(self, msg: str) -> None:
-        print(f"{self.RED}[Chassis ERR] {self.RESET}{msg}")
-
-    def state(self, **kwargs: Any) -> None:
-        if "gear" in kwargs:
-            gear_str: str = {0: "N", 1: "R", 2: "D", 3: "P"}.get(
-                kwargs.get("gear", 0), "?"
-            )
-            print(
-                f"{self.BRIGHT_CYAN}[Chassis] Gear={gear_str} Speed={kwargs.get('speed', 0):.2f}m/s Steering={kwargs.get('steering', 0):.1f}deg{self.RESET}"
-            )
-        elif "odom" in kwargs:
-            print(
-                f"{self.GREEN}[Chassis] Odom: x={kwargs.get('x', 0):.2f}m y={kwargs.get('y', 0):.2f}m theta={kwargs.get('theta', 0):.2f}rad dist={kwargs.get('distance', 0):.2f}m{self.RESET}"
-            )
-
-    def sensor(self, **kwargs: Any) -> None:
-        pass
-
-    def can_tx(self, can_id: int, data: bytes) -> None:
-        print(f"{self.DIM}[Chassis] TX 0x{can_id:03X} {data.hex().upper()}{self.RESET}")
-
-    def can_rx(self, can_id: int, data: bytes) -> None:
-        print(f"{self.DIM}[Chassis] RX 0x{can_id:03X} {data.hex().upper()}{self.RESET}")
+from log import ChassisDummyLog as _DummyLog
 
 
 class ChassisController:
@@ -153,12 +109,12 @@ class ChassisController:
                 if result.returncode != 0:
                     raise RuntimeError(f"CAN interface {channel} not found")
 
-                # 配置CAN接口
-                os.system(f"sudo ip link set {channel} down 2>/dev/null")
+                # 配置CAN接口（使用 subprocess.run 替代 os.system）
+                subprocess.run(["sudo", "ip", "link", "set", channel, "down"], capture_output=True)
                 time.sleep(0.1)
-                os.system(f"sudo ip link set {channel} type can bitrate {bitrate}")
+                subprocess.run(["sudo", "ip", "link", "set", channel, "type", "can", "bitrate", str(bitrate)], capture_output=True)
                 time.sleep(0.1)
-                os.system(f"sudo ip link set {channel} up")
+                subprocess.run(["sudo", "ip", "link", "set", channel, "up"], capture_output=True)
                 time.sleep(0.3)
 
                 # 尝试创建CAN总线连接
@@ -286,7 +242,7 @@ class ChassisController:
 
                 # 速度变化时记录
                 if speed_changed:
-                    gear_str = {0: "N", 1: "R", 2: "D", 3: "P"}.get(gear, "?")
+                    gear_str = {0: "N", 1: "R", 2: "D", 3: "P"}.get(gear & 0x0F, "?")
                     direction = (
                         "STOP"
                         if current_speed == 0
@@ -308,7 +264,7 @@ class ChassisController:
                 with self._lock:
                     odom = self._odom.copy()
 
-                gear_str = {0: "N", 1: "R", 2: "D", 3: "P"}.get(gear, "?")
+                gear_str = {0: "N", 1: "R", 2: "D", 3: "P"}.get(gear & 0x0F, "?")
                 status = "MOVING" if current_speed != 0 else "IDLE"
 
                 self.log.state(
@@ -369,8 +325,8 @@ class ChassisController:
                 if dt >= 0.02:  # 50Hz 更新频率
                     self._update_odometry_real(dt)
                     last_time = current_time
-            except Exception:
-                pass
+            except Exception as e:
+                self.log.debug(f"CAN receive error: {e}")
 
     def _process_frame(self, msg):
         """处理接收到的CAN帧"""

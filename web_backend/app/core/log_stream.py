@@ -53,9 +53,18 @@ class LogStreamBroadcaster:
     def enable(self):
         """启用日志流广播"""
         self._enabled = True
-        # 设置全局变量供日志模块使用
-        import sys
-        sys._log_broadcaster = self
+        # 注册到日志模块
+        self._register_to_logger()
+    
+    def _register_to_logger(self):
+        """注册到日志模块，使日志可以广播到 WebSocket"""
+        try:
+            # 延迟导入避免循环导入
+            from log.core import Logger
+            # 设置类级别的广播器引用
+            Logger._websocket_broadcaster = self
+        except Exception:
+            pass
     
     def disable(self):
         """禁用日志流广播"""
@@ -147,7 +156,7 @@ class WebSocketLogHandler:
         self._sender_task = asyncio.create_task(self._sender_loop())
         
         # 获取当前事件循环
-        self._loop = asyncio.get_event_loop()
+        self._loop = asyncio.get_running_loop()
         
         # 定义回调函数，将消息放入队列
         def callback(message: str):

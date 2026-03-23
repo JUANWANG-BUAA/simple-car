@@ -21,48 +21,7 @@ from .config import (
 )
 
 
-class _DummyLog:
-    """虚拟日志 - 无日志时使用彩色print"""
-
-    # ANSI 颜色代码
-    CYAN = "\033[96m"
-    GREEN = "\033[92m"
-    YELLOW = "\033[93m"
-    RED = "\033[91m"
-    BLUE = "\033[94m"
-    DIM = "\033[2m"
-    RESET = "\033[0m"
-
-    def info(self, msg):
-        print(f"{self.CYAN}[Lift] {self.RESET}{msg}")
-
-    def debug(self, msg):
-        print(f"{self.DIM}[Lift] {msg}{self.RESET}")
-
-    def warning(self, msg):
-        print(f"{self.YELLOW}[Lift WARN] {self.RESET}{msg}")
-
-    def error(self, msg):
-        print(f"{self.RED}[Lift ERR] {self.RESET}{msg}")
-
-    def state(self, **kwargs):
-        if "target_pos" in kwargs:
-            print(
-                f"{self.GREEN}[Lift] Position reached: {kwargs['target_pos'] / 1000000:.3f}m ({kwargs['target_pos']} pulses){self.RESET}"
-            )
-        elif "position" in kwargs:
-            print(
-                f"{self.BLUE}[Lift] Pos: {kwargs['position'] / 1000000:.3f}m Speed: {kwargs.get('speed', 0)} pps{self.RESET}"
-            )
-
-    def sensor(self, **kwargs):
-        pass
-
-    def can_tx(self, can_id, data):
-        print(f"{self.DIM}[Lift] TX 0x{can_id:03X} {data.hex().upper()}{self.RESET}")
-
-    def can_rx(self, can_id, data):
-        print(f"{self.DIM}[Lift] RX 0x{can_id:03X} {data.hex().upper()}{self.RESET}")
+from log import LiftDummyLog as _DummyLog
 
 
 class LiftController:
@@ -127,12 +86,12 @@ class LiftController:
                 if result.returncode != 0:
                     raise RuntimeError(f"CAN interface {channel} not found")
 
-                # 配置CAN接口
-                os.system(f"sudo ip link set {channel} down 2>/dev/null")
+                # 配置CAN接口（使用 subprocess.run 替代 os.system）
+                subprocess.run(["sudo", "ip", "link", "set", channel, "down"], capture_output=True)
                 time.sleep(0.1)
-                os.system(f"sudo ip link set {channel} type can bitrate {bitrate}")
+                subprocess.run(["sudo", "ip", "link", "set", channel, "type", "can", "bitrate", str(bitrate)], capture_output=True)
                 time.sleep(0.1)
-                os.system(f"sudo ip link set {channel} up")
+                subprocess.run(["sudo", "ip", "link", "set", channel, "up"], capture_output=True)
                 time.sleep(0.3)
 
                 # 尝试创建CAN总线连接
@@ -232,8 +191,8 @@ class LiftController:
                 if msg and msg.arbitration_id == CanId.RX_SDO_ID:
                     self.log.can_rx(msg.arbitration_id, bytes(msg.data))
                     self._process_frame(msg)
-            except Exception:
-                pass
+            except Exception as e:
+                self.log.debug(f"CAN receive error: {e}")
 
     def _sim_loop(self):
         """仿真模式：后台线程更新位置"""

@@ -8,6 +8,7 @@ SimpleCar is a **Data Collection Vehicle Control System** (数据采集车控制
 
 **Primary Language:** Python 3.10+ (core), TypeScript/JavaScript (frontend)
 **Platform:** NVIDIA Jetson (ARM64 Linux) / Ubuntu 18.04+ / Windows (Simulation Mode)
+**Node.js:** >=16.0.0 required for frontend
 
 ---
 
@@ -21,7 +22,8 @@ conda activate car
 
 # Or use venv
 python3.10 -m venv venv
-source venv/bin/activate  # Linux
+source venv/bin/activate      # Linux/macOS
+venv\Scripts\activate         # Windows
 pip install -r requirements.txt
 
 # Setup CAN interfaces (requires root, Linux only)
@@ -53,6 +55,13 @@ python tests/test_complex_motion.py
 python tests/test_openloop_orchestrator.py
 ```
 
+### CAN Bus Debugging (Linux only)
+```bash
+candump can1  # Monitor lift system (250kbps)
+candump can2  # Monitor vehicle control (500kbps)
+candump can3  # Monitor gimbal motors (250kbps)
+```
+
 ---
 
 ## Architecture
@@ -73,8 +82,12 @@ SimpleCar/
 ├── damiao/               # 3-axis gimbal (Yaw/Pitch/Roll) motor control
 ├── lift/                 # Vertical lift actuator control
 ├── log/                  # Colorful logging with ANSI colors
-├── orchestrator/         # Sequence execution + trajectory tracking
+├── orchestrator/         # Sequence execution (open-loop velocity preset)
 ├── sensor_manager_module/ # ROS sensor management (simulation support)
+│   ├── core.py           # Core sensor management logic
+│   ├── sensor_manager_v2.py  # Main SensorManagerV2 class
+│   ├── ros_query.py      # ROS node/topic query functionality
+│   └── file_browser.py   # Recording file browser
 ├── web_backend/          # FastAPI + WebSocket control server
 │   ├── run.py            # Entry point
 │   └── app/
@@ -82,7 +95,8 @@ SimpleCar/
 │       └── core/         # HardwareManager, cleanup, log streaming
 ├── web_frontend/         # Vue.js + Pinia control interface
 ├── tests/                # Test files
-└── integrate/            # Legacy PyQt6 GUI (deprecated)
+├── integrate/            # Legacy PyQt6 GUI (deprecated, see integrate/CLAUDE.md)
+└── docs/                 # Documentation (API_REFERENCE.md, PROJECT_STRUCTURE.md)
 ```
 
 ### Key Architecture Patterns
@@ -91,8 +105,9 @@ SimpleCar/
 2. **Simulation mode**: Auto-detected on Windows; pass `simulation=True` to force
 3. **WebSocket control**: Real-time command streaming via `web_backend/app/api/websocket.py`
 4. **HardwareManager**: Unified async interface in `web_backend/app/core/hardware.py`
-5. **State broadcast**: 20Hz real-time state updates via WebSocket
+5. **State broadcast**: 20Hz real-time state updates via WebSocket (2Hz for sensors)
 6. **Resource cleanup**: `web_backend/app/core/cleanup.py` handles graceful shutdown (signals, subprocesses, threads)
+7. **Sensor management**: `sensor_manager_module/` provides ROS sensor control with auto simulation mode detection
 
 ---
 
@@ -132,11 +147,13 @@ module_singleton = _ModuleSingleton
 ## Important Notes
 
 - **Windows = Simulation**: All hardware modules auto-detect Windows and run in simulation mode
-- **CAN requires root**: Linux CAN interfaces need root or `can` group membership
+- **CAN requires root**: Linux CAN interfaces need root or `can` group membership (`sudo usermod -aG can $USER`)
 - **PYTHONPATH**: Run commands from project root or ensure `PYTHONPATH` includes the project directory
-- **WebSocket latency**: Default broadcast frequency is 20Hz in `hardware.py`
+- **WebSocket latency**: Default broadcast frequency is 20Hz in `hardware.py` (2Hz for sensor status)
 - **Sequence JSON**: Timeline format documented in `integrate/README_sequence.md`
-- **integrate/ deprecated**: Legacy PyQt6 GUI, use web interface instead
+- **integrate/ deprecated**: Legacy PyQt6 GUI, use web interface instead. See `integrate/CLAUDE.md` for legacy docs.
+- **Frontend dev server**: Vite dev server on port 5173 proxies API to backend on 8000
+- **Production build**: `npm run build` outputs to `web_backend/app/static`, served by FastAPI at `/`
 
 ---
 

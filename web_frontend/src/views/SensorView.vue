@@ -2,33 +2,34 @@
   <div class="sensor-view">
     <!-- 顶部状态栏 -->
     <div class="status-header">
-      <div class="mode-badge" :class="sensorStore.mode">
-        <span class="mode-icon">{{ modeIcon }}</span>
-        <span class="mode-text">{{ modeText }}</span>
-      </div>
-      
-      <div class="status-info" :class="sensorStore.statusClass">
-        <span class="status-dot"></span>
-        <span class="status-text">{{ sensorStore.statusText }}</span>
-      </div>
-      
-      <div class="node-count">
-        <span class="count-value">{{ sensorStore.runningNodesCount }}/{{ sensorStore.totalNodesCount }}</span>
-        <span class="count-label">节点运行中</span>
-      </div>
-      
-      <!-- 录制时长显示 -->
-      <div v-if="sensorStore.recordingDurationText" class="recording-duration" :class="{ 'recording': sensorStore.isRecording }">
-        <span class="duration-icon">⏱️</span>
-        <span class="duration-label">{{ sensorStore.isRecording ? '录制中' : '已录制' }}</span>
-        <span class="duration-value">{{ sensorStore.recordingDurationText }}</span>
+      <div class="status-left">
+        <div class="mode-badge" :class="sensorStore.mode">
+          <span class="mode-icon">{{ modeIcon }}</span>
+          <span class="mode-text">{{ modeText }}</span>
+        </div>
+        
+        <div class="status-info" :class="sensorStore.statusClass">
+          <span class="status-dot"></span>
+          <span class="status-text">{{ sensorStore.statusText }}</span>
+        </div>
+        
+        <div class="node-count">
+          <span class="count-value">{{ sensorStore.runningNodesCount }}/{{ sensorStore.totalNodesCount }}</span>
+          <span class="count-label">节点</span>
+        </div>
+        
+        <!-- 录制时长显示 -->
+        <div v-if="sensorStore.recordingDurationText" class="recording-duration" :class="{ 'recording': sensorStore.isRecording }">
+          <span class="duration-icon">⏱️</span>
+          <span class="duration-value">{{ sensorStore.recordingDurationText }}</span>
+        </div>
       </div>
       
       <div class="ros-stats" v-if="sensorStore.hasAnyRunning">
         <span class="ros-stat">
           <span class="stat-icon">🌐</span>
           <span class="stat-value">{{ sensorStore.runningRosNodesCount }}</span>
-          <span class="stat-label">ROS节点</span>
+          <span class="stat-label">节点</span>
         </span>
         <span class="ros-stat">
           <span class="stat-icon">📡</span>
@@ -102,8 +103,6 @@
         </button>
       </div>
       
-      <div class="spacer"></div>
-      
       <!-- 强制停止 -->
       <button 
         class="btn btn-warning btn-kill"
@@ -127,14 +126,14 @@
               :class="{ active: activeTab === 'nodes' }"
               @click="activeTab = 'nodes'"
             >
-              节点 ({{ sensorStore.rosNodes.length }})
+              节点
             </button>
             <button 
               class="tab-btn" 
               :class="{ active: activeTab === 'topics' }"
               @click="activeTab = 'topics'"
             >
-              Topics ({{ sensorStore.rosTopics.length }})
+              Topics
             </button>
             <button 
               class="tab-btn" 
@@ -169,7 +168,7 @@
                     {{ sensorStore.isNodeExpanded(node.name) ? '▼' : '▶' }}
                   </span>
                   <span class="tree-icon">🟢</span>
-                  <span class="tree-name" :title="node.name">{{ node.name }}</span>
+                  <span class="tree-name" :title="node.name">{{ formatNodeName(node.name) }}</span>
                   <span class="tree-badge" v-if="node.publishing.length">Pub:{{ node.publishing.length }}</span>
                   <span class="tree-badge sub" v-if="node.subscribing.length">Sub:{{ node.subscribing.length }}</span>
                 </div>
@@ -187,7 +186,7 @@
                       class="tree-leaf"
                     >
                       <span class="leaf-icon">📡</span>
-                      <span class="leaf-name" :title="topic">{{ topic }}</span>
+                      <span class="leaf-name" :title="topic">{{ formatTopicName(topic) }}</span>
                     </div>
                   </div>
                   
@@ -203,7 +202,7 @@
                       class="tree-leaf"
                     >
                       <span class="leaf-icon">📡</span>
-                      <span class="leaf-name" :title="topic">{{ topic }}</span>
+                      <span class="leaf-name" :title="topic">{{ formatTopicName(topic) }}</span>
                     </div>
                   </div>
                   
@@ -219,7 +218,7 @@
                       class="tree-leaf"
                     >
                       <span class="leaf-icon">⚙️</span>
-                      <span class="leaf-name" :title="srv">{{ srv }}</span>
+                      <span class="leaf-name" :title="srv">{{ formatTopicName(srv) }}</span>
                     </div>
                   </div>
                 </div>
@@ -249,7 +248,7 @@
                     {{ sensorStore.isTopicExpanded(topic.name) ? '▼' : '▶' }}
                   </span>
                   <span class="tree-icon">📡</span>
-                  <span class="tree-name" :title="topic.name">{{ topic.name }}</span>
+                  <span class="tree-name" :title="topic.name">{{ formatTopicName(topic.name) }}</span>
                   <span class="tree-type" :title="topic.type">{{ formatTopicType(topic.type) }}</span>
                 </div>
                 
@@ -266,7 +265,7 @@
                       class="tree-leaf"
                     >
                       <span class="leaf-icon">🟢</span>
-                      <span class="leaf-name" :title="pub">{{ pub }}</span>
+                      <span class="leaf-name" :title="pub">{{ formatNodeName(pub) }}</span>
                     </div>
                   </div>
                   
@@ -282,7 +281,7 @@
                       class="tree-leaf"
                     >
                       <span class="leaf-icon">🔵</span>
-                      <span class="leaf-name" :title="sub">{{ sub }}</span>
+                      <span class="leaf-name" :title="sub">{{ formatNodeName(sub) }}</span>
                     </div>
                   </div>
                 </div>
@@ -301,13 +300,12 @@
               </div>
               <div class="node-process">
                 <div v-if="sensorStore.roscore.alive" class="process-info">
-                  <span class="pid-badge" title="Process ID">PID: {{ sensorStore.roscore.pid }}</span>
-                  <span class="pgid-badge" title="Process Group ID">PGID: {{ sensorStore.roscore.pgid }}</span>
+                  <span class="pid-badge" title="Process ID">{{ sensorStore.roscore.pid }}</span>
                 </div>
                 <span v-else class="status-badge stopped">已停止</span>
               </div>
               <div class="node-status" :class="{ 'alive': sensorStore.roscore.alive }">
-                {{ sensorStore.roscore.alive ? '运行中' : '停止' }}
+                {{ sensorStore.roscore.alive ? '运行' : '停止' }}
               </div>
             </div>
             
@@ -325,8 +323,7 @@
               </div>
               <div class="node-process">
                 <div v-if="node.process?.alive" class="process-info">
-                  <span class="pid-badge">PID: {{ node.process.pid }}</span>
-                  <span class="pgid-badge">PGID: {{ node.process.pgid }}</span>
+                  <span class="pid-badge">{{ node.process.pid }}</span>
                 </div>
                 <span v-else class="status-badge stopped">已停止</span>
               </div>
@@ -344,13 +341,12 @@
               </div>
               <div class="node-process">
                 <div v-if="sensorStore.recordProcess.alive" class="process-info">
-                  <span class="pid-badge">PID: {{ sensorStore.recordProcess.pid }}</span>
-                  <span class="pgid-badge">PGID: {{ sensorStore.recordProcess.pgid }}</span>
+                  <span class="pid-badge">{{ sensorStore.recordProcess.pid }}</span>
                 </div>
                 <span v-else class="status-badge stopped">空闲</span>
               </div>
               <div class="node-status" :class="{ 'alive': sensorStore.recordProcess.alive }">
-                {{ sensorStore.recordProcess.alive ? '录制中' : '空闲' }}
+                {{ sensorStore.recordProcess.alive ? '录制' : '空闲' }}
               </div>
             </div>
             
@@ -363,152 +359,121 @@
               </div>
               <div class="node-process">
                 <div v-if="sensorStore.replayProcess.alive" class="process-info">
-                  <span class="pid-badge">PID: {{ sensorStore.replayProcess.pid }}</span>
-                  <span class="pgid-badge">PGID: {{ sensorStore.replayProcess.pgid }}</span>
+                  <span class="pid-badge">{{ sensorStore.replayProcess.pid }}</span>
                 </div>
                 <span v-else class="status-badge stopped">空闲</span>
               </div>
               <div class="node-status" :class="{ 'alive': sensorStore.replayProcess.alive }">
-                {{ sensorStore.replayProcess.alive ? '回放中' : '空闲' }}
+                {{ sensorStore.replayProcess.alive ? '回放' : '空闲' }}
               </div>
             </div>
           </div>
         </div>
       </div>
       
-      <!-- 右侧：录制文件浏览器和日志 -->
-      <div class="right-column">
-        <!-- 录制文件浏览器 -->
-        <div class="panel recording-browser-panel">
-          <div class="panel-header">
-            <h3>📁 录制文件</h3>
-            <button class="btn-refresh" @click="refreshFolders" :disabled="loadingFolders">
-              <span :class="{ 'spin': loadingFolders }">🔄</span>
-            </button>
-          </div>
-          <div class="panel-content recording-browser">
-            <!-- 文件夹选择 - 下拉框版本 -->
-            <div class="folder-select folder-select-dropdown">
-              <select v-model="selectedFolderName" @change="onFolderSelect" class="folder-dropdown">
-                <option value="">选择录制时间...</option>
-                <option 
-                  v-for="folder in sensorStore.recordingFolders" 
-                  :key="folder.name" 
-                  :value="folder.name"
-                >
-                  {{ folder.created_str }} - {{ folder.name }}
-                </option>
-              </select>
-            </div>
-            
-            <!-- 文件夹选择 - 卡片列表版本（仅移动端显示） -->
-            <div class="folder-select-cards">
-              <div 
-                v-for="folder in sensorStore.recordingFolders.slice(0, 5)" 
-                :key="folder.name"
-                class="folder-card"
-                :class="{ 'active': selectedFolderName === folder.name }"
-                @click="selectFolderCard(folder.name)"
+      <!-- 右侧：录制文件浏览器 -->
+      <div class="panel recording-browser-panel">
+        <div class="panel-header">
+          <h3>📁 录制文件</h3>
+          <button class="btn-refresh" @click="refreshFolders" :disabled="loadingFolders">
+            <span :class="{ 'spin': loadingFolders }">🔄</span>
+          </button>
+        </div>
+        <div class="panel-content recording-browser">
+          <!-- 文件夹选择 - 下拉框版本 -->
+          <div class="folder-select folder-select-dropdown">
+            <select v-model="selectedFolderName" @change="onFolderSelect" class="folder-dropdown">
+              <option value="">选择录制时间...</option>
+              <option 
+                v-for="folder in sensorStore.recordingFolders" 
+                :key="folder.name" 
+                :value="folder.name"
               >
-                <span class="folder-card-date">{{ folder.created_str }}</span>
-                <span class="folder-card-name">{{ folder.name }}</span>
-              </div>
-              <div v-if="sensorStore.recordingFolders.length === 0" class="folder-card-empty">
-                暂无录制文件
-              </div>
+                {{ folder.created_str }} - {{ folder.name }}
+              </option>
+            </select>
+          </div>
+          
+          <!-- 文件夹选择 - 卡片列表版本（仅移动端显示） -->
+          <div class="folder-select-cards">
+            <div 
+              v-for="folder in sensorStore.recordingFolders.slice(0, 5)" 
+              :key="folder.name"
+              class="folder-card"
+              :class="{ 'active': selectedFolderName === folder.name }"
+              @click="selectFolderCard(folder.name)"
+            >
+              <span class="folder-card-date">{{ folder.created_str }}</span>
+              <span class="folder-card-name">{{ folder.name }}</span>
             </div>
-            
-            <!-- 文件夹内容 -->
-            <div v-if="sensorStore.folderContents" class="folder-contents">
-              <div class="folder-info">
-                <span class="folder-total">总计: {{ sensorStore.folderContents.total_size_str }}</span>
-              </div>
-              <div class="contents-list">
-                <div 
-                  v-for="item in sensorStore.folderContents.contents" 
-                  :key="item.name"
-                  class="content-item"
-                  :class="{ 'rosbag': item.name === 'rosbag', 'active': item.bag_files?.some(f => f.is_active) }"
-                >
-                  <div class="content-main" @click="toggleExpand(item.name)">
-                    <span class="content-icon">
-                      {{ item.name === 'rosbag' ? '🎬' : (item.name.startsWith('image') ? '🖼️' : (item.name === 'velodyne_points' ? '☁️' : '📄')) }}
-                    </span>
-                    <div class="content-info">
-                      <span class="content-name">{{ item.name }}</span>
-                      <span class="content-meta">{{ item.size_str }}</span>
-                    </div>
-                    <span v-if="item.bag_files?.some(f => f.is_active)" class="recording-badge">● 录制中</span>
-                    <span class="expand-icon">{{ expandedContents.has(item.name) ? '▼' : '▶' }}</span>
+            <div v-if="sensorStore.recordingFolders.length === 0" class="folder-card-empty">
+              暂无录制文件
+            </div>
+          </div>
+          
+          <!-- 文件夹内容 -->
+          <div v-if="sensorStore.folderContents" class="folder-contents">
+            <div class="folder-info">
+              <span class="folder-total">总计: {{ sensorStore.folderContents.total_size_str }}</span>
+            </div>
+            <div class="contents-list">
+              <div 
+                v-for="item in sensorStore.folderContents.contents" 
+                :key="item.name"
+                class="content-item"
+                :class="{ 'rosbag': item.name === 'rosbag', 'active': item.bag_files?.some(f => f.is_active) }"
+              >
+                <div class="content-main" @click="toggleExpand(item.name)">
+                  <span class="content-icon">
+                    {{ item.name === 'rosbag' ? '🎬' : (item.name.startsWith('image') ? '🖼️' : (item.name === 'velodyne_points' ? '☁️' : '📄')) }}
+                  </span>
+                  <div class="content-info">
+                    <span class="content-name">{{ item.name }}</span>
+                    <span class="content-meta">{{ item.size_str }}</span>
                   </div>
-                  
-                  <!-- Bag文件列表 -->
-                  <div v-if="expandedContents.has(item.name) && item.bag_files" class="bag-files">
-                    <div 
-                      v-for="bag in item.bag_files" 
-                      :key="bag.name"
-                      class="bag-file-item"
-                      :class="{ 'active': bag.is_active, 'selected': selectedBagFile === bag.name }"
-                      @click.stop="selectBagFile(bag.name)"
-                    >
-                      <span class="bag-status">{{ bag.is_active ? '🔴' : '⭕' }}</span>
-                      <div class="bag-file-info">
-                        <span class="bag-file-name">{{ formatBagName(bag.name) }}</span>
-                        <span class="bag-file-size">{{ bag.size_str }}</span>
-                      </div>
+                  <span v-if="item.bag_files?.some(f => f.is_active)" class="recording-badge">● 录制中</span>
+                  <span class="expand-icon">{{ expandedContents.has(item.name) ? '▼' : '▶' }}</span>
+                </div>
+                
+                <!-- Bag文件列表 -->
+                <div v-if="expandedContents.has(item.name) && item.bag_files" class="bag-files">
+                  <div 
+                    v-for="bag in item.bag_files" 
+                    :key="bag.name"
+                    class="bag-file-item"
+                    :class="{ 'active': bag.is_active, 'selected': selectedBagFile === bag.name }"
+                    @click.stop="selectBagFile(bag.name)"
+                  >
+                    <span class="bag-status">{{ bag.is_active ? '🔴' : '⭕' }}</span>
+                    <div class="bag-file-info">
+                      <span class="bag-file-name">{{ formatBagName(bag.name) }}</span>
+                      <span class="bag-file-size">{{ bag.size_str }}</span>
                     </div>
                   </div>
                 </div>
               </div>
             </div>
-            
-            <div v-else-if="!selectedFolderName" class="empty-state">
-              <span class="empty-icon">📂</span>
-              <span class="empty-text">请选择录制文件夹</span>
-            </div>
-            <div v-else class="empty-state">
-              <span class="empty-icon">⏳</span>
-              <span class="empty-text">加载中...</span>
-            </div>
           </div>
-        </div>
-        
-        <!-- 错误信息 -->
-        <div v-if="sensorStore.errorMessage" class="panel error-panel">
-          <div class="panel-header">
-            <h3>⚠️ 错误</h3>
-            <button class="btn-close" @click="sensorStore.clearError">✕</button>
+          
+          <div v-else-if="!selectedFolderName" class="empty-state">
+            <span class="empty-icon">📂</span>
+            <span class="empty-text">请选择录制文件夹</span>
           </div>
-          <div class="panel-content">
-            <p class="error-message">{{ sensorStore.errorMessage }}</p>
-          </div>
-        </div>
-        
-        <!-- 使用说明 -->
-        <div class="panel help-panel">
-          <div class="panel-header">
-            <h3>使用说明</h3>
-          </div>
-          <div class="panel-content">
-            <div class="help-item">
-              <span class="help-icon">1️⃣</span>
-              <span class="help-text">点击"打开传感器"启动所有传感器节点</span>
-            </div>
-            <div class="help-item">
-              <span class="help-icon">2️⃣</span>
-              <span class="help-text">传感器运行后可点击"开始录制"保存数据</span>
-            </div>
-            <div class="help-item">
-              <span class="help-icon">3️⃣</span>
-              <span class="help-text">录制完成后可回放或关闭传感器</span>
-            </div>
-            <div class="help-item simulation-hint" v-if="sensorStore.isSimulation">
-              <span class="help-icon">💡</span>
-              <span class="help-text">当前为模拟模式，进程状态为虚拟显示</span>
-            </div>
+          <div v-else class="empty-state">
+            <span class="empty-icon">⏳</span>
+            <span class="empty-text">加载中...</span>
           </div>
         </div>
       </div>
+    </div>
+    
+    <!-- 错误信息 -->
+    <div v-if="sensorStore.errorMessage" class="error-toast">
+      <div class="error-content">
+        <span class="error-icon">⚠️</span>
+        <span class="error-text">{{ sensorStore.errorMessage }}</span>
+      </div>
+      <button class="btn-close" @click="sensorStore.clearError">✕</button>
     </div>
   </div>
 </template>
@@ -536,12 +501,33 @@ const modeIcon = computed(() => {
 })
 
 const modeText = computed(() => {
-  return sensorStore.isSimulation ? '模拟模式' : '真实模式'
+  return sensorStore.isSimulation ? '模拟' : '真实'
 })
 
 const sensorNodes = computed(() => {
   return Object.values(sensorStore.nodes)
 })
+
+// 格式化节点名称（缩短显示）
+function formatNodeName(name) {
+  if (!name) return ''
+  // 移除常见的ROS前缀使显示更简洁
+  return name
+    .replace('/sensor/', '/')
+    .replace('/rosout', 'rosout')
+    .replace('/record_', '/rec_')
+}
+
+// 格式化Topic名称（缩短显示）
+function formatTopicName(name) {
+  if (!name) return ''
+  // 移除常见前缀
+  return name
+    .replace('/sensor/', '/')
+    .replace('/camera/', '/cam/')
+    .replace('/velodyne_points', '/velodyne')
+    .replace('/compressed', '/comp')
+}
 
 // 节点图标映射
 function nodeIcon(name) {
@@ -558,11 +544,11 @@ function nodeIcon(name) {
 // 状态文本
 function statusText(status) {
   const texts = {
-    stopped: '已停止',
-    starting: '启动中',
-    running: '运行中',
+    stopped: '停止',
+    starting: '启动',
+    running: '运行',
     error: '错误',
-    simulation: '模拟中'
+    simulation: '模拟'
   }
   return texts[status] || status
 }
@@ -767,17 +753,27 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 16px;
   height: 100%;
+  overflow: hidden;
 }
 
 /* 状态头部 */
 .status-header {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 16px;
   padding: 12px 16px;
   background: var(--bg-card);
   border-radius: var(--border-radius);
   box-shadow: var(--shadow-sm);
+  flex-shrink: 0;
+}
+
+.status-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
 .mode-badge {
@@ -895,10 +891,6 @@ onUnmounted(() => {
   font-size: 14px;
 }
 
-.duration-label {
-  font-weight: 500;
-}
-
 .duration-value {
   font-weight: 700;
   font-family: 'Consolas', monospace;
@@ -911,7 +903,6 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 16px;
-  margin-left: auto;
   padding-left: 16px;
   border-left: 1px solid var(--border-color);
 }
@@ -945,6 +936,7 @@ onUnmounted(() => {
   background: var(--bg-card);
   border-radius: var(--border-radius);
   box-shadow: var(--shadow-sm);
+  flex-shrink: 0;
   flex-wrap: wrap;
 }
 
@@ -1060,10 +1052,7 @@ onUnmounted(() => {
 
 .btn-kill {
   padding: 10px 20px;
-}
-
-.spacer {
-  flex: 1;
+  margin-left: auto;
 }
 
 .btn-icon {
@@ -1077,16 +1066,11 @@ onUnmounted(() => {
 /* 主网格 */
 .main-grid {
   display: grid;
-  grid-template-columns: 1.8fr 1fr;
+  grid-template-columns: 1.5fr 1fr;
   gap: 16px;
   flex: 1;
   min-height: 0;
-}
-
-.right-column {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+  overflow: hidden;
 }
 
 /* 面板 */
@@ -1097,6 +1081,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  min-width: 0; /* 关键：防止内容溢出 */
 }
 
 .panel-header {
@@ -1106,6 +1091,7 @@ onUnmounted(() => {
   padding: 12px 16px;
   border-bottom: 1px solid var(--border-color);
   background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  flex-shrink: 0;
 }
 
 .panel-header h3 {
@@ -1141,28 +1127,16 @@ onUnmounted(() => {
   color: white;
 }
 
-.panel-subtitle {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.file-count {
-  font-size: 12px;
-  color: var(--text-secondary);
-  background: #e2e8f0;
-  padding: 2px 8px;
-  border-radius: 10px;
-}
-
 .panel-content {
   padding: 12px;
   overflow-y: auto;
   flex: 1;
+  min-width: 0; /* 关键：防止内容溢出 */
 }
 
 /* ROS图面板 */
 .ros-graph-panel {
-  min-height: 400px;
+  min-height: 0;
 }
 
 /* ROS树形结构 */
@@ -1190,6 +1164,7 @@ onUnmounted(() => {
   cursor: pointer;
   transition: all 0.2s;
   border-radius: 6px;
+  min-width: 0; /* 关键：防止内容溢出 */
 }
 
 .tree-header:hover {
@@ -1206,10 +1181,12 @@ onUnmounted(() => {
   color: var(--text-muted);
   width: 16px;
   text-align: center;
+  flex-shrink: 0;
 }
 
 .tree-icon {
   font-size: 16px;
+  flex-shrink: 0;
 }
 
 .tree-name {
@@ -1221,6 +1198,7 @@ onUnmounted(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: 'Consolas', monospace;
+  min-width: 0;
 }
 
 .tree-badge {
@@ -1230,6 +1208,7 @@ onUnmounted(() => {
   background: #dbeafe;
   color: #1e40af;
   font-weight: 500;
+  flex-shrink: 0;
 }
 
 .tree-badge.sub {
@@ -1244,10 +1223,11 @@ onUnmounted(() => {
   background: #f3e8ff;
   color: #7c3aed;
   font-family: 'Consolas', monospace;
-  max-width: 120px;
+  max-width: 100px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .tree-children {
@@ -1289,6 +1269,7 @@ onUnmounted(() => {
   font-size: 11px;
   color: var(--text-secondary);
   border-radius: 4px;
+  min-width: 0;
 }
 
 .tree-leaf:hover {
@@ -1297,6 +1278,7 @@ onUnmounted(() => {
 
 .leaf-icon {
   font-size: 10px;
+  flex-shrink: 0;
 }
 
 .leaf-name {
@@ -1304,6 +1286,7 @@ onUnmounted(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: 'Consolas', monospace;
+  min-width: 0;
 }
 
 /* 进程列表 */
@@ -1321,6 +1304,7 @@ onUnmounted(() => {
   border-radius: 8px;
   background: #f8fafc;
   transition: all 0.2s;
+  min-width: 0;
 }
 
 .node-item:last-child {
@@ -1342,6 +1326,7 @@ onUnmounted(() => {
   background: white;
   border-radius: 8px;
   box-shadow: var(--shadow-sm);
+  flex-shrink: 0;
 }
 
 .node-info {
@@ -1353,18 +1338,25 @@ onUnmounted(() => {
   font-size: 13px;
   font-weight: 600;
   color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .node-detail {
   font-size: 11px;
   color: var(--text-muted);
   margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .node-process {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
 }
 
 .process-info {
@@ -1409,8 +1401,9 @@ onUnmounted(() => {
   font-weight: 600;
   padding: 4px 10px;
   border-radius: 12px;
-  min-width: 56px;
+  min-width: 48px;
   text-align: center;
+  flex-shrink: 0;
 }
 
 .node-status.stopped {
@@ -1459,53 +1452,10 @@ onUnmounted(() => {
   opacity: 0.7;
 }
 
-/* Bag文件列表 */
-.bag-panel {
-  flex: 1;
-  min-height: 150px;
-}
-
-.bag-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.bag-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: 6px;
-  background: #f8fafc;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.bag-item:hover {
-  background: #e0e7ff;
-}
-
-.bag-item.selected {
-  background: #c7d2fe;
-  border: 1px solid #6366f1;
-}
-
-.bag-icon {
-  font-size: 16px;
-}
-
-.bag-name {
-  font-size: 12px;
-  font-family: 'Consolas', monospace;
-  color: var(--text-primary);
-  word-break: break-all;
-}
-
 /* 录制文件浏览器 */
 .recording-browser-panel {
-  flex: 1;
-  min-height: 200px;
+  min-height: 0;
+  min-width: 0;
 }
 
 .recording-browser {
@@ -1680,6 +1630,7 @@ onUnmounted(() => {
   transition: all 0.2s;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
+  min-width: 0;
 }
 
 .content-main:hover {
@@ -1729,6 +1680,7 @@ onUnmounted(() => {
   color: #dc2626;
   font-weight: 600;
   animation: blink 1s infinite;
+  flex-shrink: 0;
 }
 
 @keyframes blink {
@@ -1741,6 +1693,7 @@ onUnmounted(() => {
   color: var(--text-tertiary);
   width: 16px;
   text-align: center;
+  flex-shrink: 0;
 }
 
 .bag-files {
@@ -1758,6 +1711,7 @@ onUnmounted(() => {
   border-bottom: 1px solid rgba(0,0,0,0.05);
   -webkit-tap-highlight-color: transparent;
   user-select: none;
+  min-width: 0;
 }
 
 .bag-file-item:last-child {
@@ -1808,20 +1762,36 @@ onUnmounted(() => {
   font-family: 'Consolas', monospace;
 }
 
-/* 错误面板 */
-.error-panel {
+/* 错误提示 */
+.error-toast {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: #fee2e2;
   border: 1px solid #fecaca;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  z-index: 1000;
+  max-width: 400px;
 }
 
-.error-panel .panel-header {
-  background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
-  color: #991b1b;
+.error-content {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.error-message {
-  color: #dc2626;
+.error-icon {
+  font-size: 18px;
+}
+
+.error-text {
   font-size: 13px;
-  margin: 0;
+  color: #991b1b;
 }
 
 .btn-close {
@@ -1830,7 +1800,7 @@ onUnmounted(() => {
   color: #991b1b;
   cursor: pointer;
   font-size: 16px;
-  padding: 0;
+  padding: 4px;
   width: 24px;
   height: 24px;
   display: flex;
@@ -1843,176 +1813,146 @@ onUnmounted(() => {
   background: rgba(0,0,0,0.1);
 }
 
-/* 帮助面板 */
-.help-panel {
-  flex: 0 0 auto;
-}
+/* ==================== 响应式设计 ==================== */
 
-.help-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--border-color);
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-.help-item:last-child {
-  border-bottom: none;
-}
-
-.help-icon {
-  font-size: 14px;
-}
-
-.simulation-hint {
-  background: #fef3c7;
-  padding: 10px 12px;
-  border-radius: 6px;
-  margin-top: 8px;
-  color: #92400e;
-}
-
-/* 响应式 - 平板 */
+/* 平板适配 (1024px以下) */
 @media (max-width: 1024px) {
   .main-grid {
-    grid-template-columns: 1fr;
-  }
-  
-  .right-column {
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
-  
-  .recording-browser-panel, .help-panel {
-    flex: 1;
-    min-width: 280px;
-  }
-}
-
-/* 响应式 - 手机 */
-@media (max-width: 768px) {
-  .sensor-view {
+    grid-template-columns: 1.2fr 1fr;
     gap: 12px;
-  }
-  
-  /* 状态栏优化 */
-  .status-header {
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 10px 12px;
-  }
-  
-  .mode-badge {
-    font-size: 12px;
-    padding: 4px 10px;
-  }
-  
-  .status-info {
-    font-size: 12px;
-    padding: 4px 10px;
-  }
-  
-  .node-count {
-    font-size: 12px;
-  }
-  
-  .recording-duration {
-    font-size: 12px;
-    padding: 4px 10px;
   }
   
   .ros-stats {
     display: none;
   }
   
-  /* 操作栏优化 - 重新设计为网格布局 */
-  .action-bar {
-    display: grid;
-    grid-template-columns: 1fr;
+  .tree-children {
+    padding: 8px 10px 10px 28px;
+  }
+}
+
+/* 手机适配 (768px以下) */
+@media (max-width: 768px) {
+  .sensor-view {
     gap: 10px;
-    padding: 12px;
-    justify-content: stretch;
+    padding: 8px;
+    height: 100vh;
+    overflow: hidden;
+  }
+  
+  /* 状态栏优化 */
+  .status-header {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 10px;
+    flex-shrink: 0;
+  }
+  
+  .status-left {
+    gap: 6px;
+    width: 100%;
+  }
+  
+  .mode-badge {
+    font-size: 11px;
+    padding: 3px 8px;
+  }
+  
+  .status-info {
+    font-size: 11px;
+    padding: 3px 8px;
+  }
+  
+  .node-count {
+    font-size: 11px;
+  }
+  
+  .recording-duration {
+    font-size: 11px;
+    padding: 3px 8px;
+    margin-left: auto;
+  }
+  
+  .ros-stats {
+    display: none;
+  }
+  
+  /* 操作栏优化 - 垂直布局 */
+  .action-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    flex-shrink: 0;
   }
   
   .btn-group {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 2px;
-    padding: 3px;
-    border-radius: 12px;
+    padding: 2px;
+    border-radius: 8px;
+    width: 100%;
   }
   
   .btn-group .btn {
-    flex: 1;
-    padding: 12px 4px;
+    padding: 10px 4px;
     font-size: 12px;
-    min-height: 56px;
-    border-radius: 9px;
-    flex-direction: row;
-    gap: 4px;
-    justify-content: center;
+    min-height: 44px;
+    border-radius: 6px;
   }
   
   .btn-icon {
-    font-size: 16px;
+    font-size: 14px;
   }
   
   .btn-label {
-    font-size: 12px;
-    font-weight: 600;
-    white-space: nowrap;
+    font-size: 11px;
   }
   
   .btn-kill {
-    grid-column: span 1;
-    flex-direction: row;
-    padding: 14px 20px;
-    justify-content: center;
-    gap: 8px;
+    width: 100%;
+    margin-left: 0;
+    padding: 12px;
+    min-height: 44px;
   }
   
-  .btn-kill .btn-icon {
-    font-size: 20px;
-  }
-  
-  .btn-kill .btn-label {
-    font-size: 15px;
-  }
-  
-  .spacer {
-    display: none;
-  }
-  
-  /* 主内容区优化 */
+  /* 主内容区优化 - 垂直布局 */
   .main-grid {
-    gap: 12px;
+    grid-template-columns: 1fr;
+    grid-template-rows: 1.2fr 1fr;
+    gap: 10px;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
   }
   
-  .right-column {
-    flex-direction: column;
-    gap: 12px;
+  .ros-graph-panel {
+    min-height: 0;
+    order: 1;
+    overflow: hidden;
   }
   
-  /* 录制文件浏览器手机优化 */
   .recording-browser-panel {
-    min-height: auto;
+    min-height: 0;
+    order: 2;
+    overflow: hidden;
   }
   
+  /* 面板内容优化 */
   .panel-header {
-    padding: 10px 12px;
+    padding: 8px 10px;
   }
   
   .panel-header h3 {
-    font-size: 13px;
+    font-size: 12px;
   }
   
   .panel-content {
-    padding: 10px;
+    padding: 8px;
   }
   
-  /* 文件夹选择下拉框优化 - 隐藏下拉框，显示卡片 */
+  /* 录制文件浏览器手机优化 */
   .folder-select-dropdown {
     display: none;
   }
@@ -2022,137 +1962,49 @@ onUnmounted(() => {
   }
   
   .folder-card {
-    padding: 12px 16px;
-    min-width: 140px;
+    padding: 10px 12px;
+    min-width: 110px;
   }
   
   .folder-card-date {
-    font-size: 12px;
+    font-size: 10px;
   }
   
   .folder-card-name {
-    font-size: 13px;
-    max-width: 180px;
+    font-size: 11px;
+    max-width: 120px;
   }
   
-  /* 文件夹内容列表优化 */
-  .contents-list {
-    gap: 10px;
-  }
-  
-  .content-item {
-    border-radius: 10px;
-  }
-  
-  .content-main {
-    padding: 14px 12px;
-    min-height: 56px;
-  }
-  
-  .content-icon {
-    font-size: 22px;
-  }
-  
-  .content-name {
-    font-size: 15px;
-  }
-  
-  .content-meta {
-    font-size: 12px;
-  }
-  
-  .expand-icon {
-    font-size: 14px;
-    width: 24px;
-  }
-  
-  .recording-badge {
-    font-size: 12px;
-    padding: 3px 8px;
-    border-radius: 10px;
-    background: rgba(220, 38, 38, 0.1);
-  }
-  
-  /* Bag文件列表优化 */
-  .bag-files {
-    background: rgba(255,255,255,0.7);
-  }
-  
-  .bag-file-item {
-    padding: 14px 12px 14px 48px;
-    min-height: 52px;
-  }
-  
-  .bag-file-name {
-    font-size: 14px;
-  }
-  
-  .bag-file-size {
-    font-size: 12px;
-  }
-  
-  .bag-status {
-    font-size: 14px;
-  }
-  
-  /* 空状态优化 */
-  .empty-state {
-    padding: 32px 20px;
-  }
-  
-  .empty-icon {
-    font-size: 36px;
-  }
-  
-  .empty-text {
-    font-size: 13px;
-  }
-  
-  /* 帮助面板优化 */
-  .help-panel {
-    display: none; /* 手机上隐藏帮助面板以节省空间 */
-  }
-  
-  /* ROS图面板优化 */
-  .ros-graph-panel {
-    min-height: 300px;
-  }
-  
-  .tab-btn {
-    padding: 6px 10px;
-    font-size: 12px;
-  }
-  
+  /* ROS树优化 */
   .tree-header {
-    padding: 12px;
-    min-height: 44px;
+    padding: 8px 10px;
+    min-height: 40px;
   }
   
   .tree-icon {
-    font-size: 18px;
-  }
-  
-  .tree-name {
     font-size: 14px;
   }
   
-  .tree-toggle {
-    font-size: 12px;
-    width: 20px;
+  .tree-name {
+    font-size: 11px;
   }
   
   .tree-badge, .tree-type {
-    font-size: 11px;
-    padding: 3px 8px;
+    font-size: 9px;
+    padding: 2px 5px;
+  }
+  
+  .tree-type {
+    max-width: 60px;
   }
   
   .tree-children {
-    padding: 10px 12px 12px 40px;
+    padding: 6px 8px 8px 20px;
   }
   
   .tree-leaf {
-    padding: 6px 10px;
-    font-size: 12px;
+    padding: 4px 6px;
+    font-size: 10px;
   }
   
   /* 进程列表优化 */
@@ -2172,21 +2024,61 @@ onUnmounted(() => {
   }
   
   .node-detail {
-    font-size: 11px;
+    font-size: 10px;
   }
   
-  .pid-badge, .pgid-badge {
-    font-size: 10px;
+  .pid-badge {
+    font-size: 9px;
+    padding: 2px 5px;
   }
   
   .node-status {
     font-size: 11px;
-    padding: 4px 8px;
-    min-width: 48px;
+    padding: 3px 8px;
+    min-width: 40px;
+  }
+  
+  /* 文件夹内容优化 */
+  .content-main {
+    padding: 12px 10px;
+    min-height: 52px;
+  }
+  
+  .content-icon {
+    font-size: 20px;
+  }
+  
+  .content-name {
+    font-size: 14px;
+  }
+  
+  .content-meta {
+    font-size: 11px;
+  }
+  
+  .bag-file-item {
+    padding: 12px 10px 12px 36px;
+    min-height: 48px;
+  }
+  
+  .bag-file-name {
+    font-size: 12px;
+  }
+  
+  .bag-file-size {
+    font-size: 10px;
+  }
+  
+  /* 错误提示优化 */
+  .error-toast {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    max-width: none;
   }
 }
 
-/* 小屏手机额外优化 */
+/* 小屏手机额外优化 (480px以下) */
 @media (max-width: 480px) {
   .status-header {
     padding: 8px 10px;
@@ -2206,37 +2098,34 @@ onUnmounted(() => {
     font-size: 12px;
   }
   
-  /* 操作栏 - 更紧凑的布局 */
+  /* 操作栏 - 更紧凑 */
   .action-bar {
-    grid-template-columns: 1fr;
-    gap: 8px;
-    padding: 10px;
+    gap: 6px;
+    padding: 8px;
   }
   
   .btn-group {
-    border-radius: 10px;
+    border-radius: 6px;
     padding: 2px;
   }
   
   .btn-group .btn {
-    padding: 10px 2px;
-    font-size: 11px;
-    min-height: 48px;
-    flex-direction: row;
-    gap: 3px;
+    padding: 8px 2px;
+    font-size: 10px;
+    min-height: 40px;
+    border-radius: 4px;
   }
   
   .btn-icon {
-    font-size: 14px;
+    font-size: 12px;
   }
   
   .btn-label {
-    font-size: 11px;
+    font-size: 10px;
   }
   
   .btn-kill {
-    grid-column: span 1;
-    padding: 12px 16px;
+    padding: 10px;
   }
   
   .panel-content {
@@ -2244,48 +2133,39 @@ onUnmounted(() => {
   }
   
   .folder-card {
-    padding: 10px 12px;
-    min-width: 120px;
+    padding: 8px 10px;
+    min-width: 100px;
   }
   
   .folder-card-date {
-    font-size: 11px;
+    font-size: 9px;
   }
   
   .folder-card-name {
-    font-size: 12px;
-    max-width: 140px;
+    font-size: 10px;
+    max-width: 100px;
+  }
+  
+  .tree-header {
+    padding: 8px;
+  }
+  
+  .tree-children {
+    padding: 4px 6px 6px 20px;
   }
   
   .content-main {
-    padding: 12px 10px;
-    min-height: 52px;
+    padding: 10px 8px;
+    min-height: 48px;
     gap: 8px;
   }
   
   .content-icon {
-    font-size: 20px;
+    font-size: 18px;
   }
   
   .content-name {
-    font-size: 14px;
-  }
-  
-  .bag-file-item {
-    padding: 12px 10px 12px 40px;
-    min-height: 48px;
-  }
-  
-  .bag-file-name {
     font-size: 13px;
-  }
-  
-  .tree-header {
-    padding: 10px;
-  }
-  
-  .tree-children {
-    padding: 8px 10px 10px 32px;
   }
 }
 </style>

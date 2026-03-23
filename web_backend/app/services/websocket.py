@@ -24,7 +24,8 @@ class ConnectionManager:
         async def send_status(data: dict):
             try:
                 await websocket.send_json({'type': 'status', 'data': data})
-            except:
+            except Exception:
+                # WebSocket 可能已关闭，忽略发送错误
                 pass
         
         self._callbacks[websocket] = send_status
@@ -43,7 +44,8 @@ class ConnectionManager:
     async def send_personal(self, websocket: WebSocket, message: dict):
         try:
             await websocket.send_json(message)
-        except:
+        except Exception:
+            # WebSocket 可能已关闭，忽略发送错误
             pass
     
     async def broadcast(self, message: dict):
@@ -51,7 +53,8 @@ class ConnectionManager:
         for conn in self.active_connections:
             try:
                 await conn.send_json(message)
-            except:
+            except Exception:
+                # 连接已断开，标记为待移除
                 disconnected.add(conn)
         
         for conn in disconnected:

@@ -89,40 +89,47 @@ class _LiftSingleton:
         return cls._instance
     
     @classmethod
-    def set_mode(cls, mode: ControlMode):
-        """设置控制模式（必须在首次使用前调用）"""
+    def set_mode(cls, mode: ControlMode) -> None:
+        """设置控制模式（必须在首次使用前调用）
+        
+        Args:
+            mode: ControlMode.RELATIVE 或 ControlMode.ABSOLUTE
+            
+        Raises:
+            RuntimeError: 如果实例已创建，则无法更改模式
+        """
         with cls._lock:
             if cls._instance is not None:
                 raise RuntimeError("Cannot change mode after initialization")
             cls._mode = mode
     
     @classmethod
-    def up(cls, distance: int = 100000, speed: Optional[int] = None):
+    def up(cls, distance: int = 100000, speed: Optional[int] = None) -> None:
         """上升
         
         Args:
-            distance: 上升距离(脉冲)，默认 100000
-            speed: 速度(1-1200)，None使用默认值
+            distance: 上升距离(脉冲)，默认 100000 (10mm)
+            speed: 速度参数(1-1200)，None使用默认值
         """
         cls._get_instance().up(distance, speed)
     
     @classmethod
-    def down(cls, distance: int = 100000, speed: Optional[int] = None):
+    def down(cls, distance: int = 100000, speed: Optional[int] = None) -> None:
         """下降
         
         Args:
-            distance: 下降距离(脉冲)，默认 100000
-            speed: 速度(1-1200)，None使用默认值
+            distance: 下降距离(脉冲)，默认 100000 (10mm)
+            speed: 速度参数(1-1200)，None使用默认值
         """
         cls._get_instance().down(distance, speed)
     
     @classmethod
-    def move_to(cls, position: int, speed: Optional[int] = None):
+    def move_to(cls, position: int, speed: Optional[int] = None) -> None:
         """移动到绝对位置(仅绝对模式)
         
         Args:
             position: 目标位置(脉冲)
-            speed: 速度(1-1200)，None使用默认值
+            speed: 速度参数(1-1200)，None使用默认值
         """
         cls._get_instance().move_to(position, speed)
     
@@ -146,17 +153,17 @@ class _LiftSingleton:
         return cls._get_instance().get_target()
     
     @classmethod
-    def stop(cls):
+    def stop(cls) -> None:
         """停止运动"""
         cls._get_instance().stop()
     
     @classmethod
-    def enable(cls):
+    def enable(cls) -> None:
         """使能驱动器（重新初始化，不关闭CAN连接，用于手动重启）"""
         cls._get_instance().enable()
     
     @classmethod
-    def is_enabled(cls):
+    def is_enabled(cls) -> bool:
         """获取驱动器使能状态
         
         Returns:
@@ -166,7 +173,7 @@ class _LiftSingleton:
         return cls._get_instance().is_enabled()
     
     @classmethod
-    def disable(cls):
+    def disable(cls) -> None:
         """禁用驱动器（切断电流，消除嗡嗡声）
         
         警告：禁用后电机失去保持力，升降平台可能下滑！
@@ -174,12 +181,12 @@ class _LiftSingleton:
         cls._get_instance().disable()
     
     @classmethod
-    def home(cls):
-        """回零位"""
+    def home(cls) -> None:
+        """回零位（移动到位置0）"""
         cls._get_instance().home()
     
     @classmethod
-    def close(cls, disable_on_close=True):
+    def close(cls, disable_on_close: bool = True) -> None:
         """关闭控制器
         
         Args:

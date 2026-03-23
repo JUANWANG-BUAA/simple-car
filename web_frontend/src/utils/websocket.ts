@@ -59,6 +59,9 @@ class WebSocketClient {
       this.ws.send(JSON.stringify({ type, data }))
       return true
     }
+    // 发送失败时通知 UI
+    console.warn(`[WebSocket] Not connected, command "${type}" dropped`)
+    this.emit('send-failed', { type, data, reason: 'not_connected' })
     return false
   }
   

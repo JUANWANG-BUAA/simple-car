@@ -20,58 +20,7 @@ from lift import lift, mm_to_pulse, set_lift_logger
 from log import Logger, ModuleInterface
 
 
-class _DummyLog:
-    """虚拟日志 - 无日志时使用彩色print"""
-
-    # ANSI 颜色代码
-    CYAN = "\033[96m"
-    GREEN = "\033[92m"
-    YELLOW = "\033[93m"
-    RED = "\033[91m"
-    MAGENTA = "\033[95m"
-    BLUE = "\033[94m"
-    DIM = "\033[2m"
-    RESET = "\033[0m"
-
-    def info(self, msg):
-        print(f"{self.CYAN}[Orchestrator] {self.RESET}{msg}")
-
-    def debug(self, msg):
-        print(f"{self.DIM}[Orchestrator] {msg}{self.RESET}")
-
-    def warning(self, msg):
-        print(f"{self.YELLOW}[Orchestrator WARN] {self.RESET}{msg}")
-
-    def error(self, msg):
-        print(f"{self.RED}[Orchestrator ERR] {self.RESET}{msg}")
-
-    def state(self, **kwargs):
-        status = kwargs.get("status", "")
-        if status == "started":
-            print(
-                f"{self.GREEN}[Orchestrator] Sequence started: {kwargs.get('points', 0)} points{self.RESET}"
-            )
-        elif status == "completed":
-            print(f"{self.GREEN}[Orchestrator] Sequence completed{self.RESET}")
-        elif status == "stopped":
-            print(f"{self.YELLOW}[Orchestrator] Sequence stopped{self.RESET}")
-        elif status == "point_start":
-            print(
-                f"{self.BLUE}[Orchestrator] Point {kwargs.get('current', 0)}/{kwargs.get('total', 0)}: t={kwargs.get('time', 0)}s{self.RESET}"
-            )
-        elif status == "point_done":
-            print(
-                f"{self.GREEN}[Orchestrator] Point {kwargs.get('current', 0)} completed{self.RESET}"
-            )
-
-    def sensor(self, **kwargs):
-        pass
-
-    def can_tx(self, can_id, data):
-        pass
-
-    def can_rx(self, can_id, data):
-        pass
+from log import OrchestratorDummyLog as _DummyLog
 
 
 @dataclass
@@ -105,14 +54,59 @@ class Orchestrator:
         orch.stop()   # 停止并关闭
     """
 
-    # 到位阈值
-    THRESHOLD_GIMBAL = 0.3  # °，云台到位阈值
-    THRESHOLD_LIFT = 5000  # pulses = 0.5mm，升降到位阈值
+    # ==================== 到位阈值 ====================
+    # 这些阈值用于初始定位阶段（time=0）的到位检测
+    # 开环控制阶段不依赖这些阈值
+    
+    THRESHOLD_GIMBAL = 0.3  # 度 (°)
+    """云台到位阈值: 0.3°
+    
+    说明: 
+        - 云台电机的位置控制精度约为 0.1°
+        - 设置 0.3° 为阈值可以平衡响应速度和稳定性
+        - 如果设置过小（如 0.1°），可能导致超时
+        - 如果设置过大（如 1°），定位精度不足
+    """
+    
+    THRESHOLD_LIFT = 5000  # 脉冲 (pulses)
+    """升降到位阈值: 5000 脉冲 = 0.5mm
+    
+    说明:
+        - 升降系统使用 10000 脉冲 = 1mm 的分辨率
+        - 5000 脉冲 = 0.5mm 的定位精度
+        - 升降系统的机械精度约为 0.1mm
+        - 0.5mm 的阈值可以确保稳定到位
+    """
 
-    # 速度限制
-    MAX_GIMBAL_VELOCITY_DEG = 30.0  # 云台最大速度 30 deg/s
-    MAX_LIFT_SPEED_PARAM = 1200  # 升降最大速度参数
-    MIN_LIFT_SPEED_PARAM = 1  # 升降最小速度参数
+    # ==================== 速度限制 ====================
+    MAX_GIMBAL_VELOCITY_DEG = 30.0  # 度/秒 (deg/s)
+    """云台最大速度: 30°/s
+    
+    说明:
+        - DM10010L 电机最大速度约为 45°/s (0.78 rad/s)
+        - 设置 30°/s 为上限，保留 33% 安全余量
+        - 过高的速度可能导致抖动或超调
+        - 实际速度会根据距离/时间动态计算
+    """
+    
+    MAX_LIFT_SPEED_PARAM = 1200  # 速度参数
+    """升降最大速度参数: 1200
+    
+    说明:
+        - 升降驱动器的速度参数范围是 1-1200
+        - 实际速度 = speed_param * 100 脉冲/秒
+        - 1200 * 100 = 120000 pps = 12mm/s
+        - 这是升降系统的最大安全速度
+    """
+    
+    MIN_LIFT_SPEED_PARAM = 1  # 速度参数
+    """升降最小速度参数: 1
+    
+    说明:
+        - 升降驱动器的最小速度参数
+        - 1 * 100 = 100 pps = 0.01mm/s
+        - 用于极慢速精确定位
+    """
 
     def __init__(self, sequence_file: str = None, logger: ModuleInterface = None):
         self.timeline: List[Point] = []

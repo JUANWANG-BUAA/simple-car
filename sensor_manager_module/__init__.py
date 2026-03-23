@@ -27,6 +27,7 @@ Usage:
     sensors.stop()
 """
 
+import threading
 from .enums import SensorStatus, RecordStatus
 from .models import (
     ProcessInfo, 
@@ -39,6 +40,7 @@ from .utils import set_sensor_logger
 
 # 全局单例
 _sensor_manager = None
+_sensor_manager_lock = threading.Lock()
 
 
 def get_sensor_manager(
@@ -46,17 +48,31 @@ def get_sensor_manager(
     bag_path: str = "/home/nvidia/Documents/camera/kitti_data",
     ros_path: str = "/opt/ros/melodic/setup.bash",
 ) -> SensorManagerV2:
-    """获取传感器管理器单例"""
+    """获取传感器管理器单例（线程安全）
+    
+    使用双重检查锁定模式确保线程安全。
+    
+    Args:
+        workspace: ROS 工作空间路径
+        bag_path: 录制文件保存路径
+        ros_path: ROS 环境设置脚本路径
+        
+    Returns:
+        SensorManagerV2 单例实例
+    """
     global _sensor_manager
     if _sensor_manager is None:
-        _sensor_manager = SensorManagerV2(workspace, bag_path, ros_path)
+        with _sensor_manager_lock:
+            if _sensor_manager is None:
+                _sensor_manager = SensorManagerV2(workspace, bag_path, ros_path)
     return _sensor_manager
 
 
 def reset_sensor_manager():
     """重置单例（用于测试）"""
     global _sensor_manager
-    _sensor_manager = None
+    with _sensor_manager_lock:
+        _sensor_manager = None
 
 
 __all__ = [

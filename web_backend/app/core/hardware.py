@@ -32,25 +32,56 @@ from sensor_manager_module import get_sensor_manager, set_sensor_logger
 
 @dataclass
 class GimbalState:
+    """云台状态数据类
+    
+    Attributes:
+        yaw: 偏航角 (度)
+        pitch: 俯仰角 (度)
+        roll: 翻滚角 (度)
+        enabled: 电机使能状态
+    """
     yaw: float = 0.0
     pitch: float = 0.0
     roll: float = 0.0
-    enabled: bool = False  # 电机使能状态
+    enabled: bool = False
     
-    def to_dict(self): return asdict(self)
+    def to_dict(self) -> Dict[str, Any]:
+        """转换为字典"""
+        return asdict(self)
 
 
 @dataclass
 class LiftState:
+    """升降状态数据类
+    
+    Attributes:
+        position_mm: 当前位置 (毫米)
+        target_mm: 目标位置 (毫米)
+        enabled: 驱动器使能状态
+    """
     position_mm: float = 0.0
     target_mm: float = 0.0
-    enabled: bool = False  # 驱动器使能状态
+    enabled: bool = False
     
-    def to_dict(self): return asdict(self)
+    def to_dict(self) -> Dict[str, Any]:
+        """转换为字典"""
+        return asdict(self)
 
 
 @dataclass
 class ChassisState:
+    """底盘状态数据类
+    
+    Attributes:
+        speed: 当前速度 (m/s)
+        steering: 转向角 (度)
+        gear: 档位 (P/R/N/D)
+        battery_voltage: 电池电压 (V)
+        battery_soc: 电池电量 (%)
+        odom_x: 里程计 X 坐标 (m)
+        odom_y: 里程计 Y 坐标 (m)
+        odom_theta: 里程计航向角 (弧度)
+    """
     speed: float = 0.0
     steering: float = 0.0
     gear: str = 'P'
@@ -60,17 +91,28 @@ class ChassisState:
     odom_y: float = 0.0
     odom_theta: float = 0.0
     
-    def to_dict(self): return asdict(self)
+    def to_dict(self) -> Dict[str, Any]:
+        """转换为字典"""
+        return asdict(self)
 
 
 @dataclass
 class SystemState:
+    """系统整体状态数据类
+    
+    Attributes:
+        gimbal: 云台状态
+        lift: 升降状态
+        chassis: 底盘状态
+        timestamp: 时间戳
+    """
     gimbal: GimbalState
     lift: LiftState
     chassis: ChassisState
     timestamp: float
     
-    def to_dict(self):
+    def to_dict(self) -> Dict[str, Any]:
+        """转换为字典"""
         return {
             'gimbal': self.gimbal.to_dict(),
             'lift': self.lift.to_dict(),
@@ -122,6 +164,9 @@ class HardwareManager:
         self._sensor_manager = None
         self._sensor_callbacks: List[Callable[[dict], None]] = []
         self._sensor_broadcast_task: Optional[asyncio.Task] = None
+        
+        # 追踪异步回调任务，防止 "Task was destroyed but it is pending" 警告
+        self._callback_tasks: set = set()
 
         self._initialized = True
 
@@ -129,8 +174,9 @@ class HardwareManager:
     async def _exec_async(self, func: Callable, *args, **kwargs):
         """通用异步执行器 - 减少重复代码"""
         async with self._operation_lock:
-            loop = asyncio.get_event_loop()
-            return await loop.run_in_executor(None, lambda: func(*args, **kwargs))
+            return await asyncio.get_running_loop().run_in_executor(
+                None, lambda: func(*args, **kwargs)
+            )
 
     def setup_logging(self, log_dir: str = None):
         """设置日志系统"""
@@ -151,8 +197,7 @@ class HardwareManager:
     async def initialize(self):
         """异步初始化 - 关键：这里触发单例创建"""
         async with self._operation_lock:
-            loop = asyncio.get_event_loop()
-            await loop.run_in_executor(None, self._do_initialize)
+            await asyncio.get_running_loop().run_in_executor(None, self._do_initialize)
         
         self._running = True
         self._broadcast_task = asyncio.create_task(self._broadcast_loop())
@@ -204,8 +249,7 @@ class HardwareManager:
                 pass
         
         async with self._operation_lock:
-            loop = asyncio.get_event_loop()
-            await loop.run_in_executor(None, self._do_shutdown)
+            await asyncio.get_running_loop().run_in_executor(None, self._do_shutdown)
         
         if self._logger:
             self._logger.close()
@@ -397,8 +441,7 @@ class HardwareManager:
                     if self._logger:
                         self._logger.warning("Hardware not fully enabled, sequence may not run properly")
 
-            loop = asyncio.get_event_loop()
-            result = await loop.run_in_executor(
+            result = await asyncio.get_running_loop().run_in_executor(
                 None, 
                 self._orchestrator.run
             )
@@ -425,8 +468,7 @@ class HardwareManager:
         """停止正在运行的序列"""
         if self._orchestrator and self._sequence_running:
             # 调用编排器的 stop 方法设置停止标志
-            loop = asyncio.get_event_loop()
-            await loop.run_in_executor(None, self._orchestrator.stop)
+            await asyncio.get_running_loop().run_in_executor(None, self._orchestrator.stop)
 
         self._sequence_running = False
 
@@ -435,8 +477,7 @@ class HardwareManager:
     
     # ==================== 状态查询 ====================
     async def get_state(self) -> SystemState:
-        loop = asyncio.get_event_loop()
-        return await loop.run_in_executor(None, self._do_get_state)
+        return await asyncio.get_running_loop().run_in_executor(None, self._do_get_state)
     
     def _do_get_state(self) -> SystemState:
         gimbal_pos = self._motors.get_all_pos()
@@ -498,7 +539,10 @@ class HardwareManager:
                 for callback in self._status_callbacks:
                     try:
                         if asyncio.iscoroutinefunction(callback):
-                            asyncio.create_task(callback(data))
+                            # 创建任务并追踪，防止 "Task was destroyed" 警告
+                            task = asyncio.create_task(callback(data))
+                            self._callback_tasks.add(task)
+                            task.add_done_callback(self._callback_tasks.discard)
                         else:
                             callback(data)
                     except Exception as e:
@@ -688,7 +732,10 @@ class HardwareManager:
                     for callback in self._sensor_callbacks:
                         try:
                             if asyncio.iscoroutinefunction(callback):
-                                asyncio.create_task(callback(status))
+                                # 创建任务并追踪，防止 "Task was destroyed" 警告
+                                task = asyncio.create_task(callback(status))
+                                self._callback_tasks.add(task)
+                                task.add_done_callback(self._callback_tasks.discard)
                             else:
                                 callback(status)
                         except Exception as e:

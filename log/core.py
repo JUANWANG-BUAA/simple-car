@@ -508,13 +508,10 @@ class ColoredConsoleHandler(logging.Handler):
     def _broadcast_to_websocket(self, message: str):
         """广播到 WebSocket 客户端"""
         try:
-            # 使用全局变量存储广播器，避免循环导入
-            import sys
-
-            if hasattr(sys, "_log_broadcaster"):
-                broadcaster = sys._log_broadcaster
-                if broadcaster and getattr(broadcaster, "_enabled", False):
-                    broadcaster.broadcast(message)
+            # 使用类级别的广播器引用，避免循环导入和全局变量
+            broadcaster = getattr(Logger, '_websocket_broadcaster', None)
+            if broadcaster and getattr(broadcaster, '_enabled', False):
+                broadcaster.broadcast(message)
         except Exception:
             pass  # 广播失败不影响正常日志
 

@@ -28,7 +28,7 @@ Usage:
 """
 import platform
 import threading
-from typing import Optional, Any
+from typing import Optional, Any, Dict
 from .enums import Gear
 from .config import CanId, ControlParams, Defaults, CAN_CHANNEL, BITRATE
 from .controller import ChassisController
@@ -62,38 +62,74 @@ class _ChassisSingleton:
         return cls._instance
     
     @classmethod
-    def move(cls, gear, speed, steering_angle=0.0, brake=0):
-        """通用移动控制"""
+    def move(cls, gear: 'Gear', speed: float, steering_angle: float = 0.0, brake: int = 0) -> bool:
+        """通用移动控制
+        
+        Args:
+            gear: 档位 (Gear.P/R/N/D)
+            speed: 速度 (m/s)
+            steering_angle: 转向角 (度)
+            brake: 制动力 (0-100)
+            
+        Returns:
+            是否发送成功
+        """
         return cls._get_instance().move(gear, speed, steering_angle, brake)
     
     @classmethod
-    def forward(cls, speed=0.5, duration: Optional[float] = None):
-        """前进"""
+    def forward(cls, speed: float = 0.5, duration: Optional[float] = None) -> None:
+        """前进
+        
+        Args:
+            speed: 速度 (m/s)，默认 0.5
+            duration: 持续时间 (秒)，None 表示持续前进
+        """
         cls._get_instance().forward(speed, duration)
     
     @classmethod
-    def backward(cls, speed=0.5, duration: Optional[float] = None):
-        """后退"""
+    def backward(cls, speed: float = 0.5, duration: Optional[float] = None) -> None:
+        """后退
+        
+        Args:
+            speed: 速度 (m/s)，默认 0.5
+            duration: 持续时间 (秒)，None 表示持续后退
+        """
         cls._get_instance().backward(speed, duration)
     
     @classmethod
-    def stop(cls, duration: Optional[float] = None):
-        """停止"""
+    def stop(cls, duration: Optional[float] = None) -> None:
+        """停止
+        
+        Args:
+            duration: 持续时间 (秒)，None 表示立即停止
+        """
         cls._get_instance().stop(duration)
     
     @classmethod
-    def get_battery(cls):
-        """获取电池状态"""
+    def get_battery(cls) -> Dict[str, Any]:
+        """获取电池状态
+        
+        Returns:
+            电池状态字典，包含 voltage, current, capacity, soc 等
+        """
         return cls._get_instance().get_battery()
     
     @classmethod
-    def get_wheels(cls):
-        """获取轮速状态"""
+    def get_wheels(cls) -> Dict[str, Dict[str, int]]:
+        """获取轮速状态
+        
+        Returns:
+            轮速状态字典，格式: {'FL': {'speed': int, 'pulse': int}, ...}
+        """
         return cls._get_instance().get_wheels()
     
     @classmethod
-    def get_state(cls):
-        """获取当前状态"""
+    def get_state(cls) -> Dict[str, Any]:
+        """获取当前状态
+        
+        Returns:
+            当前控制状态字典，包含 gear, speed, steering
+        """
         return cls._get_instance().get_state()
     
     @classmethod

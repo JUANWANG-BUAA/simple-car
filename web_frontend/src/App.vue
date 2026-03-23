@@ -232,6 +232,7 @@
 import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useHardwareStore } from './stores/hardware'
 import { useSensorStore } from './stores/sensors'
+import { useToastStore } from './stores/toast'
 import wsClient from './utils/websocket'
 import router from './router'
 import { Teleport } from 'vue'
@@ -338,6 +339,7 @@ function emergencyStop() {
 
 // WebSocket 处理器
 const handlers = {}
+const toast = useToastStore()
 
 onMounted(() => {
   checkMobile()
@@ -355,6 +357,19 @@ onMounted(() => {
   handlers.connected = () => hardware.setConnected(true)
   handlers.disconnected = () => hardware.setConnected(false)
   handlers.emergency_stop = () => alert('EMERGENCY STOP triggered!')
+  
+  // 后端错误消息处理器
+  handlers.error = (data) => {
+    console.error('[Server Error]', data)
+    const message = data?.message || data?.error || '服务器错误'
+    toast.error('服务器错误', message)
+  }
+  
+  // 发送失败处理器
+  handlers['send-failed'] = (data) => {
+    console.warn('[Send Failed]', data)
+    toast.warning('命令未发送', `命令 "${data?.type}" 因连接断开被丢弃`)
+  }
 
   Object.entries(handlers).forEach(([type, handler]) => {
     wsClient.on(type, handler)

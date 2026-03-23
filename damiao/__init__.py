@@ -106,13 +106,13 @@ class _MotorsSingleton:
         return cls._get_instance().set_pos_vel(can_id, pos_rad, vel_rad)
     
     @classmethod
-    def set_multi(cls, positions: Dict[str, float], velocity: Optional[float] = None):
+    def set_multi(cls, positions: Dict[str, float], velocity: Optional[float] = None) -> None:
         """
         批量设置多个轴位置
         
         Args:
             positions: {'yaw': 15, 'pitch': -10, ...}
-            velocity: 统一速度
+            velocity: 统一速度 (度/秒)，None 使用默认值
         """
         for axis, deg in positions.items():
             cls.set_pos(axis, deg, velocity)
@@ -134,34 +134,51 @@ class _MotorsSingleton:
         return {axis: cls.get_pos(axis) for axis in cls._axis_map}
     
     @classmethod
-    def home(cls, axes=None):
-        """回零位"""
+    def home(cls, axes: Optional[list] = None) -> None:
+        """回零位
+        
+        Args:
+            axes: 要归零的轴列表，默认 ['yaw', 'pitch', 'roll']
+        """
         axes = axes or ['yaw', 'pitch', 'roll']
         for axis in axes:
             cls.set_pos(axis, degrees=0, velocity=20)
     
     @classmethod
-    def stop(cls):
-        """停止所有电机"""
+    def stop(cls) -> None:
+        """停止所有电机（保持当前位置）"""
         cls._get_instance().stop()
     
     @classmethod
-    def enable(cls):
-        """使能所有电机（不关闭CAN连接，用于手动重启）"""
-        cls._get_instance().enable()
+    def enable(cls) -> bool:
+        """使能所有电机（不关闭CAN连接，用于手动重启）
+        
+        Returns:
+            是否使能成功
+        """
+        return cls._get_instance().enable()
     
     @classmethod
-    def disable(cls):
-        """禁用所有电机（不关闭CAN连接，用于手动停止）"""
-        cls._get_instance().disable()
+    def disable(cls) -> bool:
+        """禁用所有电机（不关闭CAN连接，用于手动停止）
+        
+        Returns:
+            是否禁用成功
+        """
+        return cls._get_instance().disable()
     
     @classmethod
-    def is_enabled(cls):
-        """获取电机使能状态"""
+    def is_enabled(cls) -> bool:
+        """获取电机使能状态
+        
+        Returns:
+            True: 电机已使能
+            False: 电机已禁用
+        """
         return cls._get_instance().is_enabled()
     
     @classmethod
-    def close(cls):
+    def close(cls) -> None:
         """关闭控制器（线程安全）"""
         with cls._lock:
             if cls._instance:

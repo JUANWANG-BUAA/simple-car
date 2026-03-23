@@ -2,6 +2,7 @@
 WebSocket路由 - 处理前端命令和日志流
 """
 import asyncio
+from typing import Dict, Callable, Any
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from ..services.websocket import get_connection_manager
@@ -13,11 +14,48 @@ manager = get_connection_manager()
 hardware = get_hardware_manager()
 log_broadcaster = get_log_broadcaster()
 
+# 存储每个 WebSocket 连接的传感器回调函数
+# key: websocket id, value: callback function
+_sensor_callbacks: Dict[int, Callable[[dict], None]] = {}
+
 
 def get_backend_logger():
     """延迟导入避免循环导入"""
     from ..main import get_backend_logger as _get_logger
     return _get_logger()
+
+
+def _create_sensor_callback(websocket: WebSocket) -> Callable[[dict], None]:
+    """创建传感器状态回调函数并存储引用
+    
+    使用 websocket id 作为 key 存储回调函数，确保可以正确注销
+    """
+    ws_id = id(websocket)
+    
+    async def sensor_callback(status_data: dict):
+        try:
+            await manager.send_personal(websocket, {
+                'type': 'sensor.status.update',
+                'data': status_data
+            })
+        except Exception:
+            # WebSocket 可能已关闭，注销回调
+            _remove_sensor_callback(ws_id)
+    
+    # 存储回调函数
+    _sensor_callbacks[ws_id] = sensor_callback
+    return sensor_callback
+
+
+def _remove_sensor_callback(ws_id: int):
+    """移除传感器状态回调函数"""
+    if ws_id in _sensor_callbacks:
+        callback = _sensor_callbacks.pop(ws_id)
+        try:
+            hardware.unregister_sensor_callback(callback)
+        except Exception:
+            # 回调可能未注册或已被移除，忽略错误
+            pass
 
 
 def broadcast_ws_log(message: str, msg_type: str = "INFO"):
@@ -83,11 +121,15 @@ async def websocket_endpoint(websocket: WebSocket):
         broadcast_ws_log(f"Client disconnected: {client_host}", "DISCONNECT")
         if logger:
             logger.info(f"WebSocket disconnected: {client_host}")
+        # 清理传感器回调
+        _remove_sensor_callback(id(websocket))
         await manager.disconnect(websocket)
     except Exception as e:
         broadcast_ws_log(f"Error from {client_host}: {e}", "ERROR")
         if logger:
             logger.error(f"WebSocket error: {e}")
+        # 清理传感器回调
+        _remove_sensor_callback(id(websocket))
         await manager.disconnect(websocket)
 
 
@@ -377,13 +419,8 @@ async def handle_command(websocket: WebSocket, message: dict):
         
         elif cmd_type == 'sensor.subscribe':
             # 注册传感器状态广播回调
-            async def sensor_callback(status_data):
-                await manager.send_personal(websocket, {
-                    'type': 'sensor.status.update',
-                    'data': status_data
-                })
-            
-            hardware.register_sensor_callback(sensor_callback)
+            callback = _create_sensor_callback(websocket)
+            hardware.register_sensor_callback(callback)
             await manager.send_personal(websocket, {
                 'type': 'sensor.subscribe.result',
                 'data': {'success': True}
