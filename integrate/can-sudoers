@@ -1,8 +1,0 @@
-# Allow CAN interface configuration without password
-# Copy this file to /etc/sudoers.d/can-interfaces
-# Run: sudo cp can-sudoers /etc/sudoers.d/can-interfaces
-
-nvidia ALL=(ALL) NOPASSWD: /sbin/ifconfig can* down
-nvidia ALL=(ALL) NOPASSWD: /sbin/ifconfig can* up
-nvidia ALL=(ALL) NOPASSWD: /sbin/ip link set can* type can bitrate *
-nvidia ALL=(ALL) NOPASSWD: /usr/bin/pkill -f *
