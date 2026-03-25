@@ -1,0 +1,22 @@
+11:49:36.580 position_mm=0.000 position_m=0.000 speed_pps=0 direction=STOP status=IDLE
+11:49:38.581 position_mm=0.000 position_m=0.000 speed_pps=0 direction=STOP status=IDLE
+11:49:40.586 position_mm=2.600 position_m=0.003 speed_pps=100000 direction=UP status=MOVING
+11:49:42.593 position_mm=15.500 position_m=0.015 speed_pps=100000 direction=UP status=MOVING
+11:49:44.600 position_mm=28.400 position_m=0.028 speed_pps=100000 direction=UP status=MOVING
+11:49:46.608 position_mm=41.300 position_m=0.041 speed_pps=100000 direction=UP status=MOVING
+11:49:48.611 position_mm=54.200 position_m=0.054 speed_pps=100000 direction=UP status=MOVING
+11:49:50.620 position_mm=67.100 position_m=0.067 speed_pps=100000 direction=UP status=MOVING
+11:49:52.626 position_mm=80.000 position_m=0.080 speed_pps=100000 direction=UP status=MOVING
+11:49:54.637 position_mm=92.900 position_m=0.093 speed_pps=100000 direction=UP status=MOVING
+11:49:55.742 position_mm=100.000 position_m=0.100 status=ARRIVED_UP
+11:49:56.645 position_mm=100.000 position_m=0.100 speed_pps=0 direction=STOP status=IDLE
+11:49:58.649 position_mm=99.260 position_m=0.099 speed_pps=-20000 direction=DOWN status=MOVING
+11:50:00.660 position_mm=96.680 position_m=0.097 speed_pps=-20000 direction=DOWN status=MOVING
+11:50:02.665 position_mm=94.100 position_m=0.094 speed_pps=-20000 direction=DOWN status=MOVING
+11:50:04.676 position_mm=91.520 position_m=0.092 speed_pps=-20000 direction=DOWN status=MOVING
+11:50:06.683 position_mm=88.940 position_m=0.089 speed_pps=-20000 direction=DOWN status=MOVING
+11:50:08.696 position_mm=86.360 position_m=0.086 speed_pps=-20000 direction=DOWN status=MOVING
+11:50:10.698 position_mm=83.800 position_m=0.084 speed_pps=-20000 direction=DOWN status=MOVING
+11:50:12.712 position_mm=81.220 position_m=0.081 speed_pps=-20000 direction=DOWN status=MOVING
+11:50:13.665 position_mm=80.000 position_m=0.080 status=ARRIVED_DOWN
+11:50:14.725 position_mm=80.000 position_m=0.080 speed_pps=0 direction=STOP status=IDLE

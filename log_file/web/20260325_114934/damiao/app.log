@@ -1,0 +1,15 @@
+11:49:35 [20260325_114934.damiao] INFO Simulation mode
+11:49:35 [20260325_114934.damiao] INFO Simulation mode active
+11:49:35 [20260325_114934.damiao] INFO All motors enabled
+11:49:40 [20260325_114934.damiao] INFO Motor 0x002 arrived at 10.00 deg
+11:49:59 [20260325_114934.damiao] INFO Motor 0x002 moving: 10.9 -> 15.0 deg
+11:49:59 [20260325_114934.damiao] INFO Motor 0x002 moving: 10.9 -> 15.0 deg
+11:50:01 [20260325_114934.damiao] INFO Motor 0x002 moving: 12.2 -> 15.0 deg
+11:50:01 [20260325_114934.damiao] INFO Motor 0x002 moving: 12.2 -> 15.0 deg
+11:50:03 [20260325_114934.damiao] INFO Motor 0x002 moving: 13.5 -> 15.0 deg
+11:50:03 [20260325_114934.damiao] INFO Motor 0x002 moving: 13.5 -> 15.0 deg
+11:50:05 [20260325_114934.damiao] INFO Motor 0x002 moving: 14.8 -> 15.0 deg
+11:50:05 [20260325_114934.damiao] INFO Motor 0x002 moving: 14.8 -> 15.0 deg
+11:50:05 [20260325_114934.damiao] INFO Motor 0x002 arrived at 15.00 deg
+11:50:16 [20260325_114934.damiao] INFO All motors disabled
+11:50:16 [20260325_114934.damiao] INFO Closed

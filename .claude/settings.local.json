@@ -35,7 +35,14 @@
       "Bash(netstat -ano | grep 8000 | head -1)",
       "Bash(taskkill //F //IM python.exe 2>/dev/null; taskkill //F //IM node.exe 2>/dev/null; echo \"Processes killed\")",
       "mcp__filesystem__directory_tree",
-      "Bash(find F:/SimpleCar/web_frontend/src -name *.vue -o -name *.ts)"
+      "Bash(find F:/SimpleCar/web_frontend/src -name *.vue -o -name *.ts)",
+      "Bash(find F:/Car -type f -name *.md)",
+      "Bash(find F:/Car -type f -name *.json)",
+      "Bash(find F:/Car -type f -name *.ts -o -name *.vue -o -name *.js)",
+      "Bash(find F:/Car -type f -name *.py)",
+      "Bash(find F:/Car -type d ! -path */node_modules/* ! -path */__pycache__/* ! -path */.git/*)",
+      "Bash(wc -l F:/Car/**/*.py)",
+      "Bash(find \"F:/Car\" -name \"*.py\" -not -path \"*/node_modules/*\" -exec wc -l {})"
     ]
   }
 }

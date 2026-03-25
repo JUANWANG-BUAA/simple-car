@@ -1,0 +1,91 @@
+11:47:03 [20260325_114703.backend] INFO Backend starting...
+11:47:03 [20260325_114703.backend] INFO [LIFT] Simulation mode active
+11:47:04 [20260325_114703.backend] INFO [LIFT] Initialized (mode=ABS)
+11:47:04 [20260325_114703.backend] INFO [DAMIAO] Simulation mode
+11:47:04 [20260325_114703.backend] INFO [DAMIAO] Simulation mode active
+11:47:04 [20260325_114703.backend] INFO [DAMIAO] All motors enabled
+11:47:04 [20260325_114703.backend] INFO [CHASSIS] Simulation mode
+11:47:04 [20260325_114703.backend] INFO [CHASSIS] Simulation mode active
+11:47:04 [20260325_114703.backend] INFO [HARDWARE] HardwareManager: All singletons initialized (sensor mode: simulation)
+11:47:04 [20260325_114703.backend] INFO Backend ready
+11:47:06 [20260325_114703.backend] INFO HTTP GET /sequence - 200 - 93.33ms - 127.0.0.1
+11:47:06 [20260325_114703.backend] INFO HTTP GET /api/network - 200 - 33.15ms - 127.0.0.1
+11:47:06 [20260325_114703.backend] INFO HTTP GET /api/sequences - 200 - 4.33ms - 127.0.0.1
+11:47:06 [20260325_114703.backend] INFO WebSocket connected: 127.0.0.1
+11:47:08 [20260325_114703.backend] INFO WebSocket connected: 100.66.186.102
+11:47:08 [20260325_114703.backend] INFO WebSocket recv: sequence.run from 127.0.0.1
+11:47:08 [20260325_114703.backend] INFO [ORCHESTRATOR] Loaded 2 points from seq_landing.json
+11:47:08 [20260325_114703.backend] INFO [ORCHESTRATOR] Checking hardware status...
+11:47:08 [20260325_114703.backend] INFO [ORCHESTRATOR] Gimbal enabled: True, Lift enabled: True
+11:47:08 [20260325_114703.backend] INFO [ORCHESTRATOR] Starting sequence: 2 points
+11:47:08 [20260325_114703.backend] INFO [ORCHESTRATOR] Moving to initial position (t=0)...
+11:47:08 [20260325_114703.backend] INFO [ORCHESTRATOR] [Car] Initial move: speed=0.10m/s, steering=0.0°
+11:47:08 [20260325_114703.backend] INFO [ORCHESTRATOR] [Gimbal] Initial move: {'yaw': 0.0, 'pitch': 0.0, 'roll': 0.0} -> {'yaw': 0.0, 'pitch': 10.0, 'roll': 0.0}
+11:47:08 [20260325_114703.backend] INFO [ORCHESTRATOR] [Lift] Initial move: 0.0mm -> 100.0mm
+11:47:08 [20260325_114703.backend] INFO [CHASSIS] Speed changed: 0.00 -> 0.10 m/s (FWD)
+11:47:08 [20260325_114703.backend] INFO [DAMIAO] Motor 0x002 arrived at 10.00 deg
+11:47:08 [20260325_114703.backend] INFO [ORCHESTRATOR] [Gimbal] Initial position reached: {'yaw': 0.0, 'pitch': 10.0, 'roll': 0.0}
+11:47:09 [20260325_114703.backend] INFO [LIFT] Moving UP: 0.006m
+11:47:10 [20260325_114703.backend] INFO [CHASSIS] Odom: x=0.12m y=0.00m dist=0.12m
+11:47:10 [20260325_114703.backend] INFO [ORCHESTRATOR] [Car] Initial position reached
+11:47:10 [20260325_114703.backend] INFO [CHASSIS] Speed changed: 0.10 -> 0.00 m/s (STOP)
+11:47:11 [20260325_114703.backend] INFO [LIFT] Moving UP: 0.019m
+11:47:13 [20260325_114703.backend] INFO [LIFT] Moving UP: 0.032m
+11:47:15 [20260325_114703.backend] INFO [LIFT] Moving UP: 0.045m
+11:47:17 [20260325_114703.backend] INFO [LIFT] Moving UP: 0.058m
+11:47:18 [20260325_114703.backend] WARNING [ORCHESTRATOR] [Lift] Initial position timeout! Current: 0.643m, Target: 0.100m
+11:47:19 [20260325_114703.backend] INFO [LIFT] Moving UP: 0.070m
+11:47:21 [20260325_114703.backend] INFO [LIFT] Moving UP: 0.083m
+11:47:23 [20260325_114703.backend] INFO [LIFT] Moving UP: 0.096m
+11:47:23 [20260325_114703.backend] INFO [LIFT] Arrived at target: 0.100m (UP)
+11:47:40 [20260325_114703.backend] INFO WebSocket recv: sequence.run from 127.0.0.1
+11:47:40 [20260325_114703.backend] INFO [ORCHESTRATOR] Loaded 2 points from seq_landing.json
+11:47:40 [20260325_114703.backend] INFO [ORCHESTRATOR] Checking hardware status...
+11:47:40 [20260325_114703.backend] INFO [ORCHESTRATOR] Gimbal enabled: True, Lift enabled: True
+11:47:40 [20260325_114703.backend] INFO [ORCHESTRATOR] Starting sequence: 2 points
+11:47:40 [20260325_114703.backend] INFO [ORCHESTRATOR] Moving to initial position (t=0)...
+11:47:40 [20260325_114703.backend] INFO [ORCHESTRATOR] [Car] Initial move: speed=0.10m/s, steering=0.0°
+11:47:40 [20260325_114703.backend] INFO [ORCHESTRATOR] [Gimbal] Initial move: {'yaw': 0.0, 'pitch': 10.0, 'roll': 0.0} -> {'yaw': 0.0, 'pitch': 10.0, 'roll': 0.0}
+11:47:40 [20260325_114703.backend] INFO [ORCHESTRATOR] [Lift] Initial move: 100.0mm -> 100.0mm
+11:47:40 [20260325_114703.backend] INFO [ORCHESTRATOR] [Gimbal] Initial position reached: {'yaw': 0.0, 'pitch': 10.0, 'roll': 0.0}
+11:47:40 [20260325_114703.backend] INFO [ORCHESTRATOR] [Lift] Initial position reached: 1.000m
+11:47:40 [20260325_114703.backend] INFO [CHASSIS] Speed changed: 0.00 -> 0.10 m/s (FWD)
+11:47:42 [20260325_114703.backend] INFO [ORCHESTRATOR] [Car] Initial position reached
+11:47:42 [20260325_114703.backend] INFO [ORCHESTRATOR] Initial position reached. Starting timeline execution...
+11:47:42 [20260325_114703.backend] INFO [ORCHESTRATOR] Point 1/2: t=0s (initial position)
+11:47:42 [20260325_114703.backend] INFO [ORCHESTRATOR] Point 2/2: t=10.0s, duration=10.0s
+11:47:42 [20260325_114703.backend] INFO [ORCHESTRATOR] [Car] Command: speed=0.00m/s, steering=0.0°, duration=10.00s
+11:47:42 [20260325_114703.backend] INFO [ORCHESTRATOR] [Gimbal] Command: targets={'yaw': 0.0, 'pitch': 15.0, 'roll': 0.0}, speeds={'yaw': 0.0, 'pitch': 0.5, 'roll': 0.0}
+11:47:42 [20260325_114703.backend] INFO [ORCHESTRATOR] [Lift] Command: target=80.0mm (800000 pulses), speed_param=200
+11:47:42 [20260325_114703.backend] INFO [CHASSIS] Speed changed: 0.10 -> 0.00 m/s (STOP)
+11:47:43 [20260325_114703.backend] INFO [CHASSIS] Odom: x=0.27m y=0.00m dist=0.27m
+11:47:43 [20260325_114703.backend] INFO [LIFT] Moving DOWN: 0.099m
+11:47:44 [20260325_114703.backend] INFO [DAMIAO] Motor 0x002 moving: 11.0 -> 15.0 deg
+11:47:44 [20260325_114703.backend] INFO [DAMIAO] Motor 0x002 moving: 11.0 -> 15.0 deg
+11:47:45 [20260325_114703.backend] INFO [LIFT] Moving DOWN: 0.096m
+11:47:46 [20260325_114703.backend] INFO [DAMIAO] Motor 0x002 moving: 12.3 -> 15.0 deg
+11:47:46 [20260325_114703.backend] INFO [DAMIAO] Motor 0x002 moving: 12.3 -> 15.0 deg
+11:47:47 [20260325_114703.backend] INFO [LIFT] Moving DOWN: 0.094m
+11:47:48 [20260325_114703.backend] INFO [DAMIAO] Motor 0x002 moving: 13.6 -> 15.0 deg
+11:47:48 [20260325_114703.backend] INFO [DAMIAO] Motor 0x002 moving: 13.6 -> 15.0 deg
+11:47:49 [20260325_114703.backend] INFO [LIFT] Moving DOWN: 0.091m
+11:47:50 [20260325_114703.backend] INFO [DAMIAO] Motor 0x002 moving: 14.9 -> 15.0 deg
+11:47:50 [20260325_114703.backend] INFO [DAMIAO] Motor 0x002 moving: 14.9 -> 15.0 deg
+11:47:50 [20260325_114703.backend] INFO [DAMIAO] Motor 0x002 arrived at 15.00 deg
+11:47:51 [20260325_114703.backend] INFO [LIFT] Moving DOWN: 0.089m
+11:47:52 [20260325_114703.backend] INFO [ORCHESTRATOR] [Car] Command completed for t=10.0s
+11:47:52 [20260325_114703.backend] INFO [ORCHESTRATOR] Completed point 2 at t=10.0s
+11:47:52 [20260325_114703.backend] INFO [ORCHESTRATOR] Sequence completed
+11:47:53 [20260325_114703.backend] INFO [LIFT] Moving DOWN: 0.086m
+11:47:55 [20260325_114703.backend] INFO [LIFT] Moving DOWN: 0.084m
+11:47:57 [20260325_114703.backend] INFO [LIFT] Moving DOWN: 0.081m
+11:47:58 [20260325_114703.backend] INFO [LIFT] Arrived at target: 0.080m (DOWN)
+11:49:27 [20260325_114703.backend] INFO [DAMIAO] All motors disabled
+11:49:27 [20260325_114703.backend] INFO [DAMIAO] Closed
+11:49:27 [20260325_114703.backend] INFO [LIFT] Closed
+11:49:27 [20260325_114703.backend] INFO [CHASSIS] Closed
+11:49:27 [20260325_114703.backend] INFO [SENSOR] Closing sensor manager...
+11:49:27 [20260325_114703.backend] INFO [SENSOR] [SIMULATION] Stopping sensors...
+11:49:27 [20260325_114703.backend] INFO [SENSOR] [SIMULATION] All nodes stopped
+11:49:27 [20260325_114703.backend] INFO [SENSOR] Sensor manager closed
+11:49:27 [20260325_114703.backend] INFO [HARDWARE] HardwareManager: All hardware closed

@@ -255,6 +255,12 @@ class Orchestrator:
             if "car" not in p or "gimbal" not in p:
                 raise ValueError(f"Missing 'car' or 'gimbal' at index {i}")
 
+            # 解析 lift 高度：优先从 lift.height 读取，否则从 gimbal.height 读取（兼容旧格式）
+            if "lift" in p and "height" in p["lift"]:
+                height = float(p["lift"]["height"])
+            else:
+                height = float(p["gimbal"].get("height", 0))
+
             self.timeline.append(
                 Point(
                     time=float(p["time"]),
@@ -264,7 +270,7 @@ class Orchestrator:
                     yaw=float(p["gimbal"].get("yaw", 0)),
                     pitch=float(p["gimbal"].get("pitch", 0)),
                     roll=float(p["gimbal"].get("roll", 0)),
-                    height=float(p["gimbal"].get("height", 0)),
+                    height=height,
                 )
             )
 
@@ -420,20 +426,23 @@ class Orchestrator:
                 lift_speed_param = self._calc_lift_speed(prev_lift_pos, point, duration)
 
                 # 3. 并行发送命令
+                # 注意：_send_car_command 会在 duration 期间持续发送命令
+                # 云台和升降是位置控制，只需发送一次命令
+                # 车辆使用 prev_point 的速度（在当前时间段内保持该速度）
                 with ThreadPoolExecutor(3) as executor:
-                    futures = [
-                        executor.submit(self._send_car_command, point),
-                        executor.submit(
-                            self._send_gimbal_command, point, gimbal_speeds
-                        ),
-                        executor.submit(
-                            self._send_lift_command, point, lift_speed_param
-                        ),
-                    ]
-                    wait(futures)
-
-                # 4. 等待运动时间
-                self._wait(duration)
+                    # 车辆控制在单独的线程中持续发送命令（使用前一个点的速度）
+                    car_future = executor.submit(
+                        self._send_car_command, prev_point, duration
+                    )
+                    # 云台和升降只需发送一次命令（运动到当前点的目标位置）
+                    gimbal_future = executor.submit(
+                        self._send_gimbal_command, point, gimbal_speeds
+                    )
+                    lift_future = executor.submit(
+                        self._send_lift_command, point, lift_speed_param
+                    )
+                    # 等待所有任务完成
+                    wait([car_future, gimbal_future, lift_future])
 
                 # 5. 更新上一位置
                 prev_gimbal_pos = {
@@ -529,16 +538,32 @@ class Orchestrator:
 
     # ========== 命令发送（开环控制）==========
 
-    def _send_car_command(self, point: Point):
-        """发送车辆命令（开环）"""
+    def _send_car_command(self, point: Point, duration: float):
+        """发送车辆命令（开环）
+
+        Args:
+            point: 目标点（使用此点的速度在 duration 期间运动）
+            duration: 持续时间（秒），在此期间以 0.01s 间隔持续发送 CAN 命令
+        """
         speed = (
             point.car_speed if point.car_direction == "forward" else -point.car_speed
         )
-        chassis.move(Gear.D, speed, point.car_steering)
+
         if self.log:
             self.log.info(
-                f"[Car] Command: speed={speed:.2f}m/s, steering={point.car_steering}°"
+                f"[Car] Command: speed={speed:.2f}m/s, steering={point.car_steering}°, duration={duration:.2f}s"
             )
+
+        # 在 duration 期间持续发送 CAN 命令（每 0.01s 一次）
+        start = time.time()
+        while time.time() - start < duration:
+            if self._stopped:
+                break
+            chassis.move(Gear.D, speed, point.car_steering)
+            time.sleep(0.01)
+
+        if self.log:
+            self.log.info(f"[Car] Command completed: speed={speed:.2f}m/s for {duration:.2f}s")
 
     def _send_gimbal_command(self, point: Point, speeds: Dict[str, float]):
         """发送云台命令（开环）
@@ -575,26 +600,22 @@ class Orchestrator:
     # ========== 初始定位（闭环，保留 time0 先到位的逻辑）==========
 
     def _move_car_to_target(self, point: Point, timeout: float = 2.0) -> bool:
-        """车辆运动到目标状态（初始定位）"""
-        speed = (
-            point.car_speed if point.car_direction == "forward" else -point.car_speed
-        )
-        start = time.time()
+        """车辆初始定位（仅设置初始状态，不实际运动）
 
+        车辆在初始定位阶段保持静止，实际运动在正式执行阶段进行。
+        这样可以确保底盘、云台、升降在正式执行时同步开始运动。
+        """
         if self.log:
             self.log.info(
-                f"[Car] Initial move: speed={speed:.2f}m/s, steering={point.car_steering}°"
+                f"[Car] Initial position: speed={point.car_speed:.2f}m/s (will start at t=0)"
             )
 
-        while time.time() - start < timeout:
-            if self._stopped:
-                return False
-            chassis.move(Gear.D, speed, point.car_steering)
-            time.sleep(0.05)
-
+        # 初始定位阶段保持静止，不发送运动命令
+        # 实际运动在正式执行阶段 _send_car_command 中进行
         chassis.stop()
+
         if self.log:
-            self.log.info("[Car] Initial position reached")
+            self.log.info("[Car] Initial position ready (stopped, waiting for t=0)")
         return True
 
     def _move_gimbal_to_target(

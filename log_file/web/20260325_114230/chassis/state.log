@@ -1,0 +1,11 @@
+11:42:34.504 gear=P speed_ms=0.000 steering_deg=0.000 odom_x=0.000 odom_y=0.000 odom_dist=0.000 status=IDLE
+11:42:37.512 gear=P speed_ms=0.000 steering_deg=0.000 odom_x=0.000 odom_y=0.000 odom_dist=0.000 status=IDLE
+11:42:37.840 gear=? speed_ms=0.100 steering_deg=0.000 direction=FWD
+11:42:39.893 gear=? speed_ms=0.000 steering_deg=0.000 direction=STOP
+11:42:40.517 gear=? speed_ms=0.000 steering_deg=0.000 odom_x=0.132 odom_y=0.000 odom_dist=0.132 status=IDLE
+11:42:43.524 gear=? speed_ms=0.000 steering_deg=0.000 odom_x=0.132 odom_y=0.000 odom_dist=0.132 status=IDLE
+11:42:46.534 gear=? speed_ms=0.000 steering_deg=0.000 odom_x=0.132 odom_y=0.000 odom_dist=0.132 status=IDLE
+11:42:49.539 gear=? speed_ms=0.000 steering_deg=0.000 odom_x=0.132 odom_y=0.000 odom_dist=0.132 status=IDLE
+11:42:52.545 gear=P speed_ms=0.000 steering_deg=0 odom_x=0.132 odom_y=0.000 odom_dist=0.132 status=IDLE
+11:42:55.549 gear=P speed_ms=0.000 steering_deg=0 odom_x=0.132 odom_y=0.000 odom_dist=0.132 status=IDLE
+11:42:58.550 gear=P speed_ms=0.000 steering_deg=0 odom_x=0.132 odom_y=0.000 odom_dist=0.132 status=IDLE
