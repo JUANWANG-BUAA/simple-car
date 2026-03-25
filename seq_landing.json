@@ -4,13 +4,35 @@
   "timeline": [
     {
       "time": 0,
-      "car": {"speed": 0, "direction": "forward", "steering": 0},
-      "gimbal": {"yaw": 0, "pitch": 10, "roll": 0, "height": 100}
+      "car": {
+        "speed": 0.1,
+        "direction": "forward",
+        "steering": 0
+      },
+      "gimbal": {
+        "yaw": 0,
+        "pitch": 10,
+        "roll": 0
+      },
+      "lift": {
+        "height": 100
+      }
     },
     {
       "time": 10,
-      "car": {"speed": 0, "direction": "forward", "steering": 0},
-      "gimbal": {"yaw": 0, "pitch": 15, "roll": 0, "height": 80}
+      "car": {
+        "speed": 0,
+        "direction": "forward",
+        "steering": 0
+      },
+      "gimbal": {
+        "yaw": 0,
+        "pitch": 15,
+        "roll": 0
+      },
+      "lift": {
+        "height": 80
+      }
     }
   ]
 }

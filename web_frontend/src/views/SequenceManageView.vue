@@ -385,12 +385,24 @@ async function selectSequence(seq) {
     sequenceData.value = {
       name: data.name || '未命名序列',
       description: data.description || '',
-      timeline: Array.isArray(data.timeline) ? data.timeline.map(point => ({
-        time: point.time || 0,
-        car: point.car || { speed: 0, direction: 'forward', steering: 0 },
-        gimbal: point.gimbal || { yaw: 0, pitch: 0, roll: 0 },
-        lift: point.lift || { height: 0 }
-      })) : []
+      timeline: Array.isArray(data.timeline) ? data.timeline.map(point => {
+        // 兼容旧格式：height可能在gimbal中
+        const gimbal = point.gimbal || { yaw: 0, pitch: 0, roll: 0 }
+        const lift = point.lift || { height: 0 }
+        
+        // 如果gimbal中有height，提取到lift中
+        if (gimbal.height !== undefined && lift.height === 0) {
+          lift.height = gimbal.height
+          delete gimbal.height
+        }
+        
+        return {
+          time: point.time || 0,
+          car: point.car || { speed: 0, direction: 'forward', steering: 0 },
+          gimbal: gimbal,
+          lift: lift
+        }
+      }) : []
     }
     fileName.value = seq.file
     expandedPoint.value = -1
@@ -548,7 +560,7 @@ onMounted(() => {
   
   display: flex;
   flex-direction: column;
-  height: 100%;
+  min-height: 100%;
   background: var(--studio-bg);
   color: var(--text-primary);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -1394,6 +1406,19 @@ onMounted(() => {
   cursor: pointer;
 }
 
+/* Web端底部状态栏适配 */
+@media (min-width: 769px) {
+  .sequence-studio {
+    padding-bottom: 40px; /* 为底部状态栏留出空间 */
+  }
+  
+  .editor-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+  }
+}
+
 /* ===== 响应式设计 ===== */
 @media (max-width: 1024px) {
   .studio-workspace {
@@ -1432,14 +1457,10 @@ onMounted(() => {
   
   .studio-workspace {
     grid-template-columns: 1fr;
-    /* 为底部状态栏留出空间 */
-    padding-bottom: 70px;
   }
   
   .sequence-library {
     display: flex;
-    /* 为底部状态栏留出空间 */
-    padding-bottom: 70px;
   }
   
   .sequence-library.hidden-mobile {
@@ -1455,8 +1476,8 @@ onMounted(() => {
     position: fixed;
     inset: 0;
     z-index: 50;
-    /* 为底部状态栏留出空间 */
-    padding-bottom: 70px;
+    /* 为底部状态栏留出最小空间（约36px） */
+    padding-bottom: 36px;
   }
   
   .mobile-back {
@@ -1481,8 +1502,8 @@ onMounted(() => {
   
   .timeline-track {
     padding: 16px;
-    /* 为底部操作栏和状态栏留出空间 */
-    padding-bottom: 140px;
+    /* 底部操作栏(52px) + 状态栏(36px) + 间距(8px) = 96px */
+    padding-bottom: 96px;
   }
   
   .control-fields {
@@ -1499,9 +1520,9 @@ onMounted(() => {
   }
   
   .editor-footer {
-    padding: 12px 16px;
-    /* 为底部状态栏留出空间 */
-    padding-bottom: 82px;
+    padding: 8px 16px;
+    /* 状态栏(36px) + 原有padding(8px) = 44px */
+    padding-bottom: 44px;
     background: var(--panel-bg);
   }
   
@@ -1509,19 +1530,22 @@ onMounted(() => {
   .editor-footer .btn-primary {
     flex: 1;
     justify-content: center;
+    padding: 10px 16px;
+    min-height: 44px;
   }
   
   .running-indicator {
-    bottom: 80px; /* 位于状态栏上方 */
+    bottom: 44px; /* 位于状态栏上方 */
     left: 16px;
     right: 16px;
     transform: none;
     border-radius: var(--radius-md);
+    padding: 10px 16px;
   }
   
-  /* 序列库内容区域也需要留出底部空间 */
+  /* 序列库内容区域留出底部空间 */
   .library-content {
-    padding-bottom: 70px;
+    padding-bottom: 36px;
   }
 }
 

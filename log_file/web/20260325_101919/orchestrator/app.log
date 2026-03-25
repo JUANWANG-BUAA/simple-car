@@ -1,0 +1,31 @@
+10:23:38 [20260325_101919.orchestrator] INFO Loaded 2 points from seq_landing.json
+10:23:38 [20260325_101919.orchestrator] INFO Checking hardware status...
+10:23:38 [20260325_101919.orchestrator] INFO Gimbal enabled: True, Lift enabled: True
+10:23:38 [20260325_101919.orchestrator] INFO Starting sequence: 2 points
+10:23:38 [20260325_101919.orchestrator] INFO Moving to initial position (t=0)...
+10:23:38 [20260325_101919.orchestrator] INFO [Car] Initial move: speed=0.10m/s, steering=0.0°
+10:23:38 [20260325_101919.orchestrator] INFO [Gimbal] Initial move: {'yaw': 0.0, 'pitch': 0.0, 'roll': 0.0} -> {'yaw': 0.0, 'pitch': 10.0, 'roll': 0.0}
+10:23:38 [20260325_101919.orchestrator] INFO [Lift] Initial move: 0.0mm -> 0.0mm
+10:23:38 [20260325_101919.orchestrator] INFO [Lift] Initial position reached: 0.000m
+10:23:39 [20260325_101919.orchestrator] INFO [Gimbal] Initial position reached: {'yaw': 0.0, 'pitch': 10.0, 'roll': 0.0}
+10:23:40 [20260325_101919.orchestrator] INFO [Car] Initial position reached
+10:23:40 [20260325_101919.orchestrator] INFO Initial position reached. Starting timeline execution...
+10:23:40 [20260325_101919.orchestrator] INFO Point 1/2: t=0s (initial position)
+10:23:40 [20260325_101919.orchestrator] INFO Point 2/2: t=10.0s, duration=10.0s
+10:23:40 [20260325_101919.orchestrator] INFO [Car] Command: speed=0.00m/s, steering=0.0°
+10:23:40 [20260325_101919.orchestrator] INFO [Gimbal] Command: targets={'yaw': 0.0, 'pitch': 15.0, 'roll': 0.0}, speeds={'yaw': 0.0, 'pitch': 0.5, 'roll': 0.0}
+10:23:40 [20260325_101919.orchestrator] INFO [Lift] Command: target=0.0mm (0 pulses), speed_param=1
+10:23:51 [20260325_101919.orchestrator] INFO Completed point 2 at t=10.0s
+10:23:51 [20260325_101919.orchestrator] INFO Sequence completed
+10:24:33 [20260325_101919.orchestrator] INFO Loaded 2 points from seq_landing.json
+10:24:33 [20260325_101919.orchestrator] INFO Checking hardware status...
+10:24:33 [20260325_101919.orchestrator] INFO Gimbal enabled: True, Lift enabled: True
+10:24:33 [20260325_101919.orchestrator] INFO Starting sequence: 2 points
+10:24:33 [20260325_101919.orchestrator] INFO Moving to initial position (t=0)...
+10:24:33 [20260325_101919.orchestrator] INFO [Car] Initial move: speed=0.10m/s, steering=0.0°
+10:24:33 [20260325_101919.orchestrator] INFO [Gimbal] Initial move: {'yaw': 0.0, 'pitch': 14.999999999999998, 'roll': 0.0} -> {'yaw': 0.0, 'pitch': 10.0, 'roll': 0.0}
+10:24:33 [20260325_101919.orchestrator] INFO [Lift] Initial move: 90.0mm -> 0.0mm
+10:24:33 [20260325_101919.orchestrator] INFO [Gimbal] Initial position reached: {'yaw': 0.0, 'pitch': 10.199999999999992, 'roll': 0.0}
+10:24:35 [20260325_101919.orchestrator] INFO [Car] Initial position reached
+10:24:43 [20260325_101919.orchestrator] WARNING [Lift] Initial position timeout! Current: 0.256m, Target: 0.000m
+10:24:43 [20260325_101919.orchestrator] ERROR lift failed to reach initial position within timeout
