@@ -1542,6 +1542,10 @@ onUnmounted(() => {
   padding: 4px;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
+  /* 关键：确保容器不会撑宽父元素 */
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .folder-select-cards::-webkit-scrollbar {
@@ -1559,8 +1563,14 @@ onUnmounted(() => {
   border-radius: 10px;
   cursor: pointer;
   transition: all 0.2s;
-  min-width: 120px;
+  /* 关键：限制最大宽度，防止内容溢出 */
+  width: 140px;
+  max-width: 140px;
+  min-width: 140px;
   -webkit-tap-highlight-color: transparent;
+  /* 关键：确保内容不会撑开卡片 */
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
 .folder-card:hover {
@@ -2022,8 +2032,12 @@ onUnmounted(() => {
   }
   
   .folder-card {
-    padding: 12px 16px;
-    min-width: 140px;
+    padding: 12px 14px;
+    /* 关键：固定宽度，防止撑宽 */
+    width: 150px;
+    max-width: 150px;
+    min-width: 150px;
+    box-sizing: border-box;
   }
   
   .folder-card-date {
@@ -2032,7 +2046,8 @@ onUnmounted(() => {
   
   .folder-card-name {
     font-size: 13px;
-    max-width: 180px;
+    /* 关键：确保文字截断生效 */
+    max-width: 100%;
   }
   
   /* 文件夹内容列表优化 */
@@ -2245,7 +2260,11 @@ onUnmounted(() => {
   
   .folder-card {
     padding: 10px 12px;
-    min-width: 120px;
+    /* 关键：固定宽度，防止撑宽 */
+    width: 130px;
+    max-width: 130px;
+    min-width: 130px;
+    box-sizing: border-box;
   }
   
   .folder-card-date {
@@ -2254,7 +2273,8 @@ onUnmounted(() => {
   
   .folder-card-name {
     font-size: 12px;
-    max-width: 140px;
+    /* 关键：确保文字截断生效 */
+    max-width: 100%;
   }
   
   .content-main {

@@ -1,0 +1,12 @@
+10:01:10 [20260325_100104.orchestrator] INFO Loaded 2 points from seq_landing.json
+10:01:10 [20260325_100104.orchestrator] INFO Checking hardware status...
+10:01:10 [20260325_100104.orchestrator] INFO Gimbal enabled: True, Lift enabled: True
+10:01:10 [20260325_100104.orchestrator] INFO Starting sequence: 2 points
+10:01:10 [20260325_100104.orchestrator] INFO Moving to initial position (t=0)...
+10:01:10 [20260325_100104.orchestrator] INFO [Car] Initial move: speed=0.00m/s, steering=0.0°
+10:01:10 [20260325_100104.orchestrator] INFO [Gimbal] Initial move: {'yaw': 0.0, 'pitch': 0.0, 'roll': 0.0} -> {'yaw': 0.0, 'pitch': 10.0, 'roll': 0.0}
+10:01:10 [20260325_100104.orchestrator] INFO [Lift] Initial move: 0.0mm -> 100.0mm
+10:01:11 [20260325_100104.orchestrator] INFO [Gimbal] Initial position reached: {'yaw': 0.0, 'pitch': 10.0, 'roll': 0.0}
+10:01:12 [20260325_100104.orchestrator] INFO [Car] Initial position reached
+10:01:20 [20260325_100104.orchestrator] WARNING [Lift] Initial position timeout! Current: 0.644m, Target: 0.100m
+10:01:20 [20260325_100104.orchestrator] ERROR lift failed to reach initial position within timeout

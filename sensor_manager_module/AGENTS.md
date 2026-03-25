@@ -1,0 +1,102 @@
+# Sensor Manager Module
+
+ROS-based sensor node management with automatic simulation mode.
+
+## Where to Look
+
+| File | Lines | Purpose |
+|------|-------|---------|
+| `sensor_manager_v2.py` | 1625 | Main `SensorManagerV2` class with auto-update thread |
+| `core.py` | 827 | Refactored modular version (same patterns) |
+
+### Key Classes
+
+- `SensorManagerV2`: Singleton wrapper in `__init__.py`
+- `SensorStatus`, `RecordStatus`: State enums
+- `ProcessInfo`, `SensorNodeInfo`, `SensorManagerState`: Dataclasses with `to_dict()`
+
+## Conventions
+
+### Simulation Mode Detection
+```python
+def _detect_mode(self) -> str:
+    if platform.system() == "Windows":
+        return "simulation"
+    # Linux checks ROS availability
+    if not os.path.exists(self.ros_path):
+        return "simulation"
+```
+
+### Command Execution Locks (Anti-Spam)
+```python
+self._cmd_locks = {
+    "start": False, "stop": False, "record": False,
+    "stop_record": False, "replay": False, "kill_all": False,
+}
+
+def start(self) -> bool:
+    if self._cmd_locks["start"]:
+        return True  # Already running
+    self._cmd_locks["start"] = True
+    try:
+        return self._real_start() or self._sim_start()
+    finally:
+        self._cmd_locks["start"] = False
+```
+
+### Auto-Update Thread (1Hz ROS Queries)
+```python
+def _start_auto_update(self):
+    self._auto_update_running = True
+    self._executor = concurrent.futures.ThreadPoolExecutor(max_workers=2)
+    self._auto_update_thread = threading.Thread(target=self._auto_update_loop)
+    self._auto_update_thread.daemon = True
+    self._auto_update_thread.start()
+
+def _auto_update_loop(self):
+    while self._auto_update_running:
+        if self._mode == "real":
+            self._executor.submit(self._async_update_ros_info)
+        else:
+            self._sim_update_ros_info()  # Mock data
+        time.sleep(1.0)
+```
+
+### ROS Query Pattern
+```python
+def _query_ros_nodes(self):
+    # Batch command optimization
+    batch_cmds = [f'rosnode info "{name}"' for name in node_names]
+    batch_script = " && ".join(batch_cmds)
+    subprocess.run(["bash", "-c", f"source {ros_path} && {batch_script}"], timeout=20)
+```
+
+## Anti-Patterns
+
+| Don't | Why | Correct |
+|-------|-----|---------|
+| Skip command locks | Causes duplicate executions | Always use `try/finally` with lock reset |
+| Forget `_stop_auto_update()` | Thread leak on shutdown | Call in `stop()`, `_real_stop()`, `_sim_stop()` |
+| Use real ROS commands in simulation | Will fail on Windows | Branch with `if self._mode == "simulation"` |
+| Block main thread with ROS queries | Slows status broadcast | Use `ThreadPoolExecutor` for async queries |
+| Forget `daemon=True` on threads | Prevents clean exit | Always set `daemon=True` for background threads |
+
+## ROS Graph Data Structure
+
+```python
+# ROS Nodes (tree view)
+ros_nodes: [{
+    "name": "/rosout",
+    "publications": [{"topic": "/rosout", "type": "rosgraph_msgs/Log"}],
+    "subscriptions": [{"topic": "/clock", "type": "rosgraph_msgs/Clock"}],
+    "services": ["/rosout/set_logger_level"]
+}]
+
+# ROS Topics (tree view)  
+ros_topics: [{
+    "name": "/camera/image",
+    "type": "sensor_msgs/Image",
+    "publishers": ["/camera_node"],
+    "subscribers": ["/viewer"]
+}]
+```

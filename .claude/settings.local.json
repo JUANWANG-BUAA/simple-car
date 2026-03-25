@@ -34,7 +34,8 @@
       "Bash(sleep 3 && curl -s -X POST http://localhost:8000/ws -H \"Content-Type: application/json\" -d '{\"type\":\"sequence.run\",\"data\":{\"file\":\"seq_landing.json\"}}' 2>&1 | head -c 500)",
       "Bash(netstat -ano | grep 8000 | head -1)",
       "Bash(taskkill //F //IM python.exe 2>/dev/null; taskkill //F //IM node.exe 2>/dev/null; echo \"Processes killed\")",
-      "mcp__filesystem__directory_tree"
+      "mcp__filesystem__directory_tree",
+      "Bash(find F:/SimpleCar/web_frontend/src -name *.vue -o -name *.ts)"
     ]
   }
 }
