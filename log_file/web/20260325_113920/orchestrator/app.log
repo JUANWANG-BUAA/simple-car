@@ -1,7 +1,0 @@
-11:39:26 [20260325_113920.orchestrator] INFO Loaded 2 points
-11:39:26 [20260325_113920.orchestrator] INFO Phase 1: Initial position...
-11:39:36 [20260325_113920.orchestrator] WARNING Gimbal initial timeout
-11:39:46 [20260325_113920.orchestrator] WARNING Lift initial timeout
-11:39:46 [20260325_113920.orchestrator] INFO Phase 2: Timeline execution...
-11:39:46 [20260325_113920.orchestrator] INFO Point 2: t=10.0s, dur=10.0s
-11:40:27 [20260325_113920.orchestrator] INFO Stop signal sent

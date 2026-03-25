@@ -1,9 +1,0 @@
-11:47:04 [20260325_114703.chassis] INFO Simulation mode
-11:47:04 [20260325_114703.chassis] INFO Simulation mode active
-11:47:08 [20260325_114703.chassis] INFO Speed changed: 0.00 -> 0.10 m/s (FWD)
-11:47:10 [20260325_114703.chassis] INFO Odom: x=0.12m y=0.00m dist=0.12m
-11:47:10 [20260325_114703.chassis] INFO Speed changed: 0.10 -> 0.00 m/s (STOP)
-11:47:40 [20260325_114703.chassis] INFO Speed changed: 0.00 -> 0.10 m/s (FWD)
-11:47:42 [20260325_114703.chassis] INFO Speed changed: 0.10 -> 0.00 m/s (STOP)
-11:47:43 [20260325_114703.chassis] INFO Odom: x=0.27m y=0.00m dist=0.27m
-11:49:27 [20260325_114703.chassis] INFO Closed
