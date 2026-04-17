@@ -117,7 +117,7 @@ class MotorController:
         self._running = threading.Event()
         self.motors: Dict[int, Motor] = {}
         self._sim_threads = {}  # 模拟模式下的更新线程
-        self._lock = threading.Lock()  # 线程锁保护 motor 状态
+        self._lock = threading.RLock()  # 线程锁保护 motor 状态（可重入，防止同线程死锁）
 
         # 使能状态
         self._enabled = False

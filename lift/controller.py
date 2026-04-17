@@ -94,7 +94,7 @@ class LiftController:
         )
 
         self._running = threading.Event()
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()  # 可重入锁，防止同线程死锁
 
         # 位置状态
         self._position = 0

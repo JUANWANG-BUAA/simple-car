@@ -91,7 +91,7 @@ class ChassisController:
         self.bitrate: int = bitrate
         self.simulation: bool = simulation
         self._running: threading.Event = threading.Event()
-        self._lock: threading.Lock = threading.Lock()
+        self._lock: threading.RLock = threading.RLock()  # 可重入锁，防止同线程死锁
         self._alive_counter: int = 0
 
         # 日志接口
