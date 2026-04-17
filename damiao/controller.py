@@ -444,7 +444,8 @@ class MotorController:
             if motor.can_id == can_id:
                 with self._lock:
                     current_pos = motor.pos
-                    self.set_pos_vel(can_id, current_pos, 0)
+                # 必须在锁外调用 set_pos_vel，避免同线程重复获取非重入锁导致死锁
+                self.set_pos_vel(can_id, current_pos, 0)
 
     def close(self):
         """关闭控制器"""

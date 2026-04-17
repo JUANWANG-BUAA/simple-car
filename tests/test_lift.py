@@ -1,0 +1,86 @@
+"""
+test_lift.py - 升降控制器单元测试
+"""
+
+import pytest
+import time
+from unittest.mock import Mock, patch
+
+from lift.controller import LiftController
+from lift.enums import ControlMode
+from lift.config import CanId, SDOCommands
+
+
+@pytest.fixture
+def mock_can_bus():
+    bus = Mock()
+    bus.send = Mock(return_value=None)
+    bus.recv = Mock(return_value=None)
+    bus.shutdown = Mock(return_value=None)
+    return bus
+
+
+class TestLiftStop:
+    @patch('lift.controller.platform.system', return_value='Linux')
+    @patch('lift.controller.Bus')
+    @patch('subprocess.run')
+    @patch('os.system')
+    def test_stop_in_absolute_mode_sends_hold_command(self, mock_os_system, mock_subprocess_run, mock_bus_class, mock_platform, mock_can_bus):
+        """验证绝对模式下 stop() 发送保持当前位置的指令"""
+        mock_subprocess_run.return_value = Mock(returncode=0, stdout="")
+        mock_os_system.return_value = 0
+        mock_bus_class.return_value = mock_can_bus
+
+        ctrl = LiftController(mode=ControlMode.ABSOLUTE)
+        ctrl._position = 123456  # 设置一个模拟位置
+
+        ctrl.stop()
+
+        # 查找发送的绝对位置停止帧 (0x601, data 以 [0x23, 0x7A, 0x60, 0x00] 开头)
+        move_calls = [
+            call for call in mock_can_bus.send.call_args_list
+            if call.args[0].arbitration_id == CanId.TX_SDO_ID and
+               list(call.args[0].data[:4]) == [0x23, 0x7A, 0x60, 0x00]
+        ]
+        assert len(move_calls) >= 1, "Expected at least one move frame after stop()"
+
+        # 验证数据域包含当前位置 123456 (小端 int32)
+        last_move = move_calls[-1].args[0]
+        pos_bytes = list(last_move.data[4:8])
+        pos_from_bytes = int.from_bytes(bytes(pos_bytes), byteorder='little', signed=True)
+        assert pos_from_bytes == 123456, f"Expected position 123456, got {pos_from_bytes}"
+
+        ctrl._running.clear()
+        ctrl._recv_thread.join(timeout=1.0)
+        ctrl.close()
+
+    @patch('lift.controller.platform.system', return_value='Linux')
+    @patch('lift.controller.Bus')
+    @patch('subprocess.run')
+    @patch('os.system')
+    def test_stop_in_relative_mode_sends_zero_distance(self, mock_os_system, mock_subprocess_run, mock_bus_class, mock_platform, mock_can_bus):
+        """验证相对模式下 stop() 发送距离为 0 的指令"""
+        mock_subprocess_run.return_value = Mock(returncode=0, stdout="")
+        mock_os_system.return_value = 0
+        mock_bus_class.return_value = mock_can_bus
+
+        ctrl = LiftController(mode=ControlMode.RELATIVE)
+
+        ctrl.stop()
+
+        # 查找发送的相对位置停止帧 (距离应为 0)
+        move_calls = [
+            call for call in mock_can_bus.send.call_args_list
+            if call.args[0].arbitration_id == CanId.TX_SDO_ID and
+               list(call.args[0].data[:4]) == [0x23, 0x7A, 0x60, 0x00]
+        ]
+        assert len(move_calls) >= 1, "Expected at least one move frame after stop()"
+
+        last_move = move_calls[-1].args[0]
+        dist_bytes = list(last_move.data[4:8])
+        dist_from_bytes = int.from_bytes(bytes(dist_bytes), byteorder='little', signed=True)
+        assert dist_from_bytes == 0, f"Expected distance 0 in relative mode, got {dist_from_bytes}"
+
+        ctrl._running.clear()
+        ctrl._recv_thread.join(timeout=1.0)
+        ctrl.close()

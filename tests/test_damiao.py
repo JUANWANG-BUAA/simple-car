@@ -154,3 +154,44 @@ class TestPeriodicQuery:
 
         # simulation 模式下 bus 为 None，不应调用 Bus.send
         mock_can_bus.send.assert_not_called()
+
+
+class TestStopDeadlock:
+    @patch('damiao.controller.Bus')
+    @patch('subprocess.run')
+    @patch('os.system')
+    def test_stop_does_not_deadlock(
+        self, mock_os_system, mock_subprocess_run, mock_bus_class, mock_can_bus, sample_motor_config
+    ):
+        """验证 stop() 不会在同一线程内重复获取 _lock 导致死锁"""
+        mock_subprocess_run.return_value = Mock(returncode=0, stdout="")
+        mock_os_system.return_value = 0
+        mock_bus_class.return_value = mock_can_bus
+
+        ctrl = MotorController(
+            motor_configs=sample_motor_config,
+            simulation=False,
+            logger=_DummyLog(),
+        )
+
+        # 如果 stop() 存在死锁，这个调用会在 2 秒内超时
+        import threading
+        result = {'ok': False}
+
+        def _stop():
+            try:
+                ctrl.stop()
+                result['ok'] = True
+            except Exception as e:
+                result['error'] = str(e)
+
+        t = threading.Thread(target=_stop)
+        t.start()
+        t.join(timeout=2.0)
+
+        assert not t.is_alive(), "stop() deadlocked - thread still alive after timeout"
+        assert result['ok'], f"stop() failed: {result.get('error', 'unknown')}"
+
+        ctrl._running.clear()
+        ctrl._recv_thread.join(timeout=1.0)
+        ctrl.close()

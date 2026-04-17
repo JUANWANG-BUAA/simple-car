@@ -462,6 +462,14 @@ class LiftController:
         """停止运动"""
         with self._lock:
             self._speed = 0
+            current_pos = self._position
+            self._target_position = current_pos
+
+        # 显式下发"保持当前位置"指令以终止当前运动
+        if self.mode == ControlMode.ABSOLUTE:
+            self._send_move_frame(current_pos)
+        else:
+            self._send_move_frame(0)
         self._send_frame(CanId.TX_SDO_ID, SDOCommands.QUERY)
         self.log.info("Stopped")
 
