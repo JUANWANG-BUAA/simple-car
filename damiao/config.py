@@ -21,6 +21,7 @@ class CanId:
     MASTER_PITCH = 0x702
     MASTER_ROLL = 0x703
     CMD_OFFSET = 0x100
+    QUERY = 0x7FF
 
 
 # 云台角度限制
@@ -68,6 +69,7 @@ class Commands:
     """控制命令字节"""
     ENABLE = 0xFC
     DISABLE = 0xFD
+    QUERY = 0xCC
 
 
 # 默认值

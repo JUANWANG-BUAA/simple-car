@@ -206,10 +206,30 @@ class MotorController:
             return False
 
     def _recv_loop(self):
-        """CAN接收线程"""
+        """CAN接收线程 - 同时处理定时状态查询"""
+        last_query_time = 0
+        query_interval = 0.5  # 每500ms查询一次
+
         self.log.info("CAN receive thread started")
         while self._running.is_set():
             try:
+                # 定时发送查询命令（为每个电机）
+                current_time = time.time()
+                if current_time - last_query_time >= query_interval:
+                    if self.bus:
+                        for can_id in self.motors:
+                            motor = self.motors[can_id]
+                            if can_id == motor.can_id:
+                                data = [
+                                    motor.can_id & 0xFF,
+                                    (motor.can_id >> 8) & 0xFF,
+                                    Commands.QUERY,
+                                    0x00, 0x00, 0x00, 0x00, 0x00,
+                                ]
+                                self._send_frame(CanId.QUERY, data, extended=False)
+                                time.sleep(0.001)  # 1ms 抖动，平滑总线负载
+                    last_query_time = current_time
+
                 msg = self.bus.recv(0.1) if self.bus else None
                 if msg:
                     self.log.can_rx(msg.arbitration_id, bytes(msg.data))
