@@ -4,7 +4,6 @@ Bridge-backed sensor service skeleton for the future Python 2 ROS runtime.
 """
 
 import json
-from dataclasses import asdict
 from typing import Dict, Optional
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -13,6 +12,7 @@ from urllib.request import Request, urlopen
 from ..enums import RecordStatus, SensorStatus
 from ..interfaces import SensorService
 from ..models import ProcessInfo, SensorManagerState, SensorNodeInfo
+from .bridge_contract import BridgeEndpoints
 
 
 class BridgeSensorService(SensorService):
@@ -30,52 +30,56 @@ class BridgeSensorService(SensorService):
     @property
     def available(self) -> bool:
         try:
-            payload = self._request("GET", "/health")
+            payload = self._request("GET", BridgeEndpoints.HEALTH)
             return bool(payload.get("ok", False))
         except RuntimeError:
             return False
 
     def start(self) -> bool:
-        return self._command("/start")
+        return self._command(BridgeEndpoints.START)
 
     def stop(self) -> bool:
-        return self._command("/stop")
+        return self._command(BridgeEndpoints.STOP)
 
     def record(self) -> bool:
-        return self._command("/record")
+        return self._command(BridgeEndpoints.RECORD)
 
     def stop_record(self) -> bool:
-        return self._command("/stop_record")
+        return self._command(BridgeEndpoints.STOP_RECORD)
 
     def replay(self, bag_file: Optional[str] = None, loop: bool = False) -> bool:
         body = {"loop": loop}
         if bag_file:
             body["bag_file"] = bag_file
-        return self._command("/replay", body)
+        return self._command(BridgeEndpoints.REPLAY, body)
 
     def stop_replay(self) -> bool:
-        return self._command("/stop_replay")
+        return self._command(BridgeEndpoints.STOP_REPLAY)
 
     def kill_all(self) -> bool:
-        return self._command("/kill_all")
+        return self._command(BridgeEndpoints.KILL_ALL)
 
     def status(self) -> SensorManagerState:
         try:
-            payload = self._request("GET", "/status")
+            payload = self._request("GET", BridgeEndpoints.STATUS)
         except RuntimeError as exc:
             return self._unavailable_state(str(exc))
         return self._parse_state(payload)
 
     def get_recording_folders(self) -> list:
         try:
-            payload = self._request("GET", "/recordings/folders")
+            payload = self._request("GET", BridgeEndpoints.RECORDING_FOLDERS)
         except RuntimeError:
             return []
         return payload.get("folders", [])
 
     def get_folder_contents(self, folder_name: str) -> Optional[dict]:
         try:
-            return self._request("GET", "/recordings/folder", {"name": folder_name})
+            return self._request(
+                "GET",
+                BridgeEndpoints.RECORDING_FOLDER,
+                query={"name": folder_name},
+            )
         except RuntimeError:
             return None
 
@@ -152,7 +156,7 @@ class BridgeSensorService(SensorService):
             available=bool(payload.get("available", True)),
             roscore=self._parse_process(roscore_data, default_name="roscore"),
             nodes=nodes,
-            record_status=payload.get("record_status", RecordStatus.IDLE.value),
+            record_status=self._parse_record_status(payload.get("record_status")),
             record_process=self._parse_process(record_data, default_name="record"),
             replay_process=self._parse_process(replay_data, default_name="replay"),
             bag_files=payload.get("bag_files", []),
@@ -171,6 +175,11 @@ class BridgeSensorService(SensorService):
             start_time=payload.get("start_time"),
         )
 
+    def _parse_record_status(self, value: Optional[str]) -> str:
+        if value in (RecordStatus.IDLE.value, RecordStatus.RECORDING.value, RecordStatus.REPLAYING.value):
+            return value
+        return RecordStatus.IDLE.value
+
     def _unavailable_state(self, message: str) -> SensorManagerState:
         empty = ProcessInfo(name="bridge", alive=False)
         return SensorManagerState(
@@ -187,4 +196,3 @@ class BridgeSensorService(SensorService):
             ros_topics=[],
             system_resources=None,
         )
-
