@@ -27,7 +27,8 @@ from orchestrator import set_orchestrator_logger
 from log import Logger
 
 # 导入传感器管理器
-from sensor_manager_module import get_sensor_manager, set_sensor_logger
+from sensor_manager_module import get_sensor_service, set_sensor_logger
+from sensor_manager_module.interfaces import SensorService
 
 
 @dataclass
@@ -89,7 +90,7 @@ class HardwareManager:
     - 生命周期与FastAPI应用绑定
     
     新增传感器管理:
-    - 集成SensorManagerV2，支持模拟模式
+    - 集成传感器服务，支持模拟模式
     - 传感器状态广播
     """
     
@@ -118,8 +119,8 @@ class HardwareManager:
         # 编排器单例引用
         self._orchestrator = None
         
-        # 传感器管理器
-        self._sensor_manager = None
+        # 传感器服务
+        self._sensor_service: Optional[SensorService] = None
         self._sensor_callbacks: List[Callable[[dict], None]] = []
         self._sensor_broadcast_task: Optional[asyncio.Task] = None
 
@@ -144,7 +145,7 @@ class HardwareManager:
         set_chassis_logger(self._logger.module('chassis'))
         # 设置编排器日志（与其他模块一致）
         set_orchestrator_logger(self._logger.module('orchestrator'))
-        # 设置传感器管理器日志
+        # 设置传感器服务日志
         set_sensor_logger(self._logger.module('sensor'))
         self._logger.module('hardware').info("HardwareManager logging initialized")
     
@@ -178,11 +179,11 @@ class HardwareManager:
         self._chassis = chassis
         self._chassis._get_instance()
         
-        # 初始化传感器管理器
-        self._sensor_manager = get_sensor_manager()
+        # 初始化传感器服务
+        self._sensor_service = get_sensor_service()
         
         if self._logger:
-            mode = self._sensor_manager.mode if self._sensor_manager else 'unknown'
+            mode = self._sensor_service.mode if self._sensor_service else 'unknown'
             self._logger.module('hardware').info(f"HardwareManager: All singletons initialized (sensor mode: {mode})")
     
     async def shutdown(self):
@@ -218,8 +219,8 @@ class HardwareManager:
         self._chassis.close()
         
         # 关闭传感器管理器
-        if self._sensor_manager:
-            self._sensor_manager.close()
+        if self._sensor_service:
+            self._sensor_service.close()
             
         if self._logger:
             self._logger.module('hardware').info("HardwareManager: All hardware closed")
@@ -603,69 +604,69 @@ class HardwareManager:
     
     async def sensor_start(self) -> bool:
         """启动传感器"""
-        if not self._sensor_manager:
+        if not self._sensor_service:
             return False
-        return await self._exec_async(self._sensor_manager.start)
+        return await self._exec_async(self._sensor_service.start)
     
     async def sensor_stop(self) -> bool:
         """停止传感器"""
-        if not self._sensor_manager:
+        if not self._sensor_service:
             return False
-        return await self._exec_async(self._sensor_manager.stop)
+        return await self._exec_async(self._sensor_service.stop)
     
     async def sensor_record(self) -> bool:
         """开始录制"""
-        if not self._sensor_manager:
+        if not self._sensor_service:
             return False
-        return await self._exec_async(self._sensor_manager.record)
+        return await self._exec_async(self._sensor_service.record)
     
     async def sensor_stop_record(self) -> bool:
         """停止录制"""
-        if not self._sensor_manager:
+        if not self._sensor_service:
             return False
-        return await self._exec_async(self._sensor_manager.stop_record)
+        return await self._exec_async(self._sensor_service.stop_record)
     
     async def sensor_replay(self, bag_file: str = None, loop: bool = False) -> bool:
         """开始回放"""
-        if not self._sensor_manager:
+        if not self._sensor_service:
             return False
-        return await self._exec_async(self._sensor_manager.replay, bag_file, loop)
+        return await self._exec_async(self._sensor_service.replay, bag_file, loop)
     
     async def sensor_stop_replay(self) -> bool:
         """停止回放"""
-        if not self._sensor_manager:
+        if not self._sensor_service:
             return False
-        return await self._exec_async(self._sensor_manager.stop_replay)
+        return await self._exec_async(self._sensor_service.stop_replay)
     
     async def sensor_kill_all(self) -> bool:
         """强制停止所有传感器"""
-        if not self._sensor_manager:
+        if not self._sensor_service:
             return False
-        return await self._exec_async(self._sensor_manager.kill_all)
+        return await self._exec_async(self._sensor_service.kill_all)
     
     async def sensor_status(self) -> dict:
         """获取传感器状态"""
-        if not self._sensor_manager:
+        if not self._sensor_service:
             return {'error': 'Sensor manager not initialized'}
         
         def _get_status():
-            state = self._sensor_manager.status()
+            state = self._sensor_service.status()
             return state.to_dict()
         
         return await self._exec_async(_get_status)
     
     async def get_recording_folders(self) -> list:
         """获取录制文件夹列表"""
-        if not self._sensor_manager:
+        if not self._sensor_service:
             return []
-        return await self._exec_async(self._sensor_manager.get_recording_folders)
+        return await self._exec_async(self._sensor_service.get_recording_folders)
     
     async def get_folder_contents(self, folder_name: str) -> Optional[dict]:
         """获取文件夹内容"""
-        if not self._sensor_manager:
+        if not self._sensor_service:
             return None
         return await self._exec_async(
-            self._sensor_manager.get_folder_contents, folder_name
+            self._sensor_service.get_folder_contents, folder_name
         )
     
     def register_sensor_callback(self, callback: Callable[[dict], None]):
@@ -682,7 +683,7 @@ class HardwareManager:
         """传感器状态广播循环 - 2Hz"""
         while self._running:
             try:
-                if self._sensor_manager:
+                if self._sensor_service:
                     status = await self.sensor_status()
                     
                     for callback in self._sensor_callbacks:
