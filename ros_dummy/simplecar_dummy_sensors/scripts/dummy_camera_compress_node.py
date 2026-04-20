@@ -19,7 +19,7 @@ class CameraCompressNode(object):
         compressed = CompressedImage()
         compressed.header = msg.header
         compressed.format = "jpeg"
-        compressed.data = bytearray([0xFF, 0xD8, self.last_seq % 255, 0xFF, 0xD9])
+        compressed.data = [0xFF, 0xD8, self.last_seq % 255, 0xFF, 0xD9]
         self.compressed_pub.publish(compressed)
 
     def publish_status(self):

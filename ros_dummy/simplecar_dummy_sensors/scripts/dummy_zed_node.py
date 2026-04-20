@@ -8,7 +8,7 @@ def build_msg(stamp, frame_id, marker):
     msg.header.stamp = stamp
     msg.header.frame_id = frame_id
     msg.format = "jpeg"
-    msg.data = bytearray([0xFF, 0xD8, marker, 0xFF, 0xD9])
+    msg.data = [0xFF, 0xD8, marker, 0xFF, 0xD9]
     return msg
 
 

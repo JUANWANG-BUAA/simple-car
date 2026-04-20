@@ -28,7 +28,7 @@ def main():
         raw.width = 640
         raw.encoding = "rgb8"
         raw.step = raw.width * 3
-        raw.data = bytearray([seq % 255] * (raw.height * raw.step))
+        raw.data = [seq % 255] * (raw.height * raw.step)
 
         info = CameraInfo()
         info.header.stamp = stamp
@@ -43,7 +43,7 @@ def main():
         compressed.header.stamp = stamp
         compressed.header.frame_id = frame_id
         compressed.format = "jpeg"
-        compressed.data = bytearray([0xFF, 0xD8, seq % 255, 0xFF, 0xD9])
+        compressed.data = [0xFF, 0xD8, seq % 255, 0xFF, 0xD9]
 
         raw_pub.publish(raw)
         info_pub.publish(info)

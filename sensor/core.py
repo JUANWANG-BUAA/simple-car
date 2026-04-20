@@ -47,6 +47,14 @@ class SensorManagerV2:
         ("camera_compress", "opencv_camera_publisher", "camera_compress.launch"),
         ("livox", "livox_ros_driver2", "rviz_HAP.launch"),
     ]
+    DUMMY_SENSOR_NODES = [
+        ("sensorgps", "simplecar_dummy_sensors", "dummy_gps.launch"),
+        ("camera_publisher", "simplecar_dummy_sensors", "dummy_camera_publisher.launch"),
+        ("camera_compress", "simplecar_dummy_sensors", "dummy_camera_compress.launch"),
+        ("zed2", "simplecar_dummy_sensors", "dummy_zed2.launch"),
+        ("livox", "simplecar_dummy_sensors", "dummy_livox.launch"),
+        ("sensor_health", "simplecar_dummy_sensors", "dummy_health.launch"),
+    ]
     EXPECTED_ROLE_NODES = {
         "sensors": [
             "/sensorgps",
@@ -54,6 +62,7 @@ class SensorManagerV2:
             "/zed2",
             "/camera_compress",
             "/livox",
+            "/sensor_health",
         ],
         "record": ["/kitti_recorder"],
         "replay": ["/rosbag_play"],
@@ -64,6 +73,12 @@ class SensorManagerV2:
         "roslaunch zed_wrapper zed2.launch",
         "roslaunch opencv_camera_publisher camera_compress.launch",
         "roslaunch livox_ros_driver2 rviz_HAP.launch",
+        "roslaunch simplecar_dummy_sensors dummy_gps.launch",
+        "roslaunch simplecar_dummy_sensors dummy_camera_publisher.launch",
+        "roslaunch simplecar_dummy_sensors dummy_camera_compress.launch",
+        "roslaunch simplecar_dummy_sensors dummy_zed2.launch",
+        "roslaunch simplecar_dummy_sensors dummy_livox.launch",
+        "roslaunch simplecar_dummy_sensors dummy_health.launch",
         "roslaunch kitti_recorder recorder.launch",
         "rosbag play",
     ]
@@ -73,10 +88,12 @@ class SensorManagerV2:
         workspace: str = "/home/nvidia/Documents/camera/src",
         bag_path: str = "/home/nvidia/Documents/camera/kitti_data",
         ros_path: str = "/opt/ros/melodic/setup.bash",
+        profile: str = "real",
     ):
         self.workspace = workspace
         self.bag_path = bag_path
         self.ros_path = ros_path
+        self.profile = profile
         
         # 创建bag目录
         try:
@@ -143,13 +160,18 @@ class SensorManagerV2:
     
     def _init_sim_state(self):
         """初始化模拟节点状态"""
-        for name, pkg, launch in self.SENSOR_NODES:
+        for name, pkg, launch in self._active_sensor_nodes():
             self._sim_state['nodes'][name] = {
                 'alive': False,
                 'pid': None,
                 'pgid': None,
                 'start_time': None
             }
+
+    def _active_sensor_nodes(self):
+        if self.profile == "dummy":
+            return self.DUMMY_SENSOR_NODES
+        return self.SENSOR_NODES
     
     def _detect_mode(self) -> str:
         """检测运行模式"""
@@ -243,7 +265,7 @@ class SensorManagerV2:
         time.sleep(0.5)
         self._sim_state['roscore'] = True
         
-        for name, pkg, launch in self.SENSOR_NODES:
+        for name, pkg, launch in self._active_sensor_nodes():
             time.sleep(0.2)
             pid = self._sim_generate_pid()
             self._sim_state['nodes'][name] = {
@@ -255,7 +277,7 @@ class SensorManagerV2:
             _log_info(f"[SIMULATION] Node '{name}' started (PID: {pid})")
         
         self._start_auto_update()
-        _log_info(f"[SIMULATION] All {len(self.SENSOR_NODES)} nodes started")
+        _log_info(f"[SIMULATION] All {len(self._active_sensor_nodes())} nodes started")
         return True
     
     def _real_start(self) -> bool:
@@ -269,8 +291,9 @@ class SensorManagerV2:
                 _log_info(f"roscore started (PID: {self._roscore.pid})")
             time.sleep(2)
             
-            _log_info(f"Starting {len(self.SENSOR_NODES)} sensor nodes...")
-            for name, pkg, launch in self.SENSOR_NODES:
+            active_nodes = self._active_sensor_nodes()
+            _log_info(f"Starting {len(active_nodes)} sensor nodes for profile '{self.profile}'...")
+            for name, pkg, launch in active_nodes:
                 _log_info(f"Starting node '{name}' ({pkg}/{launch})...")
                 self._nodes[name] = self._rosrun(pkg, launch)
                 if self._nodes[name]:
@@ -456,7 +479,7 @@ class SensorManagerV2:
         roscore_info = self._sim_get_process_info("roscore", roscore_alive)
         
         nodes = {}
-        for name, pkg, launch in self.SENSOR_NODES:
+        for name, pkg, launch in self._active_sensor_nodes():
             node_state = self._sim_state['nodes'].get(name, {})
             alive = node_state.get('alive', False)
             
@@ -529,7 +552,7 @@ class SensorManagerV2:
         )
         
         nodes = {}
-        for name, pkg, launch in self.SENSOR_NODES:
+        for name, pkg, launch in self._active_sensor_nodes():
             proc = self._nodes.get(name)
             pid = get_pid(proc)
             pgid = get_pgid(pid)

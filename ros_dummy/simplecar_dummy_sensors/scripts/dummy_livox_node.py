@@ -30,7 +30,7 @@ def main():
         cloud.point_step = 12
         cloud.row_step = cloud.width * cloud.point_step
         cloud.is_dense = True
-        cloud.data = bytearray(cloud.row_step)
+        cloud.data = [0] * cloud.row_step
 
         imu = Imu()
         imu.header.stamp = stamp

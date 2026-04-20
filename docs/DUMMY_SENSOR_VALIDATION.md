@@ -51,6 +51,28 @@ source devel/setup.bash
 roslaunch simplecar_dummy_sensors dummy_sensors.launch
 ```
 
+The package also provides per-node launches:
+
+- `dummy_gps.launch`
+- `dummy_camera_publisher.launch`
+- `dummy_camera_compress.launch`
+- `dummy_zed2.launch`
+- `dummy_livox.launch`
+- `dummy_health.launch`
+
+## Frontend Validation Profile
+
+To drive the dummy sensors through the existing frontend Start/Stop buttons,
+start the backend in WSL with:
+
+```bash
+export SIMPLECAR_SENSOR_PROFILE=dummy
+export SIMPLECAR_SENSOR_WORKSPACE=$HOME/catkin_ws/src
+export SIMPLECAR_SENSOR_ROS_PATH=/opt/ros/melodic/setup.bash
+```
+
+Then launch the backend from the same shell after sourcing ROS and the catkin workspace.
+
 ## Quick Checks
 
 ```bash

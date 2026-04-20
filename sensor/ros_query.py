@@ -8,6 +8,7 @@ Strategy:
 """
 
 import subprocess
+import time
 from typing import Dict, List, Optional
 
 from .providers.xmlrpc_query import RosMasterXmlRpcQuery
@@ -41,7 +42,14 @@ class RosQueryManager:
     def shutdown_node(self, node_name: str, reason: str = "shutdown requested by SimpleCar") -> bool:
         """Request shutdown for a ROS node via its XML-RPC API."""
         result = self._xmlrpc.shutdown_node(node_name, reason=reason)
-        return result.ok
+        if result.ok:
+            return True
+
+        for _ in range(5):
+            if node_name not in self.list_node_names():
+                return True
+            time.sleep(0.2)
+        return False
 
     def _get_node_info(self, node_name: str) -> Optional[Dict]:
         """Get a single node's graph relationships."""

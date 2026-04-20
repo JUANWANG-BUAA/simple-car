@@ -3,6 +3,7 @@
 Factory for the process-local sensor service singleton.
 """
 
+import os
 import threading
 from typing import Optional
 
@@ -34,4 +35,8 @@ def reset_sensor_service() -> None:
 
 
 def _build_service(workspace: str, bag_path: str, ros_path: str) -> SensorService:
-    return SensorManagerV2(workspace, bag_path, ros_path)
+    workspace = os.environ.get("SIMPLECAR_SENSOR_WORKSPACE", workspace)
+    bag_path = os.environ.get("SIMPLECAR_SENSOR_BAG_PATH", bag_path)
+    ros_path = os.environ.get("SIMPLECAR_SENSOR_ROS_PATH", ros_path)
+    profile = os.environ.get("SIMPLECAR_SENSOR_PROFILE", "real").strip().lower() or "real"
+    return SensorManagerV2(workspace, bag_path, ros_path, profile=profile)
