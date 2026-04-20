@@ -52,6 +52,24 @@ class RosMasterXmlRpcQuery:
     def lookup_node(self, node_name: str) -> XmlRpcResult:
         return self._call("lookupNode", node_name)
 
+    def shutdown_node(self, node_name: str, reason: str = "shutdown requested by SimpleCar") -> XmlRpcResult:
+        lookup = self.lookup_node(node_name)
+        if not lookup.ok or not lookup.value:
+            return XmlRpcResult(
+                ok=False,
+                code=lookup.code,
+                message=lookup.message or f"lookupNode failed for {node_name}",
+                value=None,
+            )
+
+        try:
+            node_proxy = xmlrpclib.ServerProxy(lookup.value)
+            code, message, value = node_proxy.shutdown(self.caller_id, reason)
+        except Exception as exc:
+            return XmlRpcResult(ok=False, code=-1, message=str(exc), value=None)
+
+        return XmlRpcResult(ok=(code == 1), code=code, message=message, value=value)
+
     def list_nodes(self) -> List[str]:
         result = self.get_system_state()
         if not result.ok or not result.value:

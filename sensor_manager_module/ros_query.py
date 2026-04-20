@@ -34,6 +34,15 @@ class RosQueryManager:
 
         return self._query_ros_nodes_shell()
 
+    def list_node_names(self) -> List[str]:
+        """Return the current ROS node names when available."""
+        return self._xmlrpc.list_nodes()
+
+    def shutdown_node(self, node_name: str, reason: str = "shutdown requested by SimpleCar") -> bool:
+        """Request shutdown for a ROS node via its XML-RPC API."""
+        result = self._xmlrpc.shutdown_node(node_name, reason=reason)
+        return result.ok
+
     def _get_node_info(self, node_name: str) -> Optional[Dict]:
         """Get a single node's graph relationships."""
         system_state = self._xmlrpc.system_state_map()
