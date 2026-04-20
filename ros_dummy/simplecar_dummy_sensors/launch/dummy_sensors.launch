@@ -1,0 +1,27 @@
+<launch>
+  <arg name="publish_rate" default="5.0" />
+
+  <node pkg="simplecar_dummy_sensors" type="dummy_gps_node.py" name="sensorgps" output="screen" launch-prefix="python">
+    <param name="publish_rate" value="$(arg publish_rate)" />
+  </node>
+
+  <node pkg="simplecar_dummy_sensors" type="dummy_camera_node.py" name="camera_publisher" output="screen" launch-prefix="python">
+    <param name="publish_rate" value="$(arg publish_rate)" />
+  </node>
+
+  <node pkg="simplecar_dummy_sensors" type="dummy_camera_compress_node.py" name="camera_compress" output="screen" launch-prefix="python">
+    <param name="publish_rate" value="$(arg publish_rate)" />
+  </node>
+
+  <node pkg="simplecar_dummy_sensors" type="dummy_zed_node.py" name="zed2" output="screen" launch-prefix="python">
+    <param name="publish_rate" value="$(arg publish_rate)" />
+  </node>
+
+  <node pkg="simplecar_dummy_sensors" type="dummy_livox_node.py" name="livox" output="screen" launch-prefix="python">
+    <param name="publish_rate" value="$(arg publish_rate)" />
+  </node>
+
+  <node pkg="simplecar_dummy_sensors" type="dummy_health_node.py" name="sensor_health" output="screen" launch-prefix="python">
+    <param name="publish_rate" value="$(arg publish_rate)" />
+  </node>
+</launch>

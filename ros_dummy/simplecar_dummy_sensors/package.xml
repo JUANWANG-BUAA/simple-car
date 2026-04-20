@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>simplecar_dummy_sensors</name>
+  <version>0.1.0</version>
+  <description>Dummy ROS sensor graph for SimpleCar validation.</description>
+
+  <maintainer email="devnull@example.com">SimpleCar</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>catkin</buildtool_depend>
+
+  <depend>rospy</depend>
+  <depend>std_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>geometry_msgs</depend>
+
+  <export />
+</package>
