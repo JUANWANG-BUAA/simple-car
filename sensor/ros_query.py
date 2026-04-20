@@ -24,13 +24,28 @@ class RosQueryManager:
 
     def query_ros_nodes(self) -> List[Dict]:
         """Query ROS nodes and their graph relationships."""
-        node_names = self._xmlrpc.list_nodes()
-        if node_names:
+        system_state_getter = getattr(self._xmlrpc, "system_state_map", None)
+        system_state = system_state_getter() if callable(system_state_getter) else {}
+        if any(system_state.values()):
+            node_map = self._build_node_graph(system_state)
             nodes = []
-            for node_name in node_names:
-                node_info = self._get_node_info(node_name)
-                if node_info:
-                    nodes.append(node_info)
+            for node_name in sorted(node_map):
+                lookup = self._xmlrpc.lookup_node(node_name)
+                node_info = node_map[node_name]
+                nodes.append(
+                    {
+                        "name": node_name,
+                        "publishing": node_info["publishing"],
+                        "subscribing": node_info["subscribing"],
+                        "services": node_info["services"],
+                        "alive": lookup.ok or bool(
+                            node_info["publishing"]
+                            or node_info["subscribing"]
+                            or node_info["services"]
+                        ),
+                        "uri": lookup.value if lookup.ok else None,
+                    }
+                )
             return nodes
 
         return self._query_ros_nodes_shell()
@@ -72,13 +87,26 @@ class RosQueryManager:
 
     def query_ros_topics(self) -> List[Dict]:
         """Query ROS topics and their current publisher/subscriber sets."""
-        topic_names = self._xmlrpc.list_topics()
-        if topic_names:
+        topic_type_getter = getattr(self._xmlrpc, "topic_type_map", None)
+        system_state_getter = getattr(self._xmlrpc, "system_state_map", None)
+        topic_types = topic_type_getter() if callable(topic_type_getter) else {}
+        system_state = system_state_getter() if callable(system_state_getter) else {}
+        if topic_types or any(system_state.values()):
+            topic_names = sorted(
+                set(topic_types)
+                | set(system_state["publishers"])
+                | set(system_state["subscribers"])
+            )
             topics = []
             for topic_name in topic_names[:50]:
-                topic_info = self._get_topic_info(topic_name)
-                if topic_info:
-                    topics.append(topic_info)
+                topics.append(
+                    {
+                        "name": topic_name,
+                        "type": topic_types.get(topic_name, "unknown"),
+                        "publishers": system_state["publishers"].get(topic_name, []),
+                        "subscribers": system_state["subscribers"].get(topic_name, []),
+                    }
+                )
             return topics
 
         return self._query_ros_topics_shell()
@@ -233,3 +261,34 @@ class RosQueryManager:
             if node_name in node_names:
                 related.append(relation_name)
         return related
+
+    def _build_node_graph(self, system_state: Dict[str, Dict[str, List[str]]]) -> Dict[str, Dict[str, List[str]]]:
+        node_map: Dict[str, Dict[str, List[str]]] = {}
+
+        def ensure_node(node_name: str) -> Dict[str, List[str]]:
+            if node_name not in node_map:
+                node_map[node_name] = {
+                    "publishing": [],
+                    "subscribing": [],
+                    "services": [],
+                }
+            return node_map[node_name]
+
+        for topic_name, node_names in system_state["publishers"].items():
+            for node_name in node_names:
+                ensure_node(node_name)["publishing"].append(topic_name)
+
+        for topic_name, node_names in system_state["subscribers"].items():
+            for node_name in node_names:
+                ensure_node(node_name)["subscribing"].append(topic_name)
+
+        for service_name, node_names in system_state["services"].items():
+            for node_name in node_names:
+                ensure_node(node_name)["services"].append(service_name)
+
+        for node_info in node_map.values():
+            node_info["publishing"].sort()
+            node_info["subscribing"].sort()
+            node_info["services"].sort()
+
+        return node_map
