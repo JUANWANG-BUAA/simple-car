@@ -6,8 +6,10 @@ ROS-based sensor node management with automatic simulation mode.
 
 | File | Lines | Purpose |
 |------|-------|---------|
-| `sensor_manager_v2.py` | 1625 | Main `SensorManagerV2` class with auto-update thread |
-| `core.py` | 827 | Refactored modular version (same patterns) |
+| `core.py` | ~830 | Active `SensorManagerV2` implementation and subprocess runtime |
+| `ros_query.py` | ~220 | XML-RPC-first ROS graph query adapter with shell fallback |
+| `providers/xmlrpc_query.py` | ~180 | Thin Python 3 ROS Master XML-RPC client |
+| `factory.py` / `interfaces.py` | ~40 each | Sensor service singleton boundary |
 
 ### Key Classes
 
@@ -64,11 +66,11 @@ def _auto_update_loop(self):
 
 ### ROS Query Pattern
 ```python
-def _query_ros_nodes(self):
-    # Batch command optimization
-    batch_cmds = [f'rosnode info "{name}"' for name in node_names]
-    batch_script = " && ".join(batch_cmds)
-    subprocess.run(["bash", "-c", f"source {ros_path} && {batch_script}"], timeout=20)
+def query_ros_nodes(self):
+    node_names = self._xmlrpc.list_nodes()
+    if node_names:
+        return [self._get_node_info(name) for name in node_names]
+    return self._query_ros_nodes_shell()
 ```
 
 ## Anti-Patterns
@@ -87,8 +89,8 @@ def _query_ros_nodes(self):
 # ROS Nodes (tree view)
 ros_nodes: [{
     "name": "/rosout",
-    "publications": [{"topic": "/rosout", "type": "rosgraph_msgs/Log"}],
-    "subscriptions": [{"topic": "/clock", "type": "rosgraph_msgs/Clock"}],
+    "publishing": ["/rosout_agg"],
+    "subscribing": ["/rosout"],
     "services": ["/rosout/set_logger_level"]
 }]
 
