@@ -37,7 +37,6 @@ from .models import (
 from .core import SensorManagerV2
 from .factory import create_sensor_service, reset_sensor_service
 from .interfaces import SensorService
-from .providers.bridge import BridgeSensorService
 from .utils import set_sensor_logger
 
 
@@ -73,7 +72,6 @@ __all__ = [
     'SystemResources',
     'SensorService',
     'SensorManagerV2',
-    'BridgeSensorService',
     'get_sensor_service',
     'get_sensor_manager',
     'reset_sensor_manager',

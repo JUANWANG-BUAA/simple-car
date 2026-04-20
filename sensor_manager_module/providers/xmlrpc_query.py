@@ -52,6 +52,43 @@ class RosMasterXmlRpcQuery:
     def lookup_node(self, node_name: str) -> XmlRpcResult:
         return self._call("lookupNode", node_name)
 
+    def list_nodes(self) -> List[str]:
+        result = self.get_system_state()
+        if not result.ok or not result.value:
+            return []
+
+        names = set()
+        publishers, subscribers, services = result.value
+        for items in (publishers, subscribers, services):
+            for _, node_names in items:
+                for node_name in node_names:
+                    names.add(node_name)
+        return sorted(names)
+
+    def list_topics(self) -> List[str]:
+        result = self.get_topic_types()
+        if not result.ok or not result.value:
+            return []
+        return sorted(topic_name for topic_name, _ in result.value)
+
+    def topic_type_map(self) -> Dict[str, str]:
+        result = self.get_topic_types()
+        if not result.ok or not result.value:
+            return {}
+        return {topic_name: topic_type for topic_name, topic_type in result.value}
+
+    def system_state_map(self) -> Dict[str, Dict[str, List[str]]]:
+        result = self.get_system_state()
+        if not result.ok or not result.value:
+            return {"publishers": {}, "subscribers": {}, "services": {}}
+
+        publishers, subscribers, services = result.value
+        return {
+            "publishers": self._pairs_to_map(publishers),
+            "subscribers": self._pairs_to_map(subscribers),
+            "services": self._pairs_to_map(services),
+        }
+
     def probe(self, lookup_node_name: Optional[str] = None) -> Dict[str, Any]:
         uri_result = self.get_uri()
         system_state_result = self.get_system_state()
@@ -108,6 +145,14 @@ class RosMasterXmlRpcQuery:
             "services": services,
             "topic_types": topic_type_count,
         }
+
+    def _pairs_to_map(self, pairs: Any) -> Dict[str, List[str]]:
+        result: Dict[str, List[str]] = {}
+        if not pairs:
+            return result
+        for name, values in pairs:
+            result[name] = list(values)
+        return result
 
 
 def build_argument_parser() -> argparse.ArgumentParser:
