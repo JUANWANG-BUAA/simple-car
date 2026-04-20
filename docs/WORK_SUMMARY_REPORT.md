@@ -22,7 +22,7 @@
 |------|------|------|
 | `./AGENTS.md` | 已存在(保留) | 800 行 |
 | `./web_frontend/src/views/AGENTS.md` | 新建 | 61 行 |
-| `./sensor_manager_module/AGENTS.md` | 新建 | 102 行 |
+| `./sensor/AGENTS.md` | 新建 | 102 行 |
 
 ### 2.2 工程质量对比评估 ✅
 

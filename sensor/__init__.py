@@ -3,7 +3,7 @@
 传感器管理模块
 
 Usage:
-    from sensor_manager_module import get_sensor_service, set_sensor_logger
+    from sensor import get_sensor_service, set_sensor_logger
     
     # 设置日志器
     set_sensor_logger(logger)

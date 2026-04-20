@@ -3,7 +3,7 @@
 Minimal ROS Master XML-RPC query spike for Python 3 validation.
 
 Run directly:
-    python -m sensor_manager_module.providers.xmlrpc_query
+    python -m sensor.providers.xmlrpc_query
 """
 
 from __future__ import annotations

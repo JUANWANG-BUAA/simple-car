@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from sensor_manager_module.ros_query import RosQueryManager
+from sensor.ros_query import RosQueryManager
 
 
 def test_query_ros_nodes_prefers_xmlrpc_structure():
@@ -108,7 +108,7 @@ def test_query_ros_nodes_falls_back_to_shell(monkeypatch):
     def fake_run(*args, **kwargs):
         return next(outputs)
 
-    monkeypatch.setattr("sensor_manager_module.ros_query.subprocess.run", fake_run)
+    monkeypatch.setattr("sensor.ros_query.subprocess.run", fake_run)
 
     nodes = manager.query_ros_nodes()
 
@@ -149,7 +149,7 @@ def test_query_ros_topics_falls_back_to_shell(monkeypatch):
     def fake_run(*args, **kwargs):
         return next(outputs)
 
-    monkeypatch.setattr("sensor_manager_module.ros_query.subprocess.run", fake_run)
+    monkeypatch.setattr("sensor.ros_query.subprocess.run", fake_run)
 
     topics = manager.query_ros_topics()
 

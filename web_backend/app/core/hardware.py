@@ -27,8 +27,8 @@ from orchestrator import set_orchestrator_logger
 from log import Logger
 
 # 导入传感器管理器
-from sensor_manager_module import get_sensor_service, set_sensor_logger
-from sensor_manager_module.interfaces import SensorService
+from sensor import get_sensor_service, set_sensor_logger
+from sensor.interfaces import SensorService
 
 
 @dataclass
