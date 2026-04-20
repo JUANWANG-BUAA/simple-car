@@ -27,8 +27,6 @@ Usage:
     sensors.stop()
 """
 
-from typing import Optional
-
 from .enums import SensorStatus, RecordStatus
 from .models import (
     ProcessInfo, 
@@ -36,15 +34,11 @@ from .models import (
     SensorManagerState,
     SystemResources
 )
-import threading
-
 from .core import SensorManagerV2
+from .factory import create_sensor_service, reset_sensor_service
 from .interfaces import SensorService
+from .providers.bridge import BridgeSensorService
 from .utils import set_sensor_logger
-
-# 全局单例
-_sensor_service: Optional[SensorService] = None
-_sensor_lock = threading.Lock()
 
 
 def get_sensor_service(
@@ -53,12 +47,7 @@ def get_sensor_service(
     ros_path: str = "/opt/ros/melodic/setup.bash",
 ) -> SensorService:
     """Get the process-local sensor service singleton."""
-    global _sensor_service
-    if _sensor_service is None:
-        with _sensor_lock:
-            if _sensor_service is None:
-                _sensor_service = SensorManagerV2(workspace, bag_path, ros_path)
-    return _sensor_service
+    return create_sensor_service(workspace, bag_path, ros_path)
 
 
 def get_sensor_manager(
@@ -72,9 +61,7 @@ def get_sensor_manager(
 
 def reset_sensor_manager():
     """重置单例（用于测试）"""
-    global _sensor_service
-    with _sensor_lock:
-        _sensor_service = None
+    reset_sensor_service()
 
 
 __all__ = [
@@ -86,6 +73,7 @@ __all__ = [
     'SystemResources',
     'SensorService',
     'SensorManagerV2',
+    'BridgeSensorService',
     'get_sensor_service',
     'get_sensor_manager',
     'reset_sensor_manager',
