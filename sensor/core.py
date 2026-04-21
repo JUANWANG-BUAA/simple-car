@@ -16,7 +16,6 @@ import signal
 import os
 import platform
 import threading
-import concurrent.futures
 import itertools
 import shlex
 from typing import List, Dict, Optional, Callable
@@ -28,6 +27,7 @@ from .utils import _log_info, _log_warning, _log_error
 from .system_monitor import get_system_resources
 from .file_browser import RecordingFileBrowser
 from .ros_query import RosQueryManager
+from .updater import SensorUpdater
 
 
 class SensorManagerV2:
@@ -120,24 +120,6 @@ class SensorManagerV2:
             'replaying': False,
         }
         
-        # 状态回调
-        self._status_callbacks: List[Callable[[dict], None]] = []
-        self._status_thread: Optional[threading.Thread] = None
-        self._running = False
-        
-        # 自动状态更新线程
-        self._auto_update_thread: Optional[threading.Thread] = None
-        self._auto_update_running = False
-        self._auto_update_interval = 1.0
-        
-        # 线程池用于异步执行ROS查询
-        self._executor: Optional[concurrent.futures.ThreadPoolExecutor] = None
-        
-        # 缓存的ROS节点和Topic信息
-        self._ros_nodes: List[Dict] = []
-        self._ros_topics: List[Dict] = []
-        self._ros_info_update_lock = threading.Lock()
-        
         # 锁
         self._lock = threading.RLock()
         self._closed = False
@@ -157,6 +139,7 @@ class SensorManagerV2:
         # 初始化子模块
         self._file_browser = RecordingFileBrowser(bag_path)
         self._ros_query = RosQueryManager(ros_path)
+        self._updater = SensorUpdater(self)
         
         if self._mode == 'simulation':
             self._init_sim_state()
@@ -333,7 +316,7 @@ class SensorManagerV2:
     
     def _sim_stop(self) -> bool:
         """模拟模式停止"""
-        self._stop_auto_update()
+        self._updater.stop_auto_update()
         
         _log_info("[SIMULATION] Stopping sensors...")
         time.sleep(0.3)
@@ -343,15 +326,14 @@ class SensorManagerV2:
             self._sim_state['nodes'][name]['pid'] = None
             self._sim_state['nodes'][name]['pgid'] = None
         
-        self._ros_nodes = []
-        self._ros_topics = []
+        self._updater.clear_ros_graph()
         _log_info("[SIMULATION] All nodes stopped")
         return True
     
     def _real_stop(self) -> bool:
         """真实模式停止"""
         try:
-            self._stop_auto_update()
+            self._updater.stop_auto_update()
 
             for name, proc in list(self._nodes.items()):
                 self._kill(proc, name)
@@ -365,8 +347,7 @@ class SensorManagerV2:
             self._kill(self._roscore, "roscore")
             self._roscore = None
 
-            self._ros_nodes = []
-            self._ros_topics = []
+            self._updater.clear_ros_graph()
 
             _log_info("All sensors stopped")
             return True
@@ -486,6 +467,7 @@ class SensorManagerV2:
     
     def _sim_status(self) -> SensorManagerState:
         """模拟模式状态"""
+        ros_nodes, ros_topics = self._updater.get_ros_graph_snapshot()
         roscore_alive = self._sim_state['roscore']
         roscore_info = self._sim_get_process_info("roscore", roscore_alive)
         
@@ -531,13 +513,14 @@ class SensorManagerV2:
             record_process=record_info,
             replay_process=replay_info,
             bag_files=[],
-            ros_nodes=[],
-            ros_topics=[],
+            ros_nodes=ros_nodes,
+            ros_topics=ros_topics,
             system_resources=get_system_resources()
         )
     
     def _real_status(self) -> SensorManagerState:
         """真实模式状态"""
+        ros_nodes, ros_topics = self._updater.get_ros_graph_snapshot()
         def is_alive(p):
             return p is not None and p.poll() is None
         
@@ -626,8 +609,8 @@ class SensorManagerV2:
             record_process=record_info,
             replay_process=replay_info,
             bag_files=self._file_browser.get_bag_files(),
-            ros_nodes=self._ros_nodes,
-            ros_topics=self._ros_topics,
+            ros_nodes=ros_nodes,
+            ros_topics=ros_topics,
             system_resources=system_resources
         )
     
@@ -645,178 +628,55 @@ class SensorManagerV2:
     
     def get_ros_graph(self) -> Dict:
         """获取ROS图信息"""
-        with self._lock:
-            return {
-                'nodes': self._ros_nodes,
-                'topics': self._ros_topics
-            }
+        return self._updater.get_ros_graph()
     
     # ==================== 状态广播 ====================
     
     def register_callback(self, callback: Callable[[dict], None]):
         """注册状态回调"""
-        if callback not in self._status_callbacks:
-            self._status_callbacks.append(callback)
+        self._updater.register_callback(callback)
     
     def unregister_callback(self, callback: Callable[[dict], None]):
         """注销状态回调"""
-        if callback in self._status_callbacks:
-            self._status_callbacks.remove(callback)
+        self._updater.unregister_callback(callback)
     
     def start_status_broadcast(self, interval: float = 1.0):
         """启动状态广播线程"""
-        if self._status_thread is not None and self._status_thread.is_alive():
-            return
-        
-        self._running = True
-        self._status_thread = threading.Thread(target=self._status_loop, args=(interval,))
-        self._status_thread.daemon = True
-        self._status_thread.start()
+        self._updater.start_status_broadcast(interval)
     
     def stop_status_broadcast(self):
         """停止状态广播"""
-        self._running = False
-        if self._status_thread:
-            self._status_thread.join(timeout=2)
-            self._status_thread = None
+        self._updater.stop_status_broadcast()
     
     def _status_loop(self, interval: float):
         """状态广播循环"""
-        while self._running:
-            try:
-                state = self.status()
-                data = state.to_dict()
-                
-                for callback in self._status_callbacks:
-                    try:
-                        callback(data)
-                    except Exception as e:
-                        _log_warning(f"Status callback failed: {e}")
-                
-                time.sleep(interval)
-            except Exception as e:
-                _log_warning(f"Status loop error: {e}")
-                time.sleep(interval)
+        self._updater._status_loop(interval)
     
     # ==================== 自动状态更新 ====================
     
     def _start_auto_update(self):
         """启动自动状态更新线程"""
-        if self._auto_update_thread is not None and self._auto_update_thread.is_alive():
-            return
-        
-        self._auto_update_running = True
-        self._executor = concurrent.futures.ThreadPoolExecutor(max_workers=2)
-        
-        self._auto_update_thread = threading.Thread(target=self._auto_update_loop)
-        self._auto_update_thread.daemon = True
-        self._auto_update_thread.start()
-        _log_info("Auto update thread started (1s interval, async ROS queries)")
+        self._updater.start_auto_update()
     
     def _stop_auto_update(self):
         """停止自动状态更新线程"""
-        self._auto_update_running = False
-        if self._auto_update_thread:
-            self._auto_update_thread.join(timeout=2)
-            self._auto_update_thread = None
-        if self._executor:
-            try:
-                self._executor.shutdown(wait=False)
-            except Exception:
-                pass
-            self._executor = None
-        self._release_ros_info_update_lock()
-        _log_info("Auto update thread stopped")
+        self._updater.stop_auto_update()
     
     def _release_ros_info_update_lock(self, _future=None):
         """释放 ROS 图更新锁。"""
-        try:
-            if self._ros_info_update_lock.locked():
-                self._ros_info_update_lock.release()
-        except RuntimeError:
-            pass
+        self._updater._release_ros_info_update_lock(_future)
     
     def _auto_update_loop(self):
         """自动状态更新循环"""
-        while self._auto_update_running:
-            try:
-                if self._mode == 'real' and self._roscore is not None:
-                    if self._ros_info_update_lock.acquire(blocking=False):
-                        executor = self._executor
-                        if executor is None:
-                            self._release_ros_info_update_lock()
-                            time.sleep(self._auto_update_interval)
-                            continue
-                        try:
-                            future = executor.submit(self._async_update_ros_info)
-                            future.add_done_callback(self._release_ros_info_update_lock)
-                        except Exception:
-                            self._release_ros_info_update_lock()
-                            raise
-                elif self._mode == 'simulation':
-                    self._sim_update_ros_info()
-                
-                time.sleep(self._auto_update_interval)
-            except Exception as e:
-                _log_warning(f"Auto update error: {e}")
-                time.sleep(self._auto_update_interval)
+        self._updater._auto_update_loop()
     
     def _async_update_ros_info(self):
         """异步更新ROS节点和Topic信息"""
-        try:
-            new_nodes = self._ros_query.query_ros_nodes()
-            new_topics = self._ros_query.query_ros_topics()
-            with self._lock:
-                self._ros_nodes = new_nodes
-                self._ros_topics = new_topics
-        except Exception as e:
-            _log_warning(f"Async ROS info update error: {e}")
+        self._updater._async_update_ros_info()
     
     def _sim_update_ros_info(self):
         """模拟模式下更新ROS信息"""
-        sim_nodes = []
-        sim_topics = []
-        
-        if self._sim_state['roscore']:
-            sim_nodes.append({
-                'name': '/rosout',
-                'publishing': ['/rosout_agg'],
-                'subscribing': ['/rosout'],
-                'services': ['/rosout/get_loggers', '/rosout/set_logger_level'],
-                'alive': True
-            })
-            
-            sim_topics.append({
-                'name': '/rosout_agg',
-                'type': 'rosgraph_msgs/Log',
-                'publishers': ['/rosout'],
-                'subscribers': []
-            })
-            
-            for name, state in self._sim_state['nodes'].items():
-                if state.get('alive'):
-                    node_name = f'/{name}'
-                    topics = self._sim_get_topics(name)
-                    
-                    sim_nodes.append({
-                        'name': node_name,
-                        'publishing': topics,
-                        'subscribing': ['/rosout'],
-                        'services': [f'{node_name}/get_loggers', f'{node_name}/set_logger_level'],
-                        'alive': True
-                    })
-                    
-                    for topic in topics:
-                        sim_topics.append({
-                            'name': topic,
-                            'type': 'sensor_msgs/Image',
-                            'publishers': [node_name],
-                            'subscribers': []
-                        })
-        
-        with self._lock:
-            self._ros_nodes = sim_nodes
-            self._ros_topics = sim_topics
+        self._updater._sim_update_ros_info()
     
     # ==================== 辅助方法 ====================
     
@@ -954,14 +814,9 @@ class SensorManagerV2:
         except Exception as e:
             _log_warning(f"Sensor manager stop during close failed: {e}")
         try:
-            self.stop_status_broadcast()
+            self._updater.close()
         except Exception as e:
-            _log_warning(f"Stop status broadcast during close failed: {e}")
-        try:
-            self._stop_auto_update()
-        except Exception as e:
-            _log_warning(f"Stop auto update during close failed: {e}")
-        self._executor = None
+            _log_warning(f"Close updater during close failed: {e}")
         _log_info("Sensor manager closed")
     
     def __del__(self):
