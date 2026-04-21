@@ -32,18 +32,25 @@ def _detect_mode(self) -> str:
 ### Command Execution Locks (Anti-Spam)
 ```python
 self._cmd_locks = {
-    "start": False, "stop": False, "record": False,
-    "stop_record": False, "replay": False, "kill_all": False,
+    "start": threading.Lock(),
+    "stop": threading.Lock(),
+    "record": threading.Lock(),
+    "stop_record": threading.Lock(),
+    "replay": threading.Lock(),
+    "stop_replay": threading.Lock(),
+    "kill_all": threading.Lock(),
 }
 
+def _try_acquire_cmd_lock(self, name: str) -> bool:
+    return self._cmd_locks[name].acquire(blocking=False)
+
 def start(self) -> bool:
-    if self._cmd_locks["start"]:
-        return True  # Already running
-    self._cmd_locks["start"] = True
+    if not self._try_acquire_cmd_lock("start"):
+        return False
     try:
         return self._real_start() or self._sim_start()
     finally:
-        self._cmd_locks["start"] = False
+        self._release_cmd_lock("start")
 ```
 
 ### Auto-Update Thread (1Hz ROS Queries)
@@ -67,9 +74,18 @@ def _auto_update_loop(self):
 ### ROS Query Pattern
 ```python
 def query_ros_nodes(self):
-    node_names = self._xmlrpc.list_nodes()
-    if node_names:
-        return [self._get_node_info(name) for name in node_names]
+    system_state = self._xmlrpc.system_state_map()
+    if any(system_state.values()):
+        node_map = self._build_node_graph(system_state)
+        return [
+            {
+                "name": node_name,
+                "publishing": node_info["publishing"],
+                "subscribing": node_info["subscribing"],
+                "services": node_info["services"],
+            }
+            for node_name, node_info in sorted(node_map.items())
+        ]
     return self._query_ros_nodes_shell()
 ```
 

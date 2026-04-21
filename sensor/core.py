@@ -17,6 +17,7 @@ import os
 import platform
 import threading
 import concurrent.futures
+import itertools
 import shlex
 from typing import List, Dict, Optional, Callable
 from pathlib import Path
@@ -103,7 +104,7 @@ class SensorManagerV2:
         
         # 检测运行模式
         self._mode = self._detect_mode()
-        self._available = self._mode == 'real' or True  # 模拟模式也是可用的
+        self._available = True  # 模拟模式也是可用的
         
         # 进程管理
         self._roscore: Optional[subprocess.Popen] = None
@@ -151,6 +152,7 @@ class SensorManagerV2:
             'stop_replay': threading.Lock(),
             'kill_all': threading.Lock(),
         }
+        self._sim_pid_counter = itertools.count(start=1000)
         
         # 初始化子模块
         self._file_browser = RecordingFileBrowser(bag_path)
@@ -211,7 +213,7 @@ class SensorManagerV2:
     
     def _sim_generate_pid(self) -> int:
         """生成模拟PID"""
-        return int(time.time() * 1000) % 65535 + 1000
+        return next(self._sim_pid_counter)
     
     def _sim_get_process_info(self, name: str, alive: bool = False) -> ProcessInfo:
         """获取模拟进程信息"""
@@ -250,7 +252,7 @@ class SensorManagerV2:
     def start(self) -> bool:
         """启动传感器发布"""
         if not self._try_acquire_cmd_lock('start'):
-            return True
+            return False
 
         try:
             with self._lock:
@@ -319,7 +321,7 @@ class SensorManagerV2:
     def stop(self) -> bool:
         """停止所有传感器节点"""
         if not self._try_acquire_cmd_lock('stop'):
-            return True
+            return False
 
         try:
             with self._lock:
@@ -530,7 +532,8 @@ class SensorManagerV2:
             replay_process=replay_info,
             bag_files=[],
             ros_nodes=[],
-            ros_topics=[]
+            ros_topics=[],
+            system_resources=get_system_resources()
         )
     
     def _real_status(self) -> SensorManagerState:
@@ -879,7 +882,7 @@ class SensorManagerV2:
             except Exception as e:
                 _log_warning(f"ROS shutdown request for residual node {node_name} failed: {e}")
 
-    def _limited_cleanup(self) -> None:
+    def _limited_cleanup(self) -> Dict[str, bool]:
         cleanup_parts = []
         for pattern in self.LIMITED_CLEANUP_PATTERNS:
             quoted_pattern = shlex.quote(pattern)

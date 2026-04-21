@@ -70,25 +70,6 @@ class RosQueryManager:
             time.sleep(0.2)
         return False
 
-    def _get_node_info(self, node_name: str) -> Optional[Dict]:
-        """Get a single node's graph relationships."""
-        system_state = self._xmlrpc.system_state_map()
-        if any(system_state.values()):
-            publishing = self._filter_relationships(system_state["publishers"], node_name)
-            subscribing = self._filter_relationships(system_state["subscribers"], node_name)
-            services = self._filter_relationships(system_state["services"], node_name)
-            lookup = self._xmlrpc.lookup_node(node_name)
-            return {
-                "name": node_name,
-                "publishing": publishing,
-                "subscribing": subscribing,
-                "services": services,
-                "alive": lookup.ok or bool(publishing or subscribing or services),
-                "uri": lookup.value if lookup.ok else None,
-            }
-
-        return self._get_node_info_shell(node_name)
-
     def query_ros_topics(self) -> List[Dict]:
         """Query ROS topics and their current publisher/subscriber sets."""
         topic_type_getter = getattr(self._xmlrpc, "topic_type_map", None)
@@ -207,7 +188,7 @@ class RosQueryManager:
 
             topic_names = [name.strip() for name in result.stdout.strip().split("\n") if name.strip()]
             topics = []
-            for topic_name in topic_names[:20]:
+            for topic_name in topic_names[:50]:
                 topic_info = self._get_topic_info_shell(topic_name)
                 if topic_info:
                     topics.append(topic_info)

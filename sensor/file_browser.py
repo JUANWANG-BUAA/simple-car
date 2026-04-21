@@ -2,7 +2,7 @@
 """
 录制文件浏览模块
 """
-import time
+from datetime import datetime
 from pathlib import Path
 from typing import List, Dict, Optional
 from .utils import _log_warning
@@ -18,13 +18,11 @@ class RecordingFileBrowser:
         """从文件夹名解析时间，返回 (timestamp, time_str)"""
         try:
             # 格式: 2025-11-04_15-00
-            from datetime import datetime
             dt = datetime.strptime(folder_name, '%Y-%m-%d_%H-%M')
             return dt.timestamp(), dt.strftime('%Y-%m-%d %H:%M')
         except ValueError:
-            # 解析失败，返回当前时间
-            now = time.time()
-            return now, time.strftime('%Y-%m-%d %H:%M', time.localtime(now))
+            # 解析失败时按最旧处理，避免异常命名跑到最前
+            return 0.0, folder_name
     
     def get_recording_folders(self) -> List[Dict]:
         """获取所有录制文件夹列表（按时间排序）"""
@@ -64,7 +62,7 @@ class RecordingFileBrowser:
             folder_path = base_path / folder_name
             
             # 安全检查：确保路径在 bag_path 下
-            if not str(folder_path.resolve()).startswith(str(base_path.resolve())):
+            if not folder_path.resolve().is_relative_to(base_path.resolve()):
                 _log_warning(f"Invalid folder path: {folder_name}")
                 return None
             

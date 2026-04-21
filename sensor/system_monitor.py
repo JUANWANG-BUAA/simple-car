@@ -2,17 +2,24 @@
 """
 系统资源监控模块
 """
+
+try:
+    import psutil  # type: ignore
+except ImportError:
+    psutil = None
+
 from .models import SystemResources
 from .utils import _log_warning
 
 
 def get_system_resources() -> SystemResources:
     """获取系统资源使用情况"""
+    if psutil is None:
+        _log_warning("psutil is not available; returning empty system resources")
+        return SystemResources()
+
     try:
         # 使用 psutil 获取系统资源
-        import psutil
-        
-        # CPU 使用率
         cpu_percent = psutil.cpu_percent(interval=0.1)
         
         # 内存信息
@@ -36,9 +43,6 @@ def get_system_resources() -> SystemResources:
             disk_used_gb=disk_used_gb,
             disk_total_gb=disk_total_gb
         )
-    except ImportError:
-        # psutil 未安装，返回空值
-        return SystemResources()
     except Exception as e:
         _log_warning(f"Failed to get system resources: {e}")
         return SystemResources()
