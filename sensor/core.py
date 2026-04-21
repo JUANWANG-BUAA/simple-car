@@ -27,6 +27,7 @@ from .utils import _log_info, _log_warning, _log_error
 from .system_monitor import get_system_resources
 from .file_browser import RecordingFileBrowser
 from .ros_query import RosQueryManager
+from .runtime import SensorRuntime
 from .updater import SensorUpdater
 
 
@@ -139,6 +140,7 @@ class SensorManagerV2:
         # 初始化子模块
         self._file_browser = RecordingFileBrowser(bag_path)
         self._ros_query = RosQueryManager(ros_path)
+        self._runtime = SensorRuntime(self)
         self._updater = SensorUpdater(self)
         
         if self._mode == 'simulation':
@@ -270,7 +272,7 @@ class SensorManagerV2:
         """真实模式启动"""
         try:
             _log_info("Starting roscore...")
-            self._roscore = self._cmd(
+            self._roscore = self._runtime.cmd(
                 ["bash", "-c", f"source {shlex.quote(self.ros_path)} && roscore"]
             )
             if self._roscore is None:
@@ -289,7 +291,7 @@ class SensorManagerV2:
             _log_info(f"Starting {len(active_nodes)} sensor nodes for profile '{self.profile}'...")
             for name, pkg, launch in active_nodes:
                 _log_info(f"Starting node '{name}' ({pkg}/{launch})...")
-                self._nodes[name] = self._rosrun(pkg, launch)
+                self._nodes[name] = self._runtime.rosrun(pkg, launch)
                 if self._nodes[name]:
                     _log_info(f"Node '{name}' started (PID: {self._nodes[name].pid})")
                 time.sleep(1)
@@ -336,15 +338,15 @@ class SensorManagerV2:
             self._updater.stop_auto_update()
 
             for name, proc in list(self._nodes.items()):
-                self._kill(proc, name)
+                self._runtime.kill(proc, name)
             self._nodes.clear()
 
-            self._shutdown_expected_nodes(self.EXPECTED_ROLE_NODES["record"])
-            self._shutdown_expected_nodes(self.EXPECTED_ROLE_NODES["replay"])
-            self._shutdown_expected_nodes(self.EXPECTED_ROLE_NODES["sensors"])
-            self._limited_cleanup()
+            self._runtime.shutdown_expected_nodes(self.EXPECTED_ROLE_NODES["record"])
+            self._runtime.shutdown_expected_nodes(self.EXPECTED_ROLE_NODES["replay"])
+            self._runtime.shutdown_expected_nodes(self.EXPECTED_ROLE_NODES["sensors"])
+            self._runtime.limited_cleanup()
 
-            self._kill(self._roscore, "roscore")
+            self._runtime.kill(self._roscore, "roscore")
             self._roscore = None
 
             self._updater.clear_ros_graph()
@@ -373,7 +375,7 @@ class SensorManagerV2:
                 if "kitti_recorder" in self._nodes:
                     return False
                 
-                self._nodes["kitti_recorder"] = self._rosrun("kitti_recorder", "recorder.launch")
+                self._nodes["kitti_recorder"] = self._runtime.rosrun("kitti_recorder", "recorder.launch")
                 return True
         finally:
             self._release_cmd_lock('record')
@@ -390,9 +392,9 @@ class SensorManagerV2:
                     return True
                 
                 if "kitti_recorder" in self._nodes:
-                    self._kill(self._nodes["kitti_recorder"], "kitti_recorder")
+                    self._runtime.kill(self._nodes["kitti_recorder"], "kitti_recorder")
                     del self._nodes["kitti_recorder"]
-                self._shutdown_expected_nodes(self.EXPECTED_ROLE_NODES["record"])
+                self._runtime.shutdown_expected_nodes(self.EXPECTED_ROLE_NODES["record"])
                 return True
         finally:
             self._release_cmd_lock('stop_record')
@@ -416,7 +418,7 @@ class SensorManagerV2:
                 
                 loop_flag = "-l" if loop else ""
                 cmd = f"source {shlex.quote(self.ros_path)} && rosbag play {loop_flag} {shlex.quote(bag_file)}"
-                self._replay_proc = self._cmd(["bash", "-c", cmd], pipe=True)
+                self._replay_proc = self._runtime.cmd(["bash", "-c", cmd], pipe=True)
                 return True
         finally:
             self._release_cmd_lock('replay')
@@ -438,7 +440,7 @@ class SensorManagerV2:
                     except OSError:
                         pass
                     self._replay_proc = None
-                self._shutdown_expected_nodes(self.EXPECTED_ROLE_NODES["replay"])
+                self._runtime.shutdown_expected_nodes(self.EXPECTED_ROLE_NODES["replay"])
                 return True
         finally:
             self._release_cmd_lock('stop_replay')
@@ -682,123 +684,21 @@ class SensorManagerV2:
     
     def _cmd(self, cmd: List[str], pipe: bool = False) -> Optional[subprocess.Popen]:
         """执行命令"""
-        try:
-            kwargs = {}
-            if hasattr(os, "setsid"):
-                kwargs["preexec_fn"] = os.setsid
-            if pipe:
-                kwargs["stdout"] = subprocess.PIPE
-                kwargs["stderr"] = subprocess.PIPE
-            else:
-                kwargs["stdout"] = subprocess.DEVNULL
-                kwargs["stderr"] = subprocess.DEVNULL
-            return subprocess.Popen(cmd, **kwargs)
-        except Exception:
-            return None
+        return self._runtime.cmd(cmd, pipe=pipe)
     
     def _kill(self, proc: subprocess.Popen, name: str = ""):
         """停止进程"""
-        if proc is None:
-            return
-        
-        try:
-            pgid = os.getpgid(proc.pid)
-            _log_info(f"Stopping [{name}] PID: {proc.pid}, PGID: {pgid}")
-            
-            os.killpg(pgid, signal.SIGINT)
-            try:
-                proc.wait(timeout=2)
-                return
-            except subprocess.TimeoutExpired:
-                pass
-            
-            os.killpg(pgid, signal.SIGTERM)
-            try:
-                proc.wait(timeout=2)
-                return
-            except subprocess.TimeoutExpired:
-                pass
-            
-            os.killpg(pgid, signal.SIGKILL)
-            proc.wait(timeout=1)
-        except OSError as e:
-            _log_warning(f"[{name}] stop failed: {e}")
+        self._runtime.kill(proc, name)
 
     def _shutdown_expected_nodes(self, expected_nodes: List[str]) -> None:
-        try:
-            current_nodes = set(self._ros_query.list_node_names())
-        except Exception as e:
-            _log_warning(f"Failed to list residual ROS nodes during stop: {e}")
-            return
-
-        for node_name in expected_nodes:
-            if node_name not in current_nodes:
-                continue
-            try:
-                if self._ros_query.shutdown_node(node_name, reason="sensor stop requested by SimpleCar"):
-                    _log_info(f"Requested ROS shutdown for residual node {node_name}")
-                else:
-                    _log_warning(f"Failed to request ROS shutdown for residual node {node_name}")
-            except Exception as e:
-                _log_warning(f"ROS shutdown request for residual node {node_name} failed: {e}")
+        self._runtime.shutdown_expected_nodes(expected_nodes)
 
     def _limited_cleanup(self) -> Dict[str, bool]:
-        cleanup_parts = []
-        for pattern in self.LIMITED_CLEANUP_PATTERNS:
-            quoted_pattern = shlex.quote(pattern)
-            cleanup_parts.append(f"pkill -15 -f {quoted_pattern} 2>/dev/null || true")
-        if not cleanup_parts:
-            return {"ok": True, "timed_out": False, "forced_kill": False}
-
-        proc = None
-        try:
-            popen_kwargs = {
-                "stdout": subprocess.PIPE,
-                "stderr": subprocess.PIPE,
-            }
-            if hasattr(os, "setsid"):
-                popen_kwargs["preexec_fn"] = os.setsid
-            proc = subprocess.Popen(
-                ["bash", "-c", "\n".join(cleanup_parts)],
-                **popen_kwargs,
-            )
-            proc.communicate(timeout=10)
-            return {"ok": True, "timed_out": False, "forced_kill": False}
-        except subprocess.TimeoutExpired:
-            _log_warning("Limited cleanup timed out after 10s")
-            if proc is None:
-                return {"ok": False, "timed_out": True, "forced_kill": False}
-            kill_signal = getattr(signal, "SIGKILL", signal.SIGTERM)
-            try:
-                if hasattr(os, "getpgid") and hasattr(os, "killpg"):
-                    os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
-                else:
-                    proc.terminate()
-                proc.communicate(timeout=2)
-                return {"ok": False, "timed_out": True, "forced_kill": False}
-            except (subprocess.TimeoutExpired, OSError):
-                try:
-                    if hasattr(os, "getpgid") and hasattr(os, "killpg"):
-                        os.killpg(os.getpgid(proc.pid), kill_signal)
-                    else:
-                        proc.kill()
-                    proc.communicate(timeout=1)
-                except (subprocess.TimeoutExpired, OSError):
-                    pass
-                return {"ok": False, "timed_out": True, "forced_kill": True}
+        return self._runtime.limited_cleanup()
     
     def _rosrun(self, pkg: str, launch: str) -> subprocess.Popen:
         """运行ROS launch"""
-        workspace_setup = f"{self.workspace}/../devel/setup.bash"
-        cmd = (
-            f"source {shlex.quote(self.ros_path)} && "
-            f"source {shlex.quote(workspace_setup)} && "
-            f"roslaunch {shlex.quote(pkg)} {shlex.quote(launch)}"
-        )
-        proc = self._cmd(["bash", "-c", cmd])
-        if proc:
-            _log_info(f"  [{pkg}/{launch}] PID: {proc.pid}")
-        return proc
+        return self._runtime.rosrun(pkg, launch)
     
     # ==================== 资源清理 ====================
     

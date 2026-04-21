@@ -9,8 +9,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sensor.core import SensorManagerV2
 from sensor import core as sensor_core
+from sensor import runtime as sensor_runtime
 from sensor.updater import SensorUpdater
 from sensor import updater as sensor_updater
+from sensor.runtime import SensorRuntime
 
 
 def _build_manager():
@@ -25,11 +27,12 @@ def _build_updater():
 
 def test_shutdown_expected_nodes_handles_list_failure(monkeypatch):
     manager = _build_manager()
+    manager._runtime = SensorRuntime(manager)
     manager._ros_query = SimpleNamespace(
         list_node_names=lambda: (_ for _ in ()).throw(RuntimeError("master down"))
     )
     warnings = []
-    monkeypatch.setattr(sensor_core, "_log_warning", warnings.append)
+    monkeypatch.setattr(sensor_runtime, "_log_warning", warnings.append)
 
     manager._shutdown_expected_nodes(["/camera_compress"])
 
@@ -38,6 +41,7 @@ def test_shutdown_expected_nodes_handles_list_failure(monkeypatch):
 
 def test_shutdown_expected_nodes_handles_single_node_shutdown_failure(monkeypatch):
     manager = _build_manager()
+    manager._runtime = SensorRuntime(manager)
     manager._ros_query = SimpleNamespace(
         list_node_names=lambda: ["/camera_compress", "/livox"],
         shutdown_node=lambda node_name, reason: (_ for _ in ()).throw(RuntimeError(f"{node_name} failed"))
@@ -46,8 +50,8 @@ def test_shutdown_expected_nodes_handles_single_node_shutdown_failure(monkeypatc
     )
     warnings = []
     infos = []
-    monkeypatch.setattr(sensor_core, "_log_warning", warnings.append)
-    monkeypatch.setattr(sensor_core, "_log_info", infos.append)
+    monkeypatch.setattr(sensor_runtime, "_log_warning", warnings.append)
+    monkeypatch.setattr(sensor_runtime, "_log_info", infos.append)
 
     manager._shutdown_expected_nodes(["/camera_compress", "/livox"])
 

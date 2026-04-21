@@ -10,11 +10,13 @@ import signal
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sensor.core import SensorManagerV2
+from sensor.runtime import SensorRuntime
 
 
 def _build_manager():
     manager = SensorManagerV2(simulation=True) if False else object.__new__(SensorManagerV2)
     manager.LIMITED_CLEANUP_PATTERNS = ["roslaunch demo_pkg demo.launch", "rosbag play"]
+    manager._runtime = SensorRuntime(manager)
     return manager
 
 
@@ -34,7 +36,7 @@ def test_limited_cleanup_uses_timeout(monkeypatch):
         calls.append((args, kwargs))
         return FakeProcess()
 
-    monkeypatch.setattr("sensor.core.subprocess.Popen", fake_popen)
+    monkeypatch.setattr("sensor.runtime.subprocess.Popen", fake_popen)
 
     result = manager._limited_cleanup()
 
@@ -65,9 +67,9 @@ def test_limited_cleanup_swallows_timeout(monkeypatch):
     def fake_popen(*args, **kwargs):
         return FakeProcess()
 
-    monkeypatch.setattr("sensor.core.subprocess.Popen", fake_popen)
-    monkeypatch.setattr("sensor.core.os.getpgid", lambda pid: pid, raising=False)
-    monkeypatch.setattr("sensor.core.os.killpg", lambda pgid, sig: signals.append((pgid, sig)), raising=False)
+    monkeypatch.setattr("sensor.runtime.subprocess.Popen", fake_popen)
+    monkeypatch.setattr("sensor.runtime.os.getpgid", lambda pid: pid, raising=False)
+    monkeypatch.setattr("sensor.runtime.os.killpg", lambda pgid, sig: signals.append((pgid, sig)), raising=False)
 
     result = manager._limited_cleanup()
 
@@ -93,9 +95,9 @@ def test_limited_cleanup_force_kills_after_term_timeout(monkeypatch):
     def fake_popen(*args, **kwargs):
         return FakeProcess()
 
-    monkeypatch.setattr("sensor.core.subprocess.Popen", fake_popen)
-    monkeypatch.setattr("sensor.core.os.getpgid", lambda pid: pid, raising=False)
-    monkeypatch.setattr("sensor.core.os.killpg", lambda pgid, sig: signals.append((pgid, sig)), raising=False)
+    monkeypatch.setattr("sensor.runtime.subprocess.Popen", fake_popen)
+    monkeypatch.setattr("sensor.runtime.os.getpgid", lambda pid: pid, raising=False)
+    monkeypatch.setattr("sensor.runtime.os.killpg", lambda pgid, sig: signals.append((pgid, sig)), raising=False)
 
     result = manager._limited_cleanup()
 
@@ -116,7 +118,7 @@ def test_limited_cleanup_skips_when_no_patterns(monkeypatch):
         called["popen"] = True
         return SimpleNamespace(returncode=0)
 
-    monkeypatch.setattr("sensor.core.subprocess.Popen", fake_popen)
+    monkeypatch.setattr("sensor.runtime.subprocess.Popen", fake_popen)
 
     result = manager._limited_cleanup()
 
