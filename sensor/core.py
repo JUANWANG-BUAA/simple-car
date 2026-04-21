@@ -285,7 +285,7 @@ class SensorManagerV2:
         try:
             _log_info("Starting roscore...")
             self._roscore = self._cmd(
-                ["bash", "-c", f"source {self.ros_path} && roscore"]
+                ["bash", "-c", f"source {shlex.quote(self.ros_path)} && roscore"]
             )
             if self._roscore:
                 _log_info(f"roscore started (PID: {self._roscore.pid})")
@@ -423,7 +423,7 @@ class SensorManagerV2:
                     bag_file = files[-1]
                 
                 loop_flag = "-l" if loop else ""
-                cmd = f"source {self.ros_path} && rosbag play {loop_flag} {bag_file}"
+                cmd = f"source {shlex.quote(self.ros_path)} && rosbag play {loop_flag} {shlex.quote(bag_file)}"
                 self._replay_proc = self._cmd(["bash", "-c", cmd], pipe=True)
                 return True
         finally:
@@ -856,7 +856,7 @@ class SensorManagerV2:
         cmd = (
             f"source {shlex.quote(self.ros_path)} && "
             f"source {shlex.quote(workspace_setup)} && "
-            f"roslaunch {pkg} {launch}"
+            f"roslaunch {shlex.quote(pkg)} {shlex.quote(launch)}"
         )
         proc = self._cmd(["bash", "-c", cmd])
         if proc:

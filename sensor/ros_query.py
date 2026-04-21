@@ -7,6 +7,7 @@ Strategy:
 - Fall back to shell commands only for details XML-RPC does not expose directly.
 """
 
+import shlex
 import subprocess
 import time
 from typing import Dict, List, Optional
@@ -21,6 +22,9 @@ class RosQueryManager:
     def __init__(self, ros_path: str, master_uri: Optional[str] = None):
         self.ros_path = ros_path
         self._xmlrpc = RosMasterXmlRpcQuery(master_uri=master_uri)
+
+    def _source_ros_cmd(self, command: str) -> str:
+        return f"source {shlex.quote(self.ros_path)} && {command}"
 
     def query_ros_nodes(self) -> List[Dict]:
         """Query ROS nodes and their graph relationships."""
@@ -128,7 +132,7 @@ class RosQueryManager:
     def _query_ros_nodes_shell(self) -> List[Dict]:
         try:
             result = subprocess.run(
-                ["bash", "-c", f"source {self.ros_path} && rosnode list"],
+                ["bash", "-c", self._source_ros_cmd("rosnode list")],
                 capture_output=True,
                 text=True,
                 timeout=5,
@@ -150,7 +154,7 @@ class RosQueryManager:
     def _get_node_info_shell(self, node_name: str) -> Optional[Dict]:
         try:
             result = subprocess.run(
-                ["bash", "-c", f"source {self.ros_path} && rosnode info {node_name}"],
+                ["bash", "-c", self._source_ros_cmd(f"rosnode info {shlex.quote(node_name)}")],
                 capture_output=True,
                 text=True,
                 timeout=3,
@@ -193,7 +197,7 @@ class RosQueryManager:
     def _query_ros_topics_shell(self) -> List[Dict]:
         try:
             result = subprocess.run(
-                ["bash", "-c", f"source {self.ros_path} && rostopic list"],
+                ["bash", "-c", self._source_ros_cmd("rostopic list")],
                 capture_output=True,
                 text=True,
                 timeout=5,
@@ -215,7 +219,7 @@ class RosQueryManager:
     def _get_topic_info_shell(self, topic_name: str) -> Optional[Dict]:
         try:
             type_result = subprocess.run(
-                ["bash", "-c", f"source {self.ros_path} && rostopic type {topic_name}"],
+                ["bash", "-c", self._source_ros_cmd(f"rostopic type {shlex.quote(topic_name)}")],
                 capture_output=True,
                 text=True,
                 timeout=2,
@@ -223,7 +227,7 @@ class RosQueryManager:
             msg_type = type_result.stdout.strip() if type_result.returncode == 0 else "unknown"
 
             info_result = subprocess.run(
-                ["bash", "-c", f"source {self.ros_path} && rostopic info {topic_name}"],
+                ["bash", "-c", self._source_ros_cmd(f"rostopic info {shlex.quote(topic_name)}")],
                 capture_output=True,
                 text=True,
                 timeout=2,
