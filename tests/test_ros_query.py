@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from sensor.providers.xmlrpc_query import DEFAULT_CALLER_ID, RosMasterXmlRpcQuery, TimeoutTransport
 from sensor.ros_query import RosQueryManager
 
 
@@ -161,3 +162,54 @@ def test_query_ros_topics_falls_back_to_shell(monkeypatch):
             "subscribers": ["/rosout (http://localhost:34503/)"],
         }
     ]
+
+
+def test_xmlrpc_query_uses_timeout_transport(monkeypatch):
+    calls = []
+
+    def fake_server_proxy(uri, transport=None, allow_none=False):
+        calls.append((uri, transport, allow_none))
+        return SimpleNamespace()
+
+    monkeypatch.setattr("sensor.providers.xmlrpc_query.xmlrpclib.ServerProxy", fake_server_proxy)
+
+    query = RosMasterXmlRpcQuery(master_uri="http://localhost:11311", timeout=3.5)
+
+    assert len(calls) == 1
+    uri, transport, allow_none = calls[0]
+    assert uri == "http://localhost:11311"
+    assert allow_none is True
+    assert isinstance(transport, TimeoutTransport)
+    assert transport.timeout == 3.5
+    assert query.timeout == 3.5
+
+
+def test_xmlrpc_shutdown_node_reuses_timeout_proxy(monkeypatch):
+    calls = []
+
+    class FakeNodeProxy:
+        def shutdown(self, caller_id, reason):
+            return 1, "shutdown requested", 0
+
+    def fake_server_proxy(uri, transport=None, allow_none=False):
+        calls.append((uri, transport, allow_none))
+        if uri == "http://localhost:11311":
+            return SimpleNamespace(lookupNode=lambda caller_id, node_name: (1, "", "http://node:1234/"))
+        if uri == "http://node:1234/":
+            return FakeNodeProxy()
+        raise AssertionError(f"unexpected uri: {uri}")
+
+    monkeypatch.setattr("sensor.providers.xmlrpc_query.xmlrpclib.ServerProxy", fake_server_proxy)
+
+    query = RosMasterXmlRpcQuery(master_uri="http://localhost:11311", timeout=4.0)
+    result = query.shutdown_node("/camera_compress", "manual validation")
+
+    assert result.ok is True
+    assert result.message == "shutdown requested"
+    assert len(calls) == 2
+    assert calls[0][0] == "http://localhost:11311"
+    assert calls[1][0] == "http://node:1234/"
+    assert isinstance(calls[0][1], TimeoutTransport)
+    assert calls[0][1] is calls[1][1]
+    assert calls[1][1].timeout == 4.0
+    assert calls[1][2] is True

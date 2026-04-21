@@ -733,8 +733,11 @@ class SensorManagerV2:
     def _async_update_ros_info(self):
         """异步更新ROS节点和Topic信息"""
         try:
-            self._ros_nodes = self._ros_query.query_ros_nodes()
-            self._ros_topics = self._ros_query.query_ros_topics()
+            new_nodes = self._ros_query.query_ros_nodes()
+            new_topics = self._ros_query.query_ros_topics()
+            with self._lock:
+                self._ros_nodes = new_nodes
+                self._ros_topics = new_topics
         except Exception as e:
             _log_warning(f"Async ROS info update error: {e}")
         finally:
@@ -847,8 +850,44 @@ class SensorManagerV2:
             quoted_pattern = shlex.quote(pattern)
             cleanup_parts.append(f"pkill -15 -f {quoted_pattern} 2>/dev/null || true")
         if not cleanup_parts:
-            return
-        subprocess.run(["bash", "-c", "\n".join(cleanup_parts)], capture_output=True)
+            return {"ok": True, "timed_out": False, "forced_kill": False}
+
+        proc = None
+        try:
+            popen_kwargs = {
+                "stdout": subprocess.PIPE,
+                "stderr": subprocess.PIPE,
+            }
+            if hasattr(os, "setsid"):
+                popen_kwargs["preexec_fn"] = os.setsid
+            proc = subprocess.Popen(
+                ["bash", "-c", "\n".join(cleanup_parts)],
+                **popen_kwargs,
+            )
+            proc.communicate(timeout=10)
+            return {"ok": True, "timed_out": False, "forced_kill": False}
+        except subprocess.TimeoutExpired:
+            _log_warning("Limited cleanup timed out after 10s")
+            if proc is None:
+                return {"ok": False, "timed_out": True, "forced_kill": False}
+            kill_signal = getattr(signal, "SIGKILL", signal.SIGTERM)
+            try:
+                if hasattr(os, "getpgid") and hasattr(os, "killpg"):
+                    os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+                else:
+                    proc.terminate()
+                proc.communicate(timeout=2)
+                return {"ok": False, "timed_out": True, "forced_kill": False}
+            except (subprocess.TimeoutExpired, OSError):
+                try:
+                    if hasattr(os, "getpgid") and hasattr(os, "killpg"):
+                        os.killpg(os.getpgid(proc.pid), kill_signal)
+                    else:
+                        proc.kill()
+                    proc.communicate(timeout=1)
+                except (subprocess.TimeoutExpired, OSError):
+                    pass
+                return {"ok": False, "timed_out": True, "forced_kill": True}
     
     def _rosrun(self, pkg: str, launch: str) -> subprocess.Popen:
         """运行ROS launch"""

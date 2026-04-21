@@ -9,6 +9,7 @@ Run directly:
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 from dataclasses import dataclass
@@ -22,6 +23,7 @@ except ImportError:  # pragma: no cover
 
 DEFAULT_MASTER_URI = "http://127.0.0.1:11311"
 DEFAULT_CALLER_ID = "/simplecar_xmlrpc_probe"
+DEFAULT_TIMEOUT = 5.0
 
 
 @dataclass
@@ -32,13 +34,35 @@ class XmlRpcResult:
     value: Any = None
 
 
+class TimeoutTransport(xmlrpclib.Transport):
+    """XML-RPC transport with a finite socket timeout."""
+
+    def __init__(self, timeout: float = DEFAULT_TIMEOUT, *args: Any, **kwargs: Any):
+        super().__init__(*args, **kwargs)
+        self.timeout = timeout
+
+    def make_connection(self, host: str) -> http.client.HTTPConnection:
+        connection = super().make_connection(host)
+        if hasattr(connection, "timeout"):
+            connection.timeout = self.timeout
+            return connection
+        return http.client.HTTPConnection(host, timeout=self.timeout)
+
+
 class RosMasterXmlRpcQuery:
     """Thin Python 3 client for the ROS Master XML-RPC API."""
 
-    def __init__(self, master_uri: Optional[str] = None, caller_id: str = DEFAULT_CALLER_ID):
+    def __init__(
+        self,
+        master_uri: Optional[str] = None,
+        caller_id: str = DEFAULT_CALLER_ID,
+        timeout: float = DEFAULT_TIMEOUT,
+    ):
         self.master_uri = master_uri or os.environ.get("ROS_MASTER_URI", DEFAULT_MASTER_URI)
         self.caller_id = caller_id
-        self._proxy = xmlrpclib.ServerProxy(self.master_uri)
+        self.timeout = timeout
+        self._transport = TimeoutTransport(timeout=timeout)
+        self._proxy = self._make_proxy(self.master_uri)
 
     def get_uri(self) -> XmlRpcResult:
         return self._call("getUri")
@@ -63,7 +87,7 @@ class RosMasterXmlRpcQuery:
             )
 
         try:
-            node_proxy = xmlrpclib.ServerProxy(lookup.value)
+            node_proxy = self._make_proxy(lookup.value)
             code, message, value = node_proxy.shutdown(self.caller_id, reason)
         except Exception as exc:
             return XmlRpcResult(ok=False, code=-1, message=str(exc), value=None)
@@ -136,6 +160,9 @@ class RosMasterXmlRpcQuery:
         except Exception as exc:
             return XmlRpcResult(ok=False, code=-1, message=str(exc), value=None)
         return XmlRpcResult(ok=(code == 1), code=code, message=message, value=value)
+
+    def _make_proxy(self, uri: str) -> Any:
+        return xmlrpclib.ServerProxy(uri, transport=self._transport, allow_none=True)
 
     def _normalize(self, result: XmlRpcResult) -> Dict[str, Any]:
         return {
