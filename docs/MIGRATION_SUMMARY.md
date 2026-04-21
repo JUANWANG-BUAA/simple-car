@@ -50,7 +50,7 @@ SimpleCar/
 │   ├── config.py            # SDO命令、位置限制
 │   └── enums.py             # ControlMode 枚举
 │
-├── sensor_manager_module/    # 传感器管理（新增模块）
+├── sensor/                  # 传感器管理（新增模块）
 │   ├── sensor_manager_v2.py # ROS传感器管理，支持模拟模式
 │   ├── core.py              # 核心传感器逻辑
 │   ├── models.py            # 数据模型
@@ -224,7 +224,7 @@ POST /api/chassis/drive  # 车辆控制
 { "cmd": "chassis.drive", "speed": 1.0, "steering": 0 }
 ```
 
-### 3.2 传感器管理 (sensor_manager_module/)
+### 3.2 传感器管理 (sensor/)
 
 **老代码：** 无传感器管理功能
 
@@ -539,7 +539,7 @@ SimpleCar/
 - [x] 日志系统升级 (`log/`)
 - [x] Web后端开发 (`web_backend/`)
 - [x] Web前端开发 (`web_frontend/`)
-- [x] 传感器管理 (`sensor_manager_module/`)
+- [x] 传感器管理 (`sensor/`)
 - [x] 共享工具 (`shared/`)
 - [x] 统一测试 (`tests/`)
 - [x] 完整文档 (`docs/`)

@@ -117,7 +117,6 @@ class LiftController:
         else:
             try:
                 # 初始化CAN
-                import os
                 import subprocess
 
                 # 检查CAN接口是否存在
@@ -128,11 +127,23 @@ class LiftController:
                     raise RuntimeError(f"CAN interface {channel} not found")
 
                 # 配置CAN接口
-                os.system(f"sudo ip link set {channel} down 2>/dev/null")
+                subprocess.run(
+                    ["sudo", "ip", "link", "set", channel, "down"],
+                    capture_output=True,
+                    timeout=5,
+                )
                 time.sleep(0.1)
-                os.system(f"sudo ip link set {channel} type can bitrate {bitrate}")
+                subprocess.run(
+                    ["sudo", "ip", "link", "set", channel, "type", "can", "bitrate", str(bitrate)],
+                    capture_output=True,
+                    timeout=5,
+                )
                 time.sleep(0.1)
-                os.system(f"sudo ip link set {channel} up")
+                subprocess.run(
+                    ["sudo", "ip", "link", "set", channel, "up"],
+                    capture_output=True,
+                    timeout=5,
+                )
                 time.sleep(0.3)
 
                 # 尝试创建CAN总线连接

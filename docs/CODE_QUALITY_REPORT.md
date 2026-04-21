@@ -36,7 +36,7 @@
 
 ### 1. sensor_manager 单例非线程安全
 
-**位置:** `sensor_manager_module/__init__.py:44-53`
+**位置:** `sensor/__init__.py:44-53`
 
 **问题:** 单例创建时没有使用双重检查锁，多线程环境下可能创建多个实例。
 
@@ -240,7 +240,7 @@ handlers.error = (data) => {
 
 ### 8. 布尔"锁"不提供实际同步
 
-**位置:** `sensor_manager_module/core.py:106-114`
+**位置:** `sensor/core.py:106-114`
 
 **问题:** 使用布尔值作为锁，无法提供真正的线程同步。
 
@@ -306,7 +306,7 @@ async def disconnect(websocket: WebSocket):
 | `damiao/controller.py` | 217-218 |
 | `lift/controller.py` | 235-236 |
 | `log/core.py` | 336-348 |
-| `sensor_manager_module/core.py` | 644-649 |
+| `sensor/core.py` | 644-649 |
 
 **问题:** 使用 `except Exception: pass` 静默吞掉所有异常。
 
@@ -576,7 +576,7 @@ except Exception as e:  # 至少指定 Exception
 
 ### 23. preexec_fn 在 Windows 失败
 
-**位置:** `sensor_manager_module/core.py:755`
+**位置:** `sensor/core.py:755`
 
 **问题:** `preexec_fn=os.setsid` 在 Windows 上不可用。
 

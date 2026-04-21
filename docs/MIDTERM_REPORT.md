@@ -201,7 +201,7 @@ Python文件:  42个
 | **chassis/** | 底盘控制（速度、转向、档位、里程计） | ✅ 完成 |
 | **damiao/** | 云台电机控制（Yaw/Pitch/Roll） | ✅ 完成 |
 | **lift/** | 升降控制（绝对/相对位置） | ✅ 完成 |
-| **sensor_manager_module/** | ROS传感器节点管理 | ✅ 完成 |
+| **sensor/** | ROS传感器节点管理 | ✅ 完成 |
 | **orchestrator/** | 序列执行引擎 | ✅ 完成 |
 | **log/** | 日志系统 | ✅ 完成 |
 
@@ -319,7 +319,7 @@ web_backend/
     ├── lift/ (lift singleton)
     ├── chassis/ (chassis singleton)
     ├── orchestrator/ (Orchestrator)
-    ├── sensor_manager_module/ (sensor manager)
+    ├── sensor/ (sensor manager)
     └── log/ (Logger)
 ```
 
@@ -409,11 +409,11 @@ lift/
 - 单位转换：10,000脉冲 = 1mm
 - 速度范围：1-1200
 
-### 5.4 传感器管理模块 (sensor_manager_module/)
+### 5.4 传感器管理模块 (sensor/)
 
 **文件结构**:
 ```
-sensor_manager_module/
+sensor/
 ├── __init__.py       # 单例导出
 ├── core.py           # SensorManagerV2，827行
 ├── enums.py          # 状态枚举

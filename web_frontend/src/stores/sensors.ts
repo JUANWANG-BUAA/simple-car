@@ -95,6 +95,7 @@ export const useSensorStore = defineStore('sensors', () => {
   } | null>(null)
   const errorMessage = ref<string | null>(null)
   const loading = ref(false)
+  const pendingCommand = ref<string | null>(null)
   const lastUpdate = ref(Date.now())
   
   // 录制计时
@@ -132,6 +133,7 @@ export const useSensorStore = defineStore('sensors', () => {
   const hasAnyRunning = computed(() => {
     return roscore.value.alive || runningNodesCount.value > 0
   })
+  const isCommandPending = computed(() => pendingCommand.value !== null)
   
   // 按包名分组的节点
   const groupedNodes = computed(() => {
@@ -223,6 +225,11 @@ export const useSensorStore = defineStore('sensors', () => {
   function setLoading(value: boolean) {
     loading.value = value
   }
+
+  function setPendingCommand(command: string | null) {
+    pendingCommand.value = command
+    loading.value = command !== null
+  }
   
   function setNodeStatus(nodeName: string, status: string) {
     if (nodes.value[nodeName]) {
@@ -309,6 +316,7 @@ export const useSensorStore = defineStore('sensors', () => {
     replayProcess.value = { pid: null, pgid: null, name: 'rosbag_play', alive: false }
     errorMessage.value = null
     loading.value = false
+    pendingCommand.value = null
     rosNodes.value = []
     rosTopics.value = []
     expandedNodes.value.clear()
@@ -399,6 +407,7 @@ export const useSensorStore = defineStore('sensors', () => {
     folderContents,
     errorMessage,
     loading,
+    pendingCommand,
     lastUpdate,
     recordingStartTime,
     recordingDuration,
@@ -415,6 +424,7 @@ export const useSensorStore = defineStore('sensors', () => {
     runningNodesCount,
     totalNodesCount,
     hasAnyRunning,
+    isCommandPending,
     statusText,
     recordingDurationText,
     groupedNodes,
@@ -422,6 +432,7 @@ export const useSensorStore = defineStore('sensors', () => {
     activeTopicsCount,
     updateStatus,
     setLoading,
+    setPendingCommand,
     setNodeStatus,
     setRecordStatus,
     startRecordingTimer,

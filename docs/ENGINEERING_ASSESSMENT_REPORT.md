@@ -88,7 +88,7 @@ SimpleCar/
 │   ├── config.py            # SDO命令、位置限制
 │   └── enums.py             # ControlMode 枚举
 │
-├── sensor_manager_module/    # 传感器管理（新增模块）
+├── sensor/                  # 传感器管理（新增模块）
 │   ├── sensor_manager_v2.py # ROS传感器管理，支持模拟模式
 │   ├── core.py              # 核心传感器逻辑
 │   ├── models.py            # 数据模型
@@ -203,14 +203,14 @@ SimpleCar/
 
 | # | 问题 | 位置 | 影响 |
 |---|------|------|------|
-| 1 | sensor_manager 单例非线程安全 | sensor_manager_module/__init__.py:44-53 | 多实例冲突 |
+| 1 | sensor_manager 单例非线程安全 | sensor/__init__.py:44-53 | 多实例冲突 |
 | 2 | CORS 配置不安全 | web_backend/app/main.py:86-93 | 安全风险 |
 | 3 | WebSocket 无认证 | web_backend/app/api/websocket.py | 未授权控制 |
 | 4 | Gear 枚举值不匹配 | chassis/controller.py:49 vs enums.py:9-12 | 档位错误 |
 | 5 | 缺少 pydantic 依赖 | requirements.txt | 运行时错误 |
 | 6 | 前端命令静默失败 | web_frontend/src/utils/websocket.ts:57-62 | 用户无反馈 |
 | 7 | 前端无错误处理器 | web_frontend/src/App.vue:354-361 | 错误不可见 |
-| 8 | 布尔锁无实际同步 | sensor_manager_module/core.py:106-114 | 并发问题 |
+| 8 | 布尔锁无实际同步 | sensor/core.py:106-114 | 并发问题 |
 
 ### 5.2 中优先级问题 (18个)
 
@@ -230,7 +230,7 @@ SimpleCar/
 | 20 | 同步文件I/O阻塞异步 | web_backend/app/api/http.py:72-81 |
 | 21 | 错误返回200 OK | web_backend/app/api/http.py:152-153 |
 | 22 | 裸except隐藏错误 | web_backend/app/api/websocket.py:27-28 |
-| 23 | preexec_fn在Windows失败 | sensor_manager_module/core.py:755 |
+| 23 | preexec_fn在Windows失败 | sensor/core.py:755 |
 | 24 | CAN ID检查逻辑可能反转 | damiao/controller.py:226 |
 | 25 | 共享状态无锁访问 | chassis/controller.py:377-391 |
 | 26 | 错误响应格式不统一 | HTTP vs WebSocket |

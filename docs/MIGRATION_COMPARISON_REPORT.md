@@ -58,7 +58,7 @@ F:/SimpleCar/
 ├── lift/                   # 升降控制模块
 ├── log/                    # 日志系统
 ├── orchestrator/           # 序列执行引擎
-├── sensor_manager_module/  # 传感器管理
+├── sensor/  # 传感器管理
 ├── web_backend/            # FastAPI后端
 │   ├── run.py
 │   └── app/

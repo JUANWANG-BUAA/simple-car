@@ -17,14 +17,14 @@ SimpleCar is a Python-based control system for an automated data collection vehi
 
 ### Key Capabilities
 
-- Real-time manual control via web interface (Vue.js + FastAPI) - `web_frontend/` and `web_backend/`
+- Real-time manual control via web interface (Vue.js 3 + FastAPI) - `web_frontend/` and `web_backend/`
 - Automated sequence execution from JSON timeline files - `orchestrator/core.py`
 - **Sequence Editor** - Visual JSON timeline editor in web interface
 - **Simulation mode** for testing without hardware (auto-detected on Windows)
 - **Colorful logging system** with ANSI colors (`log/`)
   - Backend log aggregation in `backend/` module
   - HTTP/WebSocket request logging
-  - Frontend colorful log display (module names, numbers, status words)
+  - Frontend colorful log display (module names purple, numbers cyan, status words colored)
   - Reverse log order (newest first)
   - Flush button for manual refresh
   - Real-time log streaming via WebSocket (`/ws/logs`)
@@ -37,6 +37,7 @@ SimpleCar is a Python-based control system for an automated data collection vehi
   - Record/replay sensor data (rosbag/kitti format)
   - Real-time PID/PGID process monitoring
   - Cross-platform support (Windows/Linux with or without ROS)
+  - ROS graph visualization (Nodes/Topics/Processes tree views)
 
 ---
 
@@ -54,6 +55,15 @@ SimpleCar is a Python-based control system for an automated data collection vehi
 | Environment | Conda / venv | - |
 | Platform | Linux (NVIDIA Jetson / ARM64) | Ubuntu 18.04+ |
 
+### Key Configuration Files
+
+- **`requirements.txt`** - Root Python dependencies
+- **`web_frontend/package.json`** - NPM dependencies and scripts
+- **`web_frontend/vite.config.ts`** - Vite build configuration (builds to `web_backend/app/static`)
+- **`web_frontend/tsconfig.json`** - TypeScript compiler configuration
+
+> **Note:** There is no `pyproject.toml`, `setup.py`, `setup.cfg`, or `Cargo.toml` in this project.
+
 ### Python Dependencies
 
 Core dependencies (from `requirements.txt`):
@@ -68,7 +78,7 @@ numpy
 psutil>=5.9.0
 ```
 
-PyQt6 is recommended to install via conda:
+PyQt6 is recommended to install via conda (optional, for legacy GUI):
 ```bash
 conda install pyqt=6.7.1
 ```
@@ -83,10 +93,12 @@ Web frontend dependencies (from `web_frontend/package.json`):
     "vue-router": "^4.6.4"
   },
   "devDependencies": {
+    "@types/node": "^20.11.0",
     "@vitejs/plugin-vue": "^4.6.2",
     "vite": "^4.5.2",
     "typescript": "~5.3.0",
-    "sass": "^1.71.0"
+    "sass": "^1.71.0",
+    "vue-tsc": "^1.8.0"
   }
 }
 ```
@@ -117,26 +129,36 @@ SimpleCar/
 │   ├── config.py              # CAN IDs, SDO commands, units
 │   └── enums.py               # ControlMode enum (RELATIVE/ABSOLUTE)
 │
-├── sensor_manager_module/      # ROS sensor management package
-│   ├── __init__.py            # Exports manager singleton
-│   └── sensor_manager_v2.py   # SensorManagerV2 with simulation mode
+├── sensor/                     # ROS sensor management package
+│   ├── __init__.py            # Exports get_sensor_service/get_sensor_manager
+│   ├── core.py                # Active SensorManagerV2 implementation
+│   ├── enums.py               # SensorStatus, RecordStatus enums
+│   ├── file_browser.py        # Recording file browser
+│   ├── factory.py             # Sensor service singleton factory
+│   ├── interfaces.py          # SensorService abstraction
+│   ├── models.py              # Dataclasses: ProcessInfo, SensorNodeInfo, etc.
+│   ├── ros_query.py           # XML-RPC-first ROS node/topic query utilities
+│   ├── providers/
+│   │   ├── __init__.py        # Provider exports
+│   │   └── xmlrpc_query.py    # ROS Master XML-RPC client
+│   ├── system_monitor.py      # System resource monitoring
+│   └── utils.py               # Utility functions
 │
 ├── log/                        # Colorful logging system
 │   ├── __init__.py            # Exports Logger, ModuleInterface
 │   └── core.py                # Logger with ANSI colors
 │
 ├── orchestrator/               # Sequence execution orchestrator
-│   ├── __init__.py            # Exports Orchestrator, Point
+│   ├── __init__.py            # Exports Orchestrator, Point, logger setters
 │   └── core.py                # Open-loop orchestrator with velocity preset
 │
 ├── web_backend/               # FastAPI backend for web control
 │   ├── run.py                 # Entry point for web backend
-│   ├── requirements.txt       # Python dependencies
 │   └── app/
-│       ├── main.py            # FastAPI application
+│       ├── main.py            # FastAPI application with lifespan
 │       ├── api/
 │       │   ├── http.py        # HTTP API routes
-│       │   └── websocket.py   # WebSocket command handlers
+│       │   └── websocket.py   # WebSocket command handlers + /ws/logs
 │       ├── core/
 │       │   ├── hardware.py    # HardwareManager singleton
 │       │   ├── log_stream.py  # Log streaming for WebSocket
@@ -148,54 +170,68 @@ SimpleCar/
 │   ├── index.html             # HTML entry point
 │   ├── package.json           # NPM dependencies
 │   ├── vite.config.ts         # Vite build configuration
+│   ├── tsconfig.json          # TypeScript config
 │   └── src/
 │       ├── App.vue            # Root component
 │       ├── main.ts            # TypeScript entry point
-│       ├── router/            # Vue Router
-│       │   └── index.ts       # Route definitions
+│       ├── router/
+│       │   └── index.ts       # Route definitions (8 routes)
 │       ├── stores/            # Pinia state management
 │       │   ├── hardware.ts    # Hardware state (gimbal/lift/chassis)
-│       │   ├── sensors.ts     # Sensor management state
+│       │   ├── sensors.ts     # Sensor management state + ROS graph
 │       │   ├── logs.ts        # Log viewer state
-│       │   └── settings.ts    # User settings
+│       │   ├── logStream.ts   # Real-time log stream state
+│       │   ├── settings.ts    # User settings
+│       │   └── toast.ts       # Toast notification state
 │       ├── views/             # Page components
 │       │   ├── DashboardView.vue
 │       │   ├── GimbalView.vue
 │       │   ├── LiftView.vue
 │       │   ├── ChassisView.vue
-│       │   ├── SensorView.vue     # Sensor management page
+│       │   ├── SensorView.vue
 │       │   ├── SequenceManageView.vue
 │       │   ├── LogsView.vue
-│       │   └── LogStreamView.vue  # Real-time log streaming
-│       ├── types/             # TypeScript type definitions
-│       │   └── index.ts
-│       └── utils/             # Utility functions
-│           └── websocket.ts   # WebSocket client
-│
-├── integrate/                 # Legacy GUI + utilities
-│   ├── remoteCtl.py           # Main GUI application (PyQt6) - DEPRECATED
-│   ├── sequence_executor.py   # Sequence execution engine
-│   ├── sequence_executor_ui.py # Sequence executor GUI
-│   ├── motor_speed_coordinator.py # Speed coordination
-│   ├── motor_presets.json     # Preset position configurations
-│   ├── motor_control_params.json # Motor velocity/angle limits
-│   ├── environment.yml        # Conda environment specification
-│   ├── setup_can.sh           # CAN interface setup script
-│   ├── SequenceExample.json   # Example sequence timeline
-│   └── README_sequence.md     # Sequence format documentation
+│       │   └── LogStreamView.vue
+│       ├── types/
+│       │   └── index.ts       # TypeScript interfaces
+│       ├── utils/
+│       │   └── websocket.ts   # WebSocket client
+│       ├── components/ui/     # Reusable UI components
+│       │   ├── Badge.vue
+│       │   ├── Button.vue
+│       │   ├── Card.vue
+│       │   ├── ToastContainer.vue
+│       │   └── index.js
+│       └── styles/            # SCSS stylesheets
+│           ├── animations.scss
+│           ├── design-system.scss
+│           ├── global.scss
+│           ├── mixins-v2.scss
+│           ├── mixins.scss
+│           └── variables.scss
 │
 ├── tests/                     # Test files
-│   ├── test_chassis_simple.py    # Chassis simple test
+│   ├── test_chassis_simple.py    # Basic vehicle movement
 │   ├── test_complex_motion.py    # Complex motion test
-│   ├── test_damiao_lift.py       # Damiao + Lift integration test
-│   └── test_openloop_orchestrator.py # Open-loop orchestrator test
+│   ├── test_damiao.py            # Damiao motor unit tests (pytest)
+│   ├── test_damiao_lift.py       # Gimbal + Lift integration
+│   ├── test_lift.py              # Lift controller unit tests (pytest)
+│   └── test_openloop_orchestrator.py  # Open-loop orchestrator test
 │
-├── docs/                      # Documentation
-│   ├── API_REFERENCE.md       # Complete API documentation
-│   ├── DEPLOYMENT_VERIFICATION.md  # Deployment verification guide
-│   ├── MIGRATION_CHECKLIST.md      # Migration checklist
-│   ├── PROJECT_STRUCTURE.md        # Detailed project structure
-│   └── UBUNTU_1804_SETUP.md        # Ubuntu 18.04 setup guide
+├── docs/                      # Documentation (reports, guides)
+│   ├── API_REFERENCE.md
+│   ├── DEPLOYMENT_VERIFICATION.md
+│   ├── MIGRATION_CHECKLIST.md
+│   └── ... (various project reports)
+│
+├── analysis/                  # Code quality analysis scripts
+│   ├── analyze_pylint.py
+│   ├── analyze_quality.py
+│   └── analyze_radon.py
+│
+├── log_file/                  # Log output directory
+│   ├── test/                  # Test-run logs
+│   └── web/                   # Web backend logs
 │
 ├── seq_landing.json           # Landing sequence configuration
 ├── seq_test_progress.json     # Progress test sequence
@@ -246,18 +282,14 @@ SimpleCar/
 ### Environment Setup
 
 ```bash
-# Create conda environment (recommended)
-conda env create -f integrate/environment.yml
-conda activate car
-
-# Or use venv
+# Use venv (recommended)
 python3.10 -m venv venv
 source venv/bin/activate  # Linux
 # or: venv\Scripts\activate  # Windows
 pip install -r requirements.txt
 
 # Setup CAN interfaces (requires root, Linux only)
-sudo bash integrate/setup_can.sh
+# Note: setup scripts must be created manually or sourced from project documentation
 ```
 
 ### Running the Application
@@ -291,11 +323,15 @@ python run.py
 ### Running Tests
 
 ```bash
-# Module tests
+# Direct execution (integration tests)
 python tests/test_chassis_simple.py
 python tests/test_damiao_lift.py
 python tests/test_complex_motion.py
 python tests/test_openloop_orchestrator.py
+
+# pytest (unit tests)
+pytest tests/test_damiao.py
+pytest tests/test_lift.py
 
 # Main demo
 python main.py
@@ -400,7 +436,7 @@ log.close()
 ### Sensor Management (传感器管理)
 
 ```python
-from sensor_manager_module.sensor_manager_v2 import get_sensor_manager
+from sensor import get_sensor_manager
 
 # Get singleton instance (auto-detects simulation mode)
 sensors = get_sensor_manager()
@@ -449,6 +485,14 @@ sensors.stop_status_broadcast()
 - Linux with ROS: Uses real mode
 
 **Web API Endpoints:**
+- `GET /api/state` - Get full system state
+- `GET /api/logs` - Get log file list
+- `GET /api/logs/{path}` - Read log file content
+- `GET /api/sequences` - List available sequence files
+- `GET /api/sequence?file=...` - Get single sequence content
+- `POST /api/sequences/save` - Save sequence file
+- `POST /api/emergency_stop` - Emergency stop
+- `GET /api/network` - Get network interface info
 - `GET /api/sensors/status` - Get sensor status
 - `POST /api/sensors/start` - Start sensors
 - `POST /api/sensors/stop` - Stop sensors
@@ -457,8 +501,15 @@ sensors.stop_status_broadcast()
 - `POST /api/sensors/replay` - Start replay
 - `POST /api/sensors/stop_replay` - Stop replay
 - `POST /api/sensors/kill_all` - Force kill all
+- `GET /api/recordings/folders` - List recording folders
+- `GET /api/recordings/folder/{name}` - Get folder contents
+
+**WebSocket Endpoints:**
+- `/ws` - Main command WebSocket
+- `/ws/logs` - Real-time log streaming
 
 **WebSocket Commands:**
+- `hardware.status` / `hardware.status.update` (broadcast)
 - `sensor.start` / `sensor.start.result`
 - `sensor.stop` / `sensor.stop.result`
 - `sensor.record` / `sensor.record.result`
@@ -468,6 +519,8 @@ sensors.stop_status_broadcast()
 - `sensor.kill_all` / `sensor.kill_all.result`
 - `sensor.status` / `sensor.status`
 - `sensor.subscribe` / `sensor.status.update` (broadcast)
+- `sequence.run` / `sequence.run.result`
+- `sequence.stop` / `sequence.stop.result`
 
 ---
 
@@ -518,18 +571,43 @@ class _ModuleSingleton:
 module = _ModuleSingleton
 ```
 
+### Frontend Conventions
+
+- All Vue components use `<script setup lang="ts">`
+- Pinia stores use Composition API style (`defineStore` with refs/computed)
+- WebSocket client in `utils/websocket.ts`
+- Types centralized in `types/index.ts`
+- SCSS styles in `styles/` directory, imported in `main.ts`
+- UI components in `components/ui/` (Badge, Button, Card, ToastContainer)
+
 ---
 
 ## 8. Testing Strategy
 
-### Unit Tests
+### Test Files
 
-Each subsystem has dedicated test files:
+| File | Type | Description |
+|------|------|-------------|
+| `tests/test_chassis_simple.py` | Integration | Basic vehicle movement |
+| `tests/test_complex_motion.py` | Integration | Multi-axis coordinated motion |
+| `tests/test_damiao_lift.py` | Integration | Gimbal + Lift integration |
+| `tests/test_openloop_orchestrator.py` | Integration | Open-loop sequence execution |
+| `tests/test_damiao.py` | Unit (pytest) | Damiao motor controller unit tests |
+| `tests/test_lift.py` | Unit (pytest) | Lift controller unit tests |
 
-- `tests/test_chassis_simple.py` - Basic vehicle movement
-- `tests/test_damiao_lift.py` - Gimbal + Lift integration
-- `tests/test_complex_motion.py` - Multi-axis coordinated motion
-- `tests/test_openloop_orchestrator.py` - Open-loop sequence execution
+### Running Tests
+
+```bash
+# Integration tests (direct execution)
+python tests/test_chassis_simple.py
+python tests/test_damiao_lift.py
+python tests/test_complex_motion.py
+python tests/test_openloop_orchestrator.py
+
+# Unit tests (pytest)
+pytest tests/test_damiao.py
+pytest tests/test_lift.py
+```
 
 ### Simulation Mode
 
@@ -558,14 +636,25 @@ ctrl = ChassisController(simulation=True)
 ### Ubuntu 18.04+ Deployment
 
 ```bash
-# 1. Run setup script
-bash scripts/setup_ubuntu1804.sh
+# 1. Install Python dependencies
+pip install -r requirements.txt
 
-# 2. Configure CAN interfaces
-sudo bash integrate/setup_can.sh
+# 2. Configure CAN interfaces (manual or custom script)
+sudo ip link set can1 type can bitrate 250000
+sudo ip link set can1 up
+sudo ip link set can2 type can bitrate 500000
+sudo ip link set can2 up
+sudo ip link set can3 type can bitrate 250000
+sudo ip link set can3 up
 
-# 3. Start services
-bash scripts/start_all.sh
+# 3. Build frontend
+cd web_frontend
+npm install
+npm run build
+
+# 4. Run backend
+cd ../web_backend
+python run.py
 ```
 
 ### Systemd Service (Production)
@@ -607,15 +696,17 @@ sudo systemctl start simplecar-backend
 
 ### Web Interface
 
-- Default binds to all interfaces (0.0.0.0)
+- Default binds to all interfaces (`0.0.0.0`)
 - Use firewall rules to restrict access in production
 - No authentication by default - add reverse proxy (nginx) with auth if needed
+- CORS is configured to allow all origins (`["*"]`) - restrict in production
 
 ### Log File Access
 
 - Log files may contain sensitive operational data
 - Restrict log directory permissions: `chmod 750 log_file/`
 - Web backend validates log paths to prevent directory traversal
+- Sequence file API validates paths against project root directory
 
 ---
 
@@ -657,6 +748,23 @@ python -m web_backend.run
 
 ## 12. Recent Changes
 
+### 2026-04-20
+
+- **AGENTS.md updated** to reflect actual project structure:
+  - Removed references to non-existent `integrate/` and `scripts/` directories
+  - Added missing test files (`test_damiao.py`, `test_lift.py`)
+  - Documented frontend `components/ui/`, `styles/`, and additional stores
+  - Documented `sensor/` full file list
+  - Added `analysis/` directory to project structure
+  - Clarified key configuration files (`requirements.txt`, `package.json`, `vite.config.ts`)
+  - Updated build instructions to remove non-existent script references
+  - Added all HTTP API endpoints and WebSocket commands
+- **Sensor manager architecture simplified**:
+  - Removed abandoned `sensor_bridge_py2/` and bridge provider path
+  - Removed duplicate `sensor_manager_v2.py` file; `sensor/core.py` is now the sole active implementation
+  - Switched ROS graph queries to Python 3 XML-RPC first with shell fallback in `sensor/ros_query.py`
+  - Added regression coverage in `tests/test_ros_query.py` to preserve `ros_nodes` / `ros_topics` compatibility
+
 ### 2026-03-22
 
 - **Open-loop Orchestrator**: Rewrote sequence execution logic
@@ -670,131 +778,24 @@ python -m web_backend.run
     - Lift speed: pulses/s → speed_param (distance / (duration * 100))
   - **Preserved time0 initial positioning**: Initial move to first point (t=0) still uses closed-loop positioning with timeout
   - **Simplified architecture**: Removed ~100 lines of complex trajectory tracking code
-  - **Updated exports**: `orchestrator/__init__.py` no longer exports `TrajectoryController`
 
 ### 2026-03-22
 
 - **Sensor Management Integration**: Added complete ROS sensor management to web interface
-  - New `sensor_manager_v2.py` with automatic simulation mode detection
-    - Windows: Auto simulation mode (no ROS required)
-    - Linux without ROS: Auto simulation mode
-    - Linux with ROS: Real mode with full functionality
-    - Command execution locks to prevent duplicate commands (anti-spam)
-  - Backend integration in `hardware.py`:
-    - Async sensor control methods (start/stop/record/replay/kill)
-    - 2Hz sensor status broadcast via WebSocket
-    - Colorful logging integration (yellow 'SENSOR' module)
-  - HTTP API endpoints (`/api/sensors/*`):
-    - `GET /status`, `POST /start`, `POST /stop`
-    - `POST /record`, `POST /stop_record`
-    - `POST /replay`, `POST /stop_replay`, `POST /kill_all`
-  - WebSocket commands:
-    - `sensor.start`, `sensor.stop`, `sensor.record`, `sensor.stop_record`
-    - `sensor.replay`, `sensor.stop_replay`, `sensor.kill_all`
-    - `sensor.status`, `sensor.subscribe` (for real-time updates)
-  - Frontend `SensorView.vue` page:
-    - Real-time display of all sensor nodes with PID/PGID
-    - Recording/replay controls with visual status indicators
-    - Bag file list display
-    - Mode indicator (simulation/real) with visual distinction
-    - Responsive design with action bar
-  - New Pinia store `sensors.js` for state management
-  - Updated router with `/sensors` route
-  - Updated AGENTS.md documentation with sensor API usage
-  - **Colorful logging** for sensor operations:
-    - `set_sensor_logger()` to set logger instance
-    - Logs to `sensor/app.log` with yellow module name
-    - Console output with timestamps and colors
-    - Logs include PID/PGID information for all processes
-  - **Real-time log streaming** to frontend:
-    - WebSocket endpoint `/ws/logs` for live log streaming
-    - New `LogStreamView.vue` page with ANSI color support
-    - Broadcasts all backend logs with colors preserved
-    - Features: pause/resume, auto-scroll, clear, reconnect
-    - Dark terminal-style UI with ANSI color rendering
+  - New sensor manager with automatic simulation mode detection
+  - Backend integration in `hardware.py` with async sensor control methods
+  - HTTP API endpoints (`/api/sensors/*`) and WebSocket commands
+  - Frontend `SensorView.vue` with ROS graph tree visualization
+  - Real-time log streaming via `/ws/logs`
 
 ### 2026-03-22
 
 - **资源清理管理器**: 新增 `web_backend/app/core/cleanup.py` 确保程序退出时所有资源被正确释放
-  - **信号处理**: 处理 SIGINT (Ctrl+C)、SIGTERM (kill)、SIGBREAK (Windows)
-  - **清理注册表**: `register_cleanup_handler()` / `perform_cleanup()` 管理清理函数
-  - **子进程跟踪**: 自动终止残留子进程
-  - **子线程管理**: 等待线程完成或超时
-  - **异常处理**: 自定义 `excepthook` 确保异常时执行清理
-  - **atexit 注册**: 正常退出时自动执行清理
-  - **改进的关闭流程**: 
-    - `run.py`: 首先导入 cleanup 模块，设置处理程序
-    - `main.py`: 注册 `_sync_cleanup()` 处理函数
-    - `hardware.py`: `shutdown()` 增加超时处理，取消广播任务
-    - `sensor_manager_v2.py`: 改进线程停止逻辑，3秒超时
-
-### 2026-03-22
-
-- **传感器界面优化与ROS计算图显示**:
-  - **后端自动状态更新**: `sensor_manager_v2.py` 在 `start()` 后自动启动后台线程，每1秒查询一次ROS节点和Topic状态
-    - `_start_auto_update()` / `_stop_auto_update()`: 控制自动更新线程
-    - `_auto_update_loop()`: 主循环，1秒间隔
-    - `_query_ros_nodes()`: 使用 `rosnode` 和 `rosnode info` 命令查询
-    - `_query_ros_topics()`: 使用 `rostopic` 和 `rostopic info` 命令查询
-    - `_sim_update_ros_info()`: 模拟模式下生成模拟数据
-    - `get_ros_graph()`: 获取完整的ROS图信息
-  - **前端树形结构显示**: `SensorView.vue` 重新设计，使用标签页切换三种视图
-    - **ROS节点标签页**: 树形结构显示所有节点，可展开查看发布/订阅/服务
-    - **Topics标签页**: 树形结构显示所有Topics，可展开查看发布者和订阅者
-    - **进程标签页**: 保留原有的PID/PGID进程列表
-    - 新增顶部统计栏显示ROS节点数和Topic数
-    - 节点和Topic支持展开/折叠的交互式树形结构
-  - **类型定义更新**: `types/index.ts` 添加 `RosNodeInfo` 和 `RosTopicInfo` 接口
-  - **Store更新**: `sensors.ts` 添加ROS图相关状态和操作
-    - `rosNodes`, `rosTopics`: 存储ROS图数据
-    - `expandedNodes`, `expandedTopics`: 管理展开状态
-    - `toggleNodeExpand()`, `toggleTopicExpand()`: 展开/折叠操作
-  - **模拟模式增强**: 
-    - 模拟模式现在也会启动自动更新线程
-    - 生成完整的模拟ROS节点和Topic数据（6个节点，11+个topics）
-    - 支持录制和回放状态的模拟节点显示
-    - 模拟数据包含正确的消息类型和发布/订阅关系
-
-### 2026-03-18
-
-- **Code cleanup**: Removed ~300 lines of dead/deprecated code:
-  - Removed unused methods from chassis (`turn_left/right/left_backward/right_backward`)
-  - Removed unused SDO query methods from damiao (`query_position`, `_query_sdo`)
-  - Removed unused attributes (`_odom_last_time`, `_sim_wheel_speeds`, `_stop_event`)
-  - Fixed unit documentation in lift (1000 → 10000 pulses/mm)
-- **Log system enhancement**:
-  - Backend logs aggregated in `backend/` module
-  - HTTP/WebSocket request logging
-  - Frontend colorful log display (module names purple, numbers cyan, status words colored)
-  - Reverse log order (newest first)
-  - Flush button for manual refresh
-- **UI optimization**: 
-  - Gimbal/Lift pages: Action buttons moved to top action bar
-  - No scrolling needed for common operations
-- **Documentation update**: Updated README.md, API_REFERENCE.md, PROJECT_STRUCTURE.md, CLAUDE.md
-
-### 2026-03-17
-
-- **Web interface**: Added sequence editor for visual JSON timeline editing
-- **Bug fixes**: Fixed unit errors, enable/disable control issues
-
-### 2026-03-16
-
-- **Code optimization**: Reduced ~130 lines of duplicate code:
-  - `web_backend/app/core/hardware.py`: Added `_exec_async()` helper, simplified 14 async wrapper methods
-  - `chassis/controller.py`: Added `_drive_with_duration()` helper, unified forward/backward/stop
-  - `damiao/__init__.py`: Added `_get_motor_id()` helper, unified axis lookups
-- **Frontend UI improvements**: Compact log file browser in LogsView.vue
-- **CAN logs verified**: All three subsystems (chassis/damiao/lift) CAN communication confirmed working
-
-### 2026-03-16
-
-- **Added colorful logging** with ANSI colors
-- **Enhanced simulation logs** for damiao, lift, and chassis modules
-- **Removed real-time log window** (simplified architecture)
-- **Cleaned up project** by removing obsolete review documents
+  - 信号处理: SIGINT, SIGTERM, SIGBREAK
+  - 清理注册表, 子进程跟踪, 子线程管理
+  - 自定义 `excepthook` 和 `atexit` 注册
 
 ---
 
-*Last Updated: 2026-03-25*  
+*Last Updated: 2026-04-20*  
 *Status: Production Ready*

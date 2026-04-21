@@ -1,0 +1,6 @@
+<launch>
+  <arg name="publish_rate" default="5.0" />
+  <node pkg="simplecar_dummy_sensors" type="dummy_health_node.py" name="sensor_health" output="screen" launch-prefix="/usr/bin/python2">
+    <param name="publish_rate" value="$(arg publish_rate)" />
+  </node>
+</launch>

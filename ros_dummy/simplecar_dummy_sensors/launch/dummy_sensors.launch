@@ -1,0 +1,27 @@
+<launch>
+  <arg name="publish_rate" default="5.0" />
+
+  <include file="$(find simplecar_dummy_sensors)/launch/dummy_gps.launch">
+    <arg name="publish_rate" value="$(arg publish_rate)" />
+  </include>
+
+  <include file="$(find simplecar_dummy_sensors)/launch/dummy_camera_publisher.launch">
+    <arg name="publish_rate" value="$(arg publish_rate)" />
+  </include>
+
+  <include file="$(find simplecar_dummy_sensors)/launch/dummy_camera_compress.launch">
+    <arg name="publish_rate" value="$(arg publish_rate)" />
+  </include>
+
+  <include file="$(find simplecar_dummy_sensors)/launch/dummy_zed2.launch">
+    <arg name="publish_rate" value="$(arg publish_rate)" />
+  </include>
+
+  <include file="$(find simplecar_dummy_sensors)/launch/dummy_livox.launch">
+    <arg name="publish_rate" value="$(arg publish_rate)" />
+  </include>
+
+  <include file="$(find simplecar_dummy_sensors)/launch/dummy_health.launch">
+    <arg name="publish_rate" value="$(arg publish_rate)" />
+  </include>
+</launch>
