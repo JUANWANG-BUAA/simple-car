@@ -45,7 +45,7 @@
         <button 
           class="btn btn-primary"
           @click="startSensors"
-          :disabled="sensorStore.hasAnyRunning || sensorStore.loading"
+          :disabled="sensorStore.hasAnyRunning || sensorStore.isCommandPending"
         >
           <span class="btn-icon">▶️</span>
           <span class="btn-label">打开传感器</span>
@@ -53,7 +53,7 @@
         <button 
           class="btn btn-danger"
           @click="stopSensors"
-          :disabled="!sensorStore.hasAnyRunning || sensorStore.loading"
+          :disabled="!sensorStore.hasAnyRunning || sensorStore.isCommandPending"
         >
           <span class="btn-icon">⏹️</span>
           <span class="btn-label">关闭传感器</span>
@@ -65,7 +65,7 @@
         <button 
           class="btn btn-record"
           @click="startRecord"
-          :disabled="!sensorStore.hasAnyRunning || sensorStore.isRecording || sensorStore.loading"
+          :disabled="!sensorStore.hasAnyRunning || sensorStore.isRecording || sensorStore.isCommandPending"
           :class="{ 'recording': sensorStore.isRecording }"
         >
           <span class="btn-icon">⏺️</span>
@@ -74,7 +74,7 @@
         <button 
           class="btn btn-secondary"
           @click="stopRecord"
-          :disabled="!sensorStore.isRecording || sensorStore.loading"
+          :disabled="!sensorStore.isRecording || sensorStore.isCommandPending"
         >
           <span class="btn-icon">⏹️</span>
           <span class="btn-label">停止录制</span>
@@ -86,7 +86,7 @@
         <button 
           class="btn btn-replay"
           @click="startReplay"
-          :disabled="sensorStore.hasAnyRunning || sensorStore.loading || sensorStore.bagFiles.length === 0"
+          :disabled="sensorStore.hasAnyRunning || sensorStore.isCommandPending || sensorStore.bagFiles.length === 0"
           :class="{ 'replaying': sensorStore.isReplaying }"
         >
           <span class="btn-icon">▶️</span>
@@ -95,7 +95,7 @@
         <button 
           class="btn btn-secondary"
           @click="stopReplay"
-          :disabled="!sensorStore.isReplaying || sensorStore.loading"
+          :disabled="!sensorStore.isReplaying || sensorStore.isCommandPending"
         >
           <span class="btn-icon">⏹️</span>
           <span class="btn-label">停止回放</span>
@@ -108,7 +108,7 @@
       <button 
         class="btn btn-warning btn-kill"
         @click="killAll"
-        :disabled="sensorStore.loading"
+        :disabled="sensorStore.isCommandPending"
       >
         <span class="btn-icon">💀</span>
         <span class="btn-label">强制停止</span>
@@ -523,6 +523,7 @@ const sensorStore = useSensorStore()
 const toastStore = useToastStore()
 const selectedBagFile = ref(null)
 const activeTab = ref('nodes') // 'nodes', 'topics', 'processes'
+const commandTimeouts = new Map()
 
 // 录制文件浏览器状态
 const selectedFolderName = ref('')
@@ -614,44 +615,73 @@ function selectBagFile(file) {
   selectedBagFile.value = file
 }
 
+function clearPendingCommand(command) {
+  const timer = commandTimeouts.get(command)
+  if (timer) {
+    clearTimeout(timer)
+    commandTimeouts.delete(command)
+  }
+  if (sensorStore.pendingCommand === command) {
+    sensorStore.setPendingCommand(null)
+  }
+}
+
+function sendSensorCommand(command, data = {}, timeoutMs = 20000) {
+  if (sensorStore.isCommandPending) {
+    return
+  }
+
+  sensorStore.setPendingCommand(command)
+  const sent = wsClient.send(command, data)
+
+  if (!sent) {
+    sensorStore.setPendingCommand(null)
+    toastStore.error('发送失败', 'WebSocket 未连接，命令未发送')
+    return
+  }
+
+  const timer = setTimeout(() => {
+    if (sensorStore.pendingCommand === command) {
+      sensorStore.setPendingCommand(null)
+      toastStore.error('操作超时', `命令 ${command} 等待后端响应超时`)
+    }
+    commandTimeouts.delete(command)
+  }, timeoutMs)
+
+  commandTimeouts.set(command, timer)
+}
+
 // WebSocket 命令
 function startSensors() {
-  sensorStore.setLoading(true)
-  wsClient.send('sensor.start')
+  sendSensorCommand('sensor.start')
 }
 
 function stopSensors() {
-  sensorStore.setLoading(true)
-  wsClient.send('sensor.stop')
+  sendSensorCommand('sensor.stop')
 }
 
 function startRecord() {
-  sensorStore.setLoading(true)
-  wsClient.send('sensor.record')
+  sendSensorCommand('sensor.record')
 }
 
 function stopRecord() {
-  sensorStore.setLoading(true)
-  wsClient.send('sensor.stop_record')
+  sendSensorCommand('sensor.stop_record')
 }
 
 function startReplay() {
-  sensorStore.setLoading(true)
-  wsClient.send('sensor.replay', {
+  sendSensorCommand('sensor.replay', {
     bag_file: selectedBagFile.value,
     loop: false
   })
 }
 
 function stopReplay() {
-  sensorStore.setLoading(true)
-  wsClient.send('sensor.stop_replay')
+  sendSensorCommand('sensor.stop_replay')
 }
 
 function killAll() {
   if (confirm('确定要强制停止所有传感器进程吗？')) {
-    sensorStore.setLoading(true)
-    wsClient.send('sensor.kill_all')
+    sendSensorCommand('sensor.kill_all')
   }
 }
 
@@ -692,7 +722,6 @@ onMounted(() => {
   // 注册状态更新处理器
   handlers['sensor.status'] = (data) => {
     sensorStore.updateStatus(data)
-    sensorStore.setLoading(false)
   }
   
   handlers['sensor.status.update'] = (data) => {
@@ -712,7 +741,7 @@ onMounted(() => {
   
   resultTypes.forEach(type => {
     handlers[type] = (data) => {
-      sensorStore.setLoading(false)
+      clearPendingCommand(type.replace('.result', ''))
       const opName = operationNames[type] || '操作'
       
       if (data.success) {
@@ -758,6 +787,9 @@ onUnmounted(() => {
     clearInterval(folderRefreshInterval)
     folderRefreshInterval = null
   }
+
+  commandTimeouts.forEach((timer) => clearTimeout(timer))
+  commandTimeouts.clear()
 })
 </script>
 
