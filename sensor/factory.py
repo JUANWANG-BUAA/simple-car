@@ -31,6 +31,12 @@ def create_sensor_service(
 def reset_sensor_service() -> None:
     global _sensor_service
     with _sensor_lock:
+        service = _sensor_service
+        if service is not None:
+            try:
+                service.close()
+            except Exception:
+                pass
         _sensor_service = None
 
 
