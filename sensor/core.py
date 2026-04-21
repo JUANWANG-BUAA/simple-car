@@ -139,6 +139,7 @@ class SensorManagerV2:
         
         # 锁
         self._lock = threading.RLock()
+        self._closed = False
         
         # 命令执行状态锁
         self._cmd_locks = {
@@ -287,9 +288,17 @@ class SensorManagerV2:
             self._roscore = self._cmd(
                 ["bash", "-c", f"source {shlex.quote(self.ros_path)} && roscore"]
             )
-            if self._roscore:
-                _log_info(f"roscore started (PID: {self._roscore.pid})")
+            if self._roscore is None:
+                _log_error("Failed to launch roscore process")
+                return False
+
+            _log_info(f"roscore started (PID: {self._roscore.pid})")
             time.sleep(2)
+            roscore_exit_code = self._roscore.poll()
+            if roscore_exit_code is not None:
+                _log_error(f"roscore exited early with code {roscore_exit_code}")
+                self._roscore = None
+                return False
             
             active_nodes = self._active_sensor_nodes()
             _log_info(f"Starting {len(active_nodes)} sensor nodes for profile '{self.profile}'...")
@@ -666,6 +675,7 @@ class SensorManagerV2:
         self._running = False
         if self._status_thread:
             self._status_thread.join(timeout=2)
+            self._status_thread = None
     
     def _status_loop(self, interval: float):
         """状态广播循环"""
@@ -677,11 +687,12 @@ class SensorManagerV2:
                 for callback in self._status_callbacks:
                     try:
                         callback(data)
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        _log_warning(f"Status callback failed: {e}")
                 
                 time.sleep(interval)
-            except Exception:
+            except Exception as e:
+                _log_warning(f"Status loop error: {e}")
                 time.sleep(interval)
     
     # ==================== 自动状态更新 ====================
@@ -704,12 +715,23 @@ class SensorManagerV2:
         self._auto_update_running = False
         if self._auto_update_thread:
             self._auto_update_thread.join(timeout=2)
+            self._auto_update_thread = None
         if self._executor:
             try:
                 self._executor.shutdown(wait=False)
             except Exception:
                 pass
-            _log_info("Auto update thread stopped")
+            self._executor = None
+        self._release_ros_info_update_lock()
+        _log_info("Auto update thread stopped")
+    
+    def _release_ros_info_update_lock(self, _future=None):
+        """释放 ROS 图更新锁。"""
+        try:
+            if self._ros_info_update_lock.locked():
+                self._ros_info_update_lock.release()
+        except RuntimeError:
+            pass
     
     def _auto_update_loop(self):
         """自动状态更新循环"""
@@ -717,10 +739,16 @@ class SensorManagerV2:
             try:
                 if self._mode == 'real' and self._roscore is not None:
                     if self._ros_info_update_lock.acquire(blocking=False):
+                        executor = self._executor
+                        if executor is None:
+                            self._release_ros_info_update_lock()
+                            time.sleep(self._auto_update_interval)
+                            continue
                         try:
-                            self._executor.submit(self._async_update_ros_info)
+                            future = executor.submit(self._async_update_ros_info)
+                            future.add_done_callback(self._release_ros_info_update_lock)
                         except Exception:
-                            self._ros_info_update_lock.release()
+                            self._release_ros_info_update_lock()
                             raise
                 elif self._mode == 'simulation':
                     self._sim_update_ros_info()
@@ -740,9 +768,6 @@ class SensorManagerV2:
                 self._ros_topics = new_topics
         except Exception as e:
             _log_warning(f"Async ROS info update error: {e}")
-        finally:
-            if self._ros_info_update_lock.locked():
-                self._ros_info_update_lock.release()
     
     def _sim_update_ros_info(self):
         """模拟模式下更新ROS信息"""
@@ -795,7 +820,9 @@ class SensorManagerV2:
     def _cmd(self, cmd: List[str], pipe: bool = False) -> Optional[subprocess.Popen]:
         """执行命令"""
         try:
-            kwargs = {"preexec_fn": os.setsid}
+            kwargs = {}
+            if hasattr(os, "setsid"):
+                kwargs["preexec_fn"] = os.setsid
             if pipe:
                 kwargs["stdout"] = subprocess.PIPE
                 kwargs["stderr"] = subprocess.PIPE
@@ -835,14 +862,22 @@ class SensorManagerV2:
             _log_warning(f"[{name}] stop failed: {e}")
 
     def _shutdown_expected_nodes(self, expected_nodes: List[str]) -> None:
-        current_nodes = set(self._ros_query.list_node_names())
+        try:
+            current_nodes = set(self._ros_query.list_node_names())
+        except Exception as e:
+            _log_warning(f"Failed to list residual ROS nodes during stop: {e}")
+            return
+
         for node_name in expected_nodes:
             if node_name not in current_nodes:
                 continue
-            if self._ros_query.shutdown_node(node_name, reason="sensor stop requested by SimpleCar"):
-                _log_info(f"Requested ROS shutdown for residual node {node_name}")
-            else:
-                _log_warning(f"Failed to request ROS shutdown for residual node {node_name}")
+            try:
+                if self._ros_query.shutdown_node(node_name, reason="sensor stop requested by SimpleCar"):
+                    _log_info(f"Requested ROS shutdown for residual node {node_name}")
+                else:
+                    _log_warning(f"Failed to request ROS shutdown for residual node {node_name}")
+            except Exception as e:
+                _log_warning(f"ROS shutdown request for residual node {node_name} failed: {e}")
 
     def _limited_cleanup(self) -> None:
         cleanup_parts = []
@@ -906,21 +941,29 @@ class SensorManagerV2:
     
     def close(self):
         """关闭管理器，清理所有资源"""
+        if getattr(self, "_closed", False):
+            return
+
+        self._closed = True
         _log_info("Closing sensor manager...")
-        self.stop()
-        self.stop_status_broadcast()
-        self._stop_auto_update()
-        if self._executor:
-            try:
-                self._executor.shutdown(wait=True)
-            except Exception:
-                pass
+        try:
+            self.stop()
+        except Exception as e:
+            _log_warning(f"Sensor manager stop during close failed: {e}")
+        try:
+            self.stop_status_broadcast()
+        except Exception as e:
+            _log_warning(f"Stop status broadcast during close failed: {e}")
+        try:
+            self._stop_auto_update()
+        except Exception as e:
+            _log_warning(f"Stop auto update during close failed: {e}")
+        self._executor = None
         _log_info("Sensor manager closed")
     
     def __del__(self):
         """析构函数"""
         try:
-            if self._executor:
-                self._executor.shutdown(wait=False)
+            self.close()
         except Exception:
             pass
