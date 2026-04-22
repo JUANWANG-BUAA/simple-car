@@ -26,6 +26,7 @@ from log import Logger
 from ..services.broadcast import StateBroadcastService
 from ..services.logs import LogService
 from ..services.sensor_broadcast import SensorBroadcastService
+from ..services.sensor_control import SensorControlService
 from ..services.sequence import SequenceService
 from ..services.state import SystemState, SystemStateService
 
@@ -75,6 +76,10 @@ class HardwareManager:
         
         # 传感器服务
         self._sensor_service: Optional[SensorService] = None
+        self._sensor_control_service = SensorControlService(
+            self._exec_async,
+            lambda: self._sensor_service,
+        )
 
         self._initialized = True
 
@@ -357,70 +362,43 @@ class HardwareManager:
     
     async def sensor_start(self) -> bool:
         """启动传感器"""
-        if not self._sensor_service:
-            return False
-        return await self._exec_async(self._sensor_service.start)
+        return await self._sensor_control_service.start()
     
     async def sensor_stop(self) -> bool:
         """停止传感器"""
-        if not self._sensor_service:
-            return False
-        return await self._exec_async(self._sensor_service.stop)
+        return await self._sensor_control_service.stop()
     
     async def sensor_record(self) -> bool:
         """开始录制"""
-        if not self._sensor_service:
-            return False
-        return await self._exec_async(self._sensor_service.record)
+        return await self._sensor_control_service.record()
     
     async def sensor_stop_record(self) -> bool:
         """停止录制"""
-        if not self._sensor_service:
-            return False
-        return await self._exec_async(self._sensor_service.stop_record)
+        return await self._sensor_control_service.stop_record()
     
     async def sensor_replay(self, bag_file: str = None, loop: bool = False) -> bool:
         """开始回放"""
-        if not self._sensor_service:
-            return False
-        return await self._exec_async(self._sensor_service.replay, bag_file, loop)
+        return await self._sensor_control_service.replay(bag_file, loop)
     
     async def sensor_stop_replay(self) -> bool:
         """停止回放"""
-        if not self._sensor_service:
-            return False
-        return await self._exec_async(self._sensor_service.stop_replay)
+        return await self._sensor_control_service.stop_replay()
     
     async def sensor_kill_all(self) -> bool:
         """强制停止所有传感器"""
-        if not self._sensor_service:
-            return False
-        return await self._exec_async(self._sensor_service.kill_all)
+        return await self._sensor_control_service.kill_all()
     
     async def sensor_status(self) -> dict:
         """获取传感器状态"""
-        if not self._sensor_service:
-            return {'error': 'Sensor manager not initialized'}
-        
-        def _get_status():
-            state = self._sensor_service.status()
-            return state.to_dict()
-        
-        return await self._exec_async(_get_status)
+        return await self._sensor_control_service.status()
     
     async def get_recording_folders(self) -> list:
         """获取录制文件夹列表"""
-        if not self._sensor_service:
-            return []
-        return await self._exec_async(self._sensor_service.get_recording_folders)
+        return await self._sensor_control_service.get_recording_folders()
     
     async def get_folder_contents(self, folder_name: str) -> Optional[dict]:
         """获取文件夹内容"""
-        if not self._sensor_service:
-            return None
-        return await self._exec_async(
-            self._sensor_service.get_folder_contents, folder_name
-        )
+        return await self._sensor_control_service.get_folder_contents(folder_name)
     
     def register_sensor_callback(self, callback: Callable[[dict], None]):
         """注册传感器状态回调"""
