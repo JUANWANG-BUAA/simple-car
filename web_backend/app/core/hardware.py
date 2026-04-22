@@ -25,6 +25,7 @@ from lift import lift, ControlMode, mm_to_pulse, pulse_to_mm, set_lift_logger
 from chassis import chassis, Gear, set_chassis_logger
 from orchestrator import set_orchestrator_logger
 from log import Logger
+from ..services.logs import LogService
 from ..services.sequence import SequenceService
 
 # 导入传感器管理器
@@ -115,6 +116,8 @@ class HardwareManager:
         self._broadcast_task: Optional[asyncio.Task] = None
         self._running = False
         self._logger: Optional[Logger] = None
+        self._project_root = Path(__file__).parent.parent.parent.parent
+        self._log_service = LogService(self._project_root)
         self._sequence_service = SequenceService()
         
         # 传感器服务
@@ -135,8 +138,7 @@ class HardwareManager:
         """设置日志系统"""
         if log_dir is None:
             # 使用项目根目录作为日志根目录
-            project_root = Path(__file__).parent.parent.parent.parent
-            log_dir = str(project_root / "log_file" / "web")
+            log_dir = str(self._project_root / "log_file" / "web")
         self._logger = Logger(log_dir=log_dir, enable_can=True)
         set_damiao_logger(self._logger.module('damiao'))
         set_lift_logger(self._logger.module('lift'))
@@ -465,90 +467,12 @@ class HardwareManager:
                 await asyncio.sleep(0.1)
     
     # ==================== 日志访问 ====================
-    def _get_log_base(self) -> Path:
-        """获取日志根目录"""
-        project_root = Path(__file__).parent.parent.parent.parent
-        return project_root / "log_file"
-    
     def get_log_files(self) -> List[dict]:
-        log_base = self._get_log_base()
-        if not log_base.exists():
-            return []
-        
-        files = []
-        # 递归遍历所有子目录查找 .log 文件
-        for log_file in log_base.rglob("*.log"):
-            # 计算相对路径
-            rel_path = log_file.relative_to(log_base)
-            parts = list(rel_path.parts)
-            
-            # 路径结构: [subdirs...]/session/module/filename.log
-            if len(parts) >= 2:
-                session = parts[-3] if len(parts) >= 3 else parts[0]
-                module = parts[-2]
-                files.append({
-                    'session': session,
-                    'module': module,
-                    'file': log_file.name,
-                    'path': str(rel_path).replace('\\', '/'),
-                    'size': log_file.stat().st_size
-                })
-        
-        # 按时间倒序排序
-        files.sort(key=lambda x: x['session'], reverse=True)
-        return files[:100]
+        return self._log_service.get_log_files()
     
     def read_log_file(self, path: str, lines: int = 100) -> List[str]:
-        """读取日志文件（安全版本）
-        
-        Args:
-            path: 相对于日志根目录的路径
-            lines: 返回的行数
-            
-        Returns:
-            日志行列表
-        """
-        # 安全验证：防止路径遍历攻击
-        # 1. 检查是否包含路径遍历字符
-        if '..' in path or path.startswith('/') or path.startswith('\\'):
-            return ["Error: Invalid path - directory traversal detected"]
-        
-        # 2. 规范化路径
-        try:
-            rel_path = Path(path)
-            # 确保路径是相对的
-            if rel_path.is_absolute():
-                return ["Error: Absolute paths are not allowed"]
-        except Exception as e:
-            return [f"Error: Invalid path format - {e}"]
-        
-        # 3. 构建完整路径并解析
-        log_base = self._get_log_base().resolve()
-        full_path = (log_base / rel_path).resolve()
-        
-        # 4. 确保解析后的路径仍在日志目录内
-        try:
-            full_path.relative_to(log_base)
-        except ValueError:
-            return ["Error: Access denied - path outside log directory"]
-        
-        # 5. 验证文件存在且是文件
-        if not full_path.exists():
-            return ["Error: File not found"]
-        
-        if not full_path.is_file():
-            return ["Error: Not a file"]
-        
-        # 6. 读取文件（使用deque限制内存使用）
-        try:
-            from collections import deque
-            result = deque(maxlen=lines)
-            with open(full_path, 'r', encoding='utf-8') as f:
-                for line in f:
-                    result.append(line.rstrip('\n'))
-            return list(result)
-        except Exception as e:
-            return [f"Error reading log: {e}"]
+        """读取日志文件（安全版本）"""
+        return self._log_service.read_log_file(path, lines)
 
     # ==================== 传感器管理 ====================
     
