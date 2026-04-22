@@ -25,6 +25,7 @@ from orchestrator import set_orchestrator_logger
 from log import Logger
 from ..services.broadcast import StateBroadcastService
 from ..services.logs import LogService
+from ..services.sensor_broadcast import SensorBroadcastService
 from ..services.sequence import SequenceService
 from ..services.state import SystemState, SystemStateService
 
@@ -68,13 +69,12 @@ class HardwareManager:
         self._project_root = Path(__file__).parent.parent.parent.parent
         self._broadcast_service = StateBroadcastService()
         self._log_service = LogService(self._project_root)
+        self._sensor_broadcast_service = SensorBroadcastService()
         self._sequence_service = SequenceService()
         self._state_service = SystemStateService()
         
         # 传感器服务
         self._sensor_service: Optional[SensorService] = None
-        self._sensor_callbacks: List[Callable[[dict], None]] = []
-        self._sensor_broadcast_task: Optional[asyncio.Task] = None
 
         self._initialized = True
 
@@ -111,7 +111,10 @@ class HardwareManager:
         self._broadcast_service.start(self.get_state, self._logger.module('hardware') if self._logger else None)
         
         # 启动传感器状态广播
-        self._sensor_broadcast_task = asyncio.create_task(self._sensor_broadcast_loop())
+        self._sensor_broadcast_service.start(
+            self.sensor_status,
+            self._logger.module('hardware') if self._logger else None,
+        )
     
     def _do_initialize(self):
         """同步初始化 - 在线程池中执行，创建单例"""
@@ -144,12 +147,7 @@ class HardwareManager:
         
         await self._broadcast_service.stop()
         
-        if self._sensor_broadcast_task:
-            self._sensor_broadcast_task.cancel()
-            try:
-                await self._sensor_broadcast_task
-            except asyncio.CancelledError:
-                pass
+        await self._sensor_broadcast_service.stop()
         
         async with self._operation_lock:
             loop = asyncio.get_event_loop()
@@ -426,38 +424,11 @@ class HardwareManager:
     
     def register_sensor_callback(self, callback: Callable[[dict], None]):
         """注册传感器状态回调"""
-        if callback not in self._sensor_callbacks:
-            self._sensor_callbacks.append(callback)
+        self._sensor_broadcast_service.register_callback(callback)
     
     def unregister_sensor_callback(self, callback: Callable[[dict], None]):
         """注销传感器状态回调"""
-        if callback in self._sensor_callbacks:
-            self._sensor_callbacks.remove(callback)
-    
-    async def _sensor_broadcast_loop(self):
-        """传感器状态广播循环 - 2Hz"""
-        while self._running:
-            try:
-                if self._sensor_service:
-                    status = await self.sensor_status()
-                    
-                    for callback in self._sensor_callbacks:
-                        try:
-                            if asyncio.iscoroutinefunction(callback):
-                                asyncio.create_task(callback(status))
-                            else:
-                                callback(status)
-                        except Exception as e:
-                            if self._logger:
-                                self._logger.error(f"Sensor broadcast callback error: {e}")
-                
-                await asyncio.sleep(0.5)  # 2Hz
-            except asyncio.CancelledError:
-                break
-            except Exception as e:
-                if self._logger:
-                    self._logger.module('hardware').error(f"Sensor broadcast loop error: {e}")
-                await asyncio.sleep(1)
+        self._sensor_broadcast_service.unregister_callback(callback)
 
 
 # 全局硬件管理器实例

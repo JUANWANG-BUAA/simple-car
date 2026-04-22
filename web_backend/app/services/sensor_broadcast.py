@@ -1,0 +1,70 @@
+"""Sensor broadcast service extracted from HardwareManager."""
+
+import asyncio
+from typing import Awaitable, Callable, List, Optional
+
+
+class SensorBroadcastService:
+    """Manage sensor-status callbacks and the sensor broadcast loop."""
+
+    def __init__(self, interval: float = 0.5) -> None:
+        self._interval = interval
+        self._callbacks: List[Callable[[dict], None]] = []
+        self._task: Optional[asyncio.Task] = None
+
+    def register_callback(self, callback: Callable[[dict], None]) -> None:
+        if callback not in self._callbacks:
+            self._callbacks.append(callback)
+
+    def unregister_callback(self, callback: Callable[[dict], None]) -> None:
+        if callback in self._callbacks:
+            self._callbacks.remove(callback)
+
+    def start(
+        self,
+        get_status: Callable[[], Awaitable[dict]],
+        logger=None,
+    ) -> asyncio.Task:
+        self.stop_sync()
+        self._task = asyncio.create_task(self._broadcast_loop(get_status, logger))
+        return self._task
+
+    async def stop(self) -> None:
+        if not self._task:
+            return
+        self._task.cancel()
+        try:
+            await self._task
+        except asyncio.CancelledError:
+            pass
+        finally:
+            self._task = None
+
+    def stop_sync(self) -> None:
+        if self._task and self._task.done():
+            self._task = None
+
+    async def _broadcast_loop(
+        self,
+        get_status: Callable[[], Awaitable[dict]],
+        logger=None,
+    ) -> None:
+        while True:
+            try:
+                status = await get_status()
+                for callback in list(self._callbacks):
+                    try:
+                        if asyncio.iscoroutinefunction(callback):
+                            asyncio.create_task(callback(status))
+                        else:
+                            callback(status)
+                    except Exception as exc:
+                        if logger:
+                            logger.error(f"Sensor broadcast callback error: {exc}")
+                await asyncio.sleep(self._interval)
+            except asyncio.CancelledError:
+                break
+            except Exception as exc:
+                if logger:
+                    logger.error(f"Sensor broadcast loop error: {exc}")
+                await asyncio.sleep(max(self._interval, 1.0))
