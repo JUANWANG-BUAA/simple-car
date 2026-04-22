@@ -19,6 +19,11 @@ def _build_manager():
     manager._cmd_locks = {
         "start": threading.Lock(),
         "stop": threading.Lock(),
+        "record": threading.Lock(),
+        "stop_record": threading.Lock(),
+        "replay": threading.Lock(),
+        "stop_replay": threading.Lock(),
+        "kill_all": threading.Lock(),
     }
     manager._mode = "simulation"
     manager._available = True
@@ -42,6 +47,38 @@ def test_stop_returns_false_when_command_lock_busy():
     assert manager.stop() is False
 
     manager._cmd_locks["stop"].release()
+
+
+def test_detect_mode_uses_subprocess_on_linux(monkeypatch):
+    manager = _build_manager()
+    manager.ros_path = "/opt/ros/melodic/setup.bash"
+
+    monkeypatch.setattr("sensor.core.platform.system", lambda: "Linux")
+    monkeypatch.setattr("sensor.core.os.path.exists", lambda path: True)
+    monkeypatch.setattr(
+        "sensor.core.subprocess.run",
+        lambda *args, **kwargs: SimpleNamespace(returncode=0),
+    )
+
+    assert manager._detect_mode() == "real"
+
+
+def test_record_family_returns_false_when_command_lock_busy():
+    manager = _build_manager()
+
+    for name, method_name in [
+        ("record", "record"),
+        ("stop_record", "stop_record"),
+        ("replay", "replay"),
+        ("stop_replay", "stop_replay"),
+        ("kill_all", "kill_all"),
+    ]:
+        manager._cmd_locks[name].acquire()
+        try:
+            method = getattr(manager, method_name)
+            assert method() is False
+        finally:
+            manager._cmd_locks[name].release()
 
 
 def test_sim_generate_pid_uses_monotonic_counter():

@@ -12,6 +12,19 @@ from sensor.core import SensorManagerV2
 from sensor.state import SensorStateView
 
 
+class TrackingLock:
+    def __init__(self):
+        self.entered = False
+
+    def __enter__(self):
+        self.entered = True
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self.entered = False
+        return False
+
+
 def _base_manager(mode: str):
     manager = object.__new__(SensorManagerV2)
     manager._lock = threading.RLock()
@@ -80,3 +93,30 @@ def test_real_status_uses_cached_ros_graph_and_runtime_processes(monkeypatch):
     assert state.replay_process.pid == 400
     assert state.record_status == "replaying"
     assert state.bag_files == ["a.bag"]
+
+
+def test_status_runs_expensive_queries_outside_lock(monkeypatch):
+    manager = _base_manager("real")
+    manager._state = SensorStateView(manager)
+    manager._lock = TrackingLock()
+    manager._roscore = SimpleNamespace(pid=100, poll=lambda: None)
+    manager._nodes = {}
+    manager._replay_proc = None
+    manager._active_sensor_nodes = lambda: []
+
+    def get_bag_files():
+        assert manager._lock.entered is False
+        return ["b.bag"]
+
+    manager._file_browser = SimpleNamespace(get_bag_files=get_bag_files)
+    monkeypatch.setattr("sensor.state.os.getpgid", lambda pid: pid + 1, raising=False)
+
+    def fake_resources():
+        assert manager._lock.entered is False
+        return SimpleNamespace(to_dict=lambda: {})
+
+    monkeypatch.setattr("sensor.state.get_system_resources", fake_resources)
+
+    state = manager.status()
+
+    assert state.bag_files == ["b.bag"]

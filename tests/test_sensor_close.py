@@ -14,6 +14,7 @@ def _build_manager():
     manager = object.__new__(SensorManagerV2)
     manager._lock = threading.RLock()
     manager._closed = False
+    manager._cmd_locks = {"stop": threading.Lock()}
     return manager
 
 
@@ -47,3 +48,16 @@ def test_del_delegates_to_close_once():
     manager.__del__()
 
     assert calls["close"] == 1
+
+
+def test_close_skips_half_initialized_manager_without_warnings(monkeypatch):
+    manager = object.__new__(SensorManagerV2)
+    manager._closed = False
+
+    warnings = []
+    monkeypatch.setattr("sensor.core._log_warning", lambda message: warnings.append(message))
+
+    manager.close()
+
+    assert manager._closed is True
+    assert warnings == []

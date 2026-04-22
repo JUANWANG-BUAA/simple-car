@@ -26,10 +26,22 @@ class SensorStateView:
     def status(self) -> SensorManagerState:
         with self._owner._lock:
             if self._owner._mode == "simulation":
-                return self._sim_status()
-            return self._real_status()
+                snapshot = self._collect_sim_status_snapshot()
+            else:
+                snapshot = self._collect_real_status_snapshot()
+        return self._build_status(snapshot)
 
     def _sim_status(self) -> SensorManagerState:
+        with self._owner._lock:
+            snapshot = self._collect_sim_status_snapshot()
+        return self._build_status(snapshot)
+
+    def _real_status(self) -> SensorManagerState:
+        with self._owner._lock:
+            snapshot = self._collect_real_status_snapshot()
+        return self._build_status(snapshot)
+
+    def _collect_sim_status_snapshot(self) -> dict:
         ros_nodes, ros_topics = self._owner._updater.get_ros_graph_snapshot()
         roscore_alive = self._owner._sim_state["roscore"]
         roscore_info = self._owner._sim_get_process_info("roscore", roscore_alive)
@@ -67,21 +79,20 @@ class SensorStateView:
         if replaying:
             record_status = RecordStatus.REPLAYING
 
-        return SensorManagerState(
-            mode="simulation",
-            available=True,
-            roscore=roscore_info,
-            nodes=nodes,
-            record_status=record_status.value,
-            record_process=record_info,
-            replay_process=replay_info,
-            bag_files=[],
-            ros_nodes=ros_nodes,
-            ros_topics=ros_topics,
-            system_resources=get_system_resources(),
-        )
+        return {
+            "mode": "simulation",
+            "available": True,
+            "roscore": roscore_info,
+            "nodes": nodes,
+            "record_status": record_status.value,
+            "record_process": record_info,
+            "replay_process": replay_info,
+            "bag_files": [],
+            "ros_nodes": ros_nodes,
+            "ros_topics": ros_topics,
+        }
 
-    def _real_status(self) -> SensorManagerState:
+    def _collect_real_status_snapshot(self) -> dict:
         ros_nodes, ros_topics = self._owner._updater.get_ros_graph_snapshot()
 
         def is_alive(proc):
@@ -161,16 +172,34 @@ class SensorStateView:
         if replaying:
             record_status = RecordStatus.REPLAYING
 
+        return {
+            "mode": "real",
+            "available": True,
+            "roscore": roscore_info,
+            "nodes": nodes,
+            "record_status": record_status.value,
+            "record_process": record_info,
+            "replay_process": replay_info,
+            "bag_files": self._owner._file_browser.get_bag_files,
+            "ros_nodes": ros_nodes,
+            "ros_topics": ros_topics,
+        }
+
+    def _build_status(self, snapshot: dict) -> SensorManagerState:
+        bag_files = snapshot["bag_files"]
+        if callable(bag_files):
+            bag_files = bag_files()
+
         return SensorManagerState(
-            mode="real",
-            available=True,
-            roscore=roscore_info,
-            nodes=nodes,
-            record_status=record_status.value,
-            record_process=record_info,
-            replay_process=replay_info,
-            bag_files=self._owner._file_browser.get_bag_files(),
-            ros_nodes=ros_nodes,
-            ros_topics=ros_topics,
+            mode=snapshot["mode"],
+            available=snapshot["available"],
+            roscore=snapshot["roscore"],
+            nodes=snapshot["nodes"],
+            record_status=snapshot["record_status"],
+            record_process=snapshot["record_process"],
+            replay_process=snapshot["replay_process"],
+            bag_files=bag_files,
+            ros_nodes=snapshot["ros_nodes"],
+            ros_topics=snapshot["ros_topics"],
             system_resources=get_system_resources(),
         )

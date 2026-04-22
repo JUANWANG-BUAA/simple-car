@@ -17,6 +17,7 @@ import platform
 import threading
 import itertools
 import shlex
+import subprocess
 from typing import List, Dict, Optional, Callable
 
 from .models import ProcessInfo, SensorManagerState
@@ -360,7 +361,7 @@ class SensorManagerV2:
     def record(self) -> bool:
         """开始录制"""
         if not self._try_acquire_cmd_lock('record'):
-            return True
+            return False
 
         try:
             with self._lock:
@@ -381,7 +382,7 @@ class SensorManagerV2:
     def stop_record(self) -> bool:
         """停止录制"""
         if not self._try_acquire_cmd_lock('stop_record'):
-            return True
+            return False
 
         try:
             with self._lock:
@@ -400,7 +401,7 @@ class SensorManagerV2:
     def replay(self, bag_file: str = None, loop: bool = False) -> bool:
         """回放bag文件"""
         if not self._try_acquire_cmd_lock('replay'):
-            return True
+            return False
 
         try:
             with self._lock:
@@ -424,7 +425,7 @@ class SensorManagerV2:
     def stop_replay(self) -> bool:
         """停止回放"""
         if not self._try_acquire_cmd_lock('stop_replay'):
-            return True
+            return False
 
         try:
             with self._lock:
@@ -446,7 +447,7 @@ class SensorManagerV2:
     def kill_all(self) -> bool:
         """强制停止所有"""
         if not self._try_acquire_cmd_lock('kill_all'):
-            return True
+            return False
 
         try:
             self.stop()
@@ -563,14 +564,17 @@ class SensorManagerV2:
 
         self._closed = True
         _log_info("Closing sensor manager...")
-        try:
-            self.stop()
-        except Exception as e:
-            _log_warning(f"Sensor manager stop during close failed: {e}")
-        try:
-            self._updater.close()
-        except Exception as e:
-            _log_warning(f"Close updater during close failed: {e}")
+        if getattr(self, "_cmd_locks", None) is not None:
+            try:
+                self.stop()
+            except Exception as e:
+                _log_warning(f"Sensor manager stop during close failed: {e}")
+        updater = getattr(self, "_updater", None)
+        if updater is not None and hasattr(updater, "close"):
+            try:
+                updater.close()
+            except Exception as e:
+                _log_warning(f"Close updater during close failed: {e}")
         _log_info("Sensor manager closed")
     
     def __del__(self):
