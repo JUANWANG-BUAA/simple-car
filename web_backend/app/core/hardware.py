@@ -25,6 +25,7 @@ from lift import lift, ControlMode, mm_to_pulse, pulse_to_mm, set_lift_logger
 from chassis import chassis, Gear, set_chassis_logger
 from orchestrator import set_orchestrator_logger
 from log import Logger
+from ..services.sequence import SequenceService
 
 # 导入传感器管理器
 from sensor import get_sensor_service, set_sensor_logger
@@ -114,10 +115,7 @@ class HardwareManager:
         self._broadcast_task: Optional[asyncio.Task] = None
         self._running = False
         self._logger: Optional[Logger] = None
-        self._sequence_running = False
-
-        # 编排器单例引用
-        self._orchestrator = None
+        self._sequence_service = SequenceService()
         
         # 传感器服务
         self._sensor_service: Optional[SensorService] = None
@@ -145,6 +143,7 @@ class HardwareManager:
         set_chassis_logger(self._logger.module('chassis'))
         # 设置编排器日志（与其他模块一致）
         set_orchestrator_logger(self._logger.module('orchestrator'))
+        self._sequence_service.set_logger(self._logger.module('hardware'))
         # 设置传感器服务日志
         set_sensor_logger(self._logger.module('sensor'))
         self._logger.module('hardware').info("HardwareManager logging initialized")
@@ -376,63 +375,14 @@ class HardwareManager:
             auto_enable: 是否自动使能硬件（默认True）
             status_callback: 状态回调函数，接收 {'status': 'completed'|'stopped'|'error', ...}
         """
-        if self._sequence_running:
-            raise RuntimeError("Sequence already running")
-
-        self._sequence_running = True
-
-        try:
-            from orchestrator import Orchestrator
-
-            # 使用单例编排器（如果已存在则复用）
-            if self._orchestrator is None:
-                self._orchestrator = Orchestrator(sequence_file)
-            else:
-                # 复用已有编排器，重新加载序列
-                self._orchestrator.load(sequence_file)
-
-            # 检查硬件使能状态（不主动使能）
-            if auto_enable:
-                hardware_ready = self._orchestrator.start()
-                if not hardware_ready:
-                    if self._logger:
-                        self._logger.warning("Hardware not fully enabled, sequence may not run properly")
-
-            loop = asyncio.get_event_loop()
-            result = await loop.run_in_executor(
-                None, 
-                self._orchestrator.run
-            )
-
-            # 调用状态回调
-            if status_callback:
-                final_status = result.get('status', 'completed')
-                if asyncio.iscoroutinefunction(status_callback):
-                    await status_callback({'status': final_status, 'message': result.get('message', '')})
-                else:
-                    status_callback({'status': final_status, 'message': result.get('message', '')})
-
-        except Exception as e:
-            if status_callback:
-                if asyncio.iscoroutinefunction(status_callback):
-                    await status_callback({'status': 'error', 'error': str(e)})
-                else:
-                    status_callback({'status': 'error', 'error': str(e)})
-            raise
-        finally:
-            self._sequence_running = False
+        await self._sequence_service.run(sequence_file, auto_enable, status_callback)
 
     async def stop_sequence(self):
         """停止正在运行的序列"""
-        if self._orchestrator and self._sequence_running:
-            # 调用编排器的 stop 方法设置停止标志
-            loop = asyncio.get_event_loop()
-            await loop.run_in_executor(None, self._orchestrator.stop)
-
-        self._sequence_running = False
+        await self._sequence_service.stop()
 
     def is_sequence_running(self) -> bool:
-        return self._sequence_running
+        return self._sequence_service.is_running()
     
     # ==================== 状态查询 ====================
     async def get_state(self) -> SystemState:
