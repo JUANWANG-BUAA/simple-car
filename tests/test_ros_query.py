@@ -133,7 +133,6 @@ def test_query_ros_topics_falls_back_to_shell(monkeypatch):
     outputs = iter(
         [
             SimpleNamespace(returncode=0, stdout="/rosout\n"),
-            SimpleNamespace(returncode=0, stdout="rosgraph_msgs/Log\n"),
             SimpleNamespace(
                 returncode=0,
                 stdout=(
@@ -144,6 +143,45 @@ def test_query_ros_topics_falls_back_to_shell(monkeypatch):
                     " * /rosout (http://localhost:34503/)\n"
                 ),
             ),
+        ]
+    )
+
+    def fake_run(*args, **kwargs):
+        return next(outputs)
+
+    monkeypatch.setattr("sensor.ros_query.subprocess.run", fake_run)
+
+    topics = manager.query_ros_topics()
+
+    assert topics == [
+        {
+            "name": "/rosout",
+            "type": "rosgraph_msgs/Log",
+            "publishers": ["/rosout (http://localhost:34503/)"],
+            "subscribers": ["/rosout (http://localhost:34503/)"],
+        }
+    ]
+
+
+def test_query_ros_topics_shell_falls_back_to_type_command_when_info_lacks_type(monkeypatch):
+    manager = RosQueryManager("/opt/ros/melodic/setup.bash")
+    manager._xmlrpc = SimpleNamespace(
+        list_topics=lambda: [],
+    )
+
+    outputs = iter(
+        [
+            SimpleNamespace(returncode=0, stdout="/rosout\n"),
+            SimpleNamespace(
+                returncode=0,
+                stdout=(
+                    "Publishers:\n"
+                    " * /rosout (http://localhost:34503/)\n"
+                    "Subscribers:\n"
+                    " * /rosout (http://localhost:34503/)\n"
+                ),
+            ),
+            SimpleNamespace(returncode=0, stdout="rosgraph_msgs/Log\n"),
         ]
     )
 

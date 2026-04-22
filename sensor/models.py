@@ -33,7 +33,7 @@ class SensorNodeInfo:
     launch: str
     status: 'SensorStatus'
     process: ProcessInfo
-    topics: List[str] = None
+    topics: Optional[List[str]] = None
     
     def __post_init__(self):
         if self.topics is None:

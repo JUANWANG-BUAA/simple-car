@@ -9,6 +9,7 @@ import os
 import shlex
 import signal
 import subprocess
+from pathlib import Path
 from typing import TYPE_CHECKING, Dict, List, Optional
 
 from .utils import _log_info, _log_warning
@@ -125,10 +126,10 @@ class SensorRuntime:
                 return {"ok": False, "timed_out": True, "forced_kill": True}
 
     def rosrun(self, pkg: str, launch: str) -> Optional[subprocess.Popen]:
-        workspace_setup = f"{self._owner.workspace}/../devel/setup.bash"
+        workspace_setup = Path(self._owner.workspace).resolve().parent / "devel" / "setup.bash"
         cmd = (
             f"source {shlex.quote(self._owner.ros_path)} && "
-            f"source {shlex.quote(workspace_setup)} && "
+            f"source {shlex.quote(str(workspace_setup))} && "
             f"roslaunch {shlex.quote(pkg)} {shlex.quote(launch)}"
         )
         proc = self.cmd(["bash", "-c", cmd])

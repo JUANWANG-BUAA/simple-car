@@ -61,3 +61,26 @@ def test_cmd_omits_setsid_when_unavailable(monkeypatch):
     assert "preexec_fn" not in captured["kwargs"]
     assert captured["kwargs"]["stdout"] is sensor_runtime.subprocess.PIPE
     assert captured["kwargs"]["stderr"] is sensor_runtime.subprocess.PIPE
+
+
+def test_runtime_rosrun_uses_path_based_workspace_setup(monkeypatch):
+    manager = object.__new__(SensorManagerV2)
+    manager.workspace = "/tmp/ws/src/"
+    manager.ros_path = "/opt/ros/melodic/setup.bash"
+    runtime = SensorRuntime(manager)
+    captured = {}
+
+    def fake_cmd(cmd, pipe=False):
+        captured["cmd"] = cmd
+        captured["pipe"] = pipe
+        return None
+
+    runtime.cmd = fake_cmd
+
+    runtime.rosrun("demo_pkg", "demo.launch")
+
+    shell_cmd = captured["cmd"][2]
+    assert "source /opt/ros/melodic/setup.bash" in shell_cmd
+    assert "devel" in shell_cmd
+    assert "setup.bash" in shell_cmd
+    assert "../devel/setup.bash" not in shell_cmd

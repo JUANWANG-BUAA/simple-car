@@ -199,14 +199,6 @@ class RosQueryManager:
 
     def _get_topic_info_shell(self, topic_name: str) -> Optional[Dict]:
         try:
-            type_result = subprocess.run(
-                ["bash", "-c", self._source_ros_cmd(f"rostopic type {shlex.quote(topic_name)}")],
-                capture_output=True,
-                text=True,
-                timeout=2,
-            )
-            msg_type = type_result.stdout.strip() if type_result.returncode == 0 else "unknown"
-
             info_result = subprocess.run(
                 ["bash", "-c", self._source_ros_cmd(f"rostopic info {shlex.quote(topic_name)}")],
                 capture_output=True,
@@ -214,13 +206,16 @@ class RosQueryManager:
                 timeout=2,
             )
 
+            msg_type = "unknown"
             publishers: List[str] = []
             subscribers: List[str] = []
             if info_result.returncode == 0:
                 current_section = None
                 for line in info_result.stdout.split("\n"):
                     stripped = line.strip()
-                    if stripped.startswith("Publishers:"):
+                    if stripped.startswith("Type:"):
+                        msg_type = stripped.split(":", 1)[1].strip() or "unknown"
+                    elif stripped.startswith("Publishers:"):
                         current_section = "pub"
                     elif stripped.startswith("Subscribers:"):
                         current_section = "sub"
@@ -230,6 +225,16 @@ class RosQueryManager:
                             publishers.append(item)
                         elif current_section == "sub":
                             subscribers.append(item)
+
+            if msg_type == "unknown":
+                type_result = subprocess.run(
+                    ["bash", "-c", self._source_ros_cmd(f"rostopic type {shlex.quote(topic_name)}")],
+                    capture_output=True,
+                    text=True,
+                    timeout=2,
+                )
+                if type_result.returncode == 0:
+                    msg_type = type_result.stdout.strip() or "unknown"
 
             return {
                 "name": topic_name,
