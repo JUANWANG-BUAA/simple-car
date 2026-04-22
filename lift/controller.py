@@ -552,8 +552,15 @@ class LiftController:
 
         Args:
             disable_on_close: 关闭前是否禁用驱动器（切断电流，消除嗡嗡声）
+
+        关闭顺序：
+        1. 先发送 stop，使平台进入“保持当前位置”的安全停止态。
+        2. 如有需要，再执行 disable 切断电流。
+        3. 最后结束线程并关闭总线。
         """
-        # 先禁用驱动器消除嗡嗡声
+        self.stop()
+
+        # stop 后再 disable，避免运动中直接失能导致平台失去保持力
         if disable_on_close and not self.simulation:
             self.disable()
             time.sleep(0.1)

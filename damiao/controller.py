@@ -103,6 +103,13 @@ class MotorController:
     - 数值转换(uint<->float)
     """
 
+    SAFE_CLOSE_PITCH_THRESHOLD_DEG = -10.0
+    SAFE_CLOSE_PITCH_TARGET_DEG = -30.0
+    SAFE_CLOSE_PITCH_ATTEMPTS = 3
+    SAFE_CLOSE_PITCH_SEND_INTERVAL = 0.1
+    SAFE_CLOSE_PITCH_TIMEOUT = 5.0
+    SAFE_CLOSE_PITCH_POLL_INTERVAL = 0.05
+
     def __init__(
         self,
         motor_configs: List[DmActData],
@@ -458,14 +465,63 @@ class MotorController:
                 # 必须在锁外调用 set_pos_vel，避免同线程重复获取非重入锁导致死锁
                 self.set_pos_vel(can_id, current_pos, 0)
 
+    def _get_pitch_degrees(self) -> Optional[float]:
+        """返回 pitch 轴的最新缓存角度（度）。"""
+        pitch_motor = self.motors.get(0x002)
+        if not pitch_motor:
+            return None
+        with self._lock:
+            return math.degrees(pitch_motor.pos)
+
+    def _ensure_safe_pitch_before_close(self) -> bool:
+        """关闭前确保 pitch 已进入安全区，不满足时尝试下压。"""
+        pitch_deg = self._get_pitch_degrees()
+        if pitch_deg is None:
+            self.log.error("Pitch motor not found before close; forcing shutdown")
+            return False
+
+        if pitch_deg < self.SAFE_CLOSE_PITCH_THRESHOLD_DEG:
+            return True
+
+        self.log.warning(
+            "Pitch angle is unsafe before close "
+            f"({pitch_deg:.2f} deg); gimbal motor may be at risk, moving pitch to "
+            f"{self.SAFE_CLOSE_PITCH_TARGET_DEG:.1f} deg before shutdown"
+        )
+
+        target_rad = math.radians(self.SAFE_CLOSE_PITCH_TARGET_DEG)
+        velocity_rad = math.radians(10.0)
+        for _ in range(self.SAFE_CLOSE_PITCH_ATTEMPTS):
+            self.set_pos_vel(0x002, target_rad, velocity_rad)
+            time.sleep(self.SAFE_CLOSE_PITCH_SEND_INTERVAL)
+
+        deadline = time.time() + self.SAFE_CLOSE_PITCH_TIMEOUT
+        while time.time() < deadline:
+            pitch_deg = self._get_pitch_degrees()
+            if pitch_deg is not None and pitch_deg < self.SAFE_CLOSE_PITCH_THRESHOLD_DEG:
+                return True
+            time.sleep(self.SAFE_CLOSE_PITCH_POLL_INTERVAL)
+
+        last_pitch = self._get_pitch_degrees()
+        pitch_text = f"{last_pitch:.2f} deg" if last_pitch is not None else "unknown"
+        self.log.error(
+            "Pitch angle did not reach safe zone before close timeout "
+            f"(last={pitch_text}); forcing shutdown"
+        )
+        return False
+
     def close(self):
         """关闭控制器"""
-        self._running.clear()
         if self.simulation:
+            self._running.clear()
             self._sim_thread.join(timeout=1.0)
         else:
+            self._ensure_safe_pitch_before_close()
+            # 在总线仍然可用时先停止并失能，确保最终命令能够送达。
+            self.stop()
+            self._disable_all()
+            self._running.clear()
             self._recv_thread.join(timeout=1.0)
-        self._disable_all()
         if self.bus:
             self.bus.shutdown()
         self.log.info("Closed")

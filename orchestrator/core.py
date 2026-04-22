@@ -170,34 +170,28 @@ class Orchestrator:
         """紧急停止所有运动"""
         self._stopped = True
         self._running = False
-
-        try:
-            chassis.stop()
-        except Exception as e:
-            if self.log:
-                self.log.warning(f"Failed to stop chassis: {e}")
+        self._stop_all_motion()
 
         if self.log:
             self.log.info("Orchestrator stopped")
 
+    def _stop_all_motion(self):
+        """停止所有受编排器控制的运动子系统。"""
+        stop_actions = (
+            ("chassis", chassis.stop),
+            ("motors", motors.stop),
+            ("lift", lift.stop),
+        )
+        for name, action in stop_actions:
+            try:
+                action()
+            except Exception as e:
+                if self.log:
+                    self.log.warning(f"Failed to stop {name}: {e}")
+
     def close(self):
         """关闭所有系统"""
         self.stop()
-        try:
-            chassis.stop()
-        except Exception as e:
-            if self.log:
-                self.log.warning(f"Failed to stop chassis: {e}")
-        try:
-            motors.stop()
-        except Exception as e:
-            if self.log:
-                self.log.warning(f"Failed to stop motors: {e}")
-        try:
-            lift.stop()
-        except Exception as e:
-            if self.log:
-                self.log.warning(f"Failed to stop lift: {e}")
         if self.log:
             self.log.info("Orchestrator closed (hardware remains active)")
 

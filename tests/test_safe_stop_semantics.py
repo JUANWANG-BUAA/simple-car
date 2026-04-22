@@ -1,0 +1,141 @@
+"""Regression tests for safe stop and close semantics."""
+
+import math
+from types import SimpleNamespace
+from types import MethodType
+from unittest.mock import patch
+
+from orchestrator import Orchestrator
+from damiao.controller import MotorController
+from lift.controller import LiftController
+
+
+def test_orchestrator_stop_stops_all_motion_subsystems():
+    calls = []
+
+    orch = Orchestrator()
+    orch.log = None
+
+    with (
+        patch("orchestrator.core.chassis.stop", side_effect=lambda: calls.append("chassis")),
+        patch("orchestrator.core.motors.stop", side_effect=lambda: calls.append("motors")),
+        patch("orchestrator.core.lift.stop", side_effect=lambda: calls.append("lift")),
+    ):
+        orch.stop()
+
+    assert calls == ["chassis", "motors", "lift"]
+
+
+def test_damiao_close_disables_before_stopping_recv_thread():
+    calls = []
+
+    ctrl = object.__new__(MotorController)
+    ctrl.simulation = False
+    ctrl.bus = type("BusStub", (), {"shutdown": lambda self: calls.append("shutdown")})()
+    ctrl._recv_thread = type(
+        "ThreadStub", (), {"join": lambda self, timeout=1.0: calls.append("join")}
+    )()
+    ctrl._running = type("EventStub", (), {"clear": lambda self: calls.append("clear")})()
+    ctrl.log = type("LogStub", (), {"info": lambda self, msg: calls.append("log")})()
+    ctrl.stop = MethodType(lambda self: calls.append("stop"), ctrl)
+    ctrl._disable_all = MethodType(lambda self: calls.append("disable"), ctrl)
+    ctrl._ensure_safe_pitch_before_close = MethodType(lambda self: calls.append("safe_pitch"), ctrl)
+
+    ctrl.close()
+
+    assert calls == ["safe_pitch", "stop", "disable", "clear", "join", "shutdown", "log"]
+
+
+def test_lift_close_stops_before_disable_and_shutdown():
+    calls = []
+
+    ctrl = object.__new__(LiftController)
+    ctrl.simulation = False
+    ctrl.bus = type("BusStub", (), {"shutdown": lambda self: calls.append("shutdown")})()
+    ctrl._recv_thread = type(
+        "ThreadStub", (), {"join": lambda self, timeout=1.0: calls.append("join")}
+    )()
+    ctrl._running = type("EventStub", (), {"clear": lambda self: calls.append("clear")})()
+    ctrl.log = type("LogStub", (), {"info": lambda self, msg: calls.append("log")})()
+    ctrl.stop = MethodType(lambda self: calls.append("stop"), ctrl)
+    ctrl.disable = MethodType(lambda self: calls.append("disable"), ctrl)
+
+    with patch("lift.controller.time.sleep", side_effect=lambda _: calls.append("sleep")):
+        ctrl.close(disable_on_close=True)
+
+    assert calls == ["stop", "disable", "sleep", "clear", "join", "shutdown", "log"]
+
+
+def test_damiao_safe_pitch_guard_warns_and_sends_pitch_down_commands():
+    warnings = []
+    errors = []
+    sent = []
+    sleep_calls = []
+
+    ctrl = object.__new__(MotorController)
+    ctrl._lock = __import__("threading").RLock()
+    ctrl.log = type(
+        "LogStub",
+        (),
+        {
+            "warning": lambda self, msg: warnings.append(msg),
+            "error": lambda self, msg: errors.append(msg),
+        },
+    )()
+
+    pitch_motor = SimpleNamespace(pos=math.radians(0.0), can_id=0x002, master_id=0x702)
+    ctrl.motors = {0x002: pitch_motor}
+
+    def fake_set_pos_vel(self, motor_id, position, velocity):
+        sent.append((motor_id, position, velocity))
+        pitch_motor.pos = math.radians(-15.0)
+        return True
+
+    ctrl.set_pos_vel = MethodType(fake_set_pos_vel, ctrl)
+
+    with patch("damiao.controller.time.sleep", side_effect=lambda value: sleep_calls.append(value)):
+        result = ctrl._ensure_safe_pitch_before_close()
+
+    assert result is True
+    assert len(warnings) == 1
+    assert not errors
+    assert len(sent) == 3
+    assert sent[0][0] == 0x002
+    assert math.isclose(sent[0][1], math.radians(-30.0), rel_tol=1e-6)
+    assert sleep_calls == [0.1, 0.1, 0.1]
+
+
+def test_damiao_safe_pitch_guard_logs_error_after_timeout_and_returns_false():
+    warnings = []
+    errors = []
+    sent = []
+
+    ctrl = object.__new__(MotorController)
+    ctrl._lock = __import__("threading").RLock()
+    ctrl.log = type(
+        "LogStub",
+        (),
+        {
+            "warning": lambda self, msg: warnings.append(msg),
+            "error": lambda self, msg: errors.append(msg),
+        },
+    )()
+
+    pitch_motor = SimpleNamespace(pos=math.radians(0.0), can_id=0x002, master_id=0x702)
+    ctrl.motors = {0x002: pitch_motor}
+    ctrl.set_pos_vel = MethodType(
+        lambda self, motor_id, position, velocity: sent.append((motor_id, position, velocity)) or True,
+        ctrl,
+    )
+
+    times = iter([0.0, 0.3, 0.6, 5.1])
+    with (
+        patch("damiao.controller.time.sleep", side_effect=lambda _: None),
+        patch("damiao.controller.time.time", side_effect=lambda: next(times)),
+    ):
+        result = ctrl._ensure_safe_pitch_before_close()
+
+    assert result is False
+    assert len(warnings) == 1
+    assert len(errors) == 1
+    assert len(sent) == 3
