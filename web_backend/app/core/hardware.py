@@ -10,9 +10,7 @@
 """
 import asyncio
 import threading
-from typing import Optional, Dict, Any, List, Callable
-from dataclasses import dataclass, asdict
-import time
+from typing import Optional, Dict, List, Callable
 import sys
 from pathlib import Path
 
@@ -21,65 +19,17 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent))
 
 # 导入项目模块 - 使用单例模式
 from damiao import motors, set_damiao_logger
-from lift import lift, ControlMode, mm_to_pulse, pulse_to_mm, set_lift_logger
+from lift import lift, ControlMode, mm_to_pulse, set_lift_logger
 from chassis import chassis, Gear, set_chassis_logger
 from orchestrator import set_orchestrator_logger
 from log import Logger
 from ..services.logs import LogService
 from ..services.sequence import SequenceService
+from ..services.state import SystemState, SystemStateService
 
 # 导入传感器管理器
 from sensor import get_sensor_service, set_sensor_logger
 from sensor.interfaces import SensorService
-
-
-@dataclass
-class GimbalState:
-    yaw: float = 0.0
-    pitch: float = 0.0
-    roll: float = 0.0
-    enabled: bool = False  # 电机使能状态
-    
-    def to_dict(self): return asdict(self)
-
-
-@dataclass
-class LiftState:
-    position_mm: float = 0.0
-    target_mm: float = 0.0
-    enabled: bool = False  # 驱动器使能状态
-    
-    def to_dict(self): return asdict(self)
-
-
-@dataclass
-class ChassisState:
-    speed: float = 0.0
-    steering: float = 0.0
-    gear: str = 'P'
-    battery_voltage: float = 0.0
-    battery_soc: float = 0.0
-    odom_x: float = 0.0
-    odom_y: float = 0.0
-    odom_theta: float = 0.0
-    
-    def to_dict(self): return asdict(self)
-
-
-@dataclass
-class SystemState:
-    gimbal: GimbalState
-    lift: LiftState
-    chassis: ChassisState
-    timestamp: float
-    
-    def to_dict(self):
-        return {
-            'gimbal': self.gimbal.to_dict(),
-            'lift': self.lift.to_dict(),
-            'chassis': self.chassis.to_dict(),
-            'timestamp': self.timestamp
-        }
 
 
 class HardwareManager:
@@ -119,6 +69,7 @@ class HardwareManager:
         self._project_root = Path(__file__).parent.parent.parent.parent
         self._log_service = LogService(self._project_root)
         self._sequence_service = SequenceService()
+        self._state_service = SystemStateService()
         
         # 传感器服务
         self._sensor_service: Optional[SensorService] = None
@@ -392,45 +343,7 @@ class HardwareManager:
         return await loop.run_in_executor(None, self._do_get_state)
     
     def _do_get_state(self) -> SystemState:
-        gimbal_pos = self._motors.get_all_pos()
-        gimbal_enabled = self._motors.is_enabled()
-        gimbal = GimbalState(
-            yaw=gimbal_pos.get('yaw', 0.0) or 0.0,
-            pitch=gimbal_pos.get('pitch', 0.0) or 0.0,
-            roll=gimbal_pos.get('roll', 0.0) or 0.0,
-            enabled=gimbal_enabled
-        )
-        
-        lift_pos = self._lift.get_position()
-        lift_target = self._lift.get_target()
-        lift_enabled = self._lift.is_enabled()
-        lift = LiftState(
-            position_mm=pulse_to_mm(lift_pos),
-            target_mm=pulse_to_mm(lift_target),
-            enabled=lift_enabled
-        )
-        
-        battery = self._chassis.get_battery() or {}
-        odom = self._chassis.get_odometry() or {}
-        state = self._chassis.get_state() or {}
-        
-        chassis_state = ChassisState(
-            speed=state.get('speed', 0.0) or 0.0,
-            steering=state.get('steering', 0.0) or 0.0,
-            gear=state.get('gear', 'P'),
-            battery_voltage=battery.get('voltage', 0.0) or 0.0,
-            battery_soc=battery.get('soc', 0.0) or 0.0,
-            odom_x=odom.get('x', 0.0) or 0.0,
-            odom_y=odom.get('y', 0.0) or 0.0,
-            odom_theta=odom.get('theta', 0.0) or 0.0
-        )
-        
-        return SystemState(
-            gimbal=gimbal,
-            lift=lift,
-            chassis=chassis_state,
-            timestamp=time.time()
-        )
+        return self._state_service.build_state(self._motors, self._lift, self._chassis)
     
     # ==================== 状态广播 ====================
     def register_callback(self, callback: Callable[[dict], None]):
