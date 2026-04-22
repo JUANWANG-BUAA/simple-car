@@ -489,6 +489,17 @@ class MotorController:
             f"{self.SAFE_CLOSE_PITCH_TARGET_DEG:.1f} deg before shutdown"
         )
 
+        if not self.is_enabled():
+            self.log.warning(
+                "Gimbal is disabled before close safety check; attempting re-enable "
+                "before forcing pitch into safe zone"
+            )
+            if not self.enable():
+                self.log.error(
+                    "Failed to re-enable gimbal before close safety check; forcing shutdown"
+                )
+                return False
+
         target_rad = math.radians(self.SAFE_CLOSE_PITCH_TARGET_DEG)
         velocity_rad = math.radians(10.0)
         for _ in range(self.SAFE_CLOSE_PITCH_ATTEMPTS):
@@ -512,11 +523,11 @@ class MotorController:
 
     def close(self):
         """关闭控制器"""
+        self._ensure_safe_pitch_before_close()
         if self.simulation:
             self._running.clear()
             self._sim_thread.join(timeout=1.0)
         else:
-            self._ensure_safe_pitch_before_close()
             # 在总线仍然可用时先停止并失能，确保最终命令能够送达。
             self.stop()
             self._disable_all()

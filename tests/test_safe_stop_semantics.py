@@ -66,6 +66,24 @@ def test_lift_close_stops_before_disable_and_shutdown():
     assert calls == ["stop", "disable", "sleep", "clear", "join", "shutdown", "log"]
 
 
+def test_damiao_close_runs_safe_pitch_guard_in_simulation_mode():
+    calls = []
+
+    ctrl = object.__new__(MotorController)
+    ctrl.simulation = True
+    ctrl.bus = None
+    ctrl._sim_thread = type(
+        "ThreadStub", (), {"join": lambda self, timeout=1.0: calls.append("join")}
+    )()
+    ctrl._running = type("EventStub", (), {"clear": lambda self: calls.append("clear")})()
+    ctrl.log = type("LogStub", (), {"info": lambda self, msg: calls.append("log")})()
+    ctrl._ensure_safe_pitch_before_close = MethodType(lambda self: calls.append("safe_pitch"), ctrl)
+
+    ctrl.close()
+
+    assert calls == ["safe_pitch", "clear", "join", "log"]
+
+
 def test_damiao_safe_pitch_guard_warns_and_sends_pitch_down_commands():
     warnings = []
     errors = []
@@ -85,6 +103,8 @@ def test_damiao_safe_pitch_guard_warns_and_sends_pitch_down_commands():
 
     pitch_motor = SimpleNamespace(pos=math.radians(0.0), can_id=0x002, master_id=0x702)
     ctrl.motors = {0x002: pitch_motor}
+    ctrl.is_enabled = MethodType(lambda self: True, ctrl)
+    ctrl.enable = MethodType(lambda self: True, ctrl)
 
     def fake_set_pos_vel(self, motor_id, position, velocity):
         sent.append((motor_id, position, velocity))
@@ -123,6 +143,8 @@ def test_damiao_safe_pitch_guard_logs_error_after_timeout_and_returns_false():
 
     pitch_motor = SimpleNamespace(pos=math.radians(0.0), can_id=0x002, master_id=0x702)
     ctrl.motors = {0x002: pitch_motor}
+    ctrl.is_enabled = MethodType(lambda self: True, ctrl)
+    ctrl.enable = MethodType(lambda self: True, ctrl)
     ctrl.set_pos_vel = MethodType(
         lambda self, motor_id, position, velocity: sent.append((motor_id, position, velocity)) or True,
         ctrl,
@@ -138,4 +160,50 @@ def test_damiao_safe_pitch_guard_logs_error_after_timeout_and_returns_false():
     assert result is False
     assert len(warnings) == 1
     assert len(errors) == 1
+    assert len(sent) == 3
+
+
+def test_damiao_safe_pitch_guard_reenables_before_moving_when_disabled():
+    warnings = []
+    errors = []
+    sent = []
+    enable_calls = []
+
+    ctrl = object.__new__(MotorController)
+    ctrl._lock = __import__("threading").RLock()
+    ctrl.log = type(
+        "LogStub",
+        (),
+        {
+            "warning": lambda self, msg: warnings.append(msg),
+            "error": lambda self, msg: errors.append(msg),
+        },
+    )()
+
+    pitch_motor = SimpleNamespace(pos=math.radians(0.0), can_id=0x002, master_id=0x702)
+    ctrl.motors = {0x002: pitch_motor}
+
+    enabled_state = {"value": False}
+    ctrl.is_enabled = MethodType(lambda self: enabled_state["value"], ctrl)
+
+    def fake_enable(self):
+        enable_calls.append("enable")
+        enabled_state["value"] = True
+        return True
+
+    def fake_set_pos_vel(self, motor_id, position, velocity):
+        sent.append((motor_id, position, velocity))
+        pitch_motor.pos = math.radians(-20.0)
+        return True
+
+    ctrl.enable = MethodType(fake_enable, ctrl)
+    ctrl.set_pos_vel = MethodType(fake_set_pos_vel, ctrl)
+
+    with patch("damiao.controller.time.sleep", side_effect=lambda _: None):
+        result = ctrl._ensure_safe_pitch_before_close()
+
+    assert result is True
+    assert enable_calls == ["enable"]
+    assert len(warnings) == 2
+    assert not errors
     assert len(sent) == 3
