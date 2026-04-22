@@ -10,9 +10,7 @@
 """
 import asyncio
 import threading
-from typing import Optional, Dict, Any, List, Callable
-from dataclasses import dataclass, asdict
-import time
+from typing import Optional, Dict, List, Callable
 import sys
 from pathlib import Path
 
@@ -21,63 +19,20 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent))
 
 # 导入项目模块 - 使用单例模式
 from damiao import motors, set_damiao_logger
-from lift import lift, ControlMode, mm_to_pulse, pulse_to_mm, set_lift_logger
+from lift import lift, ControlMode, mm_to_pulse, set_lift_logger
 from chassis import chassis, Gear, set_chassis_logger
 from orchestrator import set_orchestrator_logger
 from log import Logger
+from ..services.broadcast import StateBroadcastService
+from ..services.logs import LogService
+from ..services.sensor_broadcast import SensorBroadcastService
+from ..services.sensor_control import SensorControlService
+from ..services.sequence import SequenceService
+from ..services.state import SystemState, SystemStateService
 
 # 导入传感器管理器
 from sensor import get_sensor_service, set_sensor_logger
 from sensor.interfaces import SensorService
-
-
-@dataclass
-class GimbalState:
-    yaw: float = 0.0
-    pitch: float = 0.0
-    roll: float = 0.0
-    enabled: bool = False  # 电机使能状态
-    
-    def to_dict(self): return asdict(self)
-
-
-@dataclass
-class LiftState:
-    position_mm: float = 0.0
-    target_mm: float = 0.0
-    enabled: bool = False  # 驱动器使能状态
-    
-    def to_dict(self): return asdict(self)
-
-
-@dataclass
-class ChassisState:
-    speed: float = 0.0
-    steering: float = 0.0
-    gear: str = 'P'
-    battery_voltage: float = 0.0
-    battery_soc: float = 0.0
-    odom_x: float = 0.0
-    odom_y: float = 0.0
-    odom_theta: float = 0.0
-    
-    def to_dict(self): return asdict(self)
-
-
-@dataclass
-class SystemState:
-    gimbal: GimbalState
-    lift: LiftState
-    chassis: ChassisState
-    timestamp: float
-    
-    def to_dict(self):
-        return {
-            'gimbal': self.gimbal.to_dict(),
-            'lift': self.lift.to_dict(),
-            'chassis': self.chassis.to_dict(),
-            'timestamp': self.timestamp
-        }
 
 
 class HardwareManager:
@@ -110,19 +65,21 @@ class HardwareManager:
             return
 
         self._operation_lock = asyncio.Lock()
-        self._status_callbacks: List[Callable[[dict], None]] = []
-        self._broadcast_task: Optional[asyncio.Task] = None
         self._running = False
         self._logger: Optional[Logger] = None
-        self._sequence_running = False
-
-        # 编排器单例引用
-        self._orchestrator = None
+        self._project_root = Path(__file__).parent.parent.parent.parent
+        self._broadcast_service = StateBroadcastService()
+        self._log_service = LogService(self._project_root)
+        self._sensor_broadcast_service = SensorBroadcastService()
+        self._sequence_service = SequenceService()
+        self._state_service = SystemStateService()
         
         # 传感器服务
         self._sensor_service: Optional[SensorService] = None
-        self._sensor_callbacks: List[Callable[[dict], None]] = []
-        self._sensor_broadcast_task: Optional[asyncio.Task] = None
+        self._sensor_control_service = SensorControlService(
+            self._exec_async,
+            lambda: self._sensor_service,
+        )
 
         self._initialized = True
 
@@ -137,14 +94,14 @@ class HardwareManager:
         """设置日志系统"""
         if log_dir is None:
             # 使用项目根目录作为日志根目录
-            project_root = Path(__file__).parent.parent.parent.parent
-            log_dir = str(project_root / "log_file" / "web")
+            log_dir = str(self._project_root / "log_file" / "web")
         self._logger = Logger(log_dir=log_dir, enable_can=True)
         set_damiao_logger(self._logger.module('damiao'))
         set_lift_logger(self._logger.module('lift'))
         set_chassis_logger(self._logger.module('chassis'))
         # 设置编排器日志（与其他模块一致）
         set_orchestrator_logger(self._logger.module('orchestrator'))
+        self._sequence_service.set_logger(self._logger.module('hardware'))
         # 设置传感器服务日志
         set_sensor_logger(self._logger.module('sensor'))
         self._logger.module('hardware').info("HardwareManager logging initialized")
@@ -156,10 +113,13 @@ class HardwareManager:
             await loop.run_in_executor(None, self._do_initialize)
         
         self._running = True
-        self._broadcast_task = asyncio.create_task(self._broadcast_loop())
+        self._broadcast_service.start(self.get_state, self._logger.module('hardware') if self._logger else None)
         
         # 启动传感器状态广播
-        self._sensor_broadcast_task = asyncio.create_task(self._sensor_broadcast_loop())
+        self._sensor_broadcast_service.start(
+            self.sensor_status,
+            self._logger.module('hardware') if self._logger else None,
+        )
     
     def _do_initialize(self):
         """同步初始化 - 在线程池中执行，创建单例"""
@@ -190,19 +150,9 @@ class HardwareManager:
         """关闭硬件"""
         self._running = False
         
-        if self._broadcast_task:
-            self._broadcast_task.cancel()
-            try:
-                await self._broadcast_task
-            except asyncio.CancelledError:
-                pass
+        await self._broadcast_service.stop()
         
-        if self._sensor_broadcast_task:
-            self._sensor_broadcast_task.cancel()
-            try:
-                await self._sensor_broadcast_task
-            except asyncio.CancelledError:
-                pass
+        await self._sensor_broadcast_service.stop()
         
         async with self._operation_lock:
             loop = asyncio.get_event_loop()
@@ -376,63 +326,14 @@ class HardwareManager:
             auto_enable: 是否自动使能硬件（默认True）
             status_callback: 状态回调函数，接收 {'status': 'completed'|'stopped'|'error', ...}
         """
-        if self._sequence_running:
-            raise RuntimeError("Sequence already running")
-
-        self._sequence_running = True
-
-        try:
-            from orchestrator import Orchestrator
-
-            # 使用单例编排器（如果已存在则复用）
-            if self._orchestrator is None:
-                self._orchestrator = Orchestrator(sequence_file)
-            else:
-                # 复用已有编排器，重新加载序列
-                self._orchestrator.load(sequence_file)
-
-            # 检查硬件使能状态（不主动使能）
-            if auto_enable:
-                hardware_ready = self._orchestrator.start()
-                if not hardware_ready:
-                    if self._logger:
-                        self._logger.warning("Hardware not fully enabled, sequence may not run properly")
-
-            loop = asyncio.get_event_loop()
-            result = await loop.run_in_executor(
-                None, 
-                self._orchestrator.run
-            )
-
-            # 调用状态回调
-            if status_callback:
-                final_status = result.get('status', 'completed')
-                if asyncio.iscoroutinefunction(status_callback):
-                    await status_callback({'status': final_status, 'message': result.get('message', '')})
-                else:
-                    status_callback({'status': final_status, 'message': result.get('message', '')})
-
-        except Exception as e:
-            if status_callback:
-                if asyncio.iscoroutinefunction(status_callback):
-                    await status_callback({'status': 'error', 'error': str(e)})
-                else:
-                    status_callback({'status': 'error', 'error': str(e)})
-            raise
-        finally:
-            self._sequence_running = False
+        await self._sequence_service.run(sequence_file, auto_enable, status_callback)
 
     async def stop_sequence(self):
         """停止正在运行的序列"""
-        if self._orchestrator and self._sequence_running:
-            # 调用编排器的 stop 方法设置停止标志
-            loop = asyncio.get_event_loop()
-            await loop.run_in_executor(None, self._orchestrator.stop)
-
-        self._sequence_running = False
+        await self._sequence_service.stop()
 
     def is_sequence_running(self) -> bool:
-        return self._sequence_running
+        return self._sequence_service.is_running()
     
     # ==================== 状态查询 ====================
     async def get_state(self) -> SystemState:
@@ -440,269 +341,72 @@ class HardwareManager:
         return await loop.run_in_executor(None, self._do_get_state)
     
     def _do_get_state(self) -> SystemState:
-        gimbal_pos = self._motors.get_all_pos()
-        gimbal_enabled = self._motors.is_enabled()
-        gimbal = GimbalState(
-            yaw=gimbal_pos.get('yaw', 0.0) or 0.0,
-            pitch=gimbal_pos.get('pitch', 0.0) or 0.0,
-            roll=gimbal_pos.get('roll', 0.0) or 0.0,
-            enabled=gimbal_enabled
-        )
-        
-        lift_pos = self._lift.get_position()
-        lift_target = self._lift.get_target()
-        lift_enabled = self._lift.is_enabled()
-        lift = LiftState(
-            position_mm=pulse_to_mm(lift_pos),
-            target_mm=pulse_to_mm(lift_target),
-            enabled=lift_enabled
-        )
-        
-        battery = self._chassis.get_battery() or {}
-        odom = self._chassis.get_odometry() or {}
-        state = self._chassis.get_state() or {}
-        
-        chassis_state = ChassisState(
-            speed=state.get('speed', 0.0) or 0.0,
-            steering=state.get('steering', 0.0) or 0.0,
-            gear=state.get('gear', 'P'),
-            battery_voltage=battery.get('voltage', 0.0) or 0.0,
-            battery_soc=battery.get('soc', 0.0) or 0.0,
-            odom_x=odom.get('x', 0.0) or 0.0,
-            odom_y=odom.get('y', 0.0) or 0.0,
-            odom_theta=odom.get('theta', 0.0) or 0.0
-        )
-        
-        return SystemState(
-            gimbal=gimbal,
-            lift=lift,
-            chassis=chassis_state,
-            timestamp=time.time()
-        )
+        return self._state_service.build_state(self._motors, self._lift, self._chassis)
     
     # ==================== 状态广播 ====================
     def register_callback(self, callback: Callable[[dict], None]):
-        if callback not in self._status_callbacks:
-            self._status_callbacks.append(callback)
+        self._broadcast_service.register_callback(callback)
     
     def unregister_callback(self, callback: Callable[[dict], None]):
-        if callback in self._status_callbacks:
-            self._status_callbacks.remove(callback)
-    
-    async def _broadcast_loop(self):
-        """状态广播循环 - 20Hz"""
-        while self._running:
-            try:
-                state = await self.get_state()
-                data = state.to_dict()
-                
-                for callback in self._status_callbacks:
-                    try:
-                        if asyncio.iscoroutinefunction(callback):
-                            asyncio.create_task(callback(data))
-                        else:
-                            callback(data)
-                    except Exception as e:
-                        if self._logger:
-                            self._logger.error(f"Broadcast callback error: {e}")
-                
-                await asyncio.sleep(0.05)
-            except asyncio.CancelledError:
-                break
-            except Exception as e:
-                if self._logger:
-                    self._logger.module('hardware').error(f"Broadcast loop error: {e}")
-                await asyncio.sleep(0.1)
+        self._broadcast_service.unregister_callback(callback)
     
     # ==================== 日志访问 ====================
-    def _get_log_base(self) -> Path:
-        """获取日志根目录"""
-        project_root = Path(__file__).parent.parent.parent.parent
-        return project_root / "log_file"
-    
     def get_log_files(self) -> List[dict]:
-        log_base = self._get_log_base()
-        if not log_base.exists():
-            return []
-        
-        files = []
-        # 递归遍历所有子目录查找 .log 文件
-        for log_file in log_base.rglob("*.log"):
-            # 计算相对路径
-            rel_path = log_file.relative_to(log_base)
-            parts = list(rel_path.parts)
-            
-            # 路径结构: [subdirs...]/session/module/filename.log
-            if len(parts) >= 2:
-                session = parts[-3] if len(parts) >= 3 else parts[0]
-                module = parts[-2]
-                files.append({
-                    'session': session,
-                    'module': module,
-                    'file': log_file.name,
-                    'path': str(rel_path).replace('\\', '/'),
-                    'size': log_file.stat().st_size
-                })
-        
-        # 按时间倒序排序
-        files.sort(key=lambda x: x['session'], reverse=True)
-        return files[:100]
+        return self._log_service.get_log_files()
     
     def read_log_file(self, path: str, lines: int = 100) -> List[str]:
-        """读取日志文件（安全版本）
-        
-        Args:
-            path: 相对于日志根目录的路径
-            lines: 返回的行数
-            
-        Returns:
-            日志行列表
-        """
-        # 安全验证：防止路径遍历攻击
-        # 1. 检查是否包含路径遍历字符
-        if '..' in path or path.startswith('/') or path.startswith('\\'):
-            return ["Error: Invalid path - directory traversal detected"]
-        
-        # 2. 规范化路径
-        try:
-            rel_path = Path(path)
-            # 确保路径是相对的
-            if rel_path.is_absolute():
-                return ["Error: Absolute paths are not allowed"]
-        except Exception as e:
-            return [f"Error: Invalid path format - {e}"]
-        
-        # 3. 构建完整路径并解析
-        log_base = self._get_log_base().resolve()
-        full_path = (log_base / rel_path).resolve()
-        
-        # 4. 确保解析后的路径仍在日志目录内
-        try:
-            full_path.relative_to(log_base)
-        except ValueError:
-            return ["Error: Access denied - path outside log directory"]
-        
-        # 5. 验证文件存在且是文件
-        if not full_path.exists():
-            return ["Error: File not found"]
-        
-        if not full_path.is_file():
-            return ["Error: Not a file"]
-        
-        # 6. 读取文件（使用deque限制内存使用）
-        try:
-            from collections import deque
-            result = deque(maxlen=lines)
-            with open(full_path, 'r', encoding='utf-8') as f:
-                for line in f:
-                    result.append(line.rstrip('\n'))
-            return list(result)
-        except Exception as e:
-            return [f"Error reading log: {e}"]
+        """读取日志文件（安全版本）"""
+        return self._log_service.read_log_file(path, lines)
 
     # ==================== 传感器管理 ====================
     
     async def sensor_start(self) -> bool:
         """启动传感器"""
-        if not self._sensor_service:
-            return False
-        return await self._exec_async(self._sensor_service.start)
+        return await self._sensor_control_service.start()
     
     async def sensor_stop(self) -> bool:
         """停止传感器"""
-        if not self._sensor_service:
-            return False
-        return await self._exec_async(self._sensor_service.stop)
+        return await self._sensor_control_service.stop()
     
     async def sensor_record(self) -> bool:
         """开始录制"""
-        if not self._sensor_service:
-            return False
-        return await self._exec_async(self._sensor_service.record)
+        return await self._sensor_control_service.record()
     
     async def sensor_stop_record(self) -> bool:
         """停止录制"""
-        if not self._sensor_service:
-            return False
-        return await self._exec_async(self._sensor_service.stop_record)
+        return await self._sensor_control_service.stop_record()
     
     async def sensor_replay(self, bag_file: str = None, loop: bool = False) -> bool:
         """开始回放"""
-        if not self._sensor_service:
-            return False
-        return await self._exec_async(self._sensor_service.replay, bag_file, loop)
+        return await self._sensor_control_service.replay(bag_file, loop)
     
     async def sensor_stop_replay(self) -> bool:
         """停止回放"""
-        if not self._sensor_service:
-            return False
-        return await self._exec_async(self._sensor_service.stop_replay)
+        return await self._sensor_control_service.stop_replay()
     
     async def sensor_kill_all(self) -> bool:
         """强制停止所有传感器"""
-        if not self._sensor_service:
-            return False
-        return await self._exec_async(self._sensor_service.kill_all)
+        return await self._sensor_control_service.kill_all()
     
     async def sensor_status(self) -> dict:
         """获取传感器状态"""
-        if not self._sensor_service:
-            return {'error': 'Sensor manager not initialized'}
-        
-        def _get_status():
-            state = self._sensor_service.status()
-            return state.to_dict()
-        
-        return await self._exec_async(_get_status)
+        return await self._sensor_control_service.status()
     
     async def get_recording_folders(self) -> list:
         """获取录制文件夹列表"""
-        if not self._sensor_service:
-            return []
-        return await self._exec_async(self._sensor_service.get_recording_folders)
+        return await self._sensor_control_service.get_recording_folders()
     
     async def get_folder_contents(self, folder_name: str) -> Optional[dict]:
         """获取文件夹内容"""
-        if not self._sensor_service:
-            return None
-        return await self._exec_async(
-            self._sensor_service.get_folder_contents, folder_name
-        )
+        return await self._sensor_control_service.get_folder_contents(folder_name)
     
     def register_sensor_callback(self, callback: Callable[[dict], None]):
         """注册传感器状态回调"""
-        if callback not in self._sensor_callbacks:
-            self._sensor_callbacks.append(callback)
+        self._sensor_broadcast_service.register_callback(callback)
     
     def unregister_sensor_callback(self, callback: Callable[[dict], None]):
         """注销传感器状态回调"""
-        if callback in self._sensor_callbacks:
-            self._sensor_callbacks.remove(callback)
-    
-    async def _sensor_broadcast_loop(self):
-        """传感器状态广播循环 - 2Hz"""
-        while self._running:
-            try:
-                if self._sensor_service:
-                    status = await self.sensor_status()
-                    
-                    for callback in self._sensor_callbacks:
-                        try:
-                            if asyncio.iscoroutinefunction(callback):
-                                asyncio.create_task(callback(status))
-                            else:
-                                callback(status)
-                        except Exception as e:
-                            if self._logger:
-                                self._logger.error(f"Sensor broadcast callback error: {e}")
-                
-                await asyncio.sleep(0.5)  # 2Hz
-            except asyncio.CancelledError:
-                break
-            except Exception as e:
-                if self._logger:
-                    self._logger.module('hardware').error(f"Sensor broadcast loop error: {e}")
-                await asyncio.sleep(1)
+        self._sensor_broadcast_service.unregister_callback(callback)
 
 
 # 全局硬件管理器实例
