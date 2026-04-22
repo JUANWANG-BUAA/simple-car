@@ -23,6 +23,7 @@ from lift import lift, ControlMode, mm_to_pulse, set_lift_logger
 from chassis import chassis, Gear, set_chassis_logger
 from orchestrator import set_orchestrator_logger
 from log import Logger
+from ..services.broadcast import StateBroadcastService
 from ..services.logs import LogService
 from ..services.sequence import SequenceService
 from ..services.state import SystemState, SystemStateService
@@ -62,11 +63,10 @@ class HardwareManager:
             return
 
         self._operation_lock = asyncio.Lock()
-        self._status_callbacks: List[Callable[[dict], None]] = []
-        self._broadcast_task: Optional[asyncio.Task] = None
         self._running = False
         self._logger: Optional[Logger] = None
         self._project_root = Path(__file__).parent.parent.parent.parent
+        self._broadcast_service = StateBroadcastService()
         self._log_service = LogService(self._project_root)
         self._sequence_service = SequenceService()
         self._state_service = SystemStateService()
@@ -108,7 +108,7 @@ class HardwareManager:
             await loop.run_in_executor(None, self._do_initialize)
         
         self._running = True
-        self._broadcast_task = asyncio.create_task(self._broadcast_loop())
+        self._broadcast_service.start(self.get_state, self._logger.module('hardware') if self._logger else None)
         
         # 启动传感器状态广播
         self._sensor_broadcast_task = asyncio.create_task(self._sensor_broadcast_loop())
@@ -142,12 +142,7 @@ class HardwareManager:
         """关闭硬件"""
         self._running = False
         
-        if self._broadcast_task:
-            self._broadcast_task.cancel()
-            try:
-                await self._broadcast_task
-            except asyncio.CancelledError:
-                pass
+        await self._broadcast_service.stop()
         
         if self._sensor_broadcast_task:
             self._sensor_broadcast_task.cancel()
@@ -347,37 +342,10 @@ class HardwareManager:
     
     # ==================== 状态广播 ====================
     def register_callback(self, callback: Callable[[dict], None]):
-        if callback not in self._status_callbacks:
-            self._status_callbacks.append(callback)
+        self._broadcast_service.register_callback(callback)
     
     def unregister_callback(self, callback: Callable[[dict], None]):
-        if callback in self._status_callbacks:
-            self._status_callbacks.remove(callback)
-    
-    async def _broadcast_loop(self):
-        """状态广播循环 - 20Hz"""
-        while self._running:
-            try:
-                state = await self.get_state()
-                data = state.to_dict()
-                
-                for callback in self._status_callbacks:
-                    try:
-                        if asyncio.iscoroutinefunction(callback):
-                            asyncio.create_task(callback(data))
-                        else:
-                            callback(data)
-                    except Exception as e:
-                        if self._logger:
-                            self._logger.error(f"Broadcast callback error: {e}")
-                
-                await asyncio.sleep(0.05)
-            except asyncio.CancelledError:
-                break
-            except Exception as e:
-                if self._logger:
-                    self._logger.module('hardware').error(f"Broadcast loop error: {e}")
-                await asyncio.sleep(0.1)
+        self._broadcast_service.unregister_callback(callback)
     
     # ==================== 日志访问 ====================
     def get_log_files(self) -> List[dict]:
