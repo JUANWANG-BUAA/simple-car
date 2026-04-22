@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Regression tests for sensor state snapshot assembly."""
+
+import sys
+import threading
+from pathlib import Path
+from types import SimpleNamespace
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from sensor.core import SensorManagerV2
+from sensor.state import SensorStateView
+
+
+def _base_manager(mode: str):
+    manager = object.__new__(SensorManagerV2)
+    manager._lock = threading.RLock()
+    manager._mode = mode
+    manager._updater = SimpleNamespace(
+        get_ros_graph_snapshot=lambda: ([{"name": "/node"}], [{"name": "/topic"}])
+    )
+    return manager
+
+
+def test_sim_status_uses_cached_ros_graph_and_sim_processes(monkeypatch):
+    manager = _base_manager("simulation")
+    manager._state = SensorStateView(manager)
+    manager._sim_state = {
+        "roscore": True,
+        "recording": True,
+        "replaying": False,
+        "nodes": {
+            "sensorgps": {"alive": True, "pid": 11, "pgid": 11, "start_time": 123.0},
+        },
+    }
+    manager._active_sensor_nodes = lambda: [("sensorgps", "pkg", "launch")]
+    manager._sim_get_topics = lambda name: [f"/{name}/topic"]
+    manager._sim_get_process_info = lambda name, alive=False: SimpleNamespace(
+        pid=99 if alive else None,
+        pgid=99 if alive else None,
+        name=name,
+        alive=alive,
+        start_time=None,
+    )
+    monkeypatch.setattr("sensor.state.get_system_resources", lambda: SimpleNamespace(to_dict=lambda: {}))
+
+    state = manager.status()
+
+    assert state.mode == "simulation"
+    assert state.ros_nodes == [{"name": "/node"}]
+    assert state.ros_topics == [{"name": "/topic"}]
+    assert state.nodes["sensorgps"].process.pid == 11
+    assert state.nodes["sensorgps"].topics == ["/sensorgps/topic"]
+    assert state.record_status == "recording"
+
+
+def test_real_status_uses_cached_ros_graph_and_runtime_processes(monkeypatch):
+    manager = _base_manager("real")
+    manager._state = SensorStateView(manager)
+    manager._roscore = SimpleNamespace(pid=100, poll=lambda: None)
+    manager._nodes = {
+        "sensorgps": SimpleNamespace(pid=200, poll=lambda: None),
+        "kitti_recorder": SimpleNamespace(pid=300, poll=lambda: None),
+    }
+    manager._replay_proc = SimpleNamespace(pid=400, poll=lambda: None)
+    manager._active_sensor_nodes = lambda: [("sensorgps", "pkg", "launch")]
+    manager._file_browser = SimpleNamespace(get_bag_files=lambda: ["a.bag"])
+    monkeypatch.setattr("sensor.state.get_system_resources", lambda: SimpleNamespace(to_dict=lambda: {}))
+    monkeypatch.setattr("sensor.state.os.getpgid", lambda pid: pid + 1, raising=False)
+
+    state = manager.status()
+
+    assert state.mode == "real"
+    assert state.ros_nodes == [{"name": "/node"}]
+    assert state.ros_topics == [{"name": "/topic"}]
+    assert state.roscore.pid == 100
+    assert state.roscore.pgid == 101
+    assert state.nodes["sensorgps"].process.pid == 200
+    assert state.record_process.pid == 300
+    assert state.replay_process.pid == 400
+    assert state.record_status == "replaying"
+    assert state.bag_files == ["a.bag"]

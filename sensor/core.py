@@ -10,7 +10,6 @@ ROS传感器节点管理器 V2 - 核心模块
 - 实时状态监控
 """
 
-import subprocess
 import time
 import signal
 import os
@@ -19,15 +18,13 @@ import threading
 import itertools
 import shlex
 from typing import List, Dict, Optional, Callable
-from pathlib import Path
 
-from .enums import SensorStatus, RecordStatus
-from .models import ProcessInfo, SensorNodeInfo, SensorManagerState, SystemResources
+from .models import ProcessInfo, SensorManagerState
 from .utils import _log_info, _log_warning, _log_error
-from .system_monitor import get_system_resources
 from .file_browser import RecordingFileBrowser
 from .ros_query import RosQueryManager
 from .runtime import SensorRuntime
+from .state import SensorStateView
 from .updater import SensorUpdater
 
 
@@ -108,10 +105,10 @@ class SensorManagerV2:
         self._available = True  # 模拟模式也是可用的
         
         # 进程管理
-        self._roscore: Optional[subprocess.Popen] = None
-        self._nodes: Dict[str, subprocess.Popen] = {}
-        self._bag_proc: Optional[subprocess.Popen] = None
-        self._replay_proc: Optional[subprocess.Popen] = None
+        self._roscore = None
+        self._nodes: Dict[str, object] = {}
+        self._bag_proc = None
+        self._replay_proc = None
         
         # 模拟模式状态
         self._sim_state = {
@@ -142,6 +139,7 @@ class SensorManagerV2:
         self._ros_query = RosQueryManager(ros_path)
         self._runtime = SensorRuntime(self)
         self._updater = SensorUpdater(self)
+        self._state = SensorStateView(self)
         
         if self._mode == 'simulation':
             self._init_sim_state()
@@ -462,159 +460,15 @@ class SensorManagerV2:
     
     def status(self) -> SensorManagerState:
         """获取完整状态"""
-        with self._lock:
-            if self._mode == 'simulation':
-                return self._sim_status()
-            return self._real_status()
+        return self._state.status()
     
     def _sim_status(self) -> SensorManagerState:
         """模拟模式状态"""
-        ros_nodes, ros_topics = self._updater.get_ros_graph_snapshot()
-        roscore_alive = self._sim_state['roscore']
-        roscore_info = self._sim_get_process_info("roscore", roscore_alive)
-        
-        nodes = {}
-        for name, pkg, launch in self._active_sensor_nodes():
-            node_state = self._sim_state['nodes'].get(name, {})
-            alive = node_state.get('alive', False)
-            
-            process_info = ProcessInfo(
-                pid=node_state.get('pid'),
-                pgid=node_state.get('pgid'),
-                name=name,
-                alive=alive,
-                start_time=node_state.get('start_time')
-            )
-            
-            status = SensorStatus.RUNNING if alive else SensorStatus.STOPPED
-            
-            nodes[name] = SensorNodeInfo(
-                name=name,
-                package=pkg,
-                launch=launch,
-                status=status,
-                process=process_info,
-                topics=self._sim_get_topics(name) if alive else []
-            )
-        
-        recording = self._sim_state['recording']
-        record_info = self._sim_get_process_info("kitti_recorder", recording)
-        record_status = RecordStatus.RECORDING if recording else RecordStatus.IDLE
-        
-        replaying = self._sim_state['replaying']
-        replay_info = self._sim_get_process_info("rosbag_play", replaying)
-        if replaying:
-            record_status = RecordStatus.REPLAYING
-        
-        return SensorManagerState(
-            mode='simulation',
-            available=True,
-            roscore=roscore_info,
-            nodes=nodes,
-            record_status=record_status.value,
-            record_process=record_info,
-            replay_process=replay_info,
-            bag_files=[],
-            ros_nodes=ros_nodes,
-            ros_topics=ros_topics,
-            system_resources=get_system_resources()
-        )
+        return self._state._sim_status()
     
     def _real_status(self) -> SensorManagerState:
         """真实模式状态"""
-        ros_nodes, ros_topics = self._updater.get_ros_graph_snapshot()
-        def is_alive(p):
-            return p is not None and p.poll() is None
-        
-        def get_pid(p):
-            return p.pid if p else None
-        
-        def get_pgid(pid):
-            if pid is None:
-                return None
-            try:
-                return os.getpgid(pid)
-            except OSError:
-                return None
-        
-        roscore_pid = get_pid(self._roscore)
-        roscore_pgid = get_pgid(roscore_pid)
-        roscore_alive = is_alive(self._roscore)
-        
-        roscore_info = ProcessInfo(
-            pid=roscore_pid,
-            pgid=roscore_pgid,
-            name="roscore",
-            alive=roscore_alive
-        )
-        
-        nodes = {}
-        for name, pkg, launch in self._active_sensor_nodes():
-            proc = self._nodes.get(name)
-            pid = get_pid(proc)
-            pgid = get_pgid(pid)
-            alive = is_alive(proc)
-            
-            process_info = ProcessInfo(
-                pid=pid,
-                pgid=pgid,
-                name=name,
-                alive=alive
-            )
-            
-            status = SensorStatus.RUNNING if alive else SensorStatus.STOPPED
-            
-            nodes[name] = SensorNodeInfo(
-                name=name,
-                package=pkg,
-                launch=launch,
-                status=status,
-                process=process_info
-            )
-        
-        recorder_proc = self._nodes.get("kitti_recorder")
-        recorder_pid = get_pid(recorder_proc)
-        recorder_pgid = get_pgid(recorder_pid)
-        recording = is_alive(recorder_proc)
-        
-        record_info = ProcessInfo(
-            pid=recorder_pid,
-            pgid=recorder_pgid,
-            name="kitti_recorder",
-            alive=recording
-        )
-        
-        record_status = RecordStatus.RECORDING if recording else RecordStatus.IDLE
-        
-        replay_pid = get_pid(self._replay_proc)
-        replay_pgid = get_pgid(replay_pid)
-        replaying = is_alive(self._replay_proc)
-        
-        replay_info = ProcessInfo(
-            pid=replay_pid,
-            pgid=replay_pgid,
-            name="rosbag_play",
-            alive=replaying
-        )
-        
-        if replaying:
-            record_status = RecordStatus.REPLAYING
-        
-        system_resources = get_system_resources()
-        
-        return SensorManagerState(
-            mode='real',
-            available=True,
-            roscore=roscore_info,
-            nodes=nodes,
-            record_status=record_status.value,
-            record_process=record_info,
-            replay_process=replay_info,
-            bag_files=self._file_browser.get_bag_files(),
-            ros_nodes=ros_nodes,
-            ros_topics=ros_topics,
-            system_resources=system_resources
-        )
+        return self._state._real_status()
     
     # ==================== 文件浏览 ====================
     
@@ -682,11 +536,11 @@ class SensorManagerV2:
     
     # ==================== 辅助方法 ====================
     
-    def _cmd(self, cmd: List[str], pipe: bool = False) -> Optional[subprocess.Popen]:
+    def _cmd(self, cmd: List[str], pipe: bool = False):
         """执行命令"""
         return self._runtime.cmd(cmd, pipe=pipe)
     
-    def _kill(self, proc: subprocess.Popen, name: str = ""):
+    def _kill(self, proc, name: str = ""):
         """停止进程"""
         self._runtime.kill(proc, name)
 
@@ -696,7 +550,7 @@ class SensorManagerV2:
     def _limited_cleanup(self) -> Dict[str, bool]:
         return self._runtime.limited_cleanup()
     
-    def _rosrun(self, pkg: str, launch: str) -> subprocess.Popen:
+    def _rosrun(self, pkg: str, launch: str):
         """运行ROS launch"""
         return self._runtime.rosrun(pkg, launch)
     
