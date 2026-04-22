@@ -207,3 +207,35 @@ def test_damiao_safe_pitch_guard_reenables_before_moving_when_disabled():
     assert len(warnings) == 2
     assert not errors
     assert len(sent) == 3
+
+
+def test_damiao_set_pos_vel_is_rejected_when_disabled():
+    warnings = []
+
+    ctrl = object.__new__(MotorController)
+    ctrl._lock = __import__("threading").RLock()
+    ctrl._enabled = False
+    ctrl.log = type("LogStub", (), {"warning": lambda self, msg: warnings.append(msg)})()
+    ctrl.motors = {
+        0x001: SimpleNamespace(limit=[12.5, 25.0, 200], can_id=0x001, pos=0.0, _cmd_time=0.0, _cmd_pos=0.0, _cmd_vel=0.0)
+    }
+
+    result = ctrl.set_pos_vel(0x001, 0.5, 0.1)
+
+    assert result is False
+    assert len(warnings) == 1
+
+
+def test_damiao_stop_returns_false_when_disabled():
+    warnings = []
+
+    ctrl = object.__new__(MotorController)
+    ctrl._lock = __import__("threading").RLock()
+    ctrl._enabled = False
+    ctrl.log = type("LogStub", (), {"warning": lambda self, msg: warnings.append(msg)})()
+    ctrl.motors = {}
+
+    result = ctrl.stop()
+
+    assert result is False
+    assert len(warnings) == 1

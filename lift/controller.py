@@ -316,6 +316,11 @@ class LiftController:
             speed_param: 速度参数(1-1200)
         """
         with self._lock:
+            if not self._enabled:
+                self.log.warning("Ignored simulated motion command while driver is disabled")
+                self._speed = 0
+                self._target_position = self._position
+                return False
             self._target_position = target
             # 速度参数转实际速度：speed_param * 100 pps
             actual_speed = speed_param * 100
@@ -326,6 +331,16 @@ class LiftController:
                 self._speed = -actual_speed  # 下降
             else:
                 self._speed = 0
+        return True
+
+    def _ensure_motion_enabled(self, action: str) -> bool:
+        """运动前检查驱动器是否处于使能状态。"""
+        with self._lock:
+            enabled = self._enabled
+        if enabled:
+            return True
+        self.log.error(f"Cannot {action}: lift driver is disabled")
+        return False
 
     def _process_frame(self, msg):
         """处理反馈帧"""
@@ -362,6 +377,9 @@ class LiftController:
             distance: 上升距离(脉冲)，默认100000
             speed: 速度参数(1-1200)，None使用默认值
         """
+        if not self._ensure_motion_enabled("move up"):
+            return False
+
         distance = max(ControlParams.DISTANCE_MIN, distance)
         speed = speed if speed else self.default_speed
 
@@ -389,9 +407,11 @@ class LiftController:
 
         # 仿真模式：启动运动
         if self.simulation:
-            self._start_sim_motion(target, speed)
+            if not self._start_sim_motion(target, speed):
+                return False
 
         self.log.info(f"Up: {start_pos} -> {target} (dist: {distance})")
+        return True
 
     def down(self, distance=100000, speed=None):
         """下降
@@ -402,6 +422,9 @@ class LiftController:
             distance: 下降距离(脉冲)，默认100000
             speed: 速度参数(1-1200)，None使用默认值
         """
+        if not self._ensure_motion_enabled("move down"):
+            return False
+
         distance = max(ControlParams.DISTANCE_MIN, distance)
         speed = speed if speed else self.default_speed
 
@@ -429,9 +452,11 @@ class LiftController:
 
         # 仿真模式：启动运动
         if self.simulation:
-            self._start_sim_motion(target, speed)
+            if not self._start_sim_motion(target, speed):
+                return False
 
         self.log.info(f"Down: {start_pos} -> {target} (dist: {distance})")
+        return True
 
     def move_to(self, position, speed=None):
         """移动到绝对位置
@@ -444,7 +469,10 @@ class LiftController:
         """
         if self.mode != ControlMode.ABSOLUTE:
             self.log.error("move_to requires absolute mode")
-            return
+            return False
+
+        if not self._ensure_motion_enabled("move to target"):
+            return False
 
         # 限制位置范围（支持负位置）
         position = max(
@@ -465,16 +493,23 @@ class LiftController:
 
         # 仿真模式：启动运动
         if self.simulation:
-            self._start_sim_motion(position, speed)
+            if not self._start_sim_motion(position, speed):
+                return False
 
         self.log.debug(f"Move to: {position} (speed: {speed})")
+        return True
 
     def stop(self):
         """停止运动"""
         with self._lock:
-            self._speed = 0
+            enabled = self._enabled
             current_pos = self._position
+            self._speed = 0
             self._target_position = current_pos
+
+        if not enabled:
+            self.log.warning("Lift stop requested while driver is disabled; no hold-stop command sent")
+            return False
 
         # 显式下发"保持当前位置"指令以终止当前运动
         if self.mode == ControlMode.ABSOLUTE:
@@ -483,6 +518,7 @@ class LiftController:
             self._send_move_frame(0)
         self._send_frame(CanId.TX_SDO_ID, SDOCommands.QUERY)
         self.log.info("Stopped")
+        return True
 
     def enable(self):
         """使能驱动器（重新初始化，不关闭CAN连接）
@@ -493,6 +529,7 @@ class LiftController:
         with self._lock:
             self._enabled = True
         self.log.info("Driver enabled (reinitialized)")
+        return True
 
     def disable(self):
         """禁用驱动器（切断电机电流，消除嗡嗡声）
@@ -505,7 +542,10 @@ class LiftController:
         self._send_frame(CanId.TX_SDO_ID, disable_frame)
         with self._lock:
             self._enabled = False
+            self._speed = 0
+            self._target_position = self._position
         self.log.info("Driver disabled (current off)")
+        return True
 
     def home(self):
         """回零位（移动到位置0）

@@ -54,6 +54,42 @@ class TestLiftStop:
         ctrl._recv_thread.join(timeout=1.0)
         ctrl.close()
 
+    def test_stop_returns_false_when_driver_disabled_in_simulation(self):
+        ctrl = LiftController()
+        ctrl.disable()
+
+        result = ctrl.stop()
+
+        assert result is False
+        assert ctrl.get_target() == ctrl.get_position()
+        ctrl.close(disable_on_close=False)
+
+    def test_move_to_is_rejected_when_driver_disabled_in_simulation(self):
+        ctrl = LiftController()
+        ctrl.disable()
+        start_pos = ctrl.get_position()
+
+        result = ctrl.move_to(start_pos + 100000)
+
+        assert result is False
+        assert ctrl.get_position() == start_pos
+        assert ctrl.get_target() == start_pos
+        ctrl.close(disable_on_close=False)
+
+    def test_disable_stops_simulated_motion_and_blocks_new_motion(self):
+        ctrl = LiftController()
+        assert ctrl.move_to(200000, speed=200) is True
+        time.sleep(0.05)
+
+        ctrl.disable()
+        pos_after_disable = ctrl.get_position()
+        time.sleep(0.05)
+
+        assert ctrl.get_position() == pos_after_disable
+        assert ctrl.move_to(400000, speed=200) is False
+        assert ctrl.get_target() == pos_after_disable
+        ctrl.close(disable_on_close=False)
+
     @patch('lift.controller.platform.system', return_value='Linux')
     @patch('lift.controller.Bus')
     @patch('subprocess.run')

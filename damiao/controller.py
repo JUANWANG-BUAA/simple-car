@@ -360,6 +360,13 @@ class MotorController:
         if not motor:
             return False
 
+        with self._lock:
+            if not self._enabled:
+                self.log.warning(
+                    f"Ignored motor command for 0x{motor_id:03X} while gimbal is disabled"
+                )
+                return False
+
         position = max(-motor.limit[0], min(motor.limit[0], position))
         velocity = max(-motor.limit[1], min(motor.limit[1], velocity))
 
@@ -386,6 +393,13 @@ class MotorController:
 
         while self._running.is_set():
             with self._lock:
+                if not self._enabled:
+                    for motor in self.motors.values():
+                        motor._cmd_pos = motor.pos
+                        motor._cmd_vel = 0.0
+                        motor.vel = 0.0
+                    time.sleep(dt)
+                    continue
                 for motor in self.motors.values():
                     error = motor._cmd_pos - motor.pos
                     step = motor._cmd_vel * dt
@@ -457,6 +471,11 @@ class MotorController:
 
     def stop(self):
         """停止所有电机 (保持当前位置) - 线程安全"""
+        if not self.is_enabled():
+            self.log.warning(
+                "Gimbal stop requested while motors are disabled; no hold-stop command sent"
+            )
+            return False
         for can_id in self.motors:
             motor: Motor = self.motors[can_id]
             if motor.can_id == can_id:
@@ -464,6 +483,7 @@ class MotorController:
                     current_pos = motor.pos
                 # 必须在锁外调用 set_pos_vel，避免同线程重复获取非重入锁导致死锁
                 self.set_pos_vel(can_id, current_pos, 0)
+        return True
 
     def _get_pitch_degrees(self) -> Optional[float]:
         """返回 pitch 轴的最新缓存角度（度）。"""
