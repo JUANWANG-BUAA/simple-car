@@ -121,6 +121,8 @@ class SensorManagerV2:
         
         # 锁
         self._lock = threading.RLock()
+        self._close_lock = threading.Lock()
+        self._closing = False
         self._closed = False
         
         # 命令执行状态锁
@@ -226,12 +228,17 @@ class SensorManagerV2:
     # ==================== 核心控制方法 ====================
 
     def _try_acquire_cmd_lock(self, name: str) -> bool:
+        if self.is_closing_or_closed():
+            return False
         return self._cmd_locks[name].acquire(blocking=False)
 
     def _release_cmd_lock(self, name: str) -> None:
         lock = self._cmd_locks[name]
         if lock.locked():
             lock.release()
+
+    def is_closing_or_closed(self) -> bool:
+        return getattr(self, "_closing", False) or getattr(self, "_closed", False)
     
     def start(self) -> bool:
         """启动传感器发布"""
@@ -456,6 +463,23 @@ class SensorManagerV2:
             return True
         finally:
             self._release_cmd_lock('kill_all')
+
+    def _close_runtime(self) -> None:
+        with self._lock:
+            if self._mode == 'simulation':
+                self._sim_state['recording'] = False
+                self._sim_state['replaying'] = False
+                self._sim_stop()
+                return
+
+            if self._replay_proc:
+                try:
+                    os.killpg(os.getpgid(self._replay_proc.pid), signal.SIGINT)
+                except OSError:
+                    pass
+                self._replay_proc = None
+
+            self._real_stop()
     
     # ==================== 状态查询 ====================
     
@@ -559,22 +583,33 @@ class SensorManagerV2:
     
     def close(self):
         """关闭管理器，清理所有资源"""
-        if getattr(self, "_closed", False):
-            return
+        close_lock = getattr(self, "_close_lock", None)
+        if close_lock is None:
+            close_lock = threading.Lock()
+            self._close_lock = close_lock
 
-        self._closed = True
+        with close_lock:
+            if getattr(self, "_closed", False) or getattr(self, "_closing", False):
+                return
+            self._closing = True
+
         _log_info("Closing sensor manager...")
-        if getattr(self, "_cmd_locks", None) is not None:
-            try:
-                self.stop()
-            except Exception as e:
-                _log_warning(f"Sensor manager stop during close failed: {e}")
+
         updater = getattr(self, "_updater", None)
         if updater is not None and hasattr(updater, "close"):
             try:
                 updater.close()
             except Exception as e:
                 _log_warning(f"Close updater during close failed: {e}")
+
+        if getattr(self, "_cmd_locks", None) is not None:
+            try:
+                self._close_runtime()
+            except Exception as e:
+                _log_warning(f"Sensor manager stop during close failed: {e}")
+
+        self._closed = True
+        self._closing = False
         _log_info("Sensor manager closed")
     
     def __del__(self):

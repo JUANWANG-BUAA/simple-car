@@ -17,11 +17,12 @@ from sensor.runtime import SensorRuntime
 
 def _build_manager():
     manager = object.__new__(SensorManagerV2)
+    manager.is_closing_or_closed = lambda: False
     return manager
 
 
 def _build_updater():
-    owner = SimpleNamespace(status=None)
+    owner = SimpleNamespace(status=None, is_closing_or_closed=lambda: False)
     return SensorUpdater(owner)
 
 
@@ -108,3 +109,61 @@ def test_status_loop_logs_outer_error(monkeypatch):
 
     assert call_count["status"] == 1
     assert warnings == ["Status loop error: state boom"]
+
+
+def test_status_loop_stops_when_owner_is_closing(monkeypatch):
+    owner = SimpleNamespace(
+        status=lambda: (_ for _ in ()).throw(RuntimeError("should not run")),
+        is_closing_or_closed=lambda: True,
+    )
+    updater = SensorUpdater(owner)
+    updater._running = True
+
+    def fail_sleep(_interval):
+        raise AssertionError("sleep should not be reached once closing starts")
+
+    monkeypatch.setattr(sensor_updater.time, "sleep", fail_sleep)
+
+    updater._status_loop(0)
+
+    assert updater._running is False
+
+
+def test_auto_update_loop_stops_when_owner_is_closing(monkeypatch):
+    owner = SimpleNamespace(
+        _mode="simulation",
+        _roscore=None,
+        is_closing_or_closed=lambda: True,
+    )
+    updater = SensorUpdater(owner)
+    updater._auto_update_running = True
+
+    def fail_sleep(_interval):
+        raise AssertionError("sleep should not be reached once closing starts")
+
+    monkeypatch.setattr(sensor_updater.time, "sleep", fail_sleep)
+
+    updater._auto_update_loop()
+
+    assert updater._auto_update_running is False
+
+
+def test_runtime_cmd_refuses_spawn_while_closing(monkeypatch):
+    manager = _build_manager()
+    manager.is_closing_or_closed = lambda: True
+    runtime = SensorRuntime(manager)
+    warnings = []
+    called = {"popen": False}
+
+    def fake_popen(*args, **kwargs):
+        called["popen"] = True
+        raise AssertionError("popen should not be called while closing")
+
+    monkeypatch.setattr(sensor_runtime, "_log_warning", warnings.append)
+    monkeypatch.setattr(sensor_runtime.subprocess, "Popen", fake_popen)
+
+    result = runtime.cmd(["bash", "-c", "echo hi"])
+
+    assert result is None
+    assert called["popen"] is False
+    assert warnings == ["Refusing to spawn sensor subprocess while manager is closing"]
