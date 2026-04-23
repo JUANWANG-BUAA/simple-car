@@ -29,6 +29,7 @@ def _base_manager(mode: str):
     manager = object.__new__(SensorManagerV2)
     manager._lock = threading.RLock()
     manager._mode = mode
+    manager.is_closing_or_closed = lambda: False
     manager._updater = SimpleNamespace(
         get_ros_graph_snapshot=lambda: ([{"name": "/node"}], [{"name": "/topic"}])
     )
@@ -120,3 +121,26 @@ def test_status_runs_expensive_queries_outside_lock(monkeypatch):
     state = manager.status()
 
     assert state.bag_files == ["b.bag"]
+
+
+def test_status_returns_shutdown_snapshot_while_closing(monkeypatch):
+    manager = _base_manager("real")
+    manager._state = SensorStateView(manager)
+    manager.is_closing_or_closed = lambda: True
+    manager._active_sensor_nodes = lambda: [("sensorgps", "pkg", "launch")]
+    manager._file_browser = SimpleNamespace(get_bag_files=lambda: ["a.bag"])
+    monkeypatch.setattr("sensor.state.get_system_resources", lambda: SimpleNamespace(to_dict=lambda: {}))
+
+    state = manager.status()
+
+    assert state.mode == "real"
+    assert state.available is True
+    assert state.roscore.alive is False
+    assert state.nodes["sensorgps"].status.value == "stopped"
+    assert state.nodes["sensorgps"].process.alive is False
+    assert state.record_status == "idle"
+    assert state.record_process.alive is False
+    assert state.replay_process.alive is False
+    assert state.ros_nodes == []
+    assert state.ros_topics == []
+    assert state.bag_files == ["a.bag"]

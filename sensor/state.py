@@ -24,7 +24,9 @@ class SensorStateView:
 
     def status(self) -> SensorManagerState:
         with self._owner._lock:
-            if self._owner._mode == "simulation":
+            if self._owner.is_closing_or_closed():
+                snapshot = self._collect_shutdown_status_snapshot()
+            elif self._owner._mode == "simulation":
                 snapshot = self._collect_sim_status_snapshot()
             else:
                 snapshot = self._collect_real_status_snapshot()
@@ -39,6 +41,31 @@ class SensorStateView:
         with self._owner._lock:
             snapshot = self._collect_real_status_snapshot()
         return self._build_status(snapshot)
+
+    def _collect_shutdown_status_snapshot(self) -> dict:
+        nodes = {}
+        for name, pkg, launch in self._owner._active_sensor_nodes():
+            nodes[name] = SensorNodeInfo(
+                name=name,
+                package=pkg,
+                launch=launch,
+                status=SensorStatus.STOPPED,
+                process=ProcessInfo(name=name, alive=False),
+                topics=[],
+            )
+
+        return {
+            "mode": self._owner._mode,
+            "available": True,
+            "roscore": ProcessInfo(name="roscore", alive=False),
+            "nodes": nodes,
+            "record_status": RecordStatus.IDLE.value,
+            "record_process": ProcessInfo(name="kitti_recorder", alive=False),
+            "replay_process": ProcessInfo(name="rosbag_play", alive=False),
+            "bag_files": self._owner._file_browser.get_bag_files if hasattr(self._owner, "_file_browser") else [],
+            "ros_nodes": [],
+            "ros_topics": [],
+        }
 
     def _collect_sim_status_snapshot(self) -> dict:
         ros_nodes, ros_topics = self._owner._updater.get_ros_graph_snapshot()

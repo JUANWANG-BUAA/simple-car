@@ -46,6 +46,8 @@ class SensorUpdater:
             return copy.deepcopy(self._ros_nodes), copy.deepcopy(self._ros_topics)
 
     def set_ros_graph(self, nodes: List[Dict], topics: List[Dict]) -> None:
+        if (nodes or topics) and self._owner.is_closing_or_closed():
+            return
         with self._graph_lock:
             self._ros_nodes = nodes
             self._ros_topics = topics

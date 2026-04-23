@@ -15,6 +15,11 @@ from sensor import updater as sensor_updater
 from sensor.runtime import SensorRuntime
 
 
+def _set_closing_and_return(stage, value):
+    stage["closing"] = True
+    return value
+
+
 def _build_manager():
     manager = object.__new__(SensorManagerV2)
     manager.is_closing_or_closed = lambda: False
@@ -167,3 +172,51 @@ def test_runtime_cmd_refuses_spawn_while_closing(monkeypatch):
     assert result is None
     assert called["popen"] is False
     assert warnings == ["Refusing to spawn sensor subprocess while manager is closing"]
+
+
+def test_set_ros_graph_ignores_late_write_while_closing():
+    owner = SimpleNamespace(is_closing_or_closed=lambda: False)
+    updater = SensorUpdater(owner)
+
+    updater.set_ros_graph([{"name": "/before"}], [{"name": "/topic_before"}])
+    owner.is_closing_or_closed = lambda: True
+    updater.set_ros_graph([{"name": "/after"}], [{"name": "/topic_after"}])
+
+    nodes, topics = updater.get_ros_graph_snapshot()
+
+    assert nodes == [{"name": "/before"}]
+    assert topics == [{"name": "/topic_before"}]
+
+
+def test_clear_ros_graph_still_works_while_closing():
+    owner = SimpleNamespace(is_closing_or_closed=lambda: False)
+    updater = SensorUpdater(owner)
+
+    updater.set_ros_graph([{"name": "/before"}], [{"name": "/topic_before"}])
+    owner.is_closing_or_closed = lambda: True
+    updater.clear_ros_graph()
+
+    nodes, topics = updater.get_ros_graph_snapshot()
+
+    assert nodes == []
+    assert topics == []
+
+
+def test_async_update_ros_info_does_not_write_after_close():
+    stage = {"closing": False}
+    owner = SimpleNamespace(
+        is_closing_or_closed=lambda: stage["closing"],
+        _ros_query=SimpleNamespace(
+            query_ros_nodes=lambda: [{"name": "/late_node"}],
+            query_ros_topics=lambda: _set_closing_and_return(stage, [{"name": "/late_topic"}]),
+        ),
+    )
+    updater = SensorUpdater(owner)
+    updater.set_ros_graph([{"name": "/before"}], [{"name": "/topic_before"}])
+
+    updater._async_update_ros_info()
+
+    nodes, topics = updater.get_ros_graph_snapshot()
+
+    assert nodes == [{"name": "/before"}]
+    assert topics == [{"name": "/topic_before"}]
