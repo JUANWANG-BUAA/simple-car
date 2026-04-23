@@ -41,11 +41,19 @@ class SensorUpdater:
         nodes, topics = self.get_ros_graph_snapshot()
         return {"nodes": nodes, "topics": topics}
 
+    def _owner_is_closing_or_closed(self) -> bool:
+        checker = getattr(self._owner, "is_closing_or_closed", None)
+        if checker is None:
+            return False
+        return checker()
+
     def get_ros_graph_snapshot(self) -> tuple[List[Dict], List[Dict]]:
         with self._graph_lock:
             return copy.deepcopy(self._ros_nodes), copy.deepcopy(self._ros_topics)
 
     def set_ros_graph(self, nodes: List[Dict], topics: List[Dict]) -> None:
+        if (nodes or topics) and self._owner_is_closing_or_closed():
+            return
         with self._graph_lock:
             self._ros_nodes = nodes
             self._ros_topics = topics
@@ -64,6 +72,8 @@ class SensorUpdater:
                 self._status_callbacks.remove(callback)
 
     def start_status_broadcast(self, interval: float = 1.0) -> None:
+        if self._owner_is_closing_or_closed():
+            return
         if self._status_thread is not None and self._status_thread.is_alive():
             return
 
@@ -81,6 +91,9 @@ class SensorUpdater:
     def _status_loop(self, interval: float) -> None:
         while self._running:
             try:
+                if self._owner_is_closing_or_closed():
+                    self._running = False
+                    break
                 data = self._owner.status().to_dict()
                 with self._callback_lock:
                     callbacks = list(self._status_callbacks)
@@ -95,6 +108,8 @@ class SensorUpdater:
                 time.sleep(interval)
 
     def start_auto_update(self) -> None:
+        if self._owner_is_closing_or_closed():
+            return
         if self._auto_update_thread is not None and self._auto_update_thread.is_alive():
             return
 
@@ -129,6 +144,9 @@ class SensorUpdater:
     def _auto_update_loop(self) -> None:
         while self._auto_update_running:
             try:
+                if self._owner_is_closing_or_closed():
+                    self._auto_update_running = False
+                    break
                 if self._owner._mode == "real" and self._owner._roscore is not None:
                     if self._ros_info_update_lock.acquire(blocking=False):
                         executor = self._executor
@@ -212,3 +230,5 @@ class SensorUpdater:
     def close(self) -> None:
         self.stop_status_broadcast()
         self.stop_auto_update()
+        with self._callback_lock:
+            self._status_callbacks.clear()

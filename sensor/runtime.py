@@ -25,6 +25,9 @@ class SensorRuntime:
         self._owner = owner
 
     def cmd(self, cmd: List[str], pipe: bool = False) -> Optional[subprocess.Popen]:
+        if self._owner.is_closing_or_closed():
+            _log_warning("Refusing to spawn sensor subprocess while manager is closing")
+            return None
         try:
             kwargs = {}
             if hasattr(os, "setsid"):
