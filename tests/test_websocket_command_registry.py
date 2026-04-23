@@ -258,7 +258,7 @@ def test_handle_command_returns_standard_error_payload_on_exception():
 def test_sequence_run_returns_already_running_payload():
     manager = FakeManager()
     websocket = object()
-    hardware = SimpleNamespace(is_sequence_running=lambda: True)
+    hardware = SimpleNamespace(start_sequence=AsyncMock(return_value=False))
 
     old_manager = ws_api.manager
     old_hardware = ws_api.hardware
@@ -282,32 +282,22 @@ def test_sequence_run_returns_already_running_payload():
                 },
             )
         ]
+        hardware.start_sequence.assert_awaited_once()
     finally:
         ws_api.manager = old_manager
         ws_api.hardware = old_hardware
 
 
-def test_sequence_run_starts_background_task_when_not_running():
+def test_sequence_run_starts_via_atomic_service_entry():
     manager = FakeManager()
     websocket = object()
-    run_sequence_mock = AsyncMock()
-    created = []
-    hardware = SimpleNamespace(is_sequence_running=lambda: False)
-
-    def fake_create_task(coro):
-        created.append(coro)
-        coro.close()
-        return SimpleNamespace(cancel=lambda: None)
+    hardware = SimpleNamespace(start_sequence=AsyncMock(return_value=True))
 
     old_manager = ws_api.manager
     old_hardware = ws_api.hardware
-    old_create_task = ws_api.asyncio.create_task
-    old_run_sequence_task = ws_api.run_sequence_task
     try:
         ws_api.manager = manager
         ws_api.hardware = hardware
-        ws_api.asyncio.create_task = fake_create_task
-        ws_api.run_sequence_task = run_sequence_mock
 
         run_async(
             ws_api.handle_command(
@@ -316,9 +306,9 @@ def test_sequence_run_starts_background_task_when_not_running():
             )
         )
 
-        assert len(created) == 1
-        assert run_sequence_mock.call_count == 1
-        assert run_sequence_mock.call_args[0][0] == "seq_demo.json"
+        hardware.start_sequence.assert_awaited_once()
+        assert hardware.start_sequence.await_args.args[0] == "seq_demo.json"
+        assert callable(hardware.start_sequence.await_args.kwargs["status_callback"])
         assert manager.personal_messages == [
             (
                 websocket,
@@ -328,8 +318,6 @@ def test_sequence_run_starts_background_task_when_not_running():
     finally:
         ws_api.manager = old_manager
         ws_api.hardware = old_hardware
-        ws_api.asyncio.create_task = old_create_task
-        ws_api.run_sequence_task = old_run_sequence_task
 
 
 def test_sequence_status_and_sensor_status_payload_shape():
@@ -357,6 +345,36 @@ def test_sequence_status_and_sensor_status_payload_shape():
             "type": "sensor.status",
             "data": {"mode": "simulation", "available": True},
         }
+    finally:
+        ws_api.manager = old_manager
+        ws_api.hardware = old_hardware
+
+
+@pytest.mark.parametrize(
+    "cmd_type,data,expected_message",
+    [
+        ("sequence.run", {}, "Invalid payload: file must be a non-empty string"),
+        ("gimbal.set_pos", {"axis": "bad", "degrees": 1}, "Invalid payload: axis must be one of: yaw, pitch, roll"),
+        ("lift.move_to", {"position_mm": "bad"}, "Invalid payload: position_mm must be a number"),
+        ("chassis.move", {"direction": "forward", "speed": "fast"}, "Invalid payload: speed must be a number"),
+        ("sensor.replay", {"bag_file": 123}, "Invalid payload: bag_file must be a string"),
+    ],
+)
+def test_handle_command_rejects_invalid_payloads(cmd_type, data, expected_message):
+    manager = FakeManager()
+    websocket = object()
+
+    old_manager = ws_api.manager
+    old_hardware = ws_api.hardware
+    try:
+        ws_api.manager = manager
+        ws_api.hardware = SimpleNamespace()
+
+        run_async(ws_api.handle_command(websocket, {"type": cmd_type, "data": data}))
+
+        assert manager.personal_messages == [
+            (websocket, {"type": "error", "data": {"message": expected_message}})
+        ]
     finally:
         ws_api.manager = old_manager
         ws_api.hardware = old_hardware

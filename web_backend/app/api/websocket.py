@@ -150,8 +150,119 @@ async def _send_success_result(websocket: WebSocket, cmd_type: str, success: boo
     await _send_message(websocket, f'{cmd_type}.result', {'success': success})
 
 
+class PayloadValidationError(ValueError):
+    """Raised when a websocket command payload is invalid."""
+
+
+def _ensure_data_dict(data: object) -> dict:
+    if not isinstance(data, dict):
+        raise PayloadValidationError("data must be an object")
+    return data
+
+
+def _require_string(data: dict, field: str) -> str:
+    value = data.get(field)
+    if not isinstance(value, str) or not value.strip():
+        raise PayloadValidationError(f"{field} must be a non-empty string")
+    return value
+
+
+def _require_number(data: dict, field: str) -> float:
+    value = data.get(field)
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        raise PayloadValidationError(f"{field} must be a number")
+    return float(value)
+
+
+def _optional_number(data: dict, field: str):
+    value = data.get(field)
+    if value is None:
+        return None
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        raise PayloadValidationError(f"{field} must be a number")
+    return float(value)
+
+
+def _optional_bool(data: dict, field: str, default: bool = False) -> bool:
+    value = data.get(field, default)
+    if not isinstance(value, bool):
+        raise PayloadValidationError(f"{field} must be a boolean")
+    return value
+
+
+def _require_dict(data: dict, field: str) -> dict:
+    value = data.get(field)
+    if not isinstance(value, dict):
+        raise PayloadValidationError(f"{field} must be an object")
+    return value
+
+
+def _validate_gimbal_set_pos(data: dict) -> dict:
+    axis = _require_string(data, 'axis')
+    if axis not in {'yaw', 'pitch', 'roll'}:
+        raise PayloadValidationError("axis must be one of: yaw, pitch, roll")
+    return {
+        'axis': axis,
+        'degrees': _require_number(data, 'degrees'),
+        'velocity': _optional_number(data, 'velocity'),
+    }
+
+
+def _validate_gimbal_set_multi(data: dict) -> dict:
+    positions = _require_dict(data, 'positions')
+    if not positions:
+        raise PayloadValidationError("positions must not be empty")
+    normalized = {}
+    for axis, value in positions.items():
+        if axis not in {'yaw', 'pitch', 'roll'}:
+            raise PayloadValidationError("positions keys must be yaw, pitch, or roll")
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
+            raise PayloadValidationError(f"positions.{axis} must be a number")
+        normalized[axis] = float(value)
+    return {
+        'positions': normalized,
+        'velocity': _optional_number(data, 'velocity'),
+    }
+
+
+def _validate_lift_move_to(data: dict) -> dict:
+    speed = data.get('speed')
+    if speed is not None and (not isinstance(speed, int) or isinstance(speed, bool)):
+        raise PayloadValidationError("speed must be an integer")
+    return {
+        'position_mm': _require_number(data, 'position_mm'),
+        'speed': speed,
+    }
+
+
+def _validate_chassis_move(data: dict) -> dict:
+    direction = _require_string(data, 'direction')
+    if direction not in {'forward', 'backward', 'stop'}:
+        raise PayloadValidationError("direction must be one of: forward, backward, stop")
+    return {
+        'direction': direction,
+        'speed': _require_number(data, 'speed'),
+        'steering': _optional_number(data, 'steering') if 'steering' in data else 0.0,
+    }
+
+
+def _validate_sequence_run(data: dict) -> dict:
+    return {'file': _require_string(data, 'file')}
+
+
+def _validate_sensor_replay(data: dict) -> dict:
+    bag_file = data.get('bag_file')
+    if bag_file is not None and not isinstance(bag_file, str):
+        raise PayloadValidationError("bag_file must be a string")
+    return {
+        'bag_file': bag_file,
+        'loop': _optional_bool(data, 'loop', False),
+    }
+
+
 @register_command('gimbal.set_pos')
 async def _handle_gimbal_set_pos(websocket: WebSocket, data: dict):
+    data = _validate_gimbal_set_pos(data)
     result = await hardware.gimbal_set_pos(
         axis=data['axis'],
         degrees=data['degrees'],
@@ -162,6 +273,7 @@ async def _handle_gimbal_set_pos(websocket: WebSocket, data: dict):
 
 @register_command('gimbal.set_multi')
 async def _handle_gimbal_set_multi(websocket: WebSocket, data: dict):
+    data = _validate_gimbal_set_multi(data)
     result = await hardware.gimbal_set_multi(
         positions=data['positions'],
         velocity=data.get('velocity'),
@@ -195,6 +307,7 @@ async def _handle_gimbal_disable(websocket: WebSocket, _data: dict):
 
 @register_command('lift.move_to')
 async def _handle_lift_move_to(websocket: WebSocket, data: dict):
+    data = _validate_lift_move_to(data)
     result = await hardware.lift_move_to(
         position_mm=data['position_mm'],
         speed=data.get('speed'),
@@ -228,6 +341,7 @@ async def _handle_lift_disable(websocket: WebSocket, _data: dict):
 
 @register_command('chassis.move')
 async def _handle_chassis_move(websocket: WebSocket, data: dict):
+    data = _validate_chassis_move(data)
     await hardware.chassis_move(
         direction=data['direction'],
         speed=data['speed'],
@@ -258,14 +372,24 @@ async def _handle_emergency_stop(_websocket: WebSocket, _data: dict):
 
 @register_command('sequence.run')
 async def _handle_sequence_run(websocket: WebSocket, data: dict):
-    if hardware.is_sequence_running():
+    data = _validate_sequence_run(data)
+    async def status_callback(update: dict):
+        await manager.broadcast({
+            'type': 'sequence.update',
+            'data': update,
+        })
+
+    started = await hardware.start_sequence(
+        data.get('file'),
+        status_callback=status_callback,
+    )
+    if not started:
         await _send_message(
             websocket,
             'sequence.run.result',
             {'success': False, 'error': 'Sequence already running'},
         )
         return
-    asyncio.create_task(run_sequence_task(data.get('file')))
     await _send_message(websocket, 'sequence.run.result', {'success': True, 'started': True})
 
 
@@ -334,6 +458,7 @@ async def _handle_sensor_stop_record(websocket: WebSocket, _data: dict):
 
 @register_command('sensor.replay')
 async def _handle_sensor_replay(websocket: WebSocket, data: dict):
+    data = _validate_sensor_replay(data)
     result = await hardware.sensor_replay(
         bag_file=data.get('bag_file'),
         loop=data.get('loop', False),
@@ -376,7 +501,7 @@ async def _handle_sensor_subscribe(websocket: WebSocket, _data: dict):
 async def handle_command(websocket: WebSocket, message: dict):
     """处理前端命令"""
     cmd_type = message.get('type')
-    data = message.get('data') or {}
+    data = _ensure_data_dict(message.get('data') or {})
     handler = COMMAND_REGISTRY.get(cmd_type)
 
     if handler is None:
@@ -385,6 +510,8 @@ async def handle_command(websocket: WebSocket, message: dict):
 
     try:
         await handler(websocket, data)
+    except PayloadValidationError as e:
+        await _send_message(websocket, 'error', {'message': f'Invalid payload: {e}'})
     except Exception as e:
         logger = get_backend_logger()
         if logger:
@@ -393,13 +520,13 @@ async def handle_command(websocket: WebSocket, message: dict):
 
 
 async def run_sequence_task(sequence_file: str):
-    """后台运行序列"""
+    """兼容旧测试/旧调用路径的序列后台任务包装。"""
     async def status_callback(update: dict):
         await manager.broadcast({
             'type': 'sequence.update',
             'data': update
         })
-    
+
     try:
         await hardware.run_sequence(sequence_file, status_callback=status_callback)
     except Exception as e:
