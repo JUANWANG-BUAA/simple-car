@@ -12,6 +12,8 @@ class SequenceService:
     def __init__(self) -> None:
         self._orchestrator: Optional[Orchestrator] = None
         self._running = False
+        self._task: Optional[asyncio.Task] = None
+        self._start_lock = asyncio.Lock()
         self._logger = None
 
     def set_logger(self, logger: Any) -> None:
@@ -19,6 +21,33 @@ class SequenceService:
 
     def is_running(self) -> bool:
         return self._running
+
+    async def start_background(
+        self,
+        sequence_file: str,
+        auto_enable: bool = True,
+        status_callback: Optional[Callable] = None,
+    ) -> bool:
+        async with self._start_lock:
+            if self._task and not self._task.done():
+                return False
+
+            self._task = asyncio.create_task(
+                self.run(sequence_file, auto_enable, status_callback)
+            )
+            self._task.add_done_callback(self._on_task_done)
+            return True
+
+    def _on_task_done(self, task: asyncio.Task) -> None:
+        if self._task is task:
+            self._task = None
+        try:
+            task.result()
+        except asyncio.CancelledError:
+            pass
+        except Exception as exc:
+            if self._logger:
+                self._logger.error(f"Sequence task failed: {exc}")
 
     async def run(
         self,

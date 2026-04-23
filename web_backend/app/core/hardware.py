@@ -430,6 +430,14 @@ class HardwareManager:
         """
         await self._sequence_service.run(sequence_file, auto_enable, status_callback)
 
+    async def start_sequence(self, sequence_file: str, auto_enable: bool = True, status_callback=None) -> bool:
+        """以原子方式启动后台序列任务。"""
+        return await self._sequence_service.start_background(
+            sequence_file,
+            auto_enable,
+            status_callback,
+        )
+
     async def stop_sequence(self):
         """停止正在运行的序列"""
         await self._sequence_service.stop()
