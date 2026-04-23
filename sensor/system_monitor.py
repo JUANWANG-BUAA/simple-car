@@ -20,7 +20,7 @@ def get_system_resources() -> SystemResources:
 
     try:
         # 使用 psutil 获取系统资源
-        cpu_percent = psutil.cpu_percent(interval=0.1)
+        cpu_percent = psutil.cpu_percent(interval=None)
         
         # 内存信息
         memory = psutil.virtual_memory()

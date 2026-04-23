@@ -1,6 +1,7 @@
 """
 WebSocket服务 - 管理连接和消息处理
 """
+import asyncio
 from typing import Callable, Dict, Set
 from fastapi import WebSocket
 
@@ -63,12 +64,20 @@ class ConnectionManager:
             pass
     
     async def broadcast(self, message: dict):
-        disconnected = set()
-        for conn in self.active_connections:
+        async def _send(conn: WebSocket):
             try:
                 await conn.send_json(message)
+                return None
             except Exception:
-                disconnected.add(conn)
+                return conn
+
+        disconnected = {
+            conn
+            for conn in await asyncio.gather(
+                *(_send(conn) for conn in list(self.active_connections))
+            )
+            if conn is not None
+        }
         
         for conn in disconnected:
             await self.disconnect(conn)

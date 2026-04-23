@@ -84,6 +84,7 @@ class LiftController:
         bitrate=BITRATE,
         mode=ControlMode.ABSOLUTE,
         default_speed=ControlParams.SPEED_DEFAULT,
+        auto_sim_fallback: bool = True,
         logger: Optional[Any] = None,
     ):
         self.channel = channel
@@ -92,9 +93,12 @@ class LiftController:
         self.default_speed = max(
             ControlParams.SPEED_MIN, min(ControlParams.SPEED_MAX, default_speed)
         )
+        self.auto_sim_fallback = auto_sim_fallback
 
         self._running = threading.Event()
         self._lock = threading.RLock()  # 可重入锁，防止同线程死锁
+        self._query_response_event = threading.Event()
+        self._last_recv_error_log = 0.0
 
         # 位置状态
         self._position = 0
@@ -157,6 +161,8 @@ class LiftController:
                 self._recv_thread.start()
 
             except Exception as e:
+                if not self.auto_sim_fallback:
+                    raise RuntimeError(f"CAN initialization failed: {e}") from e
                 # CAN初始化失败，自动切换到仿真模式
                 self.log.warning(f"CAN initialization failed: {e}")
                 self.log.info("Auto-switching to simulation mode")
@@ -243,8 +249,12 @@ class LiftController:
                 if msg and msg.arbitration_id == CanId.RX_SDO_ID:
                     self.log.can_rx(msg.arbitration_id, bytes(msg.data))
                     self._process_frame(msg)
-            except Exception:
-                pass
+            except Exception as e:
+                now = time.time()
+                if now - self._last_recv_error_log >= 1.0:
+                    self.log.warning(f"CAN receive loop error: {e}")
+                    self._last_recv_error_log = now
+                time.sleep(0.05)
 
     def _sim_loop(self):
         """仿真模式：后台线程更新位置"""
@@ -258,6 +268,10 @@ class LiftController:
                 if self._speed != 0:
                     old_pos = self._position
                     self._position += int(self._speed * dt)
+                    self._position = max(
+                        PositionLimits.MIN_POSITION_PULSE,
+                        min(PositionLimits.MAX_POSITION_PULSE, self._position),
+                    )
 
                     # 检查是否到达目标
                     if self._speed > 0 and self._position >= self._target_position:
@@ -348,6 +362,7 @@ class LiftController:
         if len(d) >= 8 and d[0] == 0x43 and d[1] == 0x64 and d[2] == 0x60:
             with self._lock:
                 self._position = int.from_bytes(d[4:8], byteorder="little", signed=True)
+            self._query_response_event.set()
 
     def query(self, timeout=ControlParams.QUERY_TIMEOUT):
         """查询当前位置
@@ -359,13 +374,14 @@ class LiftController:
             with self._lock:
                 return self._position
 
+        self._query_response_event.clear()
         self._send_frame(CanId.TX_SDO_ID, SDOCommands.QUERY)
 
-        start = time.time()
-        while time.time() - start < timeout:
-            if not self._running.is_set():
-                return None
-            time.sleep(0.05)
+        if not self._running.is_set():
+            return None
+
+        if not self._query_response_event.wait(timeout):
+            return None
 
         with self._lock:
             return self._position
@@ -587,7 +603,7 @@ class LiftController:
         with self._lock:
             return self._enabled
 
-    def close(self, disable_on_close=True):
+    def close(self, disable_on_close=False):
         """关闭控制器
 
         Args:

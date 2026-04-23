@@ -12,6 +12,7 @@ from fastapi import WebSocketDisconnect
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from web_backend.app.api import websocket as ws_api
+from web_backend.app.services.broadcast import StateBroadcastService
 from web_backend.app.services.websocket import ConnectionManager
 
 
@@ -81,6 +82,11 @@ class FakeWebSocket:
 
     async def send_json(self, payload):
         self.sent.append(payload)
+
+
+class FailingWebSocket(FakeWebSocket):
+    async def send_json(self, payload):
+        raise RuntimeError("send failed")
 
 
 class FakeEndpointManager:
@@ -407,6 +413,50 @@ def test_connection_manager_disconnect_unsubscribes_sensor_callback():
     assert fake_hardware.sensor_registered == [sensor_callback]
     assert fake_hardware.sensor_unregistered == [sensor_callback]
     assert websocket not in manager.active_connections
+
+
+def test_connection_manager_broadcast_disconnects_failed_connections():
+    fake_hardware = FakeHardwareForService()
+    manager = object.__new__(ConnectionManager)
+    ok_websocket = FakeWebSocket()
+    bad_websocket = FailingWebSocket()
+    manager.active_connections = {ok_websocket, bad_websocket}
+    manager._state_callbacks = {}
+    manager._sensor_callbacks = {}
+    manager._hardware = fake_hardware
+
+    run_async(manager.broadcast({"type": "status", "data": {"ok": True}}))
+
+    assert ok_websocket.sent == [{"type": "status", "data": {"ok": True}}]
+    assert bad_websocket not in manager.active_connections
+
+
+def test_state_broadcast_service_notifies_sync_and_async_callbacks():
+    service = StateBroadcastService(interval=0.001)
+    sync_payloads = []
+    async_payloads = []
+
+    def sync_callback(data):
+        sync_payloads.append(data)
+
+    async def async_callback(data):
+        async_payloads.append(data)
+
+    logger_errors = []
+    service.register_callback(sync_callback)
+    service.register_callback(async_callback)
+
+    async def run_once():
+        task = service.start(lambda: asyncio.sleep(0, result=SimpleNamespace(to_dict=lambda: {"ok": True})), logger=SimpleNamespace(error=logger_errors.append))
+        await asyncio.sleep(0.02)
+        await service.stop()
+        return task
+
+    run_async(run_once())
+
+    assert sync_payloads
+    assert async_payloads
+    assert logger_errors == []
 
 
 def test_websocket_endpoint_disconnect_path_triggers_cleanup():
