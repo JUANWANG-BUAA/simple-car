@@ -10,6 +10,7 @@
 
 import json
 import time
+import threading
 from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from typing import Optional, Dict, Any, List
@@ -119,7 +120,7 @@ class Orchestrator:
 
         # 运行时状态
         self._running = False
-        self._stopped = False
+        self._stopped = threading.Event()
         self._sequence_file: Optional[str] = None
 
         # 日志接口
@@ -168,7 +169,7 @@ class Orchestrator:
 
     def stop(self):
         """紧急停止所有运动"""
-        self._stopped = True
+        self._stopped.set()
         self._running = False
         self._stop_all_motion()
 
@@ -201,7 +202,7 @@ class Orchestrator:
             return
 
         elapsed = 0.0
-        while elapsed < wait_time and not self._stopped:
+        while elapsed < wait_time and not self._stopped.is_set():
             sleep_interval = min(0.5, wait_time - elapsed)
             time.sleep(sleep_interval)
             elapsed += sleep_interval
@@ -299,7 +300,7 @@ class Orchestrator:
             return {"status": "error", "message": msg}
 
         self._running = True
-        self._stopped = False
+        self._stopped.clear()
 
         if self.log:
             self.log.info(f"Starting sequence: {len(self.timeline)} points")
@@ -348,7 +349,7 @@ class Orchestrator:
                         self._running = False
                         return {"status": "error", "message": str(e)}
 
-            if self._stopped:
+            if self._stopped.is_set():
                 if self.log:
                     self.log.info("Sequence stopped during initial positioning")
                 self._running = False
@@ -371,7 +372,7 @@ class Orchestrator:
             prev_lift_pos = mm_to_pulse(first_point.height)
 
             for i, point in enumerate(self.timeline):
-                if self._stopped:
+                if self._stopped.is_set():
                     if self.log:
                         self.log.info("Sequence stopped by user")
                     break
@@ -401,7 +402,7 @@ class Orchestrator:
                         )
                     self._wait(wait_time)
 
-                if self._stopped:
+                if self._stopped.is_set():
                     break
 
                 if self.log:
@@ -464,7 +465,7 @@ class Orchestrator:
                     self.log.warning(f"Failed to stop chassis in finally block: {e}")
             self._running = False
 
-        status = "stopped" if self._stopped else "completed"
+        status = "stopped" if self._stopped.is_set() else "completed"
         if self.log:
             self.log.info(f"Sequence {status}")
 
@@ -551,7 +552,7 @@ class Orchestrator:
         # 在 duration 期间持续发送 CAN 命令（每 0.01s 一次）
         start = time.time()
         while time.time() - start < duration:
-            if self._stopped:
+            if self._stopped.is_set():
                 break
             chassis.move(Gear.D, speed, point.car_steering)
             time.sleep(0.01)
@@ -623,7 +624,7 @@ class Orchestrator:
             self.log.info(f"[Gimbal] Initial move: {start_pos} -> {targets}")
 
         while True:
-            if self._stopped:
+            if self._stopped.is_set():
                 return False
 
             elapsed = time.time() - start
@@ -665,7 +666,7 @@ class Orchestrator:
             )
 
         while True:
-            if self._stopped:
+            if self._stopped.is_set():
                 return False
 
             elapsed = time.time() - start

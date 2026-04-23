@@ -85,11 +85,13 @@ class ChassisController:
         channel: str = CAN_CHANNEL,
         bitrate: int = BITRATE,
         simulation: bool = False,
+        auto_sim_fallback: bool = True,
         logger: Optional[Any] = None,
     ) -> None:
         self.channel: str = channel
         self.bitrate: int = bitrate
         self.simulation: bool = simulation
+        self.auto_sim_fallback: bool = auto_sim_fallback
         self._running: threading.Event = threading.Event()
         self._lock: threading.RLock = threading.RLock()  # 可重入锁，防止同线程死锁
         self._alive_counter: int = 0
@@ -183,6 +185,8 @@ class ChassisController:
                 self._recv_thread.start()
 
             except Exception as e:
+                if not self.auto_sim_fallback:
+                    raise RuntimeError(f"CAN initialization failed: {e}") from e
                 # CAN初始化失败，自动切换到仿真模式
                 self.log.warning(f"CAN initialization failed: {e}")
                 self.log.info("Auto-switching to simulation mode")
@@ -230,15 +234,13 @@ class ChassisController:
                 ControlParams.ALIVE_COUNTER_MAX + 1
             )
 
-        # 仿真模式：更新目标状态（后台线程会逐步更新实际状态）
-        if self.simulation:
-            with self._lock:
+            # 仿真模式：更新目标状态（后台线程会逐步更新实际状态）
+            if self.simulation:
                 self._sim_target_gear = gear
                 self._sim_target_speed = speed
                 self._sim_target_steering = steering_angle
                 self._sim_target_brake = brake
 
-        with self._lock:
             self._last_state = {
                 "gear": gear,
                 "speed": speed,
@@ -405,41 +407,44 @@ class ChassisController:
         """解析电池基本信息"""
         if len(data) < 8:
             return
-        self.battery["voltage"] = ((data[1] << 8) | data[0]) * 0.01
         current_raw = (data[3] << 8) | data[2]
         if current_raw & 0x8000:
             current_raw -= 0x10000
-        self.battery["current"] = current_raw * 0.01
-        self.battery["capacity"] = ((data[5] << 8) | data[4]) * 0.01
+        with self._lock:
+            self.battery["voltage"] = ((data[1] << 8) | data[0]) * 0.01
+            self.battery["current"] = current_raw * 0.01
+            self.battery["capacity"] = ((data[5] << 8) | data[4]) * 0.01
 
     def _parse_battery_flag(self, data):
         """解析电池状态标志"""
         if len(data) < 8:
             return
-        self.battery["soc"] = data[0]
-        self.battery["protections"] = {
-            "单体过压": (data[1] >> 0) & 0x01,
-            "单体欠压": (data[1] >> 1) & 0x01,
-            "整组过压": (data[1] >> 2) & 0x01,
-            "整组欠压": (data[1] >> 3) & 0x01,
-        }
         high_temp_raw = ((data[3] << 4) | (data[4] >> 4)) & 0xFFF
         if high_temp_raw & 0x800:
             high_temp_raw -= 0x1000
-        self.battery["high_temp"] = high_temp_raw * 0.1
         low_temp_raw = ((data[4] & 0x0F) << 8) | data[5]
         if low_temp_raw & 0x800:
             low_temp_raw -= 0x1000
-        self.battery["low_temp"] = low_temp_raw * 0.1
+        with self._lock:
+            self.battery["soc"] = data[0]
+            self.battery["protections"] = {
+                "单体过压": (data[1] >> 0) & 0x01,
+                "单体欠压": (data[1] >> 1) & 0x01,
+                "整组过压": (data[1] >> 2) & 0x01,
+                "整组欠压": (data[1] >> 3) & 0x01,
+            }
+            self.battery["high_temp"] = high_temp_raw * 0.1
+            self.battery["low_temp"] = low_temp_raw * 0.1
 
     def _parse_wheel(self, data, wheel):
         """解析轮速反馈"""
         if len(data) < 8:
             return
-        self.wheels[wheel] = {
-            "speed": (data[0] << 4) | (data[1] >> 4),
-            "pulse": ((data[1] & 0x0F) << 8) | data[2] | (data[3] << 12),
-        }
+        with self._lock:
+            self.wheels[wheel] = {
+                "speed": (data[0] << 4) | (data[1] >> 4),
+                "pulse": ((data[1] & 0x0F) << 8) | data[2] | (data[3] << 12),
+            }
 
     def move(
         self, gear: Gear, speed: float, steering_angle: float = 0.0, brake: int = 0

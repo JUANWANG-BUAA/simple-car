@@ -4,17 +4,40 @@ import time
 from types import SimpleNamespace
 import sys
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 import pytest
 from fastapi import HTTPException
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from chassis.controller import ChassisController
+from chassis.enums import Gear
+from damiao.controller import Motor, MotorController
+from damiao.enums import Control_Mode, DM_Motor_Type
 from lift.config import ControlParams
 from lift.controller import LiftController
+from orchestrator.core import Orchestrator
 from web_backend.app.core import cleanup
 from web_backend.app.core.hardware import HardwareManager
 from web_backend.app.main import _get_allowed_origins, _resolve_static_asset
+
+
+class CountingRLock:
+    def __init__(self):
+        self._lock = threading.RLock()
+        self.enter_count = 0
+        self.held_count = 0
+
+    def __enter__(self):
+        self._lock.acquire()
+        self.enter_count += 1
+        self.held_count += 1
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self.held_count -= 1
+        self._lock.release()
 
 
 def _build_manager() -> HardwareManager:
@@ -125,3 +148,129 @@ def test_lift_query_returns_on_response_event_without_fixed_sleep():
 
     assert result == 123456
     assert elapsed < ControlParams.QUERY_TIMEOUT / 2
+
+
+def test_chassis_send_control_uses_single_atomic_lock_scope():
+    ctrl = object.__new__(ChassisController)
+    ctrl._lock = CountingRLock()
+    ctrl._alive_counter = 0
+    ctrl.simulation = True
+    ctrl._sim_target_gear = Gear.N
+    ctrl._sim_target_speed = 0.0
+    ctrl._sim_target_steering = 0.0
+    ctrl._sim_target_brake = 0
+    ctrl._last_state = {}
+    ctrl._send_frame = lambda *_args, **_kwargs: True
+
+    ctrl.send_control(Gear.D, 0.5, steering_angle=3.0, brake=1)
+
+    assert ctrl._lock.enter_count == 1
+    assert ctrl._sim_target_gear == Gear.D
+    assert ctrl._sim_target_speed == 0.5
+    assert ctrl._sim_target_steering == 3.0
+    assert ctrl._sim_target_brake == 1
+    assert ctrl._last_state["gear"] == Gear.D
+
+
+def test_chassis_parse_updates_are_lock_protected():
+    ctrl = object.__new__(ChassisController)
+    ctrl._lock = CountingRLock()
+    ctrl.battery = {}
+    ctrl.wheels = {}
+
+    ctrl._parse_battery_info(bytes([0x10, 0x27, 0x34, 0x12, 0x20, 0x03, 0, 0]))
+    assert ctrl._lock.enter_count == 1
+
+    ctrl._parse_wheel(bytes([0x01, 0x20, 0x03, 0x04, 0, 0, 0, 0]), "FL")
+    assert ctrl._lock.enter_count == 2
+
+
+def test_damiao_stop_calls_set_pos_vel_while_lock_is_held():
+    ctrl = object.__new__(MotorController)
+    ctrl._lock = CountingRLock()
+    ctrl._enabled = True
+    motor = Motor(DM_Motor_Type.DM10010L, Control_Mode.POS_VEL_MODE, 0x001, 0x701)
+    motor.pos = 1.23
+    ctrl.motors = {0x001: motor, 0x701: motor}
+    calls = []
+
+    def fake_set_pos_vel(motor_id, position, velocity):
+        calls.append((motor_id, position, velocity, ctrl._lock.held_count))
+        return True
+
+    ctrl.set_pos_vel = fake_set_pos_vel
+
+    assert ctrl.stop() is True
+    assert calls == [(0x001, 1.23, 0, 1)]
+
+
+def test_orchestrator_stopped_uses_event():
+    orch = Orchestrator()
+
+    assert hasattr(orch._stopped, "is_set")
+    assert orch._stopped.is_set() is False
+
+    orch.stop()
+
+    assert orch._stopped.is_set() is True
+
+
+def test_lift_close_defaults_to_safe_no_disable(monkeypatch):
+    ctrl = object.__new__(LiftController)
+    ctrl.simulation = True
+    ctrl.log = SimpleNamespace(info=lambda *_args, **_kwargs: None)
+    ctrl._running = threading.Event()
+    ctrl._running.set()
+    ctrl._sim_thread = SimpleNamespace(join=lambda timeout=None: None)
+    disabled = []
+    ctrl.stop = lambda: True
+    ctrl.disable = lambda: disabled.append(True)
+
+    ctrl.close()
+
+    assert disabled == []
+
+
+def test_lift_sim_loop_clamps_position_limits():
+    ctrl = object.__new__(LiftController)
+    ctrl._lock = threading.RLock()
+    ctrl._running = threading.Event()
+    ctrl._running.set()
+    ctrl._position = 9_999_999
+    ctrl._target_position = 10_000_000
+    ctrl._speed = 10_000_000
+    ctrl.log = SimpleNamespace(info=lambda *_args, **_kwargs: None, state=lambda **_kwargs: None)
+
+    worker = threading.Thread(target=ctrl._sim_loop, daemon=True)
+    worker.start()
+    time.sleep(0.03)
+    ctrl._running.clear()
+    worker.join(timeout=1.0)
+
+    assert ctrl._position <= 10_000_000
+
+
+@patch("subprocess.run")
+def test_chassis_can_init_can_fail_without_silent_simulation(mock_subprocess_run):
+    mock_subprocess_run.return_value = Mock(returncode=1, stdout="")
+
+    with pytest.raises(RuntimeError, match="CAN initialization failed"):
+        ChassisController(simulation=False, auto_sim_fallback=False)
+
+
+@patch("lift.controller.platform.system", return_value="Linux")
+@patch("subprocess.run")
+def test_lift_can_init_can_fail_without_silent_simulation(mock_subprocess_run, _mock_platform):
+    mock_subprocess_run.return_value = Mock(returncode=1, stdout="")
+
+    with pytest.raises(RuntimeError, match="CAN initialization failed"):
+        LiftController(auto_sim_fallback=False)
+
+
+@patch("subprocess.run")
+def test_damiao_can_init_can_fail_without_silent_simulation(mock_subprocess_run):
+    mock_subprocess_run.return_value = Mock(returncode=1, stdout="")
+    motor_cfg = [SimpleNamespace(motor_type=DM_Motor_Type.DM10010L, mode=Control_Mode.POS_VEL_MODE, can_id=0x001, mst_id=0x701)]
+
+    with pytest.raises(RuntimeError, match="CAN initialization failed"):
+        MotorController(motor_configs=motor_cfg, simulation=False, auto_sim_fallback=False)

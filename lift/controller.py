@@ -84,6 +84,7 @@ class LiftController:
         bitrate=BITRATE,
         mode=ControlMode.ABSOLUTE,
         default_speed=ControlParams.SPEED_DEFAULT,
+        auto_sim_fallback: bool = True,
         logger: Optional[Any] = None,
     ):
         self.channel = channel
@@ -92,6 +93,7 @@ class LiftController:
         self.default_speed = max(
             ControlParams.SPEED_MIN, min(ControlParams.SPEED_MAX, default_speed)
         )
+        self.auto_sim_fallback = auto_sim_fallback
 
         self._running = threading.Event()
         self._lock = threading.RLock()  # 可重入锁，防止同线程死锁
@@ -158,6 +160,8 @@ class LiftController:
                 self._recv_thread.start()
 
             except Exception as e:
+                if not self.auto_sim_fallback:
+                    raise RuntimeError(f"CAN initialization failed: {e}") from e
                 # CAN初始化失败，自动切换到仿真模式
                 self.log.warning(f"CAN initialization failed: {e}")
                 self.log.info("Auto-switching to simulation mode")
@@ -259,6 +263,10 @@ class LiftController:
                 if self._speed != 0:
                     old_pos = self._position
                     self._position += int(self._speed * dt)
+                    self._position = max(
+                        PositionLimits.MIN_POSITION_PULSE,
+                        min(PositionLimits.MAX_POSITION_PULSE, self._position),
+                    )
 
                     # 检查是否到达目标
                     if self._speed > 0 and self._position >= self._target_position:
@@ -590,7 +598,7 @@ class LiftController:
         with self._lock:
             return self._enabled
 
-    def close(self, disable_on_close=True):
+    def close(self, disable_on_close=False):
         """关闭控制器
 
         Args:

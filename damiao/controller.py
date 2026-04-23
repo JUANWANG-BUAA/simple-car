@@ -116,11 +116,13 @@ class MotorController:
         channel: str = CAN_CHANNEL,
         bitrate: int = BITRATE,
         simulation: bool = False,
+        auto_sim_fallback: bool = True,
         logger: Optional[Any] = None,
     ) -> None:
         self.channel = channel
         self.bitrate = bitrate
         self.simulation = simulation
+        self.auto_sim_fallback = auto_sim_fallback
         self._running = threading.Event()
         self.motors: Dict[int, Motor] = {}
         self._sim_threads = {}  # 模拟模式下的更新线程
@@ -189,6 +191,8 @@ class MotorController:
                 time.sleep(0.5)
 
             except Exception as e:
+                if not self.auto_sim_fallback:
+                    raise RuntimeError(f"CAN initialization failed: {e}") from e
                 # CAN初始化失败，自动切换到仿真模式
                 self.log.warning(f"CAN initialization failed: {e}")
                 self.log.info("Auto-switching to simulation mode")
@@ -425,6 +429,7 @@ class MotorController:
                         direction = 1 if error > 0 else -1
                         motor.vel = motor._cmd_vel
                         motor.pos += step * direction
+                        motor.pos = max(-motor.limit[0], min(motor.limit[0], motor.pos))
 
             # 每2秒记录一次状态（降低频率）
             current_time = time.time()
@@ -476,13 +481,11 @@ class MotorController:
                 "Gimbal stop requested while motors are disabled; no hold-stop command sent"
             )
             return False
-        for can_id in self.motors:
-            motor: Motor = self.motors[can_id]
-            if motor.can_id == can_id:
-                with self._lock:
-                    current_pos = motor.pos
-                # 必须在锁外调用 set_pos_vel，避免同线程重复获取非重入锁导致死锁
-                self.set_pos_vel(can_id, current_pos, 0)
+        with self._lock:
+            for can_id in self.motors:
+                motor: Motor = self.motors[can_id]
+                if motor.can_id == can_id:
+                    self.set_pos_vel(can_id, motor.pos, 0)
         return True
 
     def _get_pitch_degrees(self) -> Optional[float]:
