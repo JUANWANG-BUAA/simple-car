@@ -64,7 +64,8 @@ class HardwareManager:
         if self._initialized:
             return
 
-        self._operation_lock = asyncio.Lock()
+        self._operation_lock: Optional[asyncio.Lock] = None
+        self._operation_lock_loop: Optional[asyncio.AbstractEventLoop] = None
         self._running = False
         self._logger: Optional[Logger] = None
         self._project_root = Path(__file__).parent.parent.parent.parent
@@ -83,11 +84,19 @@ class HardwareManager:
 
         self._initialized = True
 
+    def _get_operation_lock(self) -> asyncio.Lock:
+        """按当前运行中的事件循环懒加载异步锁。"""
+        loop = asyncio.get_running_loop()
+        if self._operation_lock is None or self._operation_lock_loop is not loop:
+            self._operation_lock = asyncio.Lock()
+            self._operation_lock_loop = loop
+        return self._operation_lock
+
     # ==================== 通用异步包装器 ====================
     async def _exec_async(self, func: Callable, *args, **kwargs):
         """通用异步执行器 - 减少重复代码"""
-        async with self._operation_lock:
-            loop = asyncio.get_event_loop()
+        async with self._get_operation_lock():
+            loop = asyncio.get_running_loop()
             return await loop.run_in_executor(None, lambda: func(*args, **kwargs))
 
     def setup_logging(self, log_dir: str = None):
@@ -108,8 +117,8 @@ class HardwareManager:
     
     async def initialize(self):
         """异步初始化 - 关键：这里触发单例创建"""
-        async with self._operation_lock:
-            loop = asyncio.get_event_loop()
+        async with self._get_operation_lock():
+            loop = asyncio.get_running_loop()
             await loop.run_in_executor(None, self._do_initialize)
         
         self._running = True
@@ -154,8 +163,8 @@ class HardwareManager:
         
         await self._sensor_broadcast_service.stop()
         
-        async with self._operation_lock:
-            loop = asyncio.get_event_loop()
+        async with self._get_operation_lock():
+            loop = asyncio.get_running_loop()
             await loop.run_in_executor(None, self._do_shutdown)
         
         if self._logger:
@@ -337,7 +346,7 @@ class HardwareManager:
     
     # ==================== 状态查询 ====================
     async def get_state(self) -> SystemState:
-        loop = asyncio.get_event_loop()
+        loop = asyncio.get_running_loop()
         return await loop.run_in_executor(None, self._do_get_state)
     
     def _do_get_state(self) -> SystemState:

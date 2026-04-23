@@ -44,7 +44,7 @@ class SequenceService:
                         "Hardware not fully enabled, sequence may not run properly"
                     )
 
-            loop = asyncio.get_event_loop()
+            loop = asyncio.get_running_loop()
             result = await loop.run_in_executor(None, self._orchestrator.run)
 
             if status_callback:
@@ -71,6 +71,6 @@ class SequenceService:
 
     async def stop(self) -> None:
         if self._orchestrator and self._running:
-            loop = asyncio.get_event_loop()
+            loop = asyncio.get_running_loop()
             await loop.run_in_executor(None, self._orchestrator.stop)
         self._running = False
