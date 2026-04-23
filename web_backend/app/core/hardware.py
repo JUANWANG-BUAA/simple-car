@@ -66,7 +66,12 @@ class HardwareManager:
 
         self._operation_lock: Optional[asyncio.Lock] = None
         self._operation_lock_loop: Optional[asyncio.AbstractEventLoop] = None
+        self._exec_timeout = 5.0
+        self._emergency_timeout = 2.0
         self._running = False
+        self._shutdown_started = False
+        self._shutdown_completed = False
+        self._shutdown_state_lock = threading.Lock()
         self._logger: Optional[Logger] = None
         self._project_root = Path(__file__).parent.parent.parent.parent
         self._broadcast_service = StateBroadcastService()
@@ -93,11 +98,73 @@ class HardwareManager:
         return self._operation_lock
 
     # ==================== 通用异步包装器 ====================
-    async def _exec_async(self, func: Callable, *args, **kwargs):
-        """通用异步执行器 - 减少重复代码"""
-        async with self._get_operation_lock():
-            loop = asyncio.get_running_loop()
-            return await loop.run_in_executor(None, lambda: func(*args, **kwargs))
+    async def _run_blocking(
+        self,
+        func: Callable,
+        *args,
+        timeout: Optional[float] = None,
+        op_name: Optional[str] = None,
+        **kwargs,
+    ):
+        """在线程池中执行阻塞操作，并施加统一超时保护。"""
+        loop = asyncio.get_running_loop()
+        op_name = op_name or getattr(func, "__name__", "blocking_operation")
+        timeout = self._exec_timeout if timeout is None else timeout
+        try:
+            return await asyncio.wait_for(
+                loop.run_in_executor(None, lambda: func(*args, **kwargs)),
+                timeout=timeout,
+            )
+        except asyncio.TimeoutError as exc:
+            if self._logger:
+                self._logger.module("hardware").error(
+                    f"{op_name} timed out after {timeout:.1f}s"
+                )
+            raise TimeoutError(f"{op_name} timed out after {timeout:.1f}s") from exc
+
+    async def _exec_async(
+        self,
+        func: Callable,
+        *args,
+        timeout: Optional[float] = None,
+        use_lock: bool = True,
+        op_name: Optional[str] = None,
+        **kwargs,
+    ):
+        """通用异步执行器 - 默认串行化，必要时可绕过全局锁。"""
+        if use_lock:
+            async with self._get_operation_lock():
+                return await self._run_blocking(
+                    func,
+                    *args,
+                    timeout=timeout,
+                    op_name=op_name,
+                    **kwargs,
+                )
+        return await self._run_blocking(
+            func,
+            *args,
+            timeout=timeout,
+            op_name=op_name,
+            **kwargs,
+        )
+
+    def request_shutdown(self) -> bool:
+        """请求关闭硬件，返回当前调用是否获得了关闭执行权。"""
+        with self._shutdown_state_lock:
+            self._running = False
+            if self._shutdown_started:
+                return False
+            self._shutdown_started = True
+            return True
+
+    def _mark_shutdown_completed(self):
+        with self._shutdown_state_lock:
+            self._shutdown_completed = True
+
+    def is_shutdown_requested(self) -> bool:
+        with self._shutdown_state_lock:
+            return self._shutdown_started
 
     def setup_logging(self, log_dir: str = None):
         """设置日志系统"""
@@ -157,25 +224,34 @@ class HardwareManager:
     
     async def shutdown(self):
         """关闭硬件"""
-        self._running = False
+        if not self.request_shutdown():
+            return
         
         await self._broadcast_service.stop()
         
         await self._sensor_broadcast_service.stop()
-        
-        async with self._get_operation_lock():
-            loop = asyncio.get_running_loop()
-            await loop.run_in_executor(None, self._do_shutdown)
-        
-        if self._logger:
-            self._logger.close()
+        try:
+            async with self._get_operation_lock():
+                await self._run_blocking(
+                    self._do_shutdown,
+                    timeout=self._exec_timeout,
+                    op_name="hardware_shutdown",
+                )
+        finally:
+            if self._logger:
+                self._logger.close()
+            self._mark_shutdown_completed()
     
     def _do_shutdown(self):
         """同步关闭"""
-        self._chassis.stop()
-        self._motors.close()
-        self._lift.close()
-        self._chassis.close()
+        if getattr(self, "_chassis", None):
+            self._chassis.stop()
+        if getattr(self, "_motors", None):
+            self._motors.close()
+        if getattr(self, "_lift", None):
+            self._lift.close()
+        if getattr(self, "_chassis", None):
+            self._chassis.close()
         
         # 关闭传感器管理器
         if self._sensor_service:
@@ -251,10 +327,27 @@ class HardwareManager:
     # ==================== 紧急停止 ====================
     async def emergency_stop(self):
         def _stop():
-            self._chassis.stop()
-            self._motors.stop()
-            self._lift.stop()
-        await self._exec_async(_stop)
+            errors = []
+            for name, action in (
+                ("chassis", getattr(self, "_chassis", None) and self._chassis.stop),
+                ("gimbal", getattr(self, "_motors", None) and self._motors.stop),
+                ("lift", getattr(self, "_lift", None) and self._lift.stop),
+            ):
+                if action is None:
+                    continue
+                try:
+                    action()
+                except Exception as exc:
+                    errors.append(f"{name}: {exc}")
+            if errors:
+                raise RuntimeError("; ".join(errors))
+
+        await self._exec_async(
+            _stop,
+            timeout=self._emergency_timeout,
+            use_lock=False,
+            op_name="emergency_stop",
+        )
 
     # ==================== 统一使能管理 ====================
     async def enable_all(self) -> Dict[str, bool]:

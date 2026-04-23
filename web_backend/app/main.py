@@ -2,11 +2,12 @@
 FastAPI主应用
 """
 from contextlib import asynccontextmanager
+import os
 from pathlib import Path
 import time
 import sys
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -23,23 +24,37 @@ def get_backend_logger():
     return _backend_logger
 
 
-def _cleanup():
-    """清理函数 - 由信号处理调用"""
-    print("\n[Main] Cleaning up...")
-    
+def _request_shutdown():
+    """信号路径下仅请求关闭，由 lifespan 执行真正清理。"""
     hardware = get_hardware_manager()
-    
-    # 停止广播
-    hardware._running = False
-    
-    # 直接调用同步关闭（信号处理中不能使用async）
-    hardware._do_shutdown()
-    
-    # 关闭 logger（会打印 Session Closed 信息）
-    if hardware._logger:
-        hardware._logger.close()
-    
-    print("[Main] Cleanup done")
+    hardware.request_shutdown()
+
+
+def _get_allowed_origins() -> list[str]:
+    env_value = os.getenv("SIMPLECAR_ALLOWED_ORIGINS", "").strip()
+    if env_value:
+        return [origin.strip() for origin in env_value.split(",") if origin.strip()]
+    return [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:8000",
+        "http://127.0.0.1:8000",
+    ]
+
+
+def _resolve_static_asset(file: str) -> Path:
+    asset_root = (static_path / "assets").resolve()
+    asset_path = (asset_root / file).resolve()
+
+    try:
+        asset_path.relative_to(asset_root)
+    except ValueError as exc:
+        raise HTTPException(status_code=403, detail="Access denied") from exc
+
+    if not asset_path.exists() or not asset_path.is_file():
+        raise HTTPException(status_code=404, detail="Asset not found")
+
+    return asset_path
 
 
 @asynccontextmanager
@@ -48,7 +63,7 @@ async def lifespan(app: FastAPI):
     global _backend_logger
     
     # 注册清理函数
-    register_cleanup(_cleanup)
+    register_cleanup(_request_shutdown)
     
     # 启用日志流广播
     broadcaster = get_log_broadcaster()
@@ -89,9 +104,9 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_get_allowed_origins(),
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
     expose_headers=["*"]
 )
@@ -124,12 +139,11 @@ async def root():
 
 @app.get("/assets/{file:path}")
 async def assets(file: str):
-    return FileResponse(static_path / "assets" / file)
+    return FileResponse(_resolve_static_asset(file))
 
 
 @app.get("/{path:path}")
 async def spa_catch_all(path: str):
     if path.startswith("api/") or path.startswith("ws"):
-        from fastapi import HTTPException
         raise HTTPException(status_code=404, detail="Not found")
     return FileResponse(static_path / "index.html")

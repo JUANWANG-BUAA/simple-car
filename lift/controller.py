@@ -95,6 +95,7 @@ class LiftController:
 
         self._running = threading.Event()
         self._lock = threading.RLock()  # 可重入锁，防止同线程死锁
+        self._query_response_event = threading.Event()
 
         # 位置状态
         self._position = 0
@@ -348,6 +349,7 @@ class LiftController:
         if len(d) >= 8 and d[0] == 0x43 and d[1] == 0x64 and d[2] == 0x60:
             with self._lock:
                 self._position = int.from_bytes(d[4:8], byteorder="little", signed=True)
+            self._query_response_event.set()
 
     def query(self, timeout=ControlParams.QUERY_TIMEOUT):
         """查询当前位置
@@ -359,13 +361,14 @@ class LiftController:
             with self._lock:
                 return self._position
 
+        self._query_response_event.clear()
         self._send_frame(CanId.TX_SDO_ID, SDOCommands.QUERY)
 
-        start = time.time()
-        while time.time() - start < timeout:
-            if not self._running.is_set():
-                return None
-            time.sleep(0.05)
+        if not self._running.is_set():
+            return None
+
+        if not self._query_response_event.wait(timeout):
+            return None
 
         with self._lock:
             return self._position
