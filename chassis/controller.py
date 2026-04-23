@@ -95,6 +95,7 @@ class ChassisController:
         self._running: threading.Event = threading.Event()
         self._lock: threading.RLock = threading.RLock()  # 可重入锁，防止同线程死锁
         self._alive_counter: int = 0
+        self._last_recv_error_log: float = 0.0
 
         # 日志接口
         self.log: Any = logger if logger else _DummyLog()
@@ -382,8 +383,12 @@ class ChassisController:
                 if dt >= 0.02:  # 50Hz 更新频率
                     self._update_odometry_real(dt)
                     last_time = current_time
-            except Exception:
-                pass
+            except Exception as e:
+                now = time.time()
+                if now - self._last_recv_error_log >= 1.0:
+                    self.log.warning(f"CAN receive loop error: {e}")
+                    self._last_recv_error_log = now
+                time.sleep(0.05)
 
     def _process_frame(self, msg):
         """处理接收到的CAN帧"""

@@ -127,6 +127,7 @@ class MotorController:
         self.motors: Dict[int, Motor] = {}
         self._sim_threads = {}  # 模拟模式下的更新线程
         self._lock = threading.RLock()  # 线程锁保护 motor 状态（可重入，防止同线程死锁）
+        self._last_recv_error_log = 0.0
 
         # 使能状态
         self._enabled = False
@@ -256,8 +257,12 @@ class MotorController:
                 if msg:
                     self.log.can_rx(msg.arbitration_id, bytes(msg.data))
                     self._process_frame(msg)
-            except Exception:
-                pass
+            except Exception as e:
+                now = time.time()
+                if now - self._last_recv_error_log >= 1.0:
+                    self.log.warning(f"CAN receive loop error: {e}")
+                    self._last_recv_error_log = now
+                time.sleep(0.05)
 
     def _process_frame(self, msg: Message):
         """处理反馈帧（线程安全）"""

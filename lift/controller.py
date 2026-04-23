@@ -98,6 +98,7 @@ class LiftController:
         self._running = threading.Event()
         self._lock = threading.RLock()  # 可重入锁，防止同线程死锁
         self._query_response_event = threading.Event()
+        self._last_recv_error_log = 0.0
 
         # 位置状态
         self._position = 0
@@ -248,8 +249,12 @@ class LiftController:
                 if msg and msg.arbitration_id == CanId.RX_SDO_ID:
                     self.log.can_rx(msg.arbitration_id, bytes(msg.data))
                     self._process_frame(msg)
-            except Exception:
-                pass
+            except Exception as e:
+                now = time.time()
+                if now - self._last_recv_error_log >= 1.0:
+                    self.log.warning(f"CAN receive loop error: {e}")
+                    self._last_recv_error_log = now
+                time.sleep(0.05)
 
     def _sim_loop(self):
         """仿真模式：后台线程更新位置"""
