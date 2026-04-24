@@ -33,16 +33,15 @@
   box-shadow: var(--shadow-card);
   border: 0.5px solid var(--border-subtle);
   transition: 
-    transform var(--duration-fast) var(--ease-spring),
+    border-color var(--duration-fast) var(--ease-out),
     box-shadow var(--duration-normal) var(--ease-out);
 
   &:hover {
-    transform: translateY(-2px);
     box-shadow: var(--shadow-hover);
+    border-color: var(--border-default);
   }
 
   &:active {
-    transform: scale(0.98);
     box-shadow: var(--shadow-md);
   }
 }
@@ -70,10 +69,10 @@
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
-  transition: 
+  transition:
     background var(--duration-fast) var(--ease-out),
     color var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-spring),
+    border-color var(--duration-fast) var(--ease-out),
     box-shadow var(--duration-normal) var(--ease-out);
 
   &:disabled {
@@ -83,7 +82,7 @@
   }
 
   &:active:not(:disabled) {
-    transform: scale(0.96);
+    filter: brightness(0.98);
   }
 }
 
@@ -99,7 +98,7 @@
   &:hover:not(:disabled) {
     background: var(--accent-hover);
     box-shadow: 
-      0 4px 12px rgba(88, 86, 214, 0.25),
+      0 4px 12px var(--accent-glow),
       0 0 0 0.5px rgba(0, 0, 0, 0.05) inset;
   }
 
@@ -117,6 +116,7 @@
   @include btn-base;
   background: var(--bg-tertiary);
   color: var(--text-primary);
+  border: 0.5px solid var(--border-subtle);
 
   &:hover:not(:disabled) {
     background: var(--bg-primary);
@@ -143,6 +143,7 @@
   @include btn-base;
   background: var(--danger-subtle);
   color: var(--danger);
+  border: 0.5px solid rgba(255, 59, 48, 0.12);
 
   &:hover:not(:disabled) {
     background: var(--danger);

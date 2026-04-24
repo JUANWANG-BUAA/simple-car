@@ -79,6 +79,15 @@ export interface SensorManagerState {
   error_message: string | null
   ros_nodes?: RosNodeInfo[]
   ros_topics?: RosTopicInfo[]
+  system_resources?: {
+    cpu_percent: number
+    memory_percent: number
+    memory_used_gb: number
+    memory_total_gb: number
+    disk_percent: number
+    disk_used_gb: number
+    disk_total_gb: number
+  }
 }
 
 // 序列

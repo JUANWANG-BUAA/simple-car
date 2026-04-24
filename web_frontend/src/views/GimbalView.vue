@@ -1,118 +1,128 @@
 <template>
   <div class="gimbal-view">
-    <h1 class="page-title">云台控制</h1>
-    
-    <!-- 顶部操作栏 -->
-    <div class="action-bar">
-      <div class="action-group">
-        <span class="action-label">电机控制</span>
-        <button class="btn-action btn-enable" @click="enableMotors" :disabled="hardware.gimbal.enabled">
+    <section class="page-heading">
+      <div>
+        <p class="eyebrow">Gimbal</p>
+        <h1>云台控制</h1>
+      </div>
+      <div class="heading-actions">
+        <Badge :variant="hardware.gimbal.enabled ? 'success' : 'danger'" dot>
+          {{ hardware.gimbal.enabled ? '已使能' : '未使能' }}
+        </Badge>
+        <Button variant="secondary" size="sm" @click="enableMotors" :disabled="hardware.gimbal.enabled">
           使能
-        </button>
-        <button class="btn-action btn-disable" @click="disableMotors" :disabled="!hardware.gimbal.enabled">
+        </Button>
+        <Button variant="secondary" size="sm" @click="disableMotors" :disabled="!hardware.gimbal.enabled">
           失能
-        </button>
-        <button class="btn-action btn-stop" @click="stopAll">停止</button>
+        </Button>
+        <Button variant="danger" size="sm" @click="stopAll">
+          <Icon name="stop" size="sm" />
+          停止
+        </Button>
       </div>
-      <div class="status-indicator" :class="hardware.gimbal.enabled ? 'status-on' : 'status-off'">
-        {{ hardware.gimbal.enabled ? '已使能' : '已失能' }}
-      </div>
-    </div>
+    </section>
 
-    <div class="control-grid">
-      <!-- 状态显示 -->
-      <div class="card">
-        <div class="card-header">
-          <h3>当前状态</h3>
-        </div>
-        <div class="card-body">
-          <div class="readout">
-            <div class="readout-item">
-              <span class="readout-label">Yaw</span>
-              <span class="readout-value">{{ hardware.gimbal.yaw.toFixed(2) }}°</span>
-            </div>
-            <div class="readout-item">
-              <span class="readout-label">Pitch</span>
-              <span class="readout-value">{{ hardware.gimbal.pitch.toFixed(2) }}°</span>
-            </div>
-            <div class="readout-item">
-              <span class="readout-label">Roll</span>
-              <span class="readout-value">{{ hardware.gimbal.roll.toFixed(2) }}°</span>
-            </div>
+    <section class="console-grid">
+      <Card class="readout-card">
+        <template #header>
+          <div class="section-title">
+            <h3>实时姿态</h3>
+            <p>Yaw / Pitch / Roll feedback</p>
           </div>
-        </div>
-      </div>
+        </template>
 
-      <!-- 位置控制 -->
-      <div class="card">
-        <div class="card-header">
-          <h3>位置设置</h3>
+        <div class="attitude-stack">
+          <div v-for="axis in axisReadouts" :key="axis.key" class="attitude-row">
+            <div class="axis-label">
+              <span class="axis-dot" :class="axis.key"></span>
+              <span>{{ axis.label }}</span>
+            </div>
+            <div class="axis-value font-mono">{{ axis.value.toFixed(2) }}°</div>
+            <div class="axis-track">
+              <span :style="{ width: axisPercent(axis.value) + '%' }"></span>
+            </div>
+          </div>
         </div>
-        <div class="card-body">
-          <div class="control-group">
-            <label>Yaw (±30°)</label>
-            <div class="input-row">
-              <input type="range" min="-30" max="30" step="0.1" v-model.number="yawValue" />
-              <input type="number" v-model.number="yawValue" step="0.1" class="num-input" />
-            </div>
-          </div>
-          
-          <div class="control-group">
-            <label>Pitch (±30°)</label>
-            <div class="input-row">
-              <input type="range" min="-30" max="30" step="0.1" v-model.number="pitchValue" />
-              <input type="number" v-model.number="pitchValue" step="0.1" class="num-input" />
-            </div>
-          </div>
-          
-          <div class="control-group">
-            <label>Roll (±30°)</label>
-            <div class="input-row">
-              <input type="range" min="-30" max="30" step="0.1" v-model.number="rollValue" />
-              <input type="number" v-model.number="rollValue" step="0.1" class="num-input" />
-            </div>
-          </div>
-          
-          <div class="control-group">
-            <label>速度 (°/s)</label>
-            <div class="input-row">
-              <input type="range" min="0.1" max="20" step="0.1" v-model.number="velocity" />
-              <span class="unit">{{ velocity }}°/s</span>
-            </div>
-          </div>
-          
-          <button class="btn-primary" @click="sendBatch">执行位置设置</button>
-        </div>
-      </div>
+      </Card>
 
-      <!-- 预设位置 -->
-      <div class="card">
-        <div class="card-header">
-          <h3>预设位置</h3>
-        </div>
-        <div class="card-body">
-          <div class="preset-grid">
-            <button class="btn-preset" @click="goHome">归零</button>
-            <button class="btn-preset" @click="setPreset('level')">水平</button>
-            <button class="btn-preset" @click="setPreset('look_up')">仰视</button>
-            <button class="btn-preset" @click="setPreset('look_down')">俯视</button>
-            <button class="btn-preset" @click="setPreset('look_left')">左转</button>
-            <button class="btn-preset" @click="setPreset('look_right')">右转</button>
+      <Card class="control-card">
+        <template #header>
+          <div class="section-title">
+            <h3>目标位置</h3>
+            <p>范围限制在 -30° 到 30°</p>
           </div>
+        </template>
+
+        <div class="control-stack">
+          <label v-for="axis in axisControls" :key="axis.key" class="control-row">
+            <span class="control-label">{{ axis.label }}</span>
+            <input
+              type="range"
+              min="-30"
+              max="30"
+              step="0.1"
+              v-model.number="axis.model.value"
+            />
+            <input
+              type="number"
+              min="-30"
+              max="30"
+              step="0.1"
+              v-model.number="axis.model.value"
+              class="num-input"
+            />
+          </label>
+
+          <label class="control-row velocity-row">
+            <span class="control-label">速度</span>
+            <input type="range" min="0.1" max="20" step="0.1" v-model.number="velocity" />
+            <span class="unit font-mono">{{ velocity.toFixed(1) }}°/s</span>
+          </label>
         </div>
-      </div>
-    </div>
+
+        <template #footer>
+          <div class="footer-actions">
+            <Button variant="ghost" @click="goHome">归零</Button>
+            <Button variant="primary" @click="sendBatch">
+              执行位置设置
+            </Button>
+          </div>
+        </template>
+      </Card>
+
+      <Card class="preset-card">
+        <template #header>
+          <div class="section-title">
+            <h3>预设位置</h3>
+            <p>常用姿态快速下发</p>
+          </div>
+        </template>
+
+        <div class="preset-grid">
+          <button
+            v-for="preset in presets"
+            :key="preset.key"
+            class="preset-button"
+            @click="setPreset(preset.key)"
+          >
+            <span>{{ preset.label }}</span>
+            <small>{{ preset.description }}</small>
+          </button>
+        </div>
+      </Card>
+    </section>
   </div>
 </template>
 
-<script setup>
-import { ref, watch } from 'vue'
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
 import wsClient from '../utils/websocket'
+import { Badge, Button, Card, Icon } from '../components/ui'
+
+type PresetKey = 'level' | 'look_up' | 'look_down' | 'look_left' | 'look_right'
 
 const hardware = useHardwareStore()
-
-// 使用localStorage缓存设置值
 const STORAGE_KEY = 'gimbal_settings'
 
 function loadCachedValues() {
@@ -121,23 +131,23 @@ function loadCachedValues() {
     if (cached) {
       const values = JSON.parse(cached)
       return {
-        yaw: values.yaw ?? 0,
-        pitch: values.pitch ?? 0,
-        roll: values.roll ?? 0,
-        velocity: values.velocity ?? 5
+        yaw: Number(values.yaw ?? 0),
+        pitch: Number(values.pitch ?? 0),
+        roll: Number(values.roll ?? 0),
+        velocity: Number(values.velocity ?? 5)
       }
     }
   } catch (e) {
-    console.error('Failed to load cached values:', e)
+    console.error('Failed to load gimbal settings:', e)
   }
   return { yaw: 0, pitch: 0, roll: 0, velocity: 5 }
 }
 
-function saveCachedValues(values) {
+function saveCachedValues(values: { yaw: number; pitch: number; roll: number; velocity: number }) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(values))
   } catch (e) {
-    console.error('Failed to save cached values:', e)
+    console.error('Failed to save gimbal settings:', e)
   }
 }
 
@@ -147,18 +157,56 @@ const pitchValue = ref(cached.pitch)
 const rollValue = ref(cached.roll)
 const velocity = ref(cached.velocity)
 
+const presets: Array<{ key: PresetKey | 'home'; label: string; description: string }> = [
+  { key: 'home', label: '归零', description: '0 / 0 / 0' },
+  { key: 'level', label: '水平', description: '保持水平' },
+  { key: 'look_up', label: '仰视', description: 'Pitch -30°' },
+  { key: 'look_down', label: '俯视', description: 'Pitch 30°' },
+  { key: 'look_left', label: '左转', description: 'Yaw -30°' },
+  { key: 'look_right', label: '右转', description: 'Yaw 30°' }
+]
+
+const axisReadouts = computed(() => [
+  { key: 'yaw', label: 'Yaw', value: hardware.gimbal.yaw },
+  { key: 'pitch', label: 'Pitch', value: hardware.gimbal.pitch },
+  { key: 'roll', label: 'Roll', value: hardware.gimbal.roll }
+])
+
+const axisControls = computed(() => [
+  { key: 'yaw', label: 'Yaw', model: yawValue },
+  { key: 'pitch', label: 'Pitch', model: pitchValue },
+  { key: 'roll', label: 'Roll', model: rollValue }
+])
+
 watch([yawValue, pitchValue, rollValue, velocity], ([yaw, pitch, roll, vel]) => {
   saveCachedValues({ yaw, pitch, roll, velocity: vel })
-}, { deep: true })
+})
+
+function clampAngle(value: number) {
+  return Math.max(-30, Math.min(30, Number.isFinite(value) ? value : 0))
+}
+
+function axisPercent(value: number) {
+  return ((clampAngle(value) + 30) / 60) * 100
+}
+
+function sendCommand(type: string, payload?: Record<string, unknown>) {
+  if (!wsClient.send(type, payload)) {
+    hardware.addLog(`${type} 发送失败：WebSocket 未连接`, 'error')
+  }
+}
 
 function sendBatch() {
-  const yaw = Math.max(-30, Math.min(30, parseFloat(yawValue.value) || 0))
-  const pitch = Math.max(-30, Math.min(30, parseFloat(pitchValue.value) || 0))
-  const roll = Math.max(-30, Math.min(30, parseFloat(rollValue.value) || 0))
-  
-  wsClient.send('gimbal.set_multi', {
+  const yaw = clampAngle(yawValue.value)
+  const pitch = clampAngle(pitchValue.value)
+  const roll = clampAngle(rollValue.value)
+  yawValue.value = yaw
+  pitchValue.value = pitch
+  rollValue.value = roll
+
+  sendCommand('gimbal.set_multi', {
     positions: { yaw, pitch, roll },
-    velocity: parseFloat(velocity.value)
+    velocity: Number(velocity.value) || 5
   })
 }
 
@@ -166,482 +214,305 @@ function goHome() {
   yawValue.value = 0
   pitchValue.value = 0
   rollValue.value = 0
-  wsClient.send('gimbal.home')
+  sendCommand('gimbal.home')
 }
 
-function setPreset(type) {
-  const presets = {
+function setPreset(type: PresetKey | 'home') {
+  if (type === 'home') {
+    goHome()
+    return
+  }
+
+  const values: Record<PresetKey, { yaw: number; pitch: number; roll: number }> = {
     level: { yaw: 0, pitch: 0, roll: 0 },
     look_up: { yaw: 0, pitch: -30, roll: 0 },
     look_down: { yaw: 0, pitch: 30, roll: 0 },
     look_left: { yaw: -30, pitch: 0, roll: 0 },
     look_right: { yaw: 30, pitch: 0, roll: 0 }
   }
-  const preset = presets[type]
-  if (preset) {
-    yawValue.value = preset.yaw
-    pitchValue.value = preset.pitch
-    rollValue.value = preset.roll
-    wsClient.send('gimbal.set_multi', {
-      positions: preset,
-      velocity: parseFloat(velocity.value)
-    })
-  }
+
+  const preset = values[type]
+  yawValue.value = preset.yaw
+  pitchValue.value = preset.pitch
+  rollValue.value = preset.roll
+  sendCommand('gimbal.set_multi', {
+    positions: preset,
+    velocity: Number(velocity.value) || 5
+  })
 }
 
 function stopAll() {
-  wsClient.send('gimbal.stop')
+  sendCommand('gimbal.stop')
 }
 
 function enableMotors() {
-  wsClient.send('gimbal.enable')
+  sendCommand('gimbal.enable')
 }
 
 function disableMotors() {
-  wsClient.send('gimbal.disable')
+  sendCommand('gimbal.disable')
 }
 </script>
 
-<style scoped>
+<style scoped lang="scss">
+@use '../styles/design-system.scss' as *;
+@use '../styles/mixins-v2.scss' as *;
+
 .gimbal-view {
-  max-width: 1200px;
-  margin: 0 auto;
+  @include page-container;
 }
 
-.page-title {
-  font-size: 24px;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin-bottom: 24px;
-  position: relative;
-  padding-left: 16px;
-}
-
-.page-title::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 4px;
-  height: 24px;
-  background: linear-gradient(180deg, #6366f1 0%, #8b5cf6 100%);
-  border-radius: 2px;
-}
-
-/* 顶部操作栏 */
-.action-bar {
+.page-heading {
   display: flex;
+  align-items: flex-end;
   justify-content: space-between;
-  align-items: center;
-  background: var(--bg-card);
-  border-radius: var(--border-radius);
-  box-shadow: var(--shadow-sm);
-  border: 1px solid var(--border-color);
-  padding: 16px 20px;
-  margin-bottom: 20px;
+  gap: var(--space-4);
 }
 
-.action-group {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.action-label {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  margin-right: 8px;
-}
-
-.btn-action {
-  padding: 8px 20px;
-  border: none;
-  border-radius: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.btn-enable {
-  background: #10b981;
-  color: white;
-}
-
-.btn-enable:hover:not(:disabled) {
-  background: #059669;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
-}
-
-.btn-disable {
-  background: #f59e0b;
-  color: white;
-}
-
-.btn-disable:hover:not(:disabled) {
-  background: #d97706;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
-}
-
-.btn-stop {
-  background: #ef4444;
-  color: white;
-}
-
-.btn-stop:hover:not(:disabled) {
-  background: #dc2626;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
-}
-
-.btn-action:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  transform: none;
-  box-shadow: none;
-}
-
-.status-indicator {
-  padding: 6px 16px;
-  border-radius: 20px;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.status-on {
-  background: #d1fae5;
-  color: #059669;
-}
-
-.status-off {
-  background: #fee2e2;
-  color: #dc2626;
-}
-
-.control-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
-}
-
-@media (max-width: 1200px) {
-  .control-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (max-width: 768px) {
-  .gimbal-view {
-    padding: var(--space-sm);
-  }
-  
-  .page-title {
-    font-size: 20px;
-    margin-bottom: 12px;
-    padding-left: 12px;
-  }
-  
-  .page-title::before {
-    height: 20px;
-  }
-  
-  .control-grid {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-  
-  .action-bar {
-    flex-direction: column;
-    gap: 12px;
-    padding: 12px;
-  }
-  
-  .action-group {
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 8px;
-  }
-  
-  .action-label {
-    width: 100%;
-    text-align: center;
-    margin-bottom: 4px;
-  }
-  
-  .btn-action {
-    flex: 1;
-    min-width: 80px;
-    padding: 12px 16px;
-    font-size: 14px;
-  }
-  
-  .status-indicator {
-    width: 100%;
-    text-align: center;
-    padding: 10px;
-    font-size: 14px;
-  }
-  
-  .card-header {
-    padding: 14px 16px;
-  }
-  
-  .card-header h3 {
-    font-size: 15px;
-  }
-  
-  .card-body {
-    padding: 16px;
-  }
-  
-  .readout-item {
-    padding: 16px;
-  }
-  
-  .readout-label {
-    font-size: 15px;
-  }
-  
-  .readout-value {
-    font-size: 20px;
-  }
-  
-  .control-group {
-    margin-bottom: 20px;
-  }
-  
-  .control-group label {
-    font-size: 14px;
-    margin-bottom: 10px;
-  }
-  
-  .input-row {
-    flex-direction: column;
-    gap: 10px;
-  }
-  
-  .input-row input[type="range"] {
-    width: 100%;
-  }
-  
-  .input-row .num-input {
-    width: 100%;
-    padding: 12px;
-    font-size: 16px;
-    text-align: center;
-  }
-  
-  .input-row .unit {
-    text-align: center;
-    font-size: 14px;
-  }
-  
-  .btn-primary {
-    width: 100%;
-    padding: 14px;
-    font-size: 15px;
-  }
-  
-  .preset-grid {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 10px;
-  }
-  
-  .btn-preset {
-    padding: 14px 8px;
-    font-size: 14px;
-  }
-}
-
-.card {
-  background: var(--bg-card);
-  border-radius: var(--border-radius);
-  box-shadow: var(--shadow-sm);
-  border: 1px solid var(--border-color);
-  transition: all var(--transition-normal);
-}
-
-.card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
-}
-
-.card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border-color);
-  background: linear-gradient(180deg, #fafbfc 0%, #f8fafc 100%);
-}
-
-.card-header h3 {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.status-badge {
-  padding: 4px 14px;
-  border-radius: 20px;
+.eyebrow {
+  margin: 0 0 var(--space-1);
+  color: var(--text-tertiary);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
-.badge-on {
-  background: var(--success-bg);
-  color: var(--success-color);
+h1 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 32px;
+  font-weight: 750;
+  letter-spacing: 0;
 }
 
-.badge-off {
-  background: var(--danger-bg);
-  color: var(--danger-color);
+.heading-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  flex-wrap: wrap;
 }
 
-.card-body {
-  padding: 20px;
+.console-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.9fr) minmax(360px, 1.4fr);
+  gap: var(--space-4);
 }
 
-.readout {
+.preset-card {
+  grid-column: 1 / -1;
+}
+
+.section-title {
+  h3 {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: 18px;
+    font-weight: 750;
+  }
+
+  p {
+    margin: var(--space-1) 0 0;
+    color: var(--text-tertiary);
+    font-size: 13px;
+  }
+}
+
+.attitude-stack,
+.control-stack {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
-.readout-item {
-  display: flex;
-  justify-content: space-between;
+.attitude-row {
+  display: grid;
+  grid-template-columns: 84px 92px 1fr;
   align-items: center;
-  padding: 14px 16px;
-  background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
-  border-radius: 10px;
-  border: 1px solid #bae6fd;
-  transition: all var(--transition-fast);
+  gap: var(--space-3);
+  min-height: 48px;
+  padding: var(--space-3);
+  background: var(--bg-tertiary);
+  border-radius: var(--radius-lg);
 }
 
-.readout-item:hover {
-  transform: translateX(4px);
-  box-shadow: 0 2px 8px rgba(14, 165, 233, 0.2);
-}
-
-.readout-label {
-  font-size: 14px;
+.axis-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   color: var(--text-secondary);
-  font-weight: 600;
-}
-
-.readout-value {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--primary-color);
-  font-family: 'Consolas', monospace;
-  text-shadow: 0 0 20px rgba(99, 102, 241, 0.3);
-}
-
-.control-group {
-  margin-bottom: 20px;
-}
-
-.control-group label {
-  display: block;
   font-size: 13px;
-  color: var(--text-secondary);
-  margin-bottom: 10px;
-  font-weight: 500;
+  font-weight: 700;
 }
 
-.input-row {
-  display: flex;
+.axis-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+
+  &.pitch {
+    background: var(--success);
+  }
+
+  &.roll {
+    background: var(--warning);
+  }
+}
+
+.axis-value {
+  color: var(--text-primary);
+  font-size: 20px;
+  font-weight: 750;
+  text-align: right;
+}
+
+.axis-track {
+  height: 8px;
+  background: var(--bg-secondary);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+
+  span {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    border-radius: inherit;
+  }
+}
+
+.control-row {
+  display: grid;
+  grid-template-columns: 64px 1fr 84px;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 700;
 }
 
-.input-row input[type="range"] {
-  flex: 1;
+.control-label {
+  color: var(--text-tertiary);
+}
+
+input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.num-input,
+.unit {
+  height: 38px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: right;
 }
 
 .num-input {
-  width: 80px;
-  text-align: right;
-  font-family: 'Consolas', monospace;
-  font-weight: 600;
+  width: 84px;
+  padding: 0 var(--space-3);
 }
 
 .unit {
-  font-size: 13px;
-  color: var(--text-muted);
-  min-width: 50px;
-  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 var(--space-3);
 }
 
-.btn-primary {
-  width: 100%;
-  padding: 14px;
-  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
-  color: #fff;
-  font-size: 14px;
-  font-weight: 600;
-  border-radius: 10px;
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
-}
-
-.btn-primary:hover {
-  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(99, 102, 241, 0.4);
+.footer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
 }
 
 .preset-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  grid-template-columns: repeat(6, 1fr);
+  gap: var(--space-3);
 }
 
-.btn-preset {
-  padding: 14px;
-  background: var(--bg-primary);
-  border: 2px solid var(--border-color);
-  border-radius: 10px;
-  color: var(--text-secondary);
-  font-size: 13px;
-  font-weight: 600;
-  transition: all var(--transition-fast);
-}
-
-.btn-preset:hover {
-  background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
-  border-color: var(--info-color);
-  color: var(--info-color);
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2);
-}
-
-.action-row {
+.preset-button {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-height: 72px;
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
+
+  &:hover {
+    background: var(--accent-subtle);
+    border-color: var(--border-focus);
+  }
+
+  span {
+    font-size: 15px;
+    font-weight: 750;
+  }
+
+  small {
+    color: var(--text-tertiary);
+    font-size: 12px;
+    font-weight: 600;
+  }
 }
 
-.btn-secondary {
-  padding: 12px;
-  background: var(--bg-primary);
-  border: 2px solid var(--border-color);
-  border-radius: 10px;
-  color: var(--text-secondary);
-  font-size: 13px;
-  font-weight: 600;
-  transition: all var(--transition-fast);
+@include tablet {
+  .console-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
-.btn-secondary:hover {
-  background: var(--bg-hover);
-  border-color: var(--text-muted);
-  transform: translateY(-2px);
+@include mobile {
+  .gimbal-view {
+    padding: var(--space-4);
+  }
+
+  .page-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  h1 {
+    font-size: 28px;
+  }
+
+  .heading-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .attitude-row,
+  .control-row {
+    grid-template-columns: 1fr;
+  }
+
+  .axis-value {
+    text-align: left;
+  }
+
+  .num-input,
+  .unit {
+    width: 100%;
+  }
+
+  .footer-actions {
+    flex-direction: column;
+  }
+
+  .preset-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 </style>

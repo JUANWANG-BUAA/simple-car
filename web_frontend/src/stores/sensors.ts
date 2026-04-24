@@ -9,6 +9,16 @@ function formatDuration(seconds: number): string {
   return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
 }
 
+function createStoppedProcess(name: string): ProcessInfo {
+  return {
+    pid: null,
+    pgid: null,
+    name,
+    alive: false,
+    start_time: null
+  }
+}
+
 export const useSensorStore = defineStore('sensors', () => {
   // ==================== State ====================
   const mode = ref<'real' | 'simulation'>('simulation')
@@ -28,7 +38,7 @@ export const useSensorStore = defineStore('sensors', () => {
       package: 'sensorgps',
       launch: 'sensorgps.launch',
       status: 'stopped',
-      process: { pid: null, pgid: null, name: 'sensorgps', alive: false },
+      process: createStoppedProcess('sensorgps'),
       topics: []
     },
     camera_publisher: {
@@ -36,7 +46,7 @@ export const useSensorStore = defineStore('sensors', () => {
       package: 'opencv_camera_publisher',
       launch: 'camera_publisher.launch',
       status: 'stopped',
-      process: { pid: null, pgid: null, name: 'camera_publisher', alive: false },
+      process: createStoppedProcess('camera_publisher'),
       topics: []
     },
     zed2: {
@@ -44,7 +54,7 @@ export const useSensorStore = defineStore('sensors', () => {
       package: 'zed_wrapper',
       launch: 'zed2.launch',
       status: 'stopped',
-      process: { pid: null, pgid: null, name: 'zed2', alive: false },
+      process: createStoppedProcess('zed2'),
       topics: []
     },
     camera_compress: {
@@ -52,7 +62,7 @@ export const useSensorStore = defineStore('sensors', () => {
       package: 'opencv_camera_publisher',
       launch: 'camera_compress.launch',
       status: 'stopped',
-      process: { pid: null, pgid: null, name: 'camera_compress', alive: false },
+      process: createStoppedProcess('camera_compress'),
       topics: []
     },
     livox: {
@@ -60,24 +70,14 @@ export const useSensorStore = defineStore('sensors', () => {
       package: 'livox_ros_driver2',
       launch: 'rviz_HAP.launch',
       status: 'stopped',
-      process: { pid: null, pgid: null, name: 'livox', alive: false },
+      process: createStoppedProcess('livox'),
       topics: []
     }
   })
   
   const recordStatus = ref<'idle' | 'recording' | 'replaying'>('idle')
-  const recordProcess = ref<ProcessInfo>({
-    pid: null,
-    pgid: null,
-    name: 'kitti_recorder',
-    alive: false
-  })
-  const replayProcess = ref<ProcessInfo>({
-    pid: null,
-    pgid: null,
-    name: 'rosbag_play',
-    alive: false
-  })
+  const recordProcess = ref<ProcessInfo>(createStoppedProcess('kitti_recorder'))
+  const replayProcess = ref<ProcessInfo>(createStoppedProcess('rosbag_play'))
   const bagFiles = ref<string[]>([])
   const recordingFolders = ref<Array<{name: string, created: number, created_str: string}>>([])
   const selectedFolder = ref<string | null>(null)
@@ -309,11 +309,11 @@ export const useSensorStore = defineStore('sensors', () => {
     }
     for (const key of Object.keys(nodes.value)) {
       nodes.value[key].status = 'stopped'
-      nodes.value[key].process = { pid: null, pgid: null, name: key, alive: false }
+      nodes.value[key].process = createStoppedProcess(key)
     }
     setRecordStatus('idle')
-    recordProcess.value = { pid: null, pgid: null, name: 'kitti_recorder', alive: false }
-    replayProcess.value = { pid: null, pgid: null, name: 'rosbag_play', alive: false }
+    recordProcess.value = createStoppedProcess('kitti_recorder')
+    replayProcess.value = createStoppedProcess('rosbag_play')
     errorMessage.value = null
     loading.value = false
     pendingCommand.value = null
