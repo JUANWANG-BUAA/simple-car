@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from ..core.hardware import get_hardware_manager
+from ..services.sequence_validation import normalize_sequence_filename
 
 router = APIRouter()
 
@@ -100,8 +101,10 @@ async def get_sequence(file: str):
     """
     project_root = get_project_root()
     
-    # 安全检查：文件名不能包含路径遍历
-    file_name = Path(file).name
+    try:
+        file_name = normalize_sequence_filename(file)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     file_path = project_root / file_name
     
     # 安全检查：确保文件在项目根目录内
@@ -128,14 +131,14 @@ async def save_sequence(sequence: SequenceData):
     """保存序列文件"""
     project_root = get_project_root()
     
-    # 安全检查：文件名不能包含路径遍历
-    file_name = Path(sequence.file).name
-    if not file_name.endswith('.json'):
-        file_name += '.json'
-    
-    # 确保文件名包含 seq
-    if 'seq' not in file_name.lower():
-        file_name = 'seq_' + file_name
+    try:
+        file_name = normalize_sequence_filename(
+            sequence.file,
+            allow_auto_json_suffix=True,
+            enforce_seq_prefix=True,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     
     file_path = project_root / file_name
     

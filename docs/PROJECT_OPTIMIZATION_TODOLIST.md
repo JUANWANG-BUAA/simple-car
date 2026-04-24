@@ -1,326 +1,148 @@
 # SimpleCar 项目优化执行总路线图
 
-> 更新日期：2026-04-22  
-> 目标：以“0.3 架构收口 + 0.7 工程实用与精简”为原则，持续减少复杂度、重复代码和维护面，而不是堆叠新的抽象层。
+> 更新日期：2026-04-24  
+> 依据：本轮只根据已复核代码确认的问题排序；非必要优化暂不进入近期主线。
 
 ---
 
-## 一、总原则
+## 今日进展（2026-04-24）
 
-本轮优化不追求“大而全重构”，只做三类事情：
-
-1. 收紧底层控制原语，减少控制路径分叉。
-2. 缩小高耦合文件和高重复逻辑，优先做减法。
-3. 为关键链路补最小必要护栏，避免后续继续返工。
-
-明确约束如下：
-
-1. 不为了架构而架构，不引入重量级框架、事件总线或多余中间层。
-2. 能合并的逻辑不拆成更多层，能删除的旧路径不保留。
-3. 物理安全问题属于底层内核问题，不能因为“显眼”就后置。
-4. 每个阶段都必须有“代码量减少、分支减少、耦合减少”的明确结果。
+- [x] 已创建分支：`fix-sequence-input-boundary`
+- [x] P0-1 第一阶段已落地：统一 WS/HTTP 的 sequence 文件名边界校验（共享校验函数）
+- [x] 已补最小回归测试：`tests/test_websocket_command_registry.py`、`tests/test_sequence_validation.py`
+- [ ] P0-1 第二阶段（timeline schema/范围校验）未开始
+- [ ] P0-2 硬件模式策略、P0-3 sequence 生命周期修复暂未开始
 
 ---
 
-## 二、当前判断
+## 一、复核结论
 
-基于当前代码、最近提交和 `docs/` 中的建议文档，项目现状可以概括为：
+本次 review 覆盖了 `chassis/`、`damiao/`、`lift/`、`orchestrator/`、`web_backend/`、`web_frontend/`、`tests/` 和依赖配置。结论是：旧路线图的大方向基本正确，但近期应进一步收窄，只处理已经在代码中确认、且会影响真实硬件安全或序列执行正确性的事项。
 
-1. `sensor/` 已完成第一轮有效拆分，是目前改善最明显的模块。
-2. `HardwareManager` 和 `web_backend/app/api/websocket.py` 仍是主要复杂度中心。
-3. `stop / close / shutdown / disable` 语义仍未完全统一，底层控制内核仍有安全缺口。
-4. 前端页面仍直接持有协议字符串和部分命令状态机细节，维护成本高。
-5. 自动化护栏和文档同步不足，容易让后续修改重新引入漂移。
+已确认属实的问题：
 
-因此，本轮主线不是“加功能”，而是“收口与减法”。
+1. **WebSocket sequence 文件边界和契约校验不足。**  
+   `web_backend/app/api/websocket.py` 的 `_validate_sequence_run()` 只校验 `file` 是非空字符串；随后直接传给 `HardwareManager.start_sequence()`。`orchestrator/core.py` 的 `Orchestrator.load()` 接受绝对路径，并会搜索多个目录。HTTP 侧 `get_sequence/save_sequence` 会取 `Path(file).name`，但 WS 侧没有同等边界。
 
----
+2. **生产硬件模式策略没有统一入口。**  
+   `chassis / damiao / lift` 控制器已有 `auto_sim_fallback` 参数，且测试覆盖了 `False` 时抛错。但全局单例创建仍未传入该策略：`chassis.__init__`、`damiao.__init__`、`lift.__init__` 都直接创建控制器。`HardwareManager._do_initialize()` 只是触发 `_get_instance()`，没有 `simulation / auto / real-strict` 的应用级策略。
 
-## 三、总里程碑
+3. **SequenceService stop/run 生命周期没有闭环。**  
+   `SequenceService.start_background()` 已经追踪 `_task`，但 `stop()` 只调用 `orchestrator.stop()` 并把 `_running=False`，没有等待后台 `run()` task 真实完成。`run()` 又通过 executor 执行 `orchestrator.run()`，存在 UI 认为停止但后台尾部仍在收尾的状态窗口。
 
-1. `M1 控制安全内核收口`
-2. `M2 后端应用层瘦身`
-3. `M3 前端命令与状态层瘦身`
-4. `M4 最小质量护栏落地`
-5. `M5 文档、契约、仓库边界收口`
+4. **前端命令发送失败仍可能静默。**  
+   `web_frontend/src/utils/websocket.ts` 的 `send()` 返回 boolean；大量页面直接调用 `wsClient.send()` 且不处理返回值。该问题属实，但不应抢占后端 P0 修复顺序。
 
-执行顺序：
+5. **质量门禁没有仓库化。**  
+   仓库没有 `pyproject.toml / pytest.ini`；多处测试文件手动 `sys.path.insert()`；`requirements.txt` 使用了 `pydantic` 但未显式声明，`pytest` 仍是注释依赖。
 
-1. 先做 `M1`
-2. 再做 `M2`
-3. `M3` 在 `M2` 初步稳定后推进
-4. `M4` 和 `M5` 跟随每阶段同步补，不留到最后一次性处理
+暂不作为近期主线的问题：
 
----
-
-## 四、M1 控制安全内核收口
-
-### 目标
-
-让所有停止、关闭、失能、断连相关路径，最终落到少数几个可信的底层原语上。
-
-### 任务
-
-1. 定义并统一底层停止语义：
-   - `safe_stop`
-   - `emergency_stop`
-   - `close`
-   - `disable`
-2. 修复 `Orchestrator.stop()`，确保底盘、云台、升降同步停止。
-3. 统一 `orchestrator`、`HardwareManager`、控制器内部的停止路径。
-4. 修复 `damiao.close()` 的关闭顺序，保证最终失能命令在总线关闭前送达。
-5. 明确 `lift` 的关闭语义，区分“保持停止”和“掉电失能”。
-6. 对 CAN 失败和断线引入明确的降级状态表达，不再静默沿用旧缓存。
-7. 补充最小回归测试，覆盖 `stop()`、`emergency_stop()`、`close()` 的关键行为。
-
-### 预期减法收益
-
-1. 删除多套部分重叠的 stop/close 逻辑。
-2. 减少重复的异常包装和重复 stop 调用。
-3. 把以后所有安全相关修改收敛到更少文件和更少入口。
-
-### 验收标准
-
-1. 任一停止入口都不会留下继续运动的子系统。
-2. 停止相关逻辑能明确追踪到少数几个公共原语。
-3. 关键停止行为有自动化测试表达。
+1. 完整前端 command layer。
+2. 前端 `.toFixed()` 和空值格式化统一。
+3. README 和历史文档大清理。
+4. 日志 UI、ANSI/HTML 渲染、仓库生成物清理。
+5. `sensor/` 真实 ROS 环境手动验证脚本标准化。
 
 ---
 
-## 五、M2 后端应用层瘦身
+## 二、近期优先级
 
-### 目标
+### P0：先做
 
-把后端从“单个巨型协调中心 + 单个巨型命令分发文件”收缩成少数薄层，优先减少复杂度，不追求花哨架构。
+1. **收口 WS sequence 文件边界与 schema 校验**
+   - 只允许项目根目录下合法 `seq*.json`。
+   - WS `sequence.run`、HTTP `get_sequence/save_sequence`、`Orchestrator.load()` 共用同一套文件名和 timeline 校验。
+   - 校验 timeline 非空、time 单调、car/gimbal/lift 字段类型和范围。
+   - 非法输入必须在入口处返回 validation error，不进入 orchestrator。
 
-### 任务
+2. **建立应用级硬件模式策略**
+   - 新增 `SIMPLECAR_HARDWARE_MODE=simulation|auto|real-strict` 或等价配置。
+   - Windows 默认 `simulation`。
+   - 开发环境可用 `auto`。
+   - 真实车部署必须能启用 `real-strict`，禁止 CAN 初始化失败后静默仿真。
+   - 启动日志和 `/api/state` 暴露当前硬件模式及 degraded 状态。
 
-1. 把 `HardwareManager` 从“万能类”压缩为“协调器”。
-2. 从 `hardware.py` 中抽出轻量 service，建议只拆三类：
-   - `motion service`
-   - `sequence service`
-   - `sensor service`
-3. 保持目录结构整体稳定，不做无必要的大迁移。
-4. 把 `web_backend/app/api/websocket.py` 的巨型 `if/elif` 改为轻量 command registry。
-5. 集中命令解析、错误封装和日志包装，删除重复代码。
-6. 修复 `sensor.subscribe` 生命周期问题：
-   - 连接级注册
-   - 重复订阅去重
-   - 断开自动解绑
-7. 修复 `HardwareManager` 中异步锁和事件循环对象的生命周期问题。
-8. 统一全局单例入口的同步策略，减少隐式假设。
+3. **收口 SequenceService stop/run 生命周期**
+   - `stop()` 调用 `orchestrator.stop()` 后等待 `_task` 到达终态。
+   - 设置合理超时，超时返回明确状态。
+   - `_on_task_done()` 不只记录异常，还要保证最终状态可广播。
+   - shutdown 先停止 sequence，再关闭硬件。
 
-### 预期减法收益
+### P1：跟随 P0 补齐
 
-1. `hardware.py` 体量明显下降。
-2. `websocket.py` 去掉大段重复命令分支。
-3. 新增命令时，不再需要同时修改多处分支逻辑。
+1. **最小质量门禁**
+   - 添加 `pyproject.toml` 或 `pytest.ini`。
+   - 统一 `pythonpath = .` 和 `testpaths = tests`。
+   - 显式声明 `pydantic`、`pytest`、`pytest-asyncio`。
+   - 移除测试文件中的重复 `sys.path.insert()`。
 
-### 验收标准
+2. **sequence 相关错误格式统一**
+   - WS/HTTP 对 validation、busy、runtime、timeout 使用稳定结构。
+   - 前端能可靠展示后端返回的 sequence 错误。
 
-1. `HardwareManager` 只保留协调、聚合和公共入口职责。
-2. WebSocket 命令新增成本明显下降。
-3. 回调和连接生命周期行为可测试、可验证。
+3. **前端发送失败最小处理**
+   - 暂不做完整 command layer。
+   - 先让 `wsClient.send()` 失败时触发统一事件或 toast。
+   - 优先覆盖 emergency、sequence、sensor 这些关键命令。
 
----
+### P2：暂缓
 
-## 六、M3 前端命令与状态层瘦身
-
-### 目标
-
-把前端页面从“直接拼协议 + 分散持有命令状态”收口成“统一命令层 + 页面只做展示和调用”。
-
-### 任务
-
-1. 新增统一命令层，例如 `src/api/commands.ts`。
-2. 页面移除内联命令字符串，统一走 typed helper。
-3. 让 `wsClient.send()` 具备明确的失败语义，而不是仅返回简单 `boolean`。
-4. 统一 `pendingCommand` 生命周期，只允许由以下事件解除：
-   - `result`
-   - `timeout`
-   - `disconnect`
-5. 提供统一格式化函数，移除散落的 `.toFixed()` 风险点。
-6. 为高频控制加入简单节流策略，避免命令洪泛。
-7. 优先收口以下页面中的协议逻辑：
-   - `SensorView.vue`
-   - `GimbalView.vue`
-   - `LiftView.vue`
-   - `ChassisView.vue`
-   - `SequenceManageView.vue`
-
-### 预期减法收益
-
-1. 页面脚本逻辑减少。
-2. 协议字符串集中，不再散落全仓。
-3. 重复 loading/pending/error 处理减少。
-
-### 验收标准
-
-1. 页面层不再直接拼装底层命令协议。
-2. 发送失败不会静默丢失。
-3. 空值或局部状态不会导致渲染崩溃。
+1. 完整前端 command layer 和 pending lifecycle。
+2. 页面状态格式化、`.toFixed()` 空值保护。
+3. README、AGENTS、CLAUDE、历史报告同步。
+4. 日志 UI 性能和编码清理。
+5. 仓库生成物和静态构建产物边界整理。
 
 ---
 
-## 七、M4 最小质量护栏落地
+## 三、建议执行顺序
 
-### 目标
+1. `fix/sequence-input-boundary`
+   - 先补 WS sequence 路径边界。
+   - 抽出最小 `SequenceValidator` 或等价函数。
+   - 增加 WS/HTTP/orchestrator 入口测试。
 
-不引入重型流程，但必须让关键链路有足够自动化保护，避免重构收益在后续迭代中流失。
+2. `fix/hardware-mode-policy`
+   - 加应用级硬件模式策略。
+   - 把策略传入三个全局硬件单例创建路径。
+   - 在 state 和日志中暴露实际模式。
 
-### 任务
+3. `fix/sequence-lifecycle`
+   - 修改 `SequenceService.stop()` 等待后台 task 完成。
+   - 加 run/stop/run、stop 超时、shutdown 停序列测试。
 
-1. 固化后端 pytest 入口，消除手工 `PYTHONPATH` 依赖。
-2. 恢复前端 `type-check` 为标准门禁。
-3. 先补最关键的自动化，不追求全面覆盖。
-4. 优先测试以下行为：
-   - 停止路径
-   - 订阅解绑
-   - WebSocket 发送失败
-   - pending timeout
-   - 状态格式化
-   - 契约字段对齐
-5. 为 HTTP/WebSocket 关键命令链路增加最小集成测试。
-6. 为 `SystemState`、`SensorManagerState` 等关键 payload 增加契约校验。
+4. `chore/test-entrypoint`
+   - 固化 pytest 入口和依赖声明。
+   - 清理测试路径 hack。
 
-### 预期减法收益
-
-1. 减少靠人工全文回归的成本。
-2. 减少“修一处、炸另一处”的隐性返工。
-
-### 验收标准
-
-1. `pytest -q tests` 可以在约定环境中直接运行。
-2. 前端类型检查可稳定运行。
-3. 核心收口点具备最低限度自动化保护。
+5. `fix/frontend-send-failure`
+   - 只做发送失败最小反馈，不展开完整前端 command layer。
 
 ---
 
-## 八、M5 文档、契约、仓库边界收口
+## 四、验收标准
 
-### 目标
+### P0 验收
 
-让文档只服务当前代码，不再继续成为历史噪声来源。
+1. WebSocket 不能通过绝对路径或路径穿越加载 sequence。
+2. 非法 sequence JSON 在入口被拒绝，不进入 `Orchestrator.run()`。
+3. `real-strict` 下 CAN 初始化失败会阻止启动或返回明确失败状态。
+4. `auto` 下 CAN 初始化失败必须显示 degraded/simulation，而不是伪装成 real。
+5. sequence stop 后后台 task 可回收，连续 run/stop/run 不出现状态乱序。
 
-### 任务
+### P1 验收
 
-1. 清理 `docs/` 中旧的 `sensor_manager_module` 和 bridge 架构描述。
-2. 保留历史文档，但明确标记为“历史记录，不代表当前实现”。
-3. 维护一份当前有效的架构说明。
-4. 维护一份当前有效的开发与验证说明。
-5. 同步 `README.md`，修正已过时描述。
-6. 明确生成物、本地文件、构建产物和缓存文件的边界。
-
-### 预期减法收益
-
-1. 降低新成员和 AI 读取旧材料造成的误导。
-2. 减少后续文档返工和认知负担。
-
-### 验收标准
-
-1. 当前文档与当前架构一致。
-2. 历史材料与当前指南边界清晰。
-3. 新读者能快速理解当前项目状态和执行方式。
+1. 项目根目录可直接运行 `pytest -q`，不需要手动设置 `PYTHONPATH`。
+2. `requirements.txt` 明确声明运行期依赖和测试依赖。
+3. 前端关键控制命令发送失败有可见反馈。
 
 ---
 
-## 九、建议的实施顺序
+## 五、执行口径
 
-建议按以下顺序推进：
-
-1. `M1-1` 统一停止原语和关闭语义
-2. `M2-1` 瘦身 `HardwareManager`
-3. `M2-2` 引入 WebSocket command registry
-4. `M3-1` 建立前端 command 层
-5. `M4-1` 补最小测试和类型护栏
-6. `M5-1` 做文档和契约同步清理
-
-这条路径兼顾：
-
-1. 底层隐形问题优先
-2. 架构收口服务于减法
-3. 代码量和维护面持续下降
-4. 风险可控，便于分阶段合并
-
----
-
-## 十、Git 分支开发策略
-
-### 结论
-
-继续采用 Git 分支开发，但必须改为“短生命周期、小主题、快速合并”的方式，不再使用长期膨胀的大分支。
-
-### 原因
-
-1. 当前项目仍涉及真实硬件控制，直接在主干连续做大改，回滚成本高。
-2. 但长期大分支会让 review、测试和集成质量下降，最后形成新的复杂度来源。
-3. 本轮优化本质上是“连续收口”，适合按小主题切分，而不是一次性总重构。
-
-### 规则
-
-1. 每个分支只做一个主题。
-2. 每个分支尽量只覆盖一个里程碑下的一个子问题。
-3. 分支完成后尽快合并，不积压。
-4. 禁止一个分支同时混合架构、前端、测试、文档的大杂烩修改。
-5. 文档同步和测试补充应跟随对应主题分支一起提交。
-
-### 推荐分支命名
-
-1. `fix/safe-stop-unification`
-2. `refactor/hardware-manager-slim`
-3. `refactor/websocket-command-registry`
-4. `refactor/frontend-command-layer`
-5. `chore/contracts-and-doc-sync`
-
-### 不建议的方式
-
-1. 不建议继续使用长期“大而全功能分支”。
-2. 不建议在主干直接连续进行多阶段架构改造。
-3. 不建议把多个无关主题塞进同一分支以求一次合并。
-
----
-
-## 十一、阶段性完成标志
-
-### 阶段一完成标志
-
-1. 停止与关闭路径统一。
-2. 相关安全关键代码明显减少分叉。
-
-### 阶段二完成标志
-
-1. `HardwareManager` 和 `websocket.py` 体量明显下降。
-2. 后端新增命令成本降低。
-
-### 阶段三完成标志
-
-1. 页面不再直接持有底层协议细节。
-2. 前端命令失败和 pending 状态可预测。
-
-### 阶段四完成标志
-
-1. 关键底层链路具备自动化护栏。
-2. 类型和契约不再继续静默漂移。
-
-### 阶段五完成标志
-
-1. 文档与当前代码一致。
-2. 仓库边界清晰，历史材料不再误导当前工作。
-
----
-
-## 十二、执行口径
-
-本路线图的核心不是“完成更多任务”，而是：
-
-1. 把底层问题收敛成更少的原语。
-2. 把上层调用收敛成更少的入口。
-3. 把后续每次改动需要触碰的文件数降下来。
-
-如果某项工作不能带来以下至少一项收益，应默认不做：
-
-1. 代码量减少
-2. 分支减少
-3. 耦合减少
-4. 风险降低
-5. 验证更容易
+1. 当前不做大规模重构。
+2. 当前不做完整前端 command layer。
+3. 当前不做文档大清理。
+4. 每个分支只处理一个已核实问题。
+5. 每个 P0 修复必须带最小自动化测试。

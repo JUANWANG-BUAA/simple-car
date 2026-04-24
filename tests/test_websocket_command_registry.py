@@ -354,6 +354,8 @@ def test_sequence_status_and_sensor_status_payload_shape():
     "cmd_type,data,expected_message",
     [
         ("sequence.run", {}, "Invalid payload: file must be a non-empty string"),
+        ("sequence.run", {"file": "../seq_demo.json"}, "Invalid payload: file must be a plain filename without path separators"),
+        ("sequence.run", {"file": "seq_demo"}, "Invalid payload: file must end with .json"),
         ("gimbal.set_pos", {"axis": "bad", "degrees": 1}, "Invalid payload: axis must be one of: yaw, pitch, roll"),
         ("lift.move_to", {"position_mm": "bad"}, "Invalid payload: position_mm must be a number"),
         ("chassis.move", {"direction": "forward", "speed": "fast"}, "Invalid payload: speed must be a number"),

@@ -6,6 +6,7 @@ from typing import Awaitable, Callable, Dict
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from ..services.websocket import get_connection_manager
+from ..services.sequence_validation import normalize_sequence_filename
 from ..core.hardware import get_hardware_manager
 from ..core.log_stream import WebSocketLogHandler, get_log_broadcaster
 
@@ -247,7 +248,12 @@ def _validate_chassis_move(data: dict) -> dict:
 
 
 def _validate_sequence_run(data: dict) -> dict:
-    return {'file': _require_string(data, 'file')}
+    file_name = _require_string(data, 'file')
+    try:
+        normalized = normalize_sequence_filename(file_name)
+    except ValueError as e:
+        raise PayloadValidationError(str(e))
+    return {'file': normalized}
 
 
 def _validate_sensor_replay(data: dict) -> dict:
