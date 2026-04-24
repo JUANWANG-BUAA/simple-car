@@ -6,6 +6,7 @@ from typing import Awaitable, Callable, Dict
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from ..services.websocket import get_connection_manager
+from ..services.sequence_validation import normalize_sequence_filename
 from ..core.hardware import get_hardware_manager
 from ..core.log_stream import WebSocketLogHandler, get_log_broadcaster
 
@@ -247,7 +248,12 @@ def _validate_chassis_move(data: dict) -> dict:
 
 
 def _validate_sequence_run(data: dict) -> dict:
-    return {'file': _require_string(data, 'file')}
+    file_name = _require_string(data, 'file')
+    try:
+        normalized = normalize_sequence_filename(file_name)
+    except ValueError as e:
+        raise PayloadValidationError(str(e))
+    return {'file': normalized}
 
 
 def _validate_sensor_replay(data: dict) -> dict:
@@ -429,7 +435,9 @@ async def _handle_get_enabled_status(websocket: WebSocket, _data: dict):
 @register_command('get_state')
 async def _handle_get_state(websocket: WebSocket, _data: dict):
     state = await hardware.get_state()
-    await _send_message(websocket, 'state', state.to_dict())
+    payload = state.to_dict()
+    payload["hardware_mode"] = hardware.get_hardware_runtime()
+    await _send_message(websocket, 'state', payload)
 
 
 @register_command('sensor.start')

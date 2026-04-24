@@ -18,11 +18,27 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent))
 
 # 导入项目模块 - 使用单例模式
-from damiao import motors, set_damiao_logger
-from lift import lift, ControlMode, mm_to_pulse, set_lift_logger
-from chassis import chassis, Gear, set_chassis_logger
+from damiao import (
+    motors,
+    set_damiao_logger,
+    configure_damiao_runtime,
+)
+from lift import (
+    lift,
+    ControlMode,
+    mm_to_pulse,
+    set_lift_logger,
+    configure_lift_runtime,
+)
+from chassis import (
+    chassis,
+    Gear,
+    set_chassis_logger,
+    configure_chassis_runtime,
+)
 from orchestrator import set_orchestrator_logger
 from log import Logger
+from .hardware_mode import resolve_hardware_mode_policy
 from ..services.broadcast import StateBroadcastService
 from ..services.logs import LogService
 from ..services.sensor_broadcast import SensorBroadcastService
@@ -73,6 +89,9 @@ class HardwareManager:
         self._shutdown_completed = False
         self._shutdown_state_lock = threading.Lock()
         self._logger: Optional[Logger] = None
+        self._hardware_mode = "unknown"
+        self._hardware_degraded = False
+        self._hardware_degraded_subsystems: List[str] = []
         self._project_root = Path(__file__).parent.parent.parent.parent
         self._broadcast_service = StateBroadcastService()
         self._log_service = LogService(self._project_root)
@@ -199,6 +218,24 @@ class HardwareManager:
     
     def _do_initialize(self):
         """同步初始化 - 在线程池中执行，创建单例"""
+        policy = resolve_hardware_mode_policy()
+        self._hardware_mode = policy.mode
+        self._hardware_degraded = False
+        self._hardware_degraded_subsystems = []
+
+        configure_chassis_runtime(
+            force_simulation=policy.force_simulation,
+            auto_sim_fallback=policy.auto_sim_fallback,
+        )
+        configure_damiao_runtime(
+            force_simulation=policy.force_simulation,
+            auto_sim_fallback=policy.auto_sim_fallback,
+        )
+        configure_lift_runtime(
+            force_simulation=policy.force_simulation,
+            auto_sim_fallback=policy.auto_sim_fallback,
+        )
+
         # 关键：触发单例创建，确保只创建一次
         # 升降单例 - 先设置模式再创建实例（仅在未初始化时）
         self._lift = lift
@@ -214,12 +251,30 @@ class HardwareManager:
         
         self._chassis = chassis
         self._chassis._get_instance()
+
+        if policy.mode == "auto":
+            if self._chassis._get_instance().simulation:
+                self._hardware_degraded_subsystems.append("chassis")
+            if self._motors._get_instance().simulation:
+                self._hardware_degraded_subsystems.append("gimbal")
+            if self._lift._get_instance().simulation:
+                self._hardware_degraded_subsystems.append("lift")
+            self._hardware_degraded = bool(self._hardware_degraded_subsystems)
         
         # 初始化传感器服务
         self._sensor_service = get_sensor_service()
         
         if self._logger:
             mode = self._sensor_service.mode if self._sensor_service else 'unknown'
+            if self._hardware_degraded:
+                degraded_text = ", ".join(self._hardware_degraded_subsystems)
+                self._logger.module('hardware').warning(
+                    f"Hardware mode={self._hardware_mode} degraded=True ({degraded_text})"
+                )
+            else:
+                self._logger.module('hardware').info(
+                    f"Hardware mode={self._hardware_mode} degraded=False"
+                )
             self._logger.module('hardware').info(f"HardwareManager: All singletons initialized (sensor mode: {mode})")
     
     async def shutdown(self):
@@ -452,6 +507,13 @@ class HardwareManager:
     
     def _do_get_state(self) -> SystemState:
         return self._state_service.build_state(self._motors, self._lift, self._chassis)
+
+    def get_hardware_runtime(self) -> dict:
+        return {
+            "mode": self._hardware_mode,
+            "degraded": self._hardware_degraded,
+            "degraded_subsystems": list(self._hardware_degraded_subsystems),
+        }
     
     # ==================== 状态广播 ====================
     def register_callback(self, callback: Callable[[dict], None]):

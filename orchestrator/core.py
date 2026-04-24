@@ -19,6 +19,9 @@ from chassis import chassis, Gear, set_chassis_logger
 from damiao import motors, set_damiao_logger
 from lift import lift, mm_to_pulse, set_lift_logger
 from log import Logger, ModuleInterface
+from web_backend.app.services.sequence_validation import (
+    validate_and_normalize_sequence_data,
+)
 
 
 class _DummyLog:
@@ -239,33 +242,19 @@ class Orchestrator:
         with open(found_path, encoding="utf-8") as f:
             data = json.load(f)
 
-        if "timeline" not in data:
-            raise ValueError("Missing 'timeline' key in sequence file")
-
+        normalized_timeline = validate_and_normalize_sequence_data(data)
         self.timeline = []
-
-        for i, p in enumerate(data["timeline"]):
-            if "time" not in p:
-                raise ValueError(f"Missing 'time' at index {i}")
-            if "car" not in p or "gimbal" not in p:
-                raise ValueError(f"Missing 'car' or 'gimbal' at index {i}")
-
-            # 解析 lift 高度：优先从 lift.height 读取，否则从 gimbal.height 读取（兼容旧格式）
-            if "lift" in p and "height" in p["lift"]:
-                height = float(p["lift"]["height"])
-            else:
-                height = float(p["gimbal"].get("height", 0))
-
+        for p in normalized_timeline:
             self.timeline.append(
                 Point(
-                    time=float(p["time"]),
-                    car_speed=float(p["car"].get("speed", 0)),
-                    car_direction=p["car"].get("direction", "forward"),
-                    car_steering=float(p["car"].get("steering", 0)),
-                    yaw=float(p["gimbal"].get("yaw", 0)),
-                    pitch=float(p["gimbal"].get("pitch", 0)),
-                    roll=float(p["gimbal"].get("roll", 0)),
-                    height=height,
+                    time=p["time"],
+                    car_speed=p["car"]["speed"],
+                    car_direction=p["car"]["direction"],
+                    car_steering=p["car"]["steering"],
+                    yaw=p["gimbal"]["yaw"],
+                    pitch=p["gimbal"]["pitch"],
+                    roll=p["gimbal"]["roll"],
+                    height=p["height"],
                 )
             )
 

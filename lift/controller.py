@@ -84,6 +84,7 @@ class LiftController:
         bitrate=BITRATE,
         mode=ControlMode.ABSOLUTE,
         default_speed=ControlParams.SPEED_DEFAULT,
+        simulation: Optional[bool] = None,
         auto_sim_fallback: bool = True,
         logger: Optional[Any] = None,
     ):
@@ -111,8 +112,10 @@ class LiftController:
         # 日志接口
         self.log = logger if logger else _DummyLog()
 
-        # 模拟模式开关：Windows下自动启用仿真
-        self.simulation = platform.system() == "Windows"
+        # 模拟模式开关：未指定时，Windows下自动启用仿真
+        self.simulation = (
+            platform.system() == "Windows" if simulation is None else bool(simulation)
+        )
 
         if self.simulation:
             self._running.set()

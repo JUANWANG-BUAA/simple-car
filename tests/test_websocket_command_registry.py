@@ -350,10 +350,42 @@ def test_sequence_status_and_sensor_status_payload_shape():
         ws_api.hardware = old_hardware
 
 
+def test_get_state_payload_includes_hardware_mode():
+    manager = FakeManager()
+    websocket = object()
+    hardware = SimpleNamespace(
+        get_state=AsyncMock(return_value=FakeState()),
+        get_hardware_runtime=lambda: {"mode": "auto", "degraded": False, "degraded_subsystems": []},
+    )
+
+    old_manager = ws_api.manager
+    old_hardware = ws_api.hardware
+    try:
+        ws_api.manager = manager
+        ws_api.hardware = hardware
+
+        run_async(ws_api.handle_command(websocket, {"type": "get_state", "data": {}}))
+
+        assert manager.personal_messages == [
+            (
+                websocket,
+                {
+                    "type": "state",
+                    "data": {"ok": True, "hardware_mode": {"mode": "auto", "degraded": False, "degraded_subsystems": []}},
+                },
+            )
+        ]
+    finally:
+        ws_api.manager = old_manager
+        ws_api.hardware = old_hardware
+
+
 @pytest.mark.parametrize(
     "cmd_type,data,expected_message",
     [
         ("sequence.run", {}, "Invalid payload: file must be a non-empty string"),
+        ("sequence.run", {"file": "../seq_demo.json"}, "Invalid payload: file must be a plain filename without path separators"),
+        ("sequence.run", {"file": "seq_demo"}, "Invalid payload: file must end with .json"),
         ("gimbal.set_pos", {"axis": "bad", "degrees": 1}, "Invalid payload: axis must be one of: yaw, pitch, roll"),
         ("lift.move_to", {"position_mm": "bad"}, "Invalid payload: position_mm must be a number"),
         ("chassis.move", {"direction": "forward", "speed": "fast"}, "Invalid payload: speed must be a number"),
