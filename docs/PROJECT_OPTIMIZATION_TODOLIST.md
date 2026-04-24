@@ -12,7 +12,7 @@
 - [x] 已补最小回归测试：`tests/test_websocket_command_registry.py`、`tests/test_sequence_validation.py`
 - [x] P0-1 第二阶段已落地：timeline schema/范围校验前置到 HTTP + Orchestrator + SequenceService 入口
 - [x] P0-2 已落地：新增 `SIMPLECAR_HARDWARE_MODE=simulation|auto|real-strict`，策略下发到 chassis/damiao/lift 单例初始化路径，并在 `/api/state` + `get_state` 返回 `hardware_mode`
-- [ ] P0-3 sequence 生命周期修复暂未开始
+- [x] P0-3 已落地：`SequenceService.stop()` 在发出 stop 后等待后台 task 终态，支持超时错误；补充 run/stop/run 与 stop 超时测试
 
 ---
 

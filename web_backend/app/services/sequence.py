@@ -14,6 +14,7 @@ class SequenceService:
         self._running = False
         self._task: Optional[asyncio.Task] = None
         self._start_lock = asyncio.Lock()
+        self._stop_timeout = 5.0
         self._logger = None
 
     def set_logger(self, logger: Any) -> None:
@@ -102,7 +103,34 @@ class SequenceService:
             self._running = False
 
     async def stop(self) -> None:
+        loop = asyncio.get_running_loop()
         if self._orchestrator and self._running:
-            loop = asyncio.get_running_loop()
             await loop.run_in_executor(None, self._orchestrator.stop)
-        self._running = False
+
+        task = self._task
+        if task and not task.done():
+            try:
+                await asyncio.wait_for(asyncio.shield(task), timeout=self._stop_timeout)
+            except asyncio.TimeoutError as exc:
+                if self._logger:
+                    self._logger.error(
+                        f"Sequence stop timed out after {self._stop_timeout:.1f}s"
+                    )
+                raise TimeoutError(
+                    f"Sequence stop timed out after {self._stop_timeout:.1f}s"
+                ) from exc
+            return
+
+        # Fallback path for direct run() callers without start_background().
+        if self._running:
+            deadline = loop.time() + self._stop_timeout
+            while self._running and loop.time() < deadline:
+                await asyncio.sleep(0.05)
+            if self._running:
+                if self._logger:
+                    self._logger.error(
+                        f"Sequence stop timed out after {self._stop_timeout:.1f}s"
+                    )
+                raise TimeoutError(
+                    f"Sequence stop timed out after {self._stop_timeout:.1f}s"
+                )
