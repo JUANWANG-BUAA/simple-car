@@ -435,7 +435,9 @@ async def _handle_get_enabled_status(websocket: WebSocket, _data: dict):
 @register_command('get_state')
 async def _handle_get_state(websocket: WebSocket, _data: dict):
     state = await hardware.get_state()
-    await _send_message(websocket, 'state', state.to_dict())
+    payload = state.to_dict()
+    payload["hardware_mode"] = hardware.get_hardware_runtime()
+    await _send_message(websocket, 'state', payload)
 
 
 @register_command('sensor.start')

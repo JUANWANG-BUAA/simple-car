@@ -29,7 +29,7 @@ from .controller import MotorController
 
 __all__ = ['DM_Motor_Type', 'Control_Mode', 'CanId', 'Commands', 'Defaults', 
            'LIMIT_PARAMS', 'CAN_CHANNEL', 'BITRATE', 'DmActData', 
-           'MotorController', 'motors', 'set_damiao_logger']
+           'MotorController', 'motors', 'set_damiao_logger', 'configure_damiao_runtime']
 
 
 # ==================== 全局单例 ====================
@@ -41,6 +41,8 @@ class _MotorsSingleton:
     _axis_map = {'yaw': 0x001, 'pitch': 0x002, 'roll': 0x003}
     _vel_default = 0.5  # rad/s
     _logger: Optional[Any] = None  # 外部日志接口
+    _force_simulation: Optional[bool] = None
+    _auto_sim_fallback: bool = True
     
     @classmethod
     def set_logger(cls, logger):
@@ -61,9 +63,31 @@ class _MotorsSingleton:
                         DmActData(DM_Motor_Type.DM10010L, Control_Mode.POS_VEL_MODE, 0x002, 0x702),
                         DmActData(DM_Motor_Type.DM10010L, Control_Mode.POS_VEL_MODE, 0x003, 0x703),
                     ]
-                    sim = platform.system() == 'Windows'
-                    cls._instance = MotorController(configs, simulation=sim, logger=cls._logger)
+                    sim = (
+                        cls._force_simulation
+                        if cls._force_simulation is not None
+                        else platform.system() == 'Windows'
+                    )
+                    cls._instance = MotorController(
+                        configs,
+                        simulation=sim,
+                        auto_sim_fallback=cls._auto_sim_fallback,
+                        logger=cls._logger,
+                    )
         return cls._instance
+
+    @classmethod
+    def configure_runtime(
+        cls,
+        *,
+        force_simulation: Optional[bool],
+        auto_sim_fallback: bool,
+    ):
+        with cls._lock:
+            if cls._instance is not None:
+                raise RuntimeError("Cannot configure damiao runtime after initialization")
+            cls._force_simulation = force_simulation
+            cls._auto_sim_fallback = auto_sim_fallback
 
     @classmethod
     def _get_motor_id(cls, axis: str):
@@ -186,3 +210,11 @@ def set_damiao_logger(logger):
         set_damiao_logger(session.module('damiao'))
     """
     _MotorsSingleton.set_logger(logger)
+
+
+def configure_damiao_runtime(*, force_simulation: Optional[bool], auto_sim_fallback: bool):
+    """Configure singleton runtime mode before first initialization."""
+    _MotorsSingleton.configure_runtime(
+        force_simulation=force_simulation,
+        auto_sim_fallback=auto_sim_fallback,
+    )

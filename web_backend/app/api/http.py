@@ -28,8 +28,11 @@ def get_hw():
 @router.get("/api/state")
 async def get_state():
     """获取当前状态"""
-    state = await get_hw().get_state()
-    return state.to_dict()
+    hw = get_hw()
+    state = await hw.get_state()
+    payload = state.to_dict()
+    payload["hardware_mode"] = hw.get_hardware_runtime()
+    return payload
 
 
 @router.post("/api/emergency_stop")

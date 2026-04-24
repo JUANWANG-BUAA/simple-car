@@ -36,7 +36,7 @@ from .controller import LiftController
 __all__ = ['ControlMode', 'CanId', 'SDOCommands', 'ControlParams', 'Units', 
            'CAN_CHANNEL', 'BITRATE', 'LiftController', 'lift',
            'mm_to_pulse', 'pulse_to_mm', 'm_to_pulse', 'pulse_to_m',
-           'set_lift_logger']
+           'set_lift_logger', 'configure_lift_runtime']
 
 
 def mm_to_pulse(mm: float) -> int:
@@ -68,6 +68,8 @@ class _LiftSingleton:
     _logger: Optional[Any] = None
     _mode = ControlMode.ABSOLUTE  # 默认使用绝对模式
     _default_speed = ControlParams.SPEED_DEFAULT
+    _force_simulation: Optional[bool] = None
+    _auto_sim_fallback: bool = True
     
     @classmethod
     def set_logger(cls, logger):
@@ -84,9 +86,24 @@ class _LiftSingleton:
                     cls._instance = LiftController(
                         mode=cls._mode,
                         default_speed=cls._default_speed,
+                        simulation=cls._force_simulation,
+                        auto_sim_fallback=cls._auto_sim_fallback,
                         logger=cls._logger
                     )
         return cls._instance
+
+    @classmethod
+    def configure_runtime(
+        cls,
+        *,
+        force_simulation: Optional[bool],
+        auto_sim_fallback: bool,
+    ):
+        with cls._lock:
+            if cls._instance is not None:
+                raise RuntimeError("Cannot configure lift runtime after initialization")
+            cls._force_simulation = force_simulation
+            cls._auto_sim_fallback = auto_sim_fallback
     
     @classmethod
     def set_mode(cls, mode: ControlMode):
@@ -198,3 +215,11 @@ lift = _LiftSingleton
 def set_lift_logger(logger):
     """设置lift模块的日志接口"""
     _LiftSingleton.set_logger(logger)
+
+
+def configure_lift_runtime(*, force_simulation: Optional[bool], auto_sim_fallback: bool):
+    """Configure singleton runtime mode before first initialization."""
+    _LiftSingleton.configure_runtime(
+        force_simulation=force_simulation,
+        auto_sim_fallback=auto_sim_fallback,
+    )

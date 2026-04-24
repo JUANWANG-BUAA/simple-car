@@ -20,6 +20,7 @@ from lift.controller import LiftController
 from orchestrator.core import Orchestrator
 from web_backend.app.core import cleanup
 from web_backend.app.core.hardware import HardwareManager
+from web_backend.app.core.hardware_mode import resolve_hardware_mode_policy
 from web_backend.app.main import _get_allowed_origins, _resolve_static_asset
 
 
@@ -213,6 +214,34 @@ def test_orchestrator_stopped_uses_event():
     orch.stop()
 
     assert orch._stopped.is_set() is True
+
+
+def test_hardware_mode_policy_defaults_by_platform(monkeypatch):
+    monkeypatch.delenv("SIMPLECAR_HARDWARE_MODE", raising=False)
+
+    monkeypatch.setattr("web_backend.app.core.hardware_mode.platform.system", lambda: "Windows")
+    policy = resolve_hardware_mode_policy()
+    assert policy.mode == "simulation"
+    assert policy.force_simulation is True
+    assert policy.auto_sim_fallback is True
+
+    monkeypatch.setattr("web_backend.app.core.hardware_mode.platform.system", lambda: "Linux")
+    policy = resolve_hardware_mode_policy()
+    assert policy.mode == "auto"
+    assert policy.force_simulation is False
+    assert policy.auto_sim_fallback is True
+
+
+def test_hardware_mode_policy_real_strict_and_invalid(monkeypatch):
+    monkeypatch.setenv("SIMPLECAR_HARDWARE_MODE", "real-strict")
+    policy = resolve_hardware_mode_policy()
+    assert policy.mode == "real-strict"
+    assert policy.force_simulation is False
+    assert policy.auto_sim_fallback is False
+
+    monkeypatch.setenv("SIMPLECAR_HARDWARE_MODE", "bad-mode")
+    with pytest.raises(ValueError, match="Invalid SIMPLECAR_HARDWARE_MODE"):
+        resolve_hardware_mode_policy()
 
 
 def test_lift_close_defaults_to_safe_no_disable(monkeypatch):

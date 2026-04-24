@@ -34,7 +34,7 @@ from .config import CanId, ControlParams, Defaults, CAN_CHANNEL, BITRATE
 from .controller import ChassisController
 
 __all__ = ['Gear', 'CanId', 'ControlParams', 'Defaults', 'CAN_CHANNEL', 'BITRATE', 
-           'ChassisController', 'chassis', 'set_chassis_logger']
+           'ChassisController', 'chassis', 'set_chassis_logger', 'configure_chassis_runtime']
 
 
 # ==================== 全局单例 ====================
@@ -44,6 +44,8 @@ class _ChassisSingleton:
     _instance: Optional[ChassisController] = None
     _lock = threading.Lock()
     _logger: Optional[Any] = None
+    _force_simulation: Optional[bool] = None
+    _auto_sim_fallback: bool = True
     
     @classmethod
     def set_logger(cls, logger):
@@ -57,9 +59,30 @@ class _ChassisSingleton:
         if cls._instance is None:
             with cls._lock:
                 if cls._instance is None:
-                    sim = platform.system() == 'Windows'
-                    cls._instance = ChassisController(simulation=sim, logger=cls._logger)
+                    sim = (
+                        cls._force_simulation
+                        if cls._force_simulation is not None
+                        else platform.system() == 'Windows'
+                    )
+                    cls._instance = ChassisController(
+                        simulation=sim,
+                        auto_sim_fallback=cls._auto_sim_fallback,
+                        logger=cls._logger,
+                    )
         return cls._instance
+
+    @classmethod
+    def configure_runtime(
+        cls,
+        *,
+        force_simulation: Optional[bool],
+        auto_sim_fallback: bool,
+    ):
+        with cls._lock:
+            if cls._instance is not None:
+                raise RuntimeError("Cannot configure chassis runtime after initialization")
+            cls._force_simulation = force_simulation
+            cls._auto_sim_fallback = auto_sim_fallback
     
     @classmethod
     def move(cls, gear, speed, steering_angle=0.0, brake=0):
@@ -130,3 +153,11 @@ chassis = _ChassisSingleton
 def set_chassis_logger(logger):
     """设置chassis模块的日志接口"""
     _ChassisSingleton.set_logger(logger)
+
+
+def configure_chassis_runtime(*, force_simulation: Optional[bool], auto_sim_fallback: bool):
+    """Configure singleton runtime mode before first initialization."""
+    _ChassisSingleton.configure_runtime(
+        force_simulation=force_simulation,
+        auto_sim_fallback=auto_sim_fallback,
+    )
