@@ -10,7 +10,7 @@
 - [x] 已创建分支：`fix-sequence-input-boundary`
 - [x] P0-1 第一阶段已落地：统一 WS/HTTP 的 sequence 文件名边界校验（共享校验函数）
 - [x] 已补最小回归测试：`tests/test_websocket_command_registry.py`、`tests/test_sequence_validation.py`
-- [ ] P0-1 第二阶段（timeline schema/范围校验）未开始
+- [x] P0-1 第二阶段已落地：timeline schema/范围校验前置到 HTTP + Orchestrator + SequenceService 入口
 - [ ] P0-2 硬件模式策略、P0-3 sequence 生命周期修复暂未开始
 
 ---

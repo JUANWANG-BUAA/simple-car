@@ -7,7 +7,10 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from ..core.hardware import get_hardware_manager
-from ..services.sequence_validation import normalize_sequence_filename
+from ..services.sequence_validation import (
+    normalize_sequence_filename,
+    validate_and_normalize_sequence_data,
+)
 
 router = APIRouter()
 
@@ -119,9 +122,12 @@ async def get_sequence(file: str):
     try:
         with open(file_path, 'r', encoding='utf-8') as f:
             data = json.load(f)
+        validate_and_normalize_sequence_data(data)
         return data
     except json.JSONDecodeError:
         raise HTTPException(status_code=400, detail="Invalid JSON file")
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -149,6 +155,7 @@ async def save_sequence(sequence: SequenceData):
         raise HTTPException(status_code=403, detail="Access denied")
     
     try:
+        validate_and_normalize_sequence_data(sequence.data)
         with open(file_path, 'w', encoding='utf-8') as f:
             json.dump(sequence.data, f, ensure_ascii=False, indent=2)
         return {"success": True, "file": file_name}

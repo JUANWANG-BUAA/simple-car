@@ -32,6 +32,9 @@ class SequenceService:
             if self._task and not self._task.done():
                 return False
 
+            # Preflight validation so invalid sequences fail at command entry.
+            Orchestrator(sequence_file)
+
             self._task = asyncio.create_task(
                 self.run(sequence_file, auto_enable, status_callback)
             )
