@@ -21,19 +21,19 @@ def get_system_resources() -> SystemResources:
     try:
         # 使用 psutil 获取系统资源
         cpu_percent = psutil.cpu_percent(interval=None)
-        
+
         # 内存信息
         memory = psutil.virtual_memory()
         memory_used_gb = memory.used / (1024**3)
         memory_total_gb = memory.total / (1024**3)
         memory_percent = memory.percent
-        
+
         # 磁盘信息（根目录）
         disk = psutil.disk_usage('/')
         disk_used_gb = disk.used / (1024**3)
         disk_total_gb = disk.total / (1024**3)
         disk_percent = disk.percent
-        
+
         return SystemResources(
             cpu_percent=cpu_percent,
             memory_percent=memory_percent,

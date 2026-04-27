@@ -61,36 +61,36 @@ def _resolve_static_asset(file: str) -> Path:
 async def lifespan(app: FastAPI):
     """应用生命周期管理"""
     global _backend_logger
-    
+
     # 注册清理函数
     register_cleanup(_request_shutdown)
-    
+
     # 启用日志流广播
     broadcaster = get_log_broadcaster()
     broadcaster.enable()
     sys._log_broadcaster = broadcaster
-    
+
     hardware = get_hardware_manager()
     hardware.setup_logging()
-    
+
     _backend_logger = hardware._logger.module('backend') if hardware._logger else None
-    
+
     if _backend_logger:
         _backend_logger.info("Backend starting...")
-    
+
     await hardware.initialize()
-    
+
     if _backend_logger:
         _backend_logger.info("Backend ready")
-    
+
     yield
-    
+
     if _backend_logger:
         _backend_logger.info("Backend shutting down...")
-    
+
     broadcaster.disable()
     await hardware.shutdown()
-    
+
     if _backend_logger:
         _backend_logger.info("Backend closed")
 
@@ -117,12 +117,15 @@ async def log_requests(request: Request, call_next):
     start_time = time.time()
     response = await call_next(request)
     process_time = (time.time() - start_time) * 1000
-    
+
     logger = get_backend_logger()
     if logger:
         client_host = request.client.host if request.client else "unknown"
-        logger.info(f"HTTP {request.method} {request.url.path} - {response.status_code} - {process_time:.2f}ms - {client_host}")
-    
+        logger.info(
+            f"HTTP {request.method} {request.url.path} - "
+            f"{response.status_code} - {process_time:.2f}ms - {client_host}"
+        )
+
     return response
 
 

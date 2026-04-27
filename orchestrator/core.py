@@ -15,10 +15,10 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from typing import Optional, Dict, Any, List
 
-from chassis import chassis, Gear, set_chassis_logger
-from damiao import motors, set_damiao_logger
-from lift import lift, mm_to_pulse, set_lift_logger
-from log import Logger, ModuleInterface
+from chassis import chassis, Gear
+from damiao import motors
+from lift import lift, mm_to_pulse
+from log import ModuleInterface
 from web_backend.app.services.sequence_validation import (
     validate_and_normalize_sequence_data,
 )
@@ -58,10 +58,14 @@ class _DummyLog:
         elif status == "completed":
             print(f"{self.GREEN}[Orchestrator] Sequence completed{self.RESET}")
         elif status == "stopped":
-            print(f"{self.YELLOW}[Orchestrator] Sequence stopped{self.RESET}")
+            print(
+                f"{self.YELLOW}[Orchestrator] Sequence stopped{self.RESET}"
+            )
         elif status == "point_start":
             print(
-                f"{self.BLUE}[Orchestrator] Point {kwargs.get('current', 0)}/{kwargs.get('total', 0)}: t={kwargs.get('time', 0)}s{self.RESET}"
+                f"{self.BLUE}[Orchestrator] Point "
+                f"{kwargs.get('current', 0)}/{kwargs.get('total', 0)}: "
+                f"t={kwargs.get('time', 0)}s{self.RESET}"
             )
         elif status == "point_done":
             print(
@@ -425,8 +429,18 @@ class Orchestrator:
                     lift_future = executor.submit(
                         self._send_lift_command, point, lift_speed_param
                     )
-                    # 等待所有任务完成
-                    wait([car_future, gimbal_future, lift_future])
+                    # 等待所有任务完成（超时保护，防止 CAN 线程永久挂起）
+                    done, not_done = wait(
+                        [car_future, gimbal_future, lift_future],
+                        timeout=max(duration * 2, 10.0),
+                    )
+                    if not_done:
+                        if self.log:
+                            self.log.warning(
+                                f"Timeout waiting for futures at t={point.time}s"
+                            )
+                        for f in not_done:
+                            f.cancel()
 
                 # 5. 更新上一位置
                 prev_gimbal_pos = {
@@ -543,7 +557,8 @@ class Orchestrator:
         while time.time() - start < duration:
             if self._stopped.is_set():
                 break
-            chassis.move(Gear.D, speed, point.car_steering)
+            gear = Gear.D if point.car_direction == "forward" else Gear.R
+            chassis.move(gear, abs(speed), point.car_steering)
             time.sleep(0.01)
 
         if self.log:

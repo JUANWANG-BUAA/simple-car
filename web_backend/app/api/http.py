@@ -69,7 +69,7 @@ async def get_sequences():
         if "seq" in file.name.lower():
             # 返回相对于项目根目录的路径
             rel_path = file.relative_to(project_root)
-            
+
             # 读取序列文件获取详细信息
             steps = 0
             duration = 0
@@ -86,7 +86,7 @@ async def get_sequences():
                     name = data.get('name', file.stem)
             except Exception:
                 pass
-            
+
             sequences.append({
                 'name': name,
                 'file': str(rel_path).replace('\\', '/'),
@@ -101,27 +101,27 @@ async def get_sequences():
 @router.get("/api/sequence")
 async def get_sequence(file: str):
     """获取单个序列文件内容
-    
+
     Args:
         file: 序列文件名（如 'seq_landing.json'）
     """
     project_root = get_project_root()
-    
+
     try:
         file_name = normalize_sequence_filename(file)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     file_path = project_root / file_name
-    
+
     # 安全检查：确保文件在项目根目录内
     try:
         file_path.resolve().relative_to(project_root.resolve())
     except ValueError:
         raise HTTPException(status_code=403, detail="Access denied")
-    
+
     if not file_path.exists() or not file_path.is_file():
         raise HTTPException(status_code=404, detail="Sequence file not found")
-    
+
     try:
         with open(file_path, 'r', encoding='utf-8') as f:
             data = json.load(f)
@@ -139,7 +139,7 @@ async def get_sequence(file: str):
 async def save_sequence(sequence: SequenceData):
     """保存序列文件"""
     project_root = get_project_root()
-    
+
     try:
         file_name = normalize_sequence_filename(
             sequence.file,
@@ -148,15 +148,15 @@ async def save_sequence(sequence: SequenceData):
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    
+
     file_path = project_root / file_name
-    
+
     # 安全检查：确保文件在项目根目录内
     try:
         file_path.resolve().relative_to(project_root.resolve())
     except ValueError:
         raise HTTPException(status_code=403, detail="Access denied")
-    
+
     try:
         validate_and_normalize_sequence_data(sequence.data)
         with open(file_path, 'w', encoding='utf-8') as f:
@@ -173,12 +173,12 @@ async def get_network_info():
     """获取网络接口信息"""
     import socket
     import psutil
-    
+
     try:
         # 获取所有网络接口
         interfaces = []
         stats = psutil.net_if_addrs()
-        
+
         for name, addrs in stats.items():
             for addr in addrs:
                 if addr.family == socket.AF_INET:  # IPv4
@@ -187,17 +187,17 @@ async def get_network_info():
                         'ip': addr.address,
                         'is_up': True  # 简化处理
                     })
-        
+
         # 查找 Tailscale IP (通常以 100. 开头)
         tailscale_ip = None
         primary_ip = None
-        
+
         for iface in interfaces:
             if iface['ip'].startswith('100.'):
                 tailscale_ip = iface['ip']
             elif not iface['ip'].startswith('127.'):
                 primary_ip = iface['ip']
-        
+
         return {
             'primary_ip': primary_ip or '127.0.0.1',
             'tailscale_ip': tailscale_ip,
@@ -288,5 +288,5 @@ async def get_folder_contents(folder_name: str):
     if contents is None:
         raise HTTPException(status_code=404, detail="Folder not found")
     return contents
-    
+
     return contents

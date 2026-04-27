@@ -48,11 +48,14 @@ class _DummyLog:
     def state(self, **kwargs):
         if "target_pos" in kwargs:
             print(
-                f"{self.GREEN}[Lift] Position reached: {kwargs['target_pos'] / 1000000:.3f}m ({kwargs['target_pos']} pulses){self.RESET}"
+                f"{self.GREEN}[Lift] Position reached: "  # noqa: E501
+                f"{kwargs['target_pos'] / 1000000:.3f}m "
+                f"({kwargs['target_pos']} pulses){self.RESET}"
             )
         elif "position" in kwargs:
             print(
-                f"{self.BLUE}[Lift] Pos: {kwargs['position'] / 1000000:.3f}m Speed: {kwargs.get('speed', 0)} pps{self.RESET}"
+                f"{self.BLUE}[Lift] Pos: {kwargs['position'] / 1000000:.3f}m "  # noqa: E501
+                f"Speed: {kwargs.get('speed', 0)} pps{self.RESET}"
             )
 
     def sensor(self, **kwargs):
@@ -269,7 +272,6 @@ class LiftController:
         while self._running.is_set():
             with self._lock:
                 if self._speed != 0:
-                    old_pos = self._position
                     self._position += int(self._speed * dt)
                     self._position = max(
                         PositionLimits.MIN_POSITION_PULSE,

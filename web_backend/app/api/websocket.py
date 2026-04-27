@@ -1,7 +1,6 @@
 """
 WebSocket路由 - 处理前端命令和日志流
 """
-import asyncio
 from typing import Awaitable, Callable, Dict
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
@@ -25,22 +24,22 @@ def get_backend_logger():
 def broadcast_ws_log(message: str, msg_type: str = "INFO"):
     """广播 WebSocket 日志到实时日志流（带颜色）"""
     import time
-    
+
     time_str = time.strftime("%H:%M:%S")
     reset = "\x1b[0m"
     dim = "\x1b[2m"
     bold = "\x1b[1m"
-    
+
     # 根据消息类型选择颜色
     type_colors = {
-        "CONNECT": "\x1b[32m",   # 绿色
-        "DISCONNECT": "\x1b[31m", # 红色
+        "CONNECT": "\x1b[32m",  # 绿色
+        "DISCONNECT": "\x1b[31m",  # 红色
         "ERROR": "\x1b[31m",      # 红色
         "CMD": "\x1b[36m",        # 青色
         "INFO": "\x1b[33m",       # 黄色
     }
     type_color = type_colors.get(msg_type, "\x1b[33m")
-    
+
     # 格式化消息
     formatted = (
         f"{dim}[{time_str}]{reset} "
@@ -48,19 +47,19 @@ def broadcast_ws_log(message: str, msg_type: str = "INFO"):
         f"{type_color}{msg_type:10}{reset} "
         f"{message}"
     )
-    
+
     log_broadcaster.broadcast(formatted + "\n")
 
 
 @router.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
     client_host = websocket.client.host if websocket.client else "unknown"
-    
+
     logger = get_backend_logger()
-    
+
     # 广播 WebSocket 连接日志
     broadcast_ws_log(f"Client connected: {client_host}", "CONNECT")
-    
+
     try:
         await manager.connect(websocket)
         if logger:
@@ -70,7 +69,7 @@ async def websocket_endpoint(websocket: WebSocket):
         if logger:
             logger.error(f"WebSocket connection error: {e}")
         return
-    
+
     try:
         while True:
             message = await websocket.receive_json()
@@ -97,19 +96,19 @@ async def websocket_endpoint(websocket: WebSocket):
 async def log_stream_endpoint(websocket: WebSocket):
     """日志流 WebSocket 端点 - 实时推送后端日志"""
     await websocket.accept()
-    
+
     logger = get_backend_logger()
     client_host = websocket.client.host if websocket.client else "unknown"
-    
+
     # 广播日志流连接事件
     broadcast_ws_log(f"Log stream connected: {client_host}", "CONNECT")
     if logger:
         logger.info("Log stream WebSocket connected")
-    
+
     # 创建日志处理器
     log_handler = WebSocketLogHandler(websocket)
     await log_handler.start()
-    
+
     try:
         # 保持连接打开，等待客户端断开
         while True:
@@ -379,6 +378,7 @@ async def _handle_emergency_stop(_websocket: WebSocket, _data: dict):
 @register_command('sequence.run')
 async def _handle_sequence_run(websocket: WebSocket, data: dict):
     data = _validate_sequence_run(data)
+
     async def status_callback(update: dict):
         await manager.broadcast({
             'type': 'sequence.update',

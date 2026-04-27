@@ -6,7 +6,7 @@
 import time
 import threading
 import math
-from typing import Optional, Any, Dict, List
+from typing import Optional, Any, Dict
 from can import Bus, Message
 
 from .enums import Gear
@@ -50,11 +50,16 @@ class _DummyLog:
                 kwargs.get("gear", 0), "?"
             )
             print(
-                f"{self.BRIGHT_CYAN}[Chassis] Gear={gear_str} Speed={kwargs.get('speed', 0):.2f}m/s Steering={kwargs.get('steering', 0):.1f}deg{self.RESET}"
+                f"{self.BRIGHT_CYAN}[Chassis] Gear={gear_str} "
+                f"Speed={kwargs.get('speed', 0):.2f}m/s "
+                f"Steering={kwargs.get('steering', 0):.1f}deg{self.RESET}"
             )
         elif "odom" in kwargs:
             print(
-                f"{self.GREEN}[Chassis] Odom: x={kwargs.get('x', 0):.2f}m y={kwargs.get('y', 0):.2f}m theta={kwargs.get('theta', 0):.2f}rad dist={kwargs.get('distance', 0):.2f}m{self.RESET}"
+                f"{self.GREEN}[Chassis] Odom: "
+                f"x={kwargs.get('x', 0):.2f}m y={kwargs.get('y', 0):.2f}m "
+                f"theta={kwargs.get('theta', 0):.2f}rad "
+                f"dist={kwargs.get('distance', 0):.2f}m{self.RESET}"
             )
 
     def sensor(self, **kwargs: Any) -> None:
@@ -336,8 +341,8 @@ class ChassisController:
                 )
 
                 # 只在移动时打印里程信息
-                dx = odom["x"] - last_odom_log["x"]
-                dy = odom["y"] - last_odom_log["y"]
+                _ = odom["x"] - last_odom_log["x"]
+                _ = odom["y"] - last_odom_log["y"]
                 dd = odom["distance"] - last_odom_log["distance"]
 
                 if dd > 0.01:

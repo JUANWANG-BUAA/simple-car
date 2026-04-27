@@ -16,17 +16,17 @@
 
 Usage:
     from log import Logger
-    
+
     # 创建会话（自动使用时间戳命名）
     session = Logger(enable_can=True)
-    
+
     # 获取模块接口
     damiao_log = session.module('damiao')
-    
+
     # 使用
     damiao_log.info('Motor enabled')
     damiao_log.state(yaw=15.2, pitch=-3.5)
-    
+
     session.close()
 """
 from .core import Logger, ModuleInterface

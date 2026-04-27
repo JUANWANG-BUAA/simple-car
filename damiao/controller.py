@@ -14,7 +14,6 @@ from .enums import DM_Motor_Type, Control_Mode
 from .config import (
     CanId,
     Commands,
-    Defaults,
     LIMIT_PARAMS,
     CAN_CHANNEL,
     BITRATE,
@@ -50,11 +49,14 @@ class _DummyLog:
         # 模拟模式下打印到达信息
         if "target_pos" in kwargs:
             print(
-                f"{self.GREEN}[Damiao] Motor {kwargs.get('motor_id', '?')} reached target {kwargs['target_pos']:.2f} deg{self.RESET}"
+                f"{self.GREEN}[Damiao] Motor {kwargs.get('motor_id', '?')} "  # noqa: E501
+                f"reached target {kwargs['target_pos']:.2f} deg{self.RESET}"
             )
         elif "position" in kwargs:
             print(
-                f"{self.MAGENTA}[Damiao] {kwargs.get('motor_id', '?')}: pos={kwargs['position']:.2f} deg vel={kwargs.get('velocity', 0):.2f} deg/s{self.RESET}"
+                f"{self.MAGENTA}[Damiao] {kwargs.get('motor_id', '?')}: "  # noqa: E501
+                f"pos={kwargs['position']:.2f} deg "
+                f"vel={kwargs.get('velocity', 0):.2f} deg/s{self.RESET}"
             )
 
     def sensor(self, **kwargs):
@@ -451,8 +453,10 @@ class MotorController:
                         )
                         # 只在运动时打印简要信息
                         if motor.vel != 0:
-                            self.log.info(
-                                f"Motor 0x{motor.can_id:03X} moving: {math.degrees(motor.pos):.1f} -> {math.degrees(motor._cmd_pos):.1f} deg"
+                            self.log.info(  # noqa: E501
+                                f"Motor 0x{motor.can_id:03X} moving: "
+                                f"{math.degrees(motor.pos):.1f} -> "
+                                f"{math.degrees(motor._cmd_pos):.1f} deg"
                             )
                 last_status_time = current_time
 

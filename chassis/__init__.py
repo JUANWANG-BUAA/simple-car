@@ -3,17 +3,17 @@
 
 Usage:
     from chassis import chassis, Gear
-    
+
     # 直接使用单例
     chassis.forward(speed=0.5, duration=2.0)
     chassis.turn_left(angle=15, duration=1.0)
     battery = chassis.get_battery()
-    
+
     # 里程计功能
     odom = chassis.get_odometry()  # 获取当前位置
     print(f"Position: x={odom['x']:.2f}m, y={odom['y']:.2f}m")
     chassis.reset_odometry()       # 重置里程计
-    
+
     # 或使用控制器类自定义实例
     from chassis import ChassisController
     with ChassisController() as ctrl:
@@ -33,7 +33,7 @@ from .enums import Gear
 from .config import CanId, ControlParams, Defaults, CAN_CHANNEL, BITRATE
 from .controller import ChassisController
 
-__all__ = ['Gear', 'CanId', 'ControlParams', 'Defaults', 'CAN_CHANNEL', 'BITRATE', 
+__all__ = ['Gear', 'CanId', 'ControlParams', 'Defaults', 'CAN_CHANNEL', 'BITRATE',
            'ChassisController', 'chassis', 'set_chassis_logger', 'configure_chassis_runtime']
 
 
@@ -46,14 +46,14 @@ class _ChassisSingleton:
     _logger: Optional[Any] = None
     _force_simulation: Optional[bool] = None
     _auto_sim_fallback: bool = True
-    
+
     @classmethod
     def set_logger(cls, logger):
         """设置日志接口"""
         cls._logger = logger
         if cls._instance:
             cls._instance.log = logger
-    
+
     @classmethod
     def _get_instance(cls):
         if cls._instance is None:
@@ -83,47 +83,47 @@ class _ChassisSingleton:
                 raise RuntimeError("Cannot configure chassis runtime after initialization")
             cls._force_simulation = force_simulation
             cls._auto_sim_fallback = auto_sim_fallback
-    
+
     @classmethod
     def move(cls, gear, speed, steering_angle=0.0, brake=0):
         """通用移动控制"""
         return cls._get_instance().move(gear, speed, steering_angle, brake)
-    
+
     @classmethod
     def forward(cls, speed=0.5, duration: Optional[float] = None):
         """前进"""
         cls._get_instance().forward(speed, duration)
-    
+
     @classmethod
     def backward(cls, speed=0.5, duration: Optional[float] = None):
         """后退"""
         cls._get_instance().backward(speed, duration)
-    
+
     @classmethod
     def stop(cls, duration: Optional[float] = None):
         """停止"""
         cls._get_instance().stop(duration)
-    
+
     @classmethod
     def get_battery(cls):
         """获取电池状态"""
         return cls._get_instance().get_battery()
-    
+
     @classmethod
     def get_wheels(cls):
         """获取轮速状态"""
         return cls._get_instance().get_wheels()
-    
+
     @classmethod
     def get_state(cls):
         """获取当前状态"""
         return cls._get_instance().get_state()
-    
+
     @classmethod
     def get_odometry(cls):
         """
         获取里程计数据
-        
+
         Returns:
             dict: {
                 'x': X坐标 (m), 前进方向为正,
@@ -133,22 +133,24 @@ class _ChassisSingleton:
             }
         """
         return cls._get_instance().get_odometry()
-    
+
     @classmethod
     def reset_odometry(cls):
         """重置里程计"""
         cls._get_instance().reset_odometry()
-    
+
     @classmethod
     def close(cls):
-        """关闭控制器"""
-        if cls._instance:
-            cls._instance.close()
-            cls._instance = None
+        """关闭控制器（线程安全）"""
+        with cls._lock:
+            if cls._instance:
+                cls._instance.close()
+                cls._instance = None
 
 
 # 导出全局单例
 chassis = _ChassisSingleton
+
 
 def set_chassis_logger(logger):
     """设置chassis模块的日志接口"""

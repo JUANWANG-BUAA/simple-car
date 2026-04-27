@@ -4,33 +4,33 @@
 
 Usage:
     from sensor import get_sensor_service, set_sensor_logger
-    
+
     # 设置日志器
     set_sensor_logger(logger)
-    
+
     # 获取服务实例
     sensors = get_sensor_service()
-    
+
     # 启动传感器
     sensors.start()
-    
+
     # 获取状态
     status = sensors.status()
-    
+
     # 开始录制
     sensors.record()
-    
+
     # 停止录制
     sensors.stop_record()
-    
+
     # 停止所有
     sensors.stop()
 """
 
 from .enums import SensorStatus, RecordStatus
 from .models import (
-    ProcessInfo, 
-    SensorNodeInfo, 
+    ProcessInfo,
+    SensorNodeInfo,
     SensorManagerState,
     SystemResources
 )

@@ -1,0 +1,50 @@
+{
+  "A": {
+    "chassis_success_rate": 100.0,
+    "chassis_mean_latency_ms": 105.05814199997985,
+    "chassis_p99_latency_ms": 107.28179999978238,
+    "gimbal_success_rate": 100.0,
+    "gimbal_mean_latency_ms": 0.06869099999676109,
+    "gimbal_p99_latency_ms": 0.22710000030201627,
+    "lift_success_rate": 100.0,
+    "lift_mean_latency_ms": 0.07037999999738531,
+    "lift_p99_latency_ms": 0.13420000004771282,
+    "stress_total_ops": 500,
+    "stress_duration_s": 3.197251800000231,
+    "stress_throughput_ops_per_s": 156.38430479575112
+  },
+  "B": {
+    "gimbal_mae_deg": 1.0711465476743538,
+    "gimbal_max_error_deg": 7.498025833720472,
+    "gimbal_mean_settle_ms": 500.51365714294406,
+    "lift_position_query_count": 6,
+    "lift_query_success": 6,
+    "gimbal_repeatability_std_deg": 0.7510740312125163,
+    "gimbal_repeatability_max_deg": 4.113801892514346
+  },
+  "C": {
+    "timeline_points": 4,
+    "total_duration_s": 2.0,
+    "gimbal_velocity_deg_per_s": 20.0,
+    "gimbal_velocity_rad_per_s": 0.3490658503988659,
+    "lift_speed_param": 40000.0,
+    "orch_load_mean_ms": 0.27847599996675854,
+    "orch_load_min_ms": 0.24079999957393738,
+    "orch_load_max_ms": 0.4874999999628926,
+    "validate_mean_us": 19.501000001582725,
+    "validate_p99_us": 50.3999999637017,
+    "anomaly_detection_rate": 100.0
+  },
+  "D": {
+    "long_run_duration_s": 30.102759700000206,
+    "long_run_iterations": 410,
+    "long_run_iter_per_s": 13.620013715885232,
+    "long_run_mean_latency_ms": 73.32131121951001,
+    "long_run_p99_latency_ms": 76.08200000004217,
+    "long_run_error_batches": 0,
+    "long_run_total_commands": 2460,
+    "memory_initial_mb": 40.96875,
+    "memory_final_mb": 41.6015625,
+    "memory_delta_mb": 0.6328125
+  }
+}

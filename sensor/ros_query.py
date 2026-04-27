@@ -43,9 +43,9 @@ class RosQueryManager:
                         "subscribing": node_info["subscribing"],
                         "services": node_info["services"],
                         "alive": lookup.ok or bool(
-                            node_info["publishing"]
-                            or node_info["subscribing"]
-                            or node_info["services"]
+                            node_info["publishing"]  # noqa: W503
+                            or node_info["subscribing"]  # noqa: W503
+                            or node_info["services"]  # noqa: W503
                         ),
                         "uri": lookup.value if lookup.ok else None,
                     }
@@ -79,8 +79,8 @@ class RosQueryManager:
         if topic_types or any(system_state.values()):
             topic_names = sorted(
                 set(topic_types)
-                | set(system_state["publishers"])
-                | set(system_state["subscribers"])
+                | set(system_state["publishers"])  # noqa: W503
+                | set(system_state["subscribers"])  # noqa: W503
             )
             topics = []
             for topic_name in topic_names[:50]:

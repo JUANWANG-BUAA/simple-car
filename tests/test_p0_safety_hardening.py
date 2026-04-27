@@ -94,12 +94,13 @@ def test_request_shutdown_is_single_owner():
 
 
 def test_signal_handler_only_requests_shutdown(monkeypatch):
+    """信号处理器仅设置 event + 调用回调，不 raise KeyboardInterrupt。"""
     called = []
     monkeypatch.setattr(cleanup, "_cleanup_func", lambda: called.append("requested"))
     cleanup._shutdown_requested.clear()
 
-    with pytest.raises(KeyboardInterrupt):
-        cleanup._signal_handler(cleanup.signal.SIGINT, None)
+    # 新行为：信号处理器只请求退出，不抛异常
+    cleanup._signal_handler(cleanup.signal.SIGINT, None)
 
     assert cleanup.shutdown_requested() is True
     assert called == ["requested"]

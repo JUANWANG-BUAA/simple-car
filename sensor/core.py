@@ -32,13 +32,13 @@ from .updater import SensorUpdater
 class SensorManagerV2:
     """
     传感器管理器 V2
-    
+
     自动检测环境，支持模拟模式:
     - Windows: 自动进入模拟模式
     - Linux无ROS: 模拟模式
     - Linux有ROS: 真实模式
     """
-    
+
     # 传感器节点配置
     SENSOR_NODES = [
         ("sensorgps", "sensorgpsstar", "sensorgps.launch"),
@@ -82,7 +82,7 @@ class SensorManagerV2:
         "roslaunch kitti_recorder recorder.launch",
         "rosbag play",
     ]
-    
+
     def __init__(
         self,
         workspace: str = "/home/nvidia/Documents/camera/src",
@@ -94,23 +94,23 @@ class SensorManagerV2:
         self.bag_path = bag_path
         self.ros_path = ros_path
         self.profile = profile
-        
+
         # 创建bag目录
         try:
             os.makedirs(self.bag_path, exist_ok=True)
         except OSError:
             pass
-        
+
         # 检测运行模式
         self._mode = self._detect_mode()
         self._available = True  # 模拟模式也是可用的
-        
+
         # 进程管理
         self._roscore = None
         self._nodes: Dict[str, object] = {}
         self._bag_proc = None
         self._replay_proc = None
-        
+
         # 模拟模式状态
         self._sim_state = {
             'roscore': False,
@@ -118,13 +118,13 @@ class SensorManagerV2:
             'recording': False,
             'replaying': False,
         }
-        
+
         # 锁
         self._lock = threading.RLock()
         self._close_lock = threading.Lock()
         self._closing = False
         self._closed = False
-        
+
         # 命令执行状态锁
         self._cmd_locks = {
             'start': threading.Lock(),
@@ -136,20 +136,20 @@ class SensorManagerV2:
             'kill_all': threading.Lock(),
         }
         self._sim_pid_counter = itertools.count(start=1000)
-        
+
         # 初始化子模块
         self._file_browser = RecordingFileBrowser(bag_path)
         self._ros_query = RosQueryManager(ros_path)
         self._runtime = SensorRuntime(self)
         self._updater = SensorUpdater(self)
         self._state = SensorStateView(self)
-        
+
         if self._mode == 'simulation':
             self._init_sim_state()
-    
+
     def _init_sim_state(self):
         """初始化模拟节点状态"""
-        for name, pkg, launch in self._active_sensor_nodes():
+        for name, _pkg, _launch in self._active_sensor_nodes():
             self._sim_state['nodes'][name] = {
                 'alive': False,
                 'pid': None,
@@ -161,16 +161,16 @@ class SensorManagerV2:
         if self.profile == "dummy":
             return self.DUMMY_SENSOR_NODES
         return self.SENSOR_NODES
-    
+
     def _detect_mode(self) -> str:
         """检测运行模式"""
         if platform.system() == 'Windows':
             return 'simulation'
-        
+
         if platform.system() == 'Linux':
             if not os.path.exists(self.ros_path):
                 return 'simulation'
-            
+
             try:
                 result = subprocess.run(
                     ['which', 'roscore'],
@@ -181,26 +181,26 @@ class SensorManagerV2:
                     return 'simulation'
             except (subprocess.TimeoutExpired, FileNotFoundError):
                 return 'simulation'
-        
+
         return 'real'
-    
+
     @property
     def mode(self) -> str:
         return self._mode
-    
+
     @property
     def available(self) -> bool:
         return self._available
-    
+
     def is_simulation(self) -> bool:
         return self._mode == 'simulation'
-    
+
     # ==================== 模拟模式辅助方法 ====================
-    
+
     def _sim_generate_pid(self) -> int:
         """生成模拟PID"""
         return next(self._sim_pid_counter)
-    
+
     def _sim_get_process_info(self, name: str, alive: bool = False) -> ProcessInfo:
         """获取模拟进程信息"""
         if alive:
@@ -213,7 +213,7 @@ class SensorManagerV2:
                 start_time=time.time()
             )
         return ProcessInfo(name=name, alive=False)
-    
+
     def _sim_get_topics(self, node_name: str) -> List[str]:
         """获取模拟节点的topic列表"""
         topics_map = {
@@ -224,7 +224,7 @@ class SensorManagerV2:
             'livox': ['/livox/lidar', '/livox/imu'],
         }
         return topics_map.get(node_name, [])
-    
+
     # ==================== 核心控制方法 ====================
 
     def _try_acquire_cmd_lock(self, name: str) -> bool:
@@ -239,7 +239,7 @@ class SensorManagerV2:
 
     def is_closing_or_closed(self) -> bool:
         return getattr(self, "_closing", False) or getattr(self, "_closed", False)
-    
+
     def start(self) -> bool:
         """启动传感器发布"""
         if not self._try_acquire_cmd_lock('start'):
@@ -252,14 +252,14 @@ class SensorManagerV2:
                 return self._real_start()
         finally:
             self._release_cmd_lock('start')
-    
+
     def _sim_start(self) -> bool:
         """模拟模式启动"""
         _log_info("[SIMULATION] Starting sensors...")
         time.sleep(0.5)
         self._sim_state['roscore'] = True
-        
-        for name, pkg, launch in self._active_sensor_nodes():
+
+        for name, _pkg, _launch in self._active_sensor_nodes():
             time.sleep(0.2)
             pid = self._sim_generate_pid()
             self._sim_state['nodes'][name] = {
@@ -269,11 +269,11 @@ class SensorManagerV2:
                 'start_time': time.time()
             }
             _log_info(f"[SIMULATION] Node '{name}' started (PID: {pid})")
-        
+
         self._start_auto_update()
         _log_info(f"[SIMULATION] All {len(self._active_sensor_nodes())} nodes started")
         return True
-    
+
     def _real_start(self) -> bool:
         """真实模式启动"""
         try:
@@ -292,7 +292,7 @@ class SensorManagerV2:
                 _log_error(f"roscore exited early with code {roscore_exit_code}")
                 self._roscore = None
                 return False
-            
+
             active_nodes = self._active_sensor_nodes()
             _log_info(f"Starting {len(active_nodes)} sensor nodes for profile '{self.profile}'...")
             for name, pkg, launch in active_nodes:
@@ -301,14 +301,14 @@ class SensorManagerV2:
                 if self._nodes[name]:
                     _log_info(f"Node '{name}' started (PID: {self._nodes[name].pid})")
                 time.sleep(1)
-            
+
             self._start_auto_update()
             _log_info("All sensor nodes started successfully")
             return True
         except Exception as e:
             _log_error(f"Failed to start sensors: {e}")
             return False
-    
+
     def stop(self) -> bool:
         """停止所有传感器节点"""
         if not self._try_acquire_cmd_lock('stop'):
@@ -321,11 +321,11 @@ class SensorManagerV2:
                 return self._real_stop()
         finally:
             self._release_cmd_lock('stop')
-    
+
     def _sim_stop(self) -> bool:
         """模拟模式停止"""
         self._updater.stop_auto_update()
-        
+
         _log_info("[SIMULATION] Stopping sensors...")
         time.sleep(0.3)
         self._sim_state['roscore'] = False
@@ -333,11 +333,11 @@ class SensorManagerV2:
             self._sim_state['nodes'][name]['alive'] = False
             self._sim_state['nodes'][name]['pid'] = None
             self._sim_state['nodes'][name]['pgid'] = None
-        
+
         self._updater.clear_ros_graph()
         _log_info("[SIMULATION] All nodes stopped")
         return True
-    
+
     def _real_stop(self) -> bool:
         """真实模式停止"""
         try:
@@ -362,9 +362,9 @@ class SensorManagerV2:
         except Exception as e:
             _log_error(f"Failed to stop sensors: {e}")
             return False
-    
+
     # ==================== 录制控制 ====================
-    
+
     def record(self) -> bool:
         """开始录制"""
         if not self._try_acquire_cmd_lock('record'):
@@ -377,15 +377,15 @@ class SensorManagerV2:
                         return False
                     self._sim_state['recording'] = True
                     return True
-                
+
                 if "kitti_recorder" in self._nodes:
                     return False
-                
+
                 self._nodes["kitti_recorder"] = self._runtime.rosrun("kitti_recorder", "recorder.launch")
                 return True
         finally:
             self._release_cmd_lock('record')
-    
+
     def stop_record(self) -> bool:
         """停止录制"""
         if not self._try_acquire_cmd_lock('stop_record'):
@@ -396,7 +396,7 @@ class SensorManagerV2:
                 if self._mode == 'simulation':
                     self._sim_state['recording'] = False
                     return True
-                
+
                 if "kitti_recorder" in self._nodes:
                     self._runtime.kill(self._nodes["kitti_recorder"], "kitti_recorder")
                     del self._nodes["kitti_recorder"]
@@ -404,7 +404,7 @@ class SensorManagerV2:
                 return True
         finally:
             self._release_cmd_lock('stop_record')
-    
+
     def replay(self, bag_file: str = None, loop: bool = False) -> bool:
         """回放bag文件"""
         if not self._try_acquire_cmd_lock('replay'):
@@ -415,20 +415,20 @@ class SensorManagerV2:
                 if self._mode == 'simulation':
                     self._sim_state['replaying'] = True
                     return True
-                
+
                 if bag_file is None:
                     files = self._file_browser.get_bag_files()
                     if not files:
                         return False
                     bag_file = files[-1]
-                
+
                 loop_flag = "-l" if loop else ""
                 cmd = f"source {shlex.quote(self.ros_path)} && rosbag play {loop_flag} {shlex.quote(bag_file)}"
                 self._replay_proc = self._runtime.cmd(["bash", "-c", cmd], pipe=True)
                 return True
         finally:
             self._release_cmd_lock('replay')
-    
+
     def stop_replay(self) -> bool:
         """停止回放"""
         if not self._try_acquire_cmd_lock('stop_replay'):
@@ -439,7 +439,7 @@ class SensorManagerV2:
                 if self._mode == 'simulation':
                     self._sim_state['replaying'] = False
                     return True
-                
+
                 if self._replay_proc:
                     try:
                         os.killpg(os.getpgid(self._replay_proc.pid), signal.SIGINT)
@@ -450,7 +450,7 @@ class SensorManagerV2:
                 return True
         finally:
             self._release_cmd_lock('stop_replay')
-    
+
     def kill_all(self) -> bool:
         """强制停止所有"""
         if not self._try_acquire_cmd_lock('kill_all'):
@@ -480,91 +480,91 @@ class SensorManagerV2:
                 self._replay_proc = None
 
             self._real_stop()
-    
+
     # ==================== 状态查询 ====================
-    
+
     def status(self) -> SensorManagerState:
         """获取完整状态"""
         return self._state.status()
-    
+
     def _sim_status(self) -> SensorManagerState:
         """模拟模式状态"""
         return self._state._sim_status()
-    
+
     def _real_status(self) -> SensorManagerState:
         """真实模式状态"""
         return self._state._real_status()
-    
+
     # ==================== 文件浏览 ====================
-    
+
     def get_recording_folders(self) -> List[Dict]:
         """获取录制文件夹列表"""
         return self._file_browser.get_recording_folders()
-    
+
     def get_folder_contents(self, folder_name: str) -> Optional[Dict]:
         """获取文件夹内容"""
         return self._file_browser.get_folder_contents(folder_name)
-    
+
     # ==================== ROS 图信息 ====================
-    
+
     def get_ros_graph(self) -> Dict:
         """获取ROS图信息"""
         return self._updater.get_ros_graph()
-    
+
     # ==================== 状态广播 ====================
-    
+
     def register_callback(self, callback: Callable[[dict], None]):
         """注册状态回调"""
         self._updater.register_callback(callback)
-    
+
     def unregister_callback(self, callback: Callable[[dict], None]):
         """注销状态回调"""
         self._updater.unregister_callback(callback)
-    
+
     def start_status_broadcast(self, interval: float = 1.0):
         """启动状态广播线程"""
         self._updater.start_status_broadcast(interval)
-    
+
     def stop_status_broadcast(self):
         """停止状态广播"""
         self._updater.stop_status_broadcast()
-    
+
     def _status_loop(self, interval: float):
         """状态广播循环"""
         self._updater._status_loop(interval)
-    
+
     # ==================== 自动状态更新 ====================
-    
+
     def _start_auto_update(self):
         """启动自动状态更新线程"""
         self._updater.start_auto_update()
-    
+
     def _stop_auto_update(self):
         """停止自动状态更新线程"""
         self._updater.stop_auto_update()
-    
+
     def _release_ros_info_update_lock(self, _future=None):
         """释放 ROS 图更新锁。"""
         self._updater._release_ros_info_update_lock(_future)
-    
+
     def _auto_update_loop(self):
         """自动状态更新循环"""
         self._updater._auto_update_loop()
-    
+
     def _async_update_ros_info(self):
         """异步更新ROS节点和Topic信息"""
         self._updater._async_update_ros_info()
-    
+
     def _sim_update_ros_info(self):
         """模拟模式下更新ROS信息"""
         self._updater._sim_update_ros_info()
-    
+
     # ==================== 辅助方法 ====================
-    
+
     def _cmd(self, cmd: List[str], pipe: bool = False):
         """执行命令"""
         return self._runtime.cmd(cmd, pipe=pipe)
-    
+
     def _kill(self, proc, name: str = ""):
         """停止进程"""
         self._runtime.kill(proc, name)
@@ -574,13 +574,13 @@ class SensorManagerV2:
 
     def _limited_cleanup(self) -> Dict[str, bool]:
         return self._runtime.limited_cleanup()
-    
+
     def _rosrun(self, pkg: str, launch: str):
         """运行ROS launch"""
         return self._runtime.rosrun(pkg, launch)
-    
+
     # ==================== 资源清理 ====================
-    
+
     def close(self):
         """关闭管理器，清理所有资源"""
         close_lock = getattr(self, "_close_lock", None)
@@ -611,7 +611,7 @@ class SensorManagerV2:
         self._closed = True
         self._closing = False
         _log_info("Sensor manager closed")
-    
+
     def __del__(self):
         """析构函数"""
         try:

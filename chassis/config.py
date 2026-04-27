@@ -6,6 +6,7 @@
 CAN_CHANNEL = 'can2'
 BITRATE = 500000
 
+
 # CAN帧ID定义
 class CanId:
     """CAN ID定义"""

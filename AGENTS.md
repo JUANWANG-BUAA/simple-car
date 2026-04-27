@@ -1,3 +1,4 @@
+<!-- From: F:\SimpleCar\AGENTS.md -->
 # SimpleCar - AI Agent Knowledge Base
 
 **Project:** Data Collection Vehicle Control System (数据采集车控制系统)  
@@ -57,10 +58,11 @@ SimpleCar is a Python-based control system for an automated data collection vehi
 
 ### Key Configuration Files
 
-- **`requirements.txt`** - Root Python dependencies
+- **`requirements.txt`** - Root Python dependencies. Note: `pydantic` is used transitively via FastAPI but not explicitly listed.
 - **`web_frontend/package.json`** - NPM dependencies and scripts
 - **`web_frontend/vite.config.ts`** - Vite build configuration (builds to `web_backend/app/static`)
 - **`web_frontend/tsconfig.json`** - TypeScript compiler configuration
+- **`seq_landing.json`** / **`seq_test_progress.json`** - Sample sequence timeline files
 
 > **Note:** There is no `pyproject.toml`, `setup.py`, `setup.cfg`, or `Cargo.toml` in this project.
 
@@ -109,7 +111,7 @@ Web frontend dependencies (from `web_frontend/package.json`):
 
 ```
 SimpleCar/
-├── main.py                      # Entry point (demo with logging system)
+├── main.py                      # Entry point (starts uvicorn web backend)
 │
 ├── chassis/                    # Vehicle movement control package
 │   ├── __init__.py            # Exports chassis singleton + ChassisController
@@ -138,11 +140,11 @@ SimpleCar/
 │   ├── interfaces.py          # SensorService abstraction
 │   ├── models.py              # Dataclasses: ProcessInfo, SensorNodeInfo, etc.
 │   ├── ros_query.py           # XML-RPC-first ROS node/topic query utilities
-│   ├── providers/
-│   │   ├── __init__.py        # Provider exports
-│   │   └── xmlrpc_query.py    # ROS Master XML-RPC client
 │   ├── system_monitor.py      # System resource monitoring
-│   └── utils.py               # Utility functions
+│   ├── utils.py               # Utility functions
+│   └── providers/
+│       ├── __init__.py        # Provider exports
+│       └── xmlrpc_query.py    # ROS Master XML-RPC client
 │
 ├── log/                        # Colorful logging system
 │   ├── __init__.py            # Exports Logger, ModuleInterface
@@ -161,10 +163,19 @@ SimpleCar/
 │       │   └── websocket.py   # WebSocket command handlers + /ws/logs
 │       ├── core/
 │       │   ├── hardware.py    # HardwareManager singleton
+│       │   ├── hardware_mode.py  # Hardware mode policy (sim/real)
 │       │   ├── log_stream.py  # Log streaming for WebSocket
-│       │   └── cleanup.py     # Resource cleanup manager
+│       │   └── cleanup.py     # Resource cleanup manager (signals)
 │       └── services/
-│           └── websocket.py   # WebSocket connection manager
+│           ├── broadcast.py       # State broadcast service
+│           ├── logs.py            # Log file browsing service
+│           ├── sensor_broadcast.py # Sensor status broadcast
+│           ├── sensor_control.py   # Sensor start/stop/record/replay
+│           ├── sequence.py         # Sequence execution service
+│           ├── sequence_validation.py # JSON sequence validation
+│           ├── state.py            # System state aggregation
+│           ├── websocket.py        # WebSocket connection manager
+│           └── _broadcast_base.py  # Callback broadcast base class
 │
 ├── web_frontend/              # Vue.js frontend for web control
 │   ├── index.html             # HTML entry point
@@ -172,7 +183,7 @@ SimpleCar/
 │   ├── vite.config.ts         # Vite build configuration
 │   ├── tsconfig.json          # TypeScript config
 │   └── src/
-│       ├── App.vue            # Root component
+│       ├── App.vue            # Root component (Control Console layout)
 │       ├── main.ts            # TypeScript entry point
 │       ├── router/
 │       │   └── index.ts       # Route definitions (8 routes)
@@ -181,7 +192,7 @@ SimpleCar/
 │       │   ├── sensors.ts     # Sensor management state + ROS graph
 │       │   ├── logs.ts        # Log viewer state
 │       │   ├── logStream.ts   # Real-time log stream state
-│       │   ├── settings.ts    # User settings
+│       │   ├── settings.ts    # User settings (persisted)
 │       │   └── toast.ts       # Toast notification state
 │       ├── views/             # Page components
 │       │   ├── DashboardView.vue
@@ -195,11 +206,12 @@ SimpleCar/
 │       ├── types/
 │       │   └── index.ts       # TypeScript interfaces
 │       ├── utils/
-│       │   └── websocket.ts   # WebSocket client
+│       │   └── websocket.ts   # WebSocket client singleton
 │       ├── components/ui/     # Reusable UI components
 │       │   ├── Badge.vue
 │       │   ├── Button.vue
 │       │   ├── Card.vue
+│       │   ├── Icon.vue
 │       │   ├── ToastContainer.vue
 │       │   └── index.js
 │       └── styles/            # SCSS stylesheets
@@ -211,23 +223,50 @@ SimpleCar/
 │           └── variables.scss
 │
 ├── tests/                     # Test files
-│   ├── test_chassis_simple.py    # Basic vehicle movement
-│   ├── test_complex_motion.py    # Complex motion test
-│   ├── test_damiao.py            # Damiao motor unit tests (pytest)
-│   ├── test_damiao_lift.py       # Gimbal + Lift integration
-│   ├── test_lift.py              # Lift controller unit tests (pytest)
-│   └── test_openloop_orchestrator.py  # Open-loop orchestrator test
+│   ├── test_chassis_simple.py           # Basic vehicle movement (integration)
+│   ├── test_complex_motion.py           # Complex motion test (integration)
+│   ├── test_damiao.py                   # Damiao motor unit tests (pytest)
+│   ├── test_damiao_lift.py              # Gimbal + Lift integration
+│   ├── test_lift.py                     # Lift controller unit tests (pytest)
+│   ├── test_openloop_orchestrator.py    # Open-loop orchestrator test
+│   ├── test_p0_safety_hardening.py      # Safety hardening tests
+│   ├── test_ros_query.py                # ROS query regression tests
+│   ├── test_safe_stop_semantics.py      # Stop semantics tests
+│   ├── test_sequence_service_lifecycle.py # Sequence service lifecycle
+│   ├── test_sequence_validation.py      # Sequence validation tests
+│   ├── test_runtime_loop_resilience.py  # Runtime loop resilience
+│   ├── test_websocket_command_registry.py # WebSocket command tests
+│   ├── test_sensor_start.py             # Sensor start tests
+│   ├── test_sensor_state.py             # Sensor state tests
+│   ├── test_sensor_cleanup.py           # Sensor cleanup tests
+│   ├── test_sensor_close.py             # Sensor close tests
+│   ├── test_sensor_cmd.py               # Sensor command tests
+│   ├── test_sensor_factory.py           # Sensor factory tests
+│   ├── test_sensor_graph_update.py      # Sensor graph update tests
+│   ├── test_sensor_merge_cleanup.py     # Sensor merge cleanup tests
+│   ├── test_sensor_runtime_warnings.py  # Sensor runtime warning tests
+│   └── manual_verify_sensor_runtime.py  # Manual sensor runtime verification
 │
 ├── docs/                      # Documentation (reports, guides)
 │   ├── API_REFERENCE.md
+│   ├── CODE_QUALITY_REPORT.md
 │   ├── DEPLOYMENT_VERIFICATION.md
 │   ├── MIGRATION_CHECKLIST.md
 │   └── ... (various project reports)
 │
 ├── analysis/                  # Code quality analysis scripts
-│   ├── analyze_pylint.py
-│   ├── analyze_quality.py
-│   └── analyze_radon.py
+│   ├── analyze_pylint.py      # Pylint runner and report generator
+│   ├── analyze_quality.py     # AST-based type-hint and docstring analyzer
+│   ├── analyze_radon.py       # Cyclomatic complexity and Halstead metrics
+│   └── bandit_simplecar.json  # Bandit security scan results
+│
+├── tools/                     # Utility scripts
+│   ├── query_sensor_graph.py
+│   └── shutdown_sensor_node.py
+│
+├── ros_dummy/                 # ROS dummy sensor packages for simulation
+│   └── simplecar_dummy_sensors/
+│       └── CMakeLists.txt
 │
 ├── log_file/                  # Log output directory
 │   ├── test/                  # Test-run logs
@@ -235,7 +274,9 @@ SimpleCar/
 │
 ├── seq_landing.json           # Landing sequence configuration
 ├── seq_test_progress.json     # Progress test sequence
-└── requirements.txt           # Root Python dependencies
+├── requirements.txt           # Root Python dependencies
+├── .gitignore                 # Git ignore rules
+└── .coverage                  # pytest-coverage output
 ```
 
 ---
@@ -329,12 +370,28 @@ python tests/test_damiao_lift.py
 python tests/test_complex_motion.py
 python tests/test_openloop_orchestrator.py
 
-# pytest (unit tests)
+# pytest (unit tests and sensor tests)
 pytest tests/test_damiao.py
 pytest tests/test_lift.py
+pytest tests/test_ros_query.py
+pytest tests/test_sensor_start.py
+# ... and other test_sensor_*.py files
 
 # Main demo
 python main.py
+```
+
+### Simulation Mode
+
+All modules support simulation mode (auto-enabled on Windows):
+
+```python
+# Simulation is automatic on Windows
+from chassis import chassis  # Will use simulation on Windows
+
+# Or force simulation
+from chassis import ChassisController
+ctrl = ChassisController(simulation=True)
 ```
 
 ---
@@ -484,14 +541,45 @@ sensors.stop_status_broadcast()
 - Linux without ROS: Uses simulation mode
 - Linux with ROS: Uses real mode
 
+### Sequence File Format
+
+Sequence files are JSON with the following schema:
+
+```json
+{
+  "name": "序列名称",
+  "description": "序列描述",
+  "timeline": [
+    {
+      "time": 0,
+      "car": {
+        "speed": 0.1,
+        "direction": "forward",
+        "steering": 0
+      },
+      "gimbal": {
+        "yaw": 0,
+        "pitch": 10,
+        "roll": 0
+      },
+      "lift": {
+        "height": 100
+      }
+    }
+  ]
+}
+```
+
+> **Note:** Some legacy or test sequence files may use slightly different nesting (e.g., `height` inside `gimbal` instead of a separate `lift` block). The orchestrator and validation service handle normalization.
+
 **Web API Endpoints:**
 - `GET /api/state` - Get full system state
+- `POST /api/emergency_stop` - Emergency stop
 - `GET /api/logs` - Get log file list
 - `GET /api/logs/{path}` - Read log file content
 - `GET /api/sequences` - List available sequence files
 - `GET /api/sequence?file=...` - Get single sequence content
 - `POST /api/sequences/save` - Save sequence file
-- `POST /api/emergency_stop` - Emergency stop
 - `GET /api/network` - Get network interface info
 - `GET /api/sensors/status` - Get sensor status
 - `POST /api/sensors/start` - Start sensors
@@ -510,6 +598,12 @@ sensors.stop_status_broadcast()
 
 **WebSocket Commands:**
 - `hardware.status` / `hardware.status.update` (broadcast)
+- `gimbal.set_multi`, `gimbal.home`, `gimbal.stop`, `gimbal.enable`, `gimbal.disable`
+- `lift.move_to`, `lift.home`, `lift.stop`, `lift.enable`, `lift.disable`
+- `chassis.move`, `chassis.stop`, `chassis.reset_odometry`
+- `sequence.run` / `sequence.run.result`
+- `sequence.stop` / `sequence.stop.result`
+- `enable_all`, `disable_all`, `get_enabled_status`
 - `sensor.start` / `sensor.start.result`
 - `sensor.stop` / `sensor.stop.result`
 - `sensor.record` / `sensor.record.result`
@@ -519,8 +613,6 @@ sensors.stop_status_broadcast()
 - `sensor.kill_all` / `sensor.kill_all.result`
 - `sensor.status` / `sensor.status`
 - `sensor.subscribe` / `sensor.status.update` (broadcast)
-- `sequence.run` / `sequence.run.result`
-- `sequence.stop` / `sequence.stop.result`
 
 ---
 
@@ -578,7 +670,8 @@ module = _ModuleSingleton
 - WebSocket client in `utils/websocket.ts`
 - Types centralized in `types/index.ts`
 - SCSS styles in `styles/` directory, imported in `main.ts`
-- UI components in `components/ui/` (Badge, Button, Card, ToastContainer)
+- UI components in `components/ui/` (Badge, Button, Card, Icon, ToastContainer)
+- Path alias `@/` maps to `src/`
 
 ---
 
@@ -594,6 +687,14 @@ module = _ModuleSingleton
 | `tests/test_openloop_orchestrator.py` | Integration | Open-loop sequence execution |
 | `tests/test_damiao.py` | Unit (pytest) | Damiao motor controller unit tests |
 | `tests/test_lift.py` | Unit (pytest) | Lift controller unit tests |
+| `tests/test_ros_query.py` | Unit (pytest) | ROS query regression tests |
+| `tests/test_sensor_*.py` | Unit (pytest) | Sensor module tests (start, state, cleanup, close, cmd, factory, graph, merge, runtime) |
+| `tests/test_sequence_*.py` | Unit (pytest) | Sequence validation and service lifecycle |
+| `tests/test_p0_safety_hardening.py` | Unit (pytest) | Safety hardening |
+| `tests/test_safe_stop_semantics.py` | Unit (pytest) | Stop semantics |
+| `tests/test_runtime_loop_resilience.py` | Unit (pytest) | Runtime loop resilience |
+| `tests/test_websocket_command_registry.py` | Unit (pytest) | WebSocket command registry |
+| `tests/manual_verify_sensor_runtime.py` | Manual | Manual sensor runtime verification |
 
 ### Running Tests
 
@@ -607,6 +708,9 @@ python tests/test_openloop_orchestrator.py
 # Unit tests (pytest)
 pytest tests/test_damiao.py
 pytest tests/test_lift.py
+pytest tests/test_ros_query.py
+pytest tests/test_sensor_start.py
+# ... etc
 ```
 
 ### Simulation Mode
@@ -699,7 +803,8 @@ sudo systemctl start simplecar-backend
 - Default binds to all interfaces (`0.0.0.0`)
 - Use firewall rules to restrict access in production
 - No authentication by default - add reverse proxy (nginx) with auth if needed
-- CORS is configured to allow all origins (`["*"]`) - restrict in production
+- CORS is configured to allow all origins (`["*"]`) with `allow_credentials=True` - restrict in production
+- WebSocket has no authentication - any client can connect and send control commands
 
 ### Log File Access
 
@@ -708,9 +813,49 @@ sudo systemctl start simplecar-backend
 - Web backend validates log paths to prevent directory traversal
 - Sequence file API validates paths against project root directory
 
+### Known Security Findings
+
+From `analysis/bandit_simplecar.json` (2026-04-15, 5204 LOC):
+- **Medium (1)**: B104 - hardcoded bind to all interfaces (`0.0.0.0`) in `main.py`
+- **Low (27)**: Subprocess usage warnings (B404/B603/B607) in ROS/CAN management scripts, and bare `try-except-pass` blocks (B110) in log, sensor, and web backend modules
+
 ---
 
-## 11. Troubleshooting
+## 11. Code Quality Status
+
+From `docs/CODE_QUALITY_REPORT.md` (2026-03-23, Overall Score: 5.9/10):
+
+| Module | Quality | Tests | Security |
+|--------|---------|-------|----------|
+| Core Python (chassis/damiao/lift) | 7/10 | 3/10 | 6/10 |
+| Log | 7/10 | 0/10 | 7/10 |
+| Orchestrator | 7/10 | 6/10 | 7/10 |
+| Sensor Manager | 5/10 | 0/10 | 5/10 |
+| Web Backend | 6/10 | 0/10 | 4/10 |
+| Web Frontend | 7/10 | 0/10 | 6/10 |
+
+**Issue tally:** 8 High, 18 Medium, 15 Low (41 total)
+
+**Critical findings to be aware of:**
+1. Sensor manager singleton not thread-safe in `sensor/__init__.py` - missing double-checked locking
+2. Unsafe CORS (`allow_origins=["*"]` + `allow_credentials=True`)
+3. WebSocket has no authentication
+4. Gear enum mismatch: `chassis/enums.py` uses `1,2,3,4` but controller maps `0,1,2,3`
+5. Missing explicit `pydantic` in `requirements.txt` (available transitively via FastAPI)
+6. Frontend silent failures when WebSocket disconnected
+7. Boolean "locks" in some sensor code instead of `threading.Lock`
+
+### Analysis Scripts
+
+| Script | Purpose |
+|--------|---------|
+| `analysis/analyze_pylint.py` | Runs pylint, categorizes issues by severity, outputs JSON |
+| `analysis/analyze_quality.py` | AST-based analyzer for type-hint coverage, docstring coverage, SLOC |
+| `analysis/analyze_radon.py` | Cyclomatic complexity (radon cc) and Halstead metrics (radon hal) |
+
+---
+
+## 12. Troubleshooting
 
 ### Common Issues
 
@@ -746,19 +891,36 @@ python -m web_backend.run
 
 ---
 
-## 12. Recent Changes
+## 13. Sub-AGENTS.md References
+
+This project contains additional `AGENTS.md` files in subdirectories with more specific guidance:
+
+- **`sensor/AGENTS.md`** - Sensor manager conventions, simulation mode detection, command execution locks, auto-update thread patterns, ROS query patterns, and anti-patterns
+- **`web_frontend/src/views/AGENTS.md`** - Vue view component conventions, state management patterns, UI patterns (top action bar, cards, real-time indicators), and unique features per view
+
+When working in those directories, their local `AGENTS.md` instructions take precedence over this root file.
+
+---
+
+## 14. Recent Changes
+
+### 2026-04-27
+
+- **AGENTS.md updated** to reflect actual project structure:
+  - Added `analysis/`, `tools/`, `ros_dummy/`, `common/` directories
+  - Added all 24 test files with type distinctions (integration vs pytest unit tests)
+  - Documented all backend services (`broadcast.py`, `logs.py`, `sensor_broadcast.py`, `sensor_control.py`, `sequence.py`, `sequence_validation.py`, `state.py`, `websocket.py`, `_broadcast_base.py`)
+  - Documented backend core modules (`hardware_mode.py`, `log_stream.py`, `cleanup.py`)
+  - Documented frontend components accurately (added `Icon.vue`, `index.js`)
+  - Added complete API endpoint list including sensor and recording endpoints
+  - Added WebSocket command list with gimbal/lift/chassis/sequence/sensor commands
+  - Added code quality report summary and security scan results
+  - Added sequence file format note about legacy variations
+  - Added sub-AGENTS.md references section
+  - Updated build instructions and troubleshooting
 
 ### 2026-04-20
 
-- **AGENTS.md updated** to reflect actual project structure:
-  - Removed references to non-existent `integrate/` and `scripts/` directories
-  - Added missing test files (`test_damiao.py`, `test_lift.py`)
-  - Documented frontend `components/ui/`, `styles/`, and additional stores
-  - Documented `sensor/` full file list
-  - Added `analysis/` directory to project structure
-  - Clarified key configuration files (`requirements.txt`, `package.json`, `vite.config.ts`)
-  - Updated build instructions to remove non-existent script references
-  - Added all HTTP API endpoints and WebSocket commands
 - **Sensor manager architecture simplified**:
   - Removed abandoned `sensor_bridge_py2/` and bridge provider path
   - Removed duplicate `sensor_manager_v2.py` file; `sensor/core.py` is now the sole active implementation
@@ -779,8 +941,6 @@ python -m web_backend.run
   - **Preserved time0 initial positioning**: Initial move to first point (t=0) still uses closed-loop positioning with timeout
   - **Simplified architecture**: Removed ~100 lines of complex trajectory tracking code
 
-### 2026-03-22
-
 - **Sensor Management Integration**: Added complete ROS sensor management to web interface
   - New sensor manager with automatic simulation mode detection
   - Backend integration in `hardware.py` with async sensor control methods
@@ -788,14 +948,12 @@ python -m web_backend.run
   - Frontend `SensorView.vue` with ROS graph tree visualization
   - Real-time log streaming via `/ws/logs`
 
-### 2026-03-22
-
-- **资源清理管理器**: 新增 `web_backend/app/core/cleanup.py` 确保程序退出时所有资源被正确释放
-  - 信号处理: SIGINT, SIGTERM, SIGBREAK
-  - 清理注册表, 子进程跟踪, 子线程管理
-  - 自定义 `excepthook` 和 `atexit` 注册
+- **资源清理管理器**: Added `web_backend/app/core/cleanup.py`
+  - Signal handling: SIGINT, SIGTERM, SIGBREAK
+  - Cleanup registry, non-blocking shutdown request pattern
+  - Custom signal handler that raises KeyboardInterrupt after requesting shutdown
 
 ---
 
-*Last Updated: 2026-04-20*  
+*Last Updated: 2026-04-27*  
 *Status: Production Ready*

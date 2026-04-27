@@ -17,57 +17,57 @@ from pathlib import Path
 # 添加项目根目录
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent))
 
-# 导入项目模块 - 使用单例模式
-from damiao import (
+# 导入项目模块 - 使用单例模式 (noqa block for intentional sys.path)
+from damiao import (  # noqa: E402
     motors,
     set_damiao_logger,
     configure_damiao_runtime,
 )
-from lift import (
+from lift import (  # noqa: E402
     lift,
     ControlMode,
     mm_to_pulse,
     set_lift_logger,
     configure_lift_runtime,
 )
-from chassis import (
+from chassis import (  # noqa: E402
     chassis,
     Gear,
     set_chassis_logger,
     configure_chassis_runtime,
 )
-from orchestrator import set_orchestrator_logger
-from log import Logger
-from .hardware_mode import resolve_hardware_mode_policy
-from ..services.broadcast import StateBroadcastService
-from ..services.logs import LogService
-from ..services.sensor_broadcast import SensorBroadcastService
-from ..services.sensor_control import SensorControlService
-from ..services.sequence import SequenceService
-from ..services.state import SystemState, SystemStateService
+from orchestrator import set_orchestrator_logger  # noqa: E402
+from log import Logger  # noqa: E402
+from .hardware_mode import resolve_hardware_mode_policy  # noqa: E402
+from ..services.broadcast import StateBroadcastService  # noqa: E402
+from ..services.logs import LogService  # noqa: E402
+from ..services.sensor_broadcast import SensorBroadcastService  # noqa: E402
+from ..services.sensor_control import SensorControlService  # noqa: E402
+from ..services.sequence import SequenceService  # noqa: E402
+from ..services.state import SystemState, SystemStateService  # noqa: E402
 
 # 导入传感器管理器
-from sensor import get_sensor_service, set_sensor_logger
-from sensor.interfaces import SensorService
+from sensor import get_sensor_service, set_sensor_logger  # noqa: E402
+from sensor.interfaces import SensorService  # noqa: E402
 
 
 class HardwareManager:
     """
     硬件管理器 - 唯一管理单例的入口
-    
+
     解决"离开界面后运动停止"问题的关键:
     - 单例在initialize()中一次性创建
     - 所有操作通过classmethod访问，不重新实例化
     - 生命周期与FastAPI应用绑定
-    
+
     新增传感器管理:
     - 集成传感器服务，支持模拟模式
     - 传感器状态广播
     """
-    
+
     _instance: Optional['HardwareManager'] = None
     _lock = threading.Lock()
-    
+
     def __new__(cls):
         if cls._instance is None:
             with cls._lock:
@@ -75,7 +75,7 @@ class HardwareManager:
                     cls._instance = super().__new__(cls)
                     cls._instance._initialized = False
         return cls._instance
-    
+
     def __init__(self):
         if self._initialized:
             return
@@ -98,7 +98,7 @@ class HardwareManager:
         self._sensor_broadcast_service = SensorBroadcastService()
         self._sequence_service = SequenceService()
         self._state_service = SystemStateService()
-        
+
         # 传感器服务
         self._sensor_service: Optional[SensorService] = None
         self._sensor_control_service = SensorControlService(
@@ -200,22 +200,22 @@ class HardwareManager:
         # 设置传感器服务日志
         set_sensor_logger(self._logger.module('sensor'))
         self._logger.module('hardware').info("HardwareManager logging initialized")
-    
+
     async def initialize(self):
         """异步初始化 - 关键：这里触发单例创建"""
         async with self._get_operation_lock():
             loop = asyncio.get_running_loop()
             await loop.run_in_executor(None, self._do_initialize)
-        
+
         self._running = True
         self._broadcast_service.start(self.get_state, self._logger.module('hardware') if self._logger else None)
-        
+
         # 启动传感器状态广播
         self._sensor_broadcast_service.start(
             self.sensor_status,
             self._logger.module('hardware') if self._logger else None,
         )
-    
+
     def _do_initialize(self):
         """同步初始化 - 在线程池中执行，创建单例"""
         policy = resolve_hardware_mode_policy()
@@ -245,10 +245,10 @@ class HardwareManager:
             # 实例已创建，模式已设置，忽略错误
             pass
         self._lift._get_instance()
-        
+
         self._motors = motors
         self._motors._get_instance()
-        
+
         self._chassis = chassis
         self._chassis._get_instance()
 
@@ -260,10 +260,10 @@ class HardwareManager:
             if self._lift._get_instance().simulation:
                 self._hardware_degraded_subsystems.append("lift")
             self._hardware_degraded = bool(self._hardware_degraded_subsystems)
-        
+
         # 初始化传感器服务
         self._sensor_service = get_sensor_service()
-        
+
         if self._logger:
             mode = self._sensor_service.mode if self._sensor_service else 'unknown'
             if self._hardware_degraded:
@@ -276,14 +276,14 @@ class HardwareManager:
                     f"Hardware mode={self._hardware_mode} degraded=False"
                 )
             self._logger.module('hardware').info(f"HardwareManager: All singletons initialized (sensor mode: {mode})")
-    
+
     async def shutdown(self):
         """关闭硬件"""
         if not self.request_shutdown():
             return
-        
+
         await self._broadcast_service.stop()
-        
+
         await self._sensor_broadcast_service.stop()
         try:
             async with self._get_operation_lock():
@@ -296,7 +296,7 @@ class HardwareManager:
             if self._logger:
                 self._logger.close()
             self._mark_shutdown_completed()
-    
+
     def _do_shutdown(self):
         """同步关闭"""
         if getattr(self, "_chassis", None):
@@ -307,14 +307,14 @@ class HardwareManager:
             self._lift.close()
         if getattr(self, "_chassis", None):
             self._chassis.close()
-        
+
         # 关闭传感器管理器
         if self._sensor_service:
             self._sensor_service.close()
-            
+
         if self._logger:
             self._logger.module('hardware').info("HardwareManager: All hardware closed")
-    
+
     # ==================== 云台控制 (degree) ====================
     async def gimbal_set_pos(self, axis: str, degrees: float, velocity: Optional[float] = None) -> bool:
         return await self._exec_async(
@@ -473,7 +473,7 @@ class HardwareManager:
             "gimbal": gimbal_enabled,
             "lift": lift_enabled
         }
-    
+
     # ==================== 序列执行 ====================
     async def run_sequence(self, sequence_file: str, auto_enable: bool = True, status_callback=None):
         """运行序列
@@ -499,12 +499,12 @@ class HardwareManager:
 
     def is_sequence_running(self) -> bool:
         return self._sequence_service.is_running()
-    
+
     # ==================== 状态查询 ====================
     async def get_state(self) -> SystemState:
         loop = asyncio.get_running_loop()
         return await loop.run_in_executor(None, self._do_get_state)
-    
+
     def _do_get_state(self) -> SystemState:
         return self._state_service.build_state(self._motors, self._lift, self._chassis)
 
@@ -514,68 +514,68 @@ class HardwareManager:
             "degraded": self._hardware_degraded,
             "degraded_subsystems": list(self._hardware_degraded_subsystems),
         }
-    
+
     # ==================== 状态广播 ====================
     def register_callback(self, callback: Callable[[dict], None]):
         self._broadcast_service.register_callback(callback)
-    
+
     def unregister_callback(self, callback: Callable[[dict], None]):
         self._broadcast_service.unregister_callback(callback)
-    
+
     # ==================== 日志访问 ====================
     def get_log_files(self) -> List[dict]:
         return self._log_service.get_log_files()
-    
+
     def read_log_file(self, path: str, lines: int = 100) -> List[str]:
         """读取日志文件（安全版本）"""
         return self._log_service.read_log_file(path, lines)
 
     # ==================== 传感器管理 ====================
-    
+
     async def sensor_start(self) -> bool:
         """启动传感器"""
         return await self._sensor_control_service.start()
-    
+
     async def sensor_stop(self) -> bool:
         """停止传感器"""
         return await self._sensor_control_service.stop()
-    
+
     async def sensor_record(self) -> bool:
         """开始录制"""
         return await self._sensor_control_service.record()
-    
+
     async def sensor_stop_record(self) -> bool:
         """停止录制"""
         return await self._sensor_control_service.stop_record()
-    
+
     async def sensor_replay(self, bag_file: str = None, loop: bool = False) -> bool:
         """开始回放"""
         return await self._sensor_control_service.replay(bag_file, loop)
-    
+
     async def sensor_stop_replay(self) -> bool:
         """停止回放"""
         return await self._sensor_control_service.stop_replay()
-    
+
     async def sensor_kill_all(self) -> bool:
         """强制停止所有传感器"""
         return await self._sensor_control_service.kill_all()
-    
+
     async def sensor_status(self) -> dict:
         """获取传感器状态"""
         return await self._sensor_control_service.status()
-    
+
     async def get_recording_folders(self) -> list:
         """获取录制文件夹列表"""
         return await self._sensor_control_service.get_recording_folders()
-    
+
     async def get_folder_contents(self, folder_name: str) -> Optional[dict]:
         """获取文件夹内容"""
         return await self._sensor_control_service.get_folder_contents(folder_name)
-    
+
     def register_sensor_callback(self, callback: Callable[[dict], None]):
         """注册传感器状态回调"""
         self._sensor_broadcast_service.register_callback(callback)
-    
+
     def unregister_sensor_callback(self, callback: Callable[[dict], None]):
         """注销传感器状态回调"""
         self._sensor_broadcast_service.unregister_callback(callback)

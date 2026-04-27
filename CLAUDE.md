@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 SimpleCar is a **Data Collection Vehicle Control System** (数据采集车控制系统) running on NVIDIA Jetson (ARM64 Linux). It controls a mobile vehicle platform with gimbal and lift systems via CAN bus, with a web-based control interface.
 
-**Primary Language:** Python 3.10+ (core), TypeScript/JavaScript (frontend)
+**Primary Language:** Python 3.10+ (core), TypeScript/Vue.js (frontend)
 **Platform:** NVIDIA Jetson (ARM64 Linux) / Ubuntu 18.04+ / Windows (Simulation Mode)
 
 ---
@@ -15,17 +15,14 @@ SimpleCar is a **Data Collection Vehicle Control System** (数据采集车控制
 
 ### Environment Setup
 ```bash
-# Create conda environment (recommended)
-conda env create -f integrate/environment.yml
-conda activate car
-
-# Or use venv
 python3.10 -m venv venv
 source venv/bin/activate  # Linux
 pip install -r requirements.txt
 
 # Setup CAN interfaces (requires root, Linux only)
-sudo bash integrate/setup_can.sh
+sudo ip link set can1 type can bitrate 250000 && sudo ip link set can1 up
+sudo ip link set can2 type can bitrate 500000 && sudo ip link set can2 up
+sudo ip link set can3 type can bitrate 250000 && sudo ip link set can3 up
 ```
 
 ### Running Applications
@@ -34,23 +31,55 @@ sudo bash integrate/setup_can.sh
 cd web_backend
 python run.py
 
-# Web frontend development (Terminal 2)
+# Web frontend dev server (Terminal 2)
 cd web_frontend
 npm install           # First time only
-npm run dev           # Dev server with hot reload
+npm run dev           # Dev server with hot reload (port 5173)
 npm run build         # Production build to web_backend/app/static
-npm run type-check    # TypeScript validation
+npm run type-check    # TypeScript validation (vue-tsc --noEmit)
 
 # Access at http://localhost:8000
 ```
 
 ### Testing
 ```bash
-# Run from project root to ensure correct imports
+# Run all tests (156 tests, 70% coverage)
+pytest tests/ -q
+
+# Run a single test file
+pytest tests/test_chassis.py -v
+pytest tests/test_orchestrator_stop.py -v
+
+# Run with coverage report
+pytest tests/ --cov=. --cov-report=html
+
+# Manual integration smoke tests
 python tests/test_chassis_simple.py
 python tests/test_damiao_lift.py
-python tests/test_complex_motion.py
-python tests/test_openloop_orchestrator.py
+
+# Quantitative experiment data (thesis)
+python tests/experiment_stability.py
+```
+
+### Static Analysis
+```bash
+# Flake8 — currently 0 violations across all modules
+python -m flake8 chassis/ damiao/ lift/ log/ orchestrator/ sensor/ web_backend/ --max-line-length=120
+
+# Pylint per module (target: 9.0+)
+python -m pylint chassis/ --disable=C0114,C0115,C0116
+python -m pylint damiao/ --disable=C0114,C0115,C0116
+python -m pylint lift/ --disable=C0114,C0115,C0116
+python -m pylint sensor/ --disable=C0114,C0115,C0116
+python -m pylint web_backend/ --disable=C0114,C0115,C0116
+python -m pylint orchestrator/ --disable=C0114,C0115,C0116
+python -m pylint log/ --disable=C0114,C0115,C0116
+
+# Full code quality comparison (new vs old architecture)
+python analysis/code_quality_compare.py
+
+# Generate thesis charts
+python analysis/generate_charts.py
 ```
 
 ---
@@ -65,34 +94,40 @@ python tests/test_openloop_orchestrator.py
 | `can2` | Vehicle Control | 500,000 | `chassis/` |
 | `can3` | Gimbal Motors | 250,000 | `damiao/` |
 
-### Directory Structure
+### Directory Map
 
 ```
 SimpleCar/
-├── chassis/              # Vehicle movement (speed, steering, odometry)
-├── damiao/               # 3-axis gimbal (Yaw/Pitch/Roll) motor control
-├── lift/                 # Vertical lift actuator control
-├── log/                  # Colorful logging with ANSI colors
-├── orchestrator/         # Sequence execution + trajectory tracking
-├── sensor_manager_module/ # ROS sensor management (simulation support)
-├── web_backend/          # FastAPI + WebSocket control server
-│   ├── run.py            # Entry point
+├── chassis/          # Vehicle movement (speed, steering, odometry) — 4 files
+├── damiao/           # 3-axis gimbal motor control — 4 files
+├── lift/             # Vertical lift actuator — 4 files
+├── sensor/           # ROS sensor management + simulation — 15 files
+├── orchestrator/     # Open-loop sequence execution — 2 files
+├── log/              # ANSI-color logging system — 2 files
+├── web_backend/
+│   ├── run.py        # Entry point (uvicorn)
 │   └── app/
-│       ├── api/          # HTTP + WebSocket routes
-│       └── core/         # HardwareManager, cleanup, log streaming
-├── web_frontend/         # Vue.js + Pinia control interface
-├── tests/                # Test files
-└── integrate/            # Legacy PyQt6 GUI (deprecated)
+│       ├── api/      # HTTP routes (http.py) + WebSocket commands (websocket.py)
+│       ├── core/     # HardwareManager, cleanup, hardware_mode policy
+│       └── services/ # Broadcast, sensor_control, sequence, state, logs, websocket
+├── web_frontend/     # Vue.js 3 + Pinia console (8 views, 6 stores)
+├── analysis/         # Code quality comparison, auto-fix, chart generation
+├── tools/            # CLI utilities (query_sensor_graph, shutdown_sensor_node)
+├── tests/            # 156 pytest tests (21 chassis, 6 orchestrator, 11 sensor close, etc.)
+├── ros_dummy/        # Dummy ROS packages for sensor simulation
+└── docs/             # Reports and documentation
 ```
 
 ### Key Architecture Patterns
 
-1. **Thread-safe singletons**: Each hardware module exports a singleton via `__init__.py`
-2. **Simulation mode**: Auto-detected on Windows; pass `simulation=True` to force
-3. **WebSocket control**: Real-time command streaming via `web_backend/app/api/websocket.py`
-4. **HardwareManager**: Unified async interface in `web_backend/app/core/hardware.py`
-5. **State broadcast**: 20Hz real-time state updates via WebSocket
-6. **Resource cleanup**: `web_backend/app/core/cleanup.py` handles graceful shutdown (signals, subprocesses, threads)
+1. **Thread-safe singletons**: Each hardware module (`chassis/`, `damiao/`, `lift/`) exports a singleton via `__init__.py` using double-checked locking. `close()` holds the lock while clearing `_instance` to prevent races with `_get_instance()`.
+2. **Simulation mode**: Auto-detected on Windows; controlled by `SIMPLECAR_HARDWARE_MODE` env var (`auto`|`simulation`|`real-strict`). Resolved in `hardware_mode.py`.
+3. **HardwareManager**: Unified async facade in `web_backend/app/core/hardware.py` — wraps all hardware singletons, runs sync ops via `run_in_executor`, with a lock-free emergency stop path.
+4. **Service layer**: Extracted services in `web_backend/app/services/` use `CallbackBroadcastService[T]` generic base for lifecycle management (start/stop/callback registration with error isolation).
+5. **State broadcast**: 20Hz (0.05s interval) real-time system state push via WebSocket.
+6. **Sequence orchestration**: Open-loop velocity preset strategy — velocity = distance / duration, with time0 closed-loop positioning and per-point timeout protection.
+7. **Sequence validation**: Centralized schema/range validation in `sequence_validation.py` — shared by HTTP and WebSocket entry points.
+8. **Cleanup**: Signal handlers set an event and call registered cleanup callbacks, but do NOT raise exceptions or perform blocking work inside the signal context.
 
 ---
 
@@ -104,44 +139,52 @@ SimpleCar/
 - **Constants**: UPPER_SNAKE_CASE (`GEAR_D`, `CAN_CHANNEL`)
 - **Private methods**: leading underscore (`_setup_can_interface`)
 
-### Module Structure Pattern
-Each hardware module (`chassis/`, `damiao/`, `lift/`) follows this pattern:
+### Module Singleton Pattern
+Each hardware module exports a singleton with double-checked locking:
 ```python
-# module/__init__.py exports singleton
-from .controller import SomeController
-
 class _ModuleSingleton:
     _instance = None
     _lock = threading.Lock()
 
     @classmethod
     def _get_instance(cls, simulation=False):
-        # Double-checked locking pattern
-        ...
+        if not cls._instance:
+            with cls._lock:
+                if not cls._instance:
+                    cls._instance = SomeController(simulation=simulation)
+        return cls._instance
 
     @classmethod
-    def some_method(cls, ...):
-        return cls._get_instance().some_method(...)
-
-# Usage: from module import module_singleton
-module_singleton = _ModuleSingleton
+    def close(cls):
+        with cls._lock:           # lock held during teardown
+            if cls._instance:
+                cls._instance.close()
+                cls._instance = None
 ```
+
+### Frontend Conventions
+- All Vue components use `<script setup lang="ts">`
+- Pinia stores use Composition API style (`defineStore` with refs/computed)
+- WebSocket client in `src/utils/websocket.ts`
+- Types centralized in `src/types/index.ts`
+- UI components in `src/components/ui/` (Badge, Button, Card, Icon, ToastContainer)
+- Design tokens in `src/styles/design-system.scss`; mixins in `mixins-v2.scss`
+- Path alias `@/` maps to `src/`
 
 ---
 
 ## Important Notes
 
-- **Windows = Simulation**: All hardware modules auto-detect Windows and run in simulation mode
+- **Windows = Simulation**: All hardware modules auto-detect Windows and run in simulation mode. Override via `SIMPLECAR_HARDWARE_MODE` env var
 - **CAN requires root**: Linux CAN interfaces need root or `can` group membership
 - **PYTHONPATH**: Run commands from project root or ensure `PYTHONPATH` includes the project directory
-- **WebSocket latency**: Default broadcast frequency is 20Hz in `hardware.py`
-- **Sequence JSON**: Timeline format documented in `integrate/README_sequence.md`
-- **integrate/ deprecated**: Legacy PyQt6 GUI, use web interface instead
+- **Flake8**: Maintained at 0 violations across all modules. Run before committing.
+- **Frontend dev proxy**: Vite dev server proxies `/api` and `/ws` to `http://localhost:8000`
 
 ---
 
 ## Related Documentation
 
-- `docs/API_REFERENCE.md` - Complete API documentation
-- `docs/PROJECT_STRUCTURE.md` - Detailed project structure
-- `AGENTS.md` - Comprehensive knowledge base with testing strategy, deployment guide, and recent changes
+- `AGENTS.md` — Exhaustive knowledge base: API usage, testing strategy, deployment, full change history
+- `docs/API_REFERENCE.md` — Complete API documentation
+- `analysis/` — Code quality tooling (comparison script, auto-fix, chart generation)
