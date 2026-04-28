@@ -19,19 +19,19 @@
       
       <!-- 录制时长显示 -->
       <div v-if="sensorStore.recordingDurationText" class="recording-duration" :class="{ 'recording': sensorStore.isRecording }">
-        <span class="duration-icon">⏱️</span>
+        <Icon name="clock" size="sm" />
         <span class="duration-label">{{ sensorStore.isRecording ? '录制中' : '已录制' }}</span>
         <span class="duration-value">{{ sensorStore.recordingDurationText }}</span>
       </div>
       
       <div class="ros-stats" v-if="sensorStore.hasAnyRunning">
         <span class="ros-stat">
-          <span class="stat-icon">🌐</span>
+          <Icon name="sensors" size="sm" />
           <span class="stat-value">{{ sensorStore.runningRosNodesCount }}</span>
           <span class="stat-label">ROS节点</span>
         </span>
         <span class="ros-stat">
-          <span class="stat-icon">📡</span>
+          <Icon name="sensors" size="sm" />
           <span class="stat-value">{{ sensorStore.activeTopicsCount }}</span>
           <span class="stat-label">Topics</span>
         </span>
@@ -47,7 +47,7 @@
           @click="startSensors"
           :disabled="sensorStore.hasAnyRunning || sensorStore.isCommandPending"
         >
-          <span class="btn-icon">▶️</span>
+          <Icon name="play" size="sm" />
           <span class="btn-label">打开传感器</span>
         </button>
         <button 
@@ -55,7 +55,7 @@
           @click="stopSensors"
           :disabled="!sensorStore.hasAnyRunning || sensorStore.isCommandPending"
         >
-          <span class="btn-icon">⏹️</span>
+          <Icon name="stop" size="sm" />
           <span class="btn-label">关闭传感器</span>
         </button>
       </div>
@@ -68,7 +68,7 @@
           :disabled="!sensorStore.hasAnyRunning || sensorStore.isRecording || sensorStore.isCommandPending"
           :class="{ 'recording': sensorStore.isRecording }"
         >
-          <span class="btn-icon">⏺️</span>
+          <Icon name="record" size="sm" />
           <span class="btn-label">开始录制</span>
         </button>
         <button 
@@ -76,7 +76,7 @@
           @click="stopRecord"
           :disabled="!sensorStore.isRecording || sensorStore.isCommandPending"
         >
-          <span class="btn-icon">⏹️</span>
+          <Icon name="stop" size="sm" />
           <span class="btn-label">停止录制</span>
         </button>
       </div>
@@ -89,7 +89,7 @@
           :disabled="sensorStore.hasAnyRunning || sensorStore.isCommandPending || sensorStore.bagFiles.length === 0"
           :class="{ 'replaying': sensorStore.isReplaying }"
         >
-          <span class="btn-icon">▶️</span>
+          <Icon name="play" size="sm" />
           <span class="btn-label">开始回放</span>
         </button>
         <button 
@@ -97,7 +97,7 @@
           @click="stopReplay"
           :disabled="!sensorStore.isReplaying || sensorStore.isCommandPending"
         >
-          <span class="btn-icon">⏹️</span>
+          <Icon name="stop" size="sm" />
           <span class="btn-label">停止回放</span>
         </button>
       </div>
@@ -518,6 +518,7 @@ import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useSensorStore } from '../stores/sensors'
 import { useToastStore } from '../stores/toast'
 import wsClient from '../utils/websocket'
+import { Icon } from '../components/ui'
 
 const sensorStore = useSensorStore()
 const toastStore = useToastStore()

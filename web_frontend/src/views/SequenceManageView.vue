@@ -3,7 +3,7 @@
     <!-- 顶部导航栏 -->
     <header class="studio-header">
       <div class="header-brand">
-        <div class="brand-icon">🎬</div>
+        <div class="brand-icon"><Icon name="sequence" size="lg" /></div>
         <div class="brand-text">
           <h1>序列工作室</h1>
           <span class="brand-subtitle">{{ sequences.length }} 个序列</span>
@@ -30,7 +30,7 @@
         
         <div class="library-content">
           <div v-if="filteredSequences.length === 0" class="library-empty">
-            <div class="empty-illustration">📂</div>
+            <div class="empty-illustration"><Icon name="folder" size="lg" /></div>
             <p>暂无序列文件</p>
             <button class="btn-text-link" @click="createNewSequence">创建第一个序列</button>
           </div>
@@ -48,7 +48,8 @@
             >
               <div class="card-visual">
                 <div class="visual-icon">
-                  {{ hardware.sequenceRunning && hardware.selectedSequenceFile === seq.file ? '▶' : '📋' }}
+                  <Icon v-if="hardware.sequenceRunning && hardware.selectedSequenceFile === seq.file" name="play" size="md" />
+                  <Icon v-else name="sequence" size="md" />
                 </div>
                 <div v-if="hardware.sequenceRunning && hardware.selectedSequenceFile === seq.file" class="visual-pulse"></div>
               </div>
@@ -56,28 +57,28 @@
               <div class="card-body">
                 <h3 class="card-title">{{ seq.name }}</h3>
                 <div class="card-meta">
-                  <span class="meta-item">⏱ {{ seq.duration }}s</span>
-                  <span class="meta-item">📍 {{ seq.steps }}步</span>
-                  <span class="meta-item">💾 {{ formatFileSize(seq.size) }}</span>
+                  <span class="meta-item"><Icon name="clock" size="sm" /> {{ seq.duration }}s</span>
+                  <span class="meta-item">{{ seq.steps }}步</span>
+                  <span class="meta-item"><Icon name="folder" size="sm" /> {{ formatFileSize(seq.size) }}</span>
                 </div>
               </div>
               
               <div class="card-actions" @click.stop>
-                <button 
+                <button
                   v-if="!hardware.sequenceRunning || hardware.selectedSequenceFile !== seq.file"
                   class="action-btn run"
                   @click="runSequence(seq.file)"
                   title="执行序列"
                 >
-                  ▶
+                  <Icon name="play" size="sm" />
                 </button>
-                <button 
+                <button
                   v-else
                   class="action-btn stop"
                   @click="stopSequence"
                   title="停止执行"
                 >
-                  ⏹
+                  <Icon name="stop" size="sm" />
                 </button>
               </div>
             </div>
@@ -307,6 +308,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
 import wsClient from '../utils/websocket'
+import { Icon } from '../components/ui'
 
 const hardware = useHardwareStore()
 const API_BASE = '/api'
