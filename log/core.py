@@ -480,6 +480,9 @@ class ColoredConsoleHandler(logging.Handler):
 
     def emit(self, record):
         try:
+            # 解释器关闭阶段 sys.meta_path 为 None，此时不应尝试日志输出
+            if sys.meta_path is None:
+                return
             ts = datetime.now().strftime("%H:%M:%S")
             level_color = self.LEVEL_COLORS.get(record.levelname, Colors.RESET)
 

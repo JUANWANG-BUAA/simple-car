@@ -27,7 +27,10 @@ sudo ip link set can3 type can bitrate 250000 && sudo ip link set can3 up
 
 ### Running Applications
 ```bash
-# Web backend (Terminal 1)
+# Web backend — preferred launcher from project root (handles PYTHONPATH automatically)
+python main.py
+
+# Alternative: launch from inside web_backend/
 cd web_backend
 python run.py
 
@@ -109,13 +112,16 @@ SimpleCar/
 │   └── app/
 │       ├── api/      # HTTP routes (http.py) + WebSocket commands (websocket.py)
 │       ├── core/     # HardwareManager, cleanup, hardware_mode policy
-│       └── services/ # Broadcast, sensor_control, sequence, state, logs, websocket
+│       └── services/ # _broadcast_base (CallbackBroadcastService[T]), broadcast, sensor_broadcast,
+│                     # sensor_control, sequence, sequence_validation, state, logs, websocket
 ├── web_frontend/     # Vue.js 3 + Pinia console (8 views, 6 stores)
 ├── analysis/         # Code quality comparison, auto-fix, chart generation
 ├── tools/            # CLI utilities (query_sensor_graph, shutdown_sensor_node)
 ├── tests/            # 156 pytest tests (21 chassis, 6 orchestrator, 11 sensor close, etc.)
 ├── ros_dummy/        # Dummy ROS packages for sensor simulation
-└── docs/             # Reports and documentation
+├── docs/             # Reports and documentation
+├── main.py           # Top-level launcher for the web backend
+└── seq_*.json        # Example sequence definitions consumed by the orchestrator
 ```
 
 ### Key Architecture Patterns
@@ -170,12 +176,13 @@ class _ModuleSingleton:
 - UI components in `src/components/ui/` (Badge, Button, Card, Icon, ToastContainer)
 - Design tokens in `src/styles/design-system.scss`; mixins in `mixins-v2.scss`
 - Path alias `@/` maps to `src/`
+- Visual language is governed by `web_frontend/DESIGN_SPEC.md` (Apple Design Language v2.0): monochrome, no gradients, color reserved for accent (`#007aff`), emergency (`#ff3b30`), and status dots
 
 ---
 
 ## Important Notes
 
-- **Windows = Simulation**: All hardware modules auto-detect Windows and run in simulation mode. Override via `SIMPLECAR_HARDWARE_MODE` env var
+- **Windows = Simulation**: All hardware modules auto-detect Windows and run in simulation mode. Override via `SIMPLECAR_HARDWARE_MODE` env var (`auto` | `simulation` | `real-strict`)
 - **CAN requires root**: Linux CAN interfaces need root or `can` group membership
 - **PYTHONPATH**: Run commands from project root or ensure `PYTHONPATH` includes the project directory
 - **Flake8**: Maintained at 0 violations across all modules. Run before committing.
