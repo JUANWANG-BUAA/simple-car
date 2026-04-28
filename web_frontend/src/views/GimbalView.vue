@@ -2,8 +2,9 @@
   <div class="gimbal-view">
     <section class="page-heading">
       <div>
-        <p class="eyebrow">Gimbal</p>
+        <p class="eyebrow">GIMBAL</p>
         <h1>云台控制</h1>
+        <p class="page-subtitle">三轴姿态控制与预设位置</p>
       </div>
       <div class="heading-actions">
         <Badge :variant="hardware.gimbal.enabled ? 'success' : 'danger'" dot>
@@ -281,9 +282,17 @@ function disableMotors() {
 h1 {
   margin: 0;
   color: var(--text-primary);
-  font-size: 32px;
-  font-weight: 750;
-  letter-spacing: 0;
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.02em;
+}
+
+.page-subtitle {
+  font-size: 17px;
+  color: var(--text-tertiary);
+  font-family: var(--font-family);
+  margin: var(--space-1) 0 0;
+  font-weight: var(--weight-normal);
 }
 
 .heading-actions {
