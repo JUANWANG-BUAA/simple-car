@@ -49,3 +49,4 @@ web_frontend/dist/
 
 # Local analysis
 analysis/
+.worktrees/
