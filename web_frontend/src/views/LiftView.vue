@@ -1,36 +1,40 @@
 <template>
   <div class="lift-view">
-    <h1 class="page-title">升降控制</h1>
-    
+    <div class="page-header">
+      <p class="eyebrow">LIFT</p>
+      <h1 class="page-title">升降控制</h1>
+      <p class="page-subtitle">控制升降平台位置与速度</p>
+    </div>
+
     <!-- 顶部操作栏 -->
     <div class="action-bar">
       <div class="action-group">
         <span class="action-label">驱动器控制</span>
-        <button class="btn-action btn-enable" @click="enableLift" :disabled="hardware.lift.enabled">
+        <Button variant="primary" size="sm" @click="enableLift" :disabled="hardware.lift.enabled">
           使能
-        </button>
-        <button class="btn-action btn-disable" @click="disableLift" :disabled="!hardware.lift.enabled">
+        </Button>
+        <Button variant="secondary" size="sm" @click="disableLift" :disabled="!hardware.lift.enabled">
           失能
-        </button>
-        <button class="btn-action btn-stop" @click="stopMove">停止</button>
+        </Button>
+        <Button variant="danger" size="sm" @click="stopMove">停止</Button>
       </div>
       <div class="manual-controls-compact">
-        <button 
+        <button
           class="btn-manual-compact btn-up"
           @mousedown="startMove('up')"
           @mouseup="stopMove"
           @mouseleave="stopMove"
         >▲</button>
-        <button 
+        <button
           class="btn-manual-compact btn-down"
           @mousedown="startMove('down')"
           @mouseup="stopMove"
           @mouseleave="stopMove"
         >▼</button>
       </div>
-      <div class="status-indicator" :class="hardware.lift.enabled ? 'status-on' : 'status-off'">
+      <Badge :variant="hardware.lift.enabled ? 'success' : 'danger'" dot>
         {{ hardware.lift.enabled ? '已使能' : '已失能' }}
-      </div>
+      </Badge>
     </div>
 
     <div class="control-grid">
@@ -56,7 +60,7 @@
           </div>
           <div class="progress-section">
             <div class="progress-bar">
-              <div class="progress-fill" :style="{ 
+              <div class="progress-fill" :style="{
                 width: getProgressWidth() + '%',
                 marginLeft: getProgressOffset() + '%'
               }"></div>
@@ -85,7 +89,7 @@
               <span class="unit">mm</span>
             </div>
           </div>
-          
+
           <div class="control-group">
             <label>速度 (1-1200)</label>
             <div class="input-row">
@@ -93,8 +97,8 @@
               <input type="number" v-model.number="speed" class="num-input" />
             </div>
           </div>
-          
-          <button class="btn-primary" @click="moveToPosition">移动到目标位置</button>
+
+          <Button variant="primary" block @click="moveToPosition">移动到目标位置</Button>
         </div>
       </div>
 
@@ -105,27 +109,32 @@
         </div>
         <div class="card-body">
           <div class="preset-list">
-            <button 
-              v-for="preset in presets" 
+            <Button
+              v-for="preset in presets"
               :key="preset.value"
-              class="btn-preset"
+              variant="secondary"
+              block
               @click="moveToPreset(preset.value)"
             >
               <span class="preset-name">{{ preset.name }}</span>
               <span class="preset-value">{{ preset.value }}mm</span>
-            </button>
+            </Button>
           </div>
-          <button class="btn-home" @click="goHome">归零 (Home)</button>
+          <Button variant="ghost" block @click="goHome">
+            <Icon name="home" size="sm" />
+            归零 (Home)
+          </Button>
         </div>
       </div>
     </div>
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, onUnmounted, watch } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
 import wsClient from '../utils/websocket'
+import { Button, Badge, Icon } from '../components/ui'
 
 const hardware = useHardwareStore()
 
@@ -148,7 +157,7 @@ function loadCachedValues() {
   return { position: 0, speed: 500 }
 }
 
-function saveCachedValues(values) {
+function saveCachedValues(values: { position: number; speed: number }) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(values))
   } catch (e) {
@@ -177,27 +186,27 @@ function moveToPosition() {
   const pos = Number(targetPosition.value)
   wsClient.send('lift.move_to', {
     position_mm: pos,
-    speed: parseInt(speed.value)
+    speed: Math.round(speed.value)
   })
 }
 
-function moveToPreset(position) {
+function moveToPreset(position: number) {
   const pos = Number(position)
   targetPosition.value = pos
   wsClient.send('lift.move_to', {
     position_mm: pos,
-    speed: parseInt(speed.value)
+    speed: Math.round(speed.value)
   })
 }
 
 function goHome() {
-  wsClient.send('lift.move_to', { position_mm: 0, speed: parseInt(speed.value) })
+  wsClient.send('lift.move_to', { position_mm: 0, speed: Math.round(speed.value) })
   targetPosition.value = 0
 }
 
-let moveInterval = null
+let moveInterval: ReturnType<typeof setInterval> | null = null
 
-function startMove(direction) {
+function startMove(direction: string) {
   stopMove()
   const step = direction === 'up' ? 10 : -10
   moveInterval = setInterval(() => {
@@ -205,7 +214,7 @@ function startMove(direction) {
     const newPos = Math.max(-500, Math.min(1000, hardware.lift.position_mm + step))
     wsClient.send('lift.move_to', {
       position_mm: newPos,
-      speed: parseInt(speed.value)
+      speed: Math.round(speed.value)
     })
   }, 100)
 }
@@ -260,30 +269,38 @@ onUnmounted(() => {
 
 <style scoped>
 .lift-view {
-  
   padding: 0 var(--page-padding);
   margin: 0 auto;
 }
 
-.page-title {
-  font-size: var(--text-3xl); font-family: var(--font-heading);
-  font-weight: 700;
-  color: var(--text-primary);
-  margin-bottom: 24px;
-  position: relative;
-  padding-left: 16px;
+.page-header {
+  margin-bottom: var(--space-6);
 }
 
-.page-title::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 4px;
-  height: 24px;
-  background: var(--bg-primary); border: 1px solid var(--separator);
-  border-radius: 2px;
+.page-title {
+  font-size: var(--text-3xl);
+  font-family: var(--font-heading);
+  font-weight: var(--weight-bold);
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+
+.page-subtitle {
+  font-size: 17px;
+  color: var(--text-tertiary);
+  font-family: var(--font-family);
+  margin: var(--space-1) 0 0;
+  font-weight: var(--weight-normal);
+}
+
+.eyebrow {
+  margin: 0 0 var(--space-1);
+  color: var(--text-tertiary);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 /* 顶部操作栏 */
@@ -296,14 +313,14 @@ onUnmounted(() => {
   box-shadow: var(--shadow-card);
   border: 1px solid var(--separator);
   padding: 16px 20px;
-  margin-bottom: 20px;
-  gap: 16px;
+  margin-bottom: var(--space-5);
+  gap: var(--space-4);
 }
 
 .action-group {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .action-label {
@@ -313,57 +330,9 @@ onUnmounted(() => {
   margin-right: 8px;
 }
 
-.btn-action {
-  padding: 8px 20px;
-  border: none;
-  border-radius: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all var(--duration-fast) var(--ease-out);
-}
-
-.btn-enable {
-  background: var(--success);
-  color: white;
-}
-
-.btn-enable:hover:not(:disabled) {
-  background: var(--success);
-  color: var(--text-inverse);
-  transform: translateY(-1px);
-}
-
-.btn-disable {
-  background: var(--warning);
-  color: white;
-}
-
-.btn-disable:hover:not(:disabled) {
-  background: var(--accent-active);
-  transform: translateY(-1px);
-}
-
-.btn-stop {
-  background: var(--danger);
-  color: white;
-}
-
-.btn-stop:hover:not(:disabled) {
-  background: var(--danger);
-  transform: translateY(-1px);
-}
-
-.btn-action:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  transform: none;
-  box-shadow: none;
-}
-
 .manual-controls-compact {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .btn-manual-compact {
@@ -374,7 +343,11 @@ onUnmounted(() => {
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
-  transition: all var(--duration-fast) var(--ease-out);
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.btn-manual-compact:hover {
+  transform: translateY(-1px);
 }
 
 .btn-manual-compact.btn-up {
@@ -382,43 +355,15 @@ onUnmounted(() => {
   color: white;
 }
 
-.btn-manual-compact.btn-up:hover {
-  background: var(--success);
-  color: var(--text-inverse);
-  transform: translateY(-1px);
-}
-
 .btn-manual-compact.btn-down {
   background: var(--accent-blue);
   color: white;
 }
 
-.btn-manual-compact.btn-down:hover {
-  background: var(--accent-blue);
-  transform: translateY(-1px);
-}
-
-.status-indicator {
-  padding: 6px 16px;
-  border-radius: 20px;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.status-on {
-  background: var(--success-subtle);
-  color: var(--success);
-}
-
-.status-off {
-  background: var(--danger-subtle);
-  color: var(--danger);
-}
-
 .control-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
+  gap: var(--space-5);
 }
 
 @media (max-width: 1200px) {
@@ -431,145 +376,75 @@ onUnmounted(() => {
   .lift-view {
     padding: var(--space-3);
   }
-  
+
+  .page-header {
+    margin-bottom: var(--space-3);
+  }
+
   .page-title {
     font-size: var(--text-2xl);
-    margin-bottom: 12px;
-    padding-left: 12px;
   }
-  
-  .page-title::before {
-    height: 20px;
-  }
-  
+
   .control-grid {
     grid-template-columns: 1fr;
-    gap: 12px;
+    gap: var(--space-3);
   }
-  
+
   .action-bar {
     flex-direction: column;
-    gap: 12px;
-    padding: 12px;
+    gap: var(--space-3);
+    padding: var(--space-3);
   }
-  
+
   .action-group {
     flex-wrap: wrap;
     justify-content: center;
-    gap: 8px;
+    gap: var(--space-2);
   }
-  
+
   .action-label {
     width: 100%;
     text-align: center;
     margin-bottom: 4px;
   }
-  
-  .btn-action {
-    flex: 1;
-    min-width: 80px;
-    padding: 12px 16px;
-    font-size: 14px;
-  }
-  
-  .manual-controls {
-    gap: 12px;
-  }
-  
-  .btn-up, .btn-down {
-    width: 56px;
-    height: 56px;
-    font-size: var(--text-3xl); font-family: var(--font-heading);
-  }
-  
-  .status-indicator {
-    width: 100%;
-    text-align: center;
-    padding: 10px;
-    font-size: 14px;
-  }
-  
+
   .card-header {
     padding: 14px 16px;
   }
-  
+
   .card-header h3 {
-  font-family: var(--font-heading);
+    font-family: var(--font-heading);
     font-size: 15px;
   }
-  
+
   .card-body {
     padding: 16px;
   }
-  
-  .position-display {
-    padding: 20px;
-  }
-  
-  .position-value {
-    font-size: 36px;
-  }
-  
-  .position-label {
-    font-size: 14px;
-  }
-  
-  .position-slider {
-    margin-top: 16px;
-  }
-  
-  .slider-labels {
-    font-size: 12px;
-  }
-  
+
   .control-group {
-    margin-bottom: 20px;
+    margin-bottom: var(--space-5);
   }
-  
+
   .control-group label {
     font-size: 14px;
     margin-bottom: 10px;
   }
-  
+
   .input-row {
     flex-direction: column;
     gap: 10px;
   }
-  
+
   .input-row input[type="range"] {
     width: 100%;
     accent-color: var(--accent);
   }
-  
+
   .input-row input[type="number"] {
     width: 100%;
     padding: 12px;
     font-size: 16px;
     text-align: center;
-  }
-  
-  .btn-primary {
-    width: 100%;
-    padding: 14px;
-    font-size: 15px;
-  }
-  
-  .presets-grid {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 10px;
-  }
-  
-  .btn-preset {
-    padding: 14px 8px;
-    font-size: 14px;
-  }
-  
-  .btn-preset .preset-name {
-    font-size: 13px;
-  }
-  
-  .btn-preset .preset-value {
-    font-size: 11px;
   }
 }
 
@@ -604,23 +479,6 @@ onUnmounted(() => {
   letter-spacing: 0.5px;
 }
 
-.status-badge {
-  padding: 4px 14px;
-  border-radius: 20px;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.badge-on {
-  background: var(--success-subtle);
-  color: var(--success);
-}
-
-.badge-off {
-  background: var(--danger-subtle);
-  color: var(--danger);
-}
-
 .card-body {
   padding: 20px;
 }
@@ -628,8 +486,8 @@ onUnmounted(() => {
 .readout {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin-bottom: 20px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
 }
 
 .readout-item {
@@ -694,7 +552,7 @@ onUnmounted(() => {
 }
 
 .control-group {
-  margin-bottom: 20px;
+  margin-bottom: var(--space-5);
 }
 
 .control-group label {
@@ -708,7 +566,7 @@ onUnmounted(() => {
 .input-row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .input-row input[type="range"] {
@@ -734,46 +592,11 @@ onUnmounted(() => {
   font-weight: 500;
 }
 
-.btn-primary {
-  width: 100%;
-  padding: 14px;
-  background: var(--success);
-  color: var(--text-inverse);
-  font-size: 14px;
-  font-weight: 600;
-  border-radius: 10px;
-}
-
-.btn-primary:hover {
-  background: var(--success);
-  color: var(--text-inverse);
-  transform: translateY(-2px);
-}
-
 .preset-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-2);
   margin-bottom: 14px;
-}
-
-.btn-preset {
-  display: flex;
-  justify-content: space-between;
-  padding: 14px 16px;
-  background: var(--bg-primary);
-  border: 2px solid var(--separator);
-  border-radius: 10px;
-  color: var(--text-secondary);
-  font-size: 13px;
-  transition: all var(--duration-fast) var(--ease-out);
-}
-
-.btn-preset:hover {
-  background: var(--success-subtle);
-  border-color: var(--success);
-  color: var(--success);
-  transform: translateX(4px);
 }
 
 .preset-name {
@@ -784,97 +607,5 @@ onUnmounted(() => {
   color: var(--text-quaternary);
   font-size: 12px;
   font-family: var(--font-mono);
-}
-
-.btn-home {
-  width: 100%;
-  padding: 14px;
-  background: var(--bg-primary);
-  border: 2px solid var(--separator);
-  border-radius: 10px;
-  color: var(--text-secondary);
-  font-size: 14px;
-  font-weight: 600;
-  transition: all var(--duration-fast) var(--ease-out);
-}
-
-.btn-home:hover {
-  background: var(--warning-subtle);
-  border-color: var(--warning);
-  color: var(--warning);
-  transform: translateY(-2px);
-}
-
-.manual-controls {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 20px;
-}
-
-.btn-manual {
-  padding: 16px;
-  font-size: 14px;
-  font-weight: 600;
-  border-radius: 10px;
-}
-
-.btn-up {
-  background: var(--success-subtle);
-  color: var(--success);
-  border: 2px solid var(--success);
-}
-
-.btn-up:hover {
-  background: var(--success);
-  transform: translateY(-2px);
-}
-
-.btn-down {
-  background: var(--danger-subtle);
-  color: var(--danger);
-  border: 2px solid var(--danger);
-}
-
-.btn-down:hover {
-  background: var(--danger);
-  transform: translateY(-2px);
-}
-
-.btn-stop {
-  background: var(--warning-subtle);
-  color: var(--warning);
-  border: 2px solid var(--warning);
-}
-
-.btn-stop:hover {
-  background: var(--warning);
-  transform: translateY(-2px);
-}
-
-.action-row {
-  display: flex;
-  gap: 10px;
-}
-
-.action-row .btn-secondary {
-  flex: 1;
-}
-
-.btn-secondary {
-  padding: 12px;
-  background: var(--bg-primary);
-  border: 2px solid var(--separator);
-  border-radius: 10px;
-  color: var(--text-secondary);
-  font-size: 13px;
-  font-weight: 600;
-  transition: all var(--duration-fast) var(--ease-out);
-}
-
-.btn-secondary:hover {
-  background: var(--bg-hover);
-  border-color: var(--text-quaternary);
-  transform: translateY(-2px);
 }
 </style>
