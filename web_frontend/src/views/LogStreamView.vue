@@ -10,13 +10,13 @@
       </div>
       <div class="toolbar-right">
         <button class="btn btn-secondary" @click="clearLogs" title="清空">
-          <span class="icon">🗑️</span> 清空
+          <Icon name="trash" size="sm" /> 清空
         </button>
         <button class="btn btn-secondary" @click="togglePause" :title="logStore.isPaused ? '继续' : '暂停'">
           <span class="icon">{{ logStore.isPaused ? '▶️' : '⏸️' }}</span> {{ logStore.isPaused ? '继续' : '暂停' }}
         </button>
         <button class="btn btn-primary" @click="reconnect" :disabled="logStore.isConnected" title="重新连接">
-          <span class="icon">🔄</span> 重连
+          <Icon name="power" size="sm" /> 重连
         </button>
         <div class="autoscroll-toggle">
           <label>
@@ -30,7 +30,7 @@
     <!-- 日志显示区域 -->
     <div class="log-container" ref="logContainer">
       <div v-if="logStore.logs.length === 0" class="empty-state">
-        <span class="empty-icon">📋</span>
+        <Icon name="terminal" size="lg" />
         <span class="empty-text">等待日志输出...</span>
       </div>
       <div 
@@ -52,6 +52,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useLogStreamStore } from '../stores/logStream'
+import { Icon } from '../components/ui'
 
 // Store
 const logStore = useLogStreamStore()

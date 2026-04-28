@@ -3,7 +3,7 @@
     <!-- 顶部状态栏 -->
     <div class="status-header">
       <div class="mode-badge" :class="sensorStore.mode">
-        <span class="mode-icon">{{ modeIcon }}</span>
+        <Icon :name="modeIcon" size="sm" />
         <span class="mode-text">{{ modeText }}</span>
       </div>
       
@@ -110,7 +110,7 @@
         @click="killAll"
         :disabled="sensorStore.isCommandPending"
       >
-        <span class="btn-icon">💀</span>
+        <Icon name="alert" size="sm" />
         <span class="btn-label">强制停止</span>
       </button>
     </div>
@@ -150,7 +150,7 @@
           <!-- ROS节点树 -->
           <div v-if="activeTab === 'nodes'" class="ros-tree">
             <div v-if="sensorStore.rosNodes.length === 0" class="empty-state">
-              <span class="empty-icon">🌐</span>
+              <span class="empty-icon"><Icon name="sensors" size="lg" /></span>
               <span class="empty-text">暂无ROS节点</span>
               <span class="empty-hint">启动传感器后将自动发现节点</span>
             </div>
@@ -168,7 +168,7 @@
                   <span class="tree-toggle">
                     {{ sensorStore.isNodeExpanded(node.name) ? '▼' : '▶' }}
                   </span>
-                  <span class="tree-icon">🟢</span>
+                  <span class="tree-icon"><Icon name="sensors" size="sm" /></span>
                   <span class="tree-name" :title="node.name">{{ node.name }}</span>
                   <span class="tree-badge" v-if="node.publishing.length">Pub:{{ node.publishing.length }}</span>
                   <span class="tree-badge sub" v-if="node.subscribing.length">Sub:{{ node.subscribing.length }}</span>
@@ -178,7 +178,7 @@
                   <!-- Publications -->
                   <div v-if="node.publishing.length" class="tree-section">
                     <div class="section-header">
-                      <span class="section-icon">📤</span>
+                      <span class="section-icon">Pub</span>
                       <span>发布 ({{ node.publishing.length }})</span>
                     </div>
                     <div 
@@ -186,7 +186,7 @@
                       :key="'pub-'+idx"
                       class="tree-leaf"
                     >
-                      <span class="leaf-icon">📡</span>
+                      <span class="leaf-icon"><Icon name="sensors" size="sm" /></span>
                       <span class="leaf-name" :title="topic">{{ topic }}</span>
                     </div>
                   </div>
@@ -194,7 +194,7 @@
                   <!-- Subscriptions -->
                   <div v-if="node.subscribing.length" class="tree-section">
                     <div class="section-header">
-                      <span class="section-icon">📥</span>
+                      <span class="section-icon">Sub</span>
                       <span>订阅 ({{ node.subscribing.length }})</span>
                     </div>
                     <div 
@@ -202,7 +202,7 @@
                       :key="'sub-'+idx"
                       class="tree-leaf"
                     >
-                      <span class="leaf-icon">📡</span>
+                      <span class="leaf-icon"><Icon name="sensors" size="sm" /></span>
                       <span class="leaf-name" :title="topic">{{ topic }}</span>
                     </div>
                   </div>
@@ -210,7 +210,7 @@
                   <!-- Services -->
                   <div v-if="node.services.length" class="tree-section">
                     <div class="section-header">
-                      <span class="section-icon">🔧</span>
+                      <span class="section-icon"><Icon name="settings" size="sm" /></span>
                       <span>服务 ({{ node.services.length }})</span>
                     </div>
                     <div 
@@ -218,7 +218,7 @@
                       :key="'srv-'+idx"
                       class="tree-leaf"
                     >
-                      <span class="leaf-icon">⚙️</span>
+                      <span class="leaf-icon"><Icon name="settings" size="sm" /></span>
                       <span class="leaf-name" :title="srv">{{ srv }}</span>
                     </div>
                   </div>
@@ -230,7 +230,7 @@
           <!-- ROS Topics -->
           <div v-else-if="activeTab === 'topics'" class="ros-tree">
             <div v-if="sensorStore.rosTopics.length === 0" class="empty-state">
-              <span class="empty-icon">📡</span>
+              <span class="empty-icon"><Icon name="sensors" size="lg" /></span>
               <span class="empty-text">暂无ROS Topics</span>
               <span class="empty-hint">启动传感器后将自动发现Topics</span>
             </div>
@@ -248,7 +248,7 @@
                   <span class="tree-toggle">
                     {{ sensorStore.isTopicExpanded(topic.name) ? '▼' : '▶' }}
                   </span>
-                  <span class="tree-icon">📡</span>
+                  <span class="tree-icon"><Icon name="sensors" size="sm" /></span>
                   <span class="tree-name" :title="topic.name">{{ topic.name }}</span>
                   <span class="tree-type" :title="topic.type">{{ formatTopicType(topic.type) }}</span>
                 </div>
@@ -257,7 +257,7 @@
                   <!-- Publishers -->
                   <div v-if="topic.publishers.length" class="tree-section">
                     <div class="section-header">
-                      <span class="section-icon">📤</span>
+                      <span class="section-icon">Pub</span>
                       <span>发布者 ({{ topic.publishers.length }})</span>
                     </div>
                     <div 
@@ -265,7 +265,7 @@
                       :key="'pub-'+idx"
                       class="tree-leaf"
                     >
-                      <span class="leaf-icon">🟢</span>
+                      <span class="leaf-icon dot-green"></span>
                       <span class="leaf-name" :title="pub">{{ pub }}</span>
                     </div>
                   </div>
@@ -273,7 +273,7 @@
                   <!-- Subscribers -->
                   <div v-if="topic.subscribers.length" class="tree-section">
                     <div class="section-header">
-                      <span class="section-icon">📥</span>
+                      <span class="section-icon">Sub</span>
                       <span>订阅者 ({{ topic.subscribers.length }})</span>
                     </div>
                     <div 
@@ -281,7 +281,7 @@
                       :key="'sub-'+idx"
                       class="tree-leaf"
                     >
-                      <span class="leaf-icon">🔵</span>
+                      <span class="leaf-icon dot-blue"></span>
                       <span class="leaf-name" :title="sub">{{ sub }}</span>
                     </div>
                   </div>
@@ -294,7 +294,7 @@
           <div v-else class="process-list">
             <!-- roscore -->
             <div class="node-item roscore" :class="{ 'running': sensorStore.roscore.alive }">
-              <div class="node-icon">🌐</div>
+              <div class="node-icon"><Icon name="sensors" size="md" /></div>
               <div class="node-info">
                 <div class="node-name">roscore</div>
                 <div class="node-detail">ROS Master</div>
@@ -318,7 +318,7 @@
               class="node-item"
               :class="{ 'running': node.status === 'running' }"
             >
-              <div class="node-icon">{{ nodeIcon(node.name) }}</div>
+              <div class="node-icon"><Icon :name="nodeIcon(node.name)" size="md" /></div>
               <div class="node-info">
                 <div class="node-name">{{ node.name }}</div>
                 <div class="node-detail">{{ node.package }}</div>
@@ -337,7 +337,7 @@
             
             <!-- 录制进程 -->
             <div class="node-item recorder" :class="{ 'running': sensorStore.recordProcess.alive }">
-              <div class="node-icon">📹</div>
+              <div class="node-icon"><Icon name="record" size="md" /></div>
               <div class="node-info">
                 <div class="node-name">kitti_recorder</div>
                 <div class="node-detail">数据录制</div>
@@ -356,7 +356,7 @@
             
             <!-- 回放进程 -->
             <div class="node-item replayer" :class="{ 'running': sensorStore.replayProcess.alive }">
-              <div class="node-icon">📼</div>
+              <div class="node-icon"><Icon name="play" size="md" /></div>
               <div class="node-info">
                 <div class="node-name">rosbag_play</div>
                 <div class="node-detail">数据回放</div>
@@ -381,9 +381,9 @@
         <!-- 录制文件浏览器 -->
         <div class="panel recording-browser-panel">
           <div class="panel-header">
-            <h3>📁 录制文件</h3>
+            <h3>录制文件</h3>
             <button class="btn-refresh" @click="refreshFolders" :disabled="loadingFolders">
-              <span :class="{ 'spin': loadingFolders }">🔄</span>
+              <Icon name="chevron-down" size="sm" :class="{ spin: loadingFolders }" />
             </button>
           </div>
           <div class="panel-content recording-browser">
@@ -432,7 +432,7 @@
                 >
                   <div class="content-main" @click="toggleExpand(item.name)">
                     <span class="content-icon">
-                      {{ item.name === 'rosbag' ? '🎬' : (item.name.startsWith('image') ? '🖼️' : (item.name === 'velodyne_points' ? '☁️' : '📄')) }}
+                      <Icon :name="item.name === 'rosbag' ? 'record' : 'folder'" size="sm" />
                     </span>
                     <div class="content-info">
                       <span class="content-name">{{ item.name }}</span>
@@ -451,7 +451,7 @@
                       :class="{ 'active': bag.is_active, 'selected': selectedBagFile === bag.name }"
                       @click.stop="selectBagFile(bag.name)"
                     >
-                      <span class="bag-status">{{ bag.is_active ? '🔴' : '⭕' }}</span>
+                      <span class="bag-status" :class="{ active: bag.is_active }"></span>
                       <div class="bag-file-info">
                         <span class="bag-file-name">{{ formatBagName(bag.name) }}</span>
                         <span class="bag-file-size">{{ bag.size_str }}</span>
@@ -463,11 +463,11 @@
             </div>
             
             <div v-else-if="!selectedFolderName" class="empty-state">
-              <span class="empty-icon">📂</span>
+              <Icon name="folder" size="lg" />
               <span class="empty-text">请选择录制文件夹</span>
             </div>
             <div v-else class="empty-state">
-              <span class="empty-icon">⏳</span>
+              <Icon name="clock" size="lg" />
               <span class="empty-text">加载中...</span>
             </div>
           </div>
@@ -476,8 +476,8 @@
         <!-- 错误信息 -->
         <div v-if="sensorStore.errorMessage" class="panel error-panel">
           <div class="panel-header">
-            <h3>⚠️ 错误</h3>
-            <button class="btn-close" @click="sensorStore.clearError">✕</button>
+            <h3><Icon name="alert" size="sm" /> 错误</h3>
+            <button class="btn-close" @click="sensorStore.clearError"><Icon name="close" size="sm" /></button>
           </div>
           <div class="panel-content">
             <p class="error-message">{{ sensorStore.errorMessage }}</p>
@@ -491,19 +491,19 @@
           </div>
           <div class="panel-content">
             <div class="help-item">
-              <span class="help-icon">1️⃣</span>
+              <span class="help-icon">1.</span>
               <span class="help-text">点击"打开传感器"启动所有传感器节点</span>
             </div>
             <div class="help-item">
-              <span class="help-icon">2️⃣</span>
+              <span class="help-icon">2.</span>
               <span class="help-text">传感器运行后可点击"开始录制"保存数据</span>
             </div>
             <div class="help-item">
-              <span class="help-icon">3️⃣</span>
+              <span class="help-icon">3.</span>
               <span class="help-text">录制完成后可回放或关闭传感器</span>
             </div>
             <div class="help-item simulation-hint" v-if="sensorStore.isSimulation">
-              <span class="help-icon">💡</span>
+              <Icon name="alert" size="sm" />
               <span class="help-text">当前为模拟模式，进程状态为虚拟显示</span>
             </div>
           </div>
@@ -534,7 +534,7 @@ let folderRefreshInterval = null  // 自动刷新定时器
 
 // 计算属性
 const modeIcon = computed(() => {
-  return sensorStore.isSimulation ? '🔧' : '🔌'
+  return sensorStore.isSimulation ? 'settings' : 'power'
 })
 
 const modeText = computed(() => {
@@ -548,13 +548,13 @@ const sensorNodes = computed(() => {
 // 节点图标映射
 function nodeIcon(name) {
   const icons = {
-    sensorgps: '📡',
-    camera_publisher: '📷',
-    zed2: '🎥',
-    camera_compress: '🗜️',
-    livox: '📡'
+    sensorgps: 'sensors',
+    camera_publisher: 'sensors',
+    zed2: 'sensors',
+    camera_compress: 'sensors',
+    livox: 'sensors'
   }
-  return icons[name] || '🔧'
+  return icons[name] || 'settings'
 }
 
 // 状态文本
@@ -1824,8 +1824,26 @@ onUnmounted(() => {
 }
 
 .bag-status {
-  font-size: 12px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--text-tertiary);
   flex-shrink: 0;
+  &.active { background: var(--danger); }
+}
+
+.dot-green {
+  display: inline-block;
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--success);
+}
+
+.dot-blue {
+  display: inline-block;
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--accent-blue);
 }
 
 .bag-file-info {

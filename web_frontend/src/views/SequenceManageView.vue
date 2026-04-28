@@ -95,7 +95,7 @@
 
         <!-- 空状态 -->
         <div v-if="!sequenceData" class="editor-empty">
-          <div class="empty-art">🎨</div>
+          <div class="empty-art"><Icon name="sequence" size="lg" /></div>
           <h2>开始创建序列</h2>
           <p>从左侧选择一个序列进行编辑，或点击右上角创建新序列</p>
         </div>
@@ -137,15 +137,15 @@
               <span class="pill-label">总时长</span>
             </div>
             <div class="stat-pill" :class="{ inactive: !hasCarControl }">
-              <span class="pill-icon">🚗</span>
+              <Icon name="vehicle" size="sm" />
               <span class="pill-label">车辆</span>
             </div>
             <div class="stat-pill" :class="{ inactive: !hasGimbalControl }">
-              <span class="pill-icon">🎥</span>
+              <Icon name="gimbal" size="sm" />
               <span class="pill-label">云台</span>
             </div>
             <div class="stat-pill" :class="{ inactive: !hasLiftControl }">
-              <span class="pill-icon">⬆️</span>
+              <Icon name="lift" size="sm" />
               <span class="pill-label">升降</span>
             </div>
           </div>
@@ -161,7 +161,7 @@
 
             <div v-if="!sequenceData.timeline?.length" class="timeline-empty">
               <div class="empty-hint">
-                <span class="hint-icon">➕</span>
+                <Icon name="plus" size="sm" />
                 <p>点击"添加关键点"开始构建序列</p>
               </div>
             </div>
@@ -218,7 +218,7 @@
                   <!-- 车辆控制 -->
                   <div class="control-section">
                     <div class="section-label">
-                      <span class="label-icon">🚗</span>
+                      <Icon name="vehicle" size="sm" />
                       <span>车辆控制</span>
                     </div>
                     <div class="control-fields">
@@ -243,7 +243,7 @@
                   <!-- 云台控制 -->
                   <div class="control-section">
                     <div class="section-label">
-                      <span class="label-icon">🎥</span>
+                      <Icon name="gimbal" size="sm" />
                       <span>云台控制</span>
                     </div>
                     <div class="control-fields">
@@ -288,7 +288,7 @@
               @click="saveSequence"
               :disabled="!canSave"
             >
-              <span>💾</span> 保存序列
+              保存序列
             </button>
           </div>
         </template>

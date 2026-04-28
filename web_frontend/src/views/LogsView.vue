@@ -46,7 +46,7 @@
             <span class="icon">↻</span> 刷新
           </button>
           <button class="btn-flush" @click="flushLogFile" :disabled="!selectedFile">
-            <span class="icon">💾</span> Flush
+            <Icon name="folder" size="sm" /> Flush
           </button>
         </div>
         
@@ -85,7 +85,7 @@
                     @click="selectFile(file)"
                   >
                     <div class="file-icon" :class="'icon-' + file.type">
-                      {{ getFileIcon(file.type) }}
+                      <Icon :name="getFileIcon(file.type)" size="sm" />
                     </div>
                     <div class="file-info">
                       <div class="file-name">{{ file.displayName }}</div>
@@ -137,7 +137,7 @@
         
         <div class="log-viewer" ref="logViewer">
           <div v-if="!selectedFile" class="empty-viewer">
-            <div class="empty-icon">📄</div>
+            <div class="empty-icon"><Icon name="terminal" size="lg" /></div>
             <div class="empty-text">请选择左侧日志文件查看内容</div>
           </div>
           <div v-else-if="loading" class="loading-state">
@@ -200,6 +200,7 @@
 <script setup>
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
+import { Icon } from '../components/ui'
 
 const hardware = useHardwareStore()
 
@@ -371,13 +372,13 @@ function getFileType(filename) {
 // 获取文件图标
 function getFileIcon(type) {
   const icons = {
-    app: '📝',
-    state: '📊',
-    sensor: '📈',
-    can: '🚌',
-    other: '📄'
+    app: 'terminal',
+    state: 'dashboard',
+    sensor: 'sensors',
+    can: 'settings',
+    other: 'folder'
   }
-  return icons[type] || '📄'
+  return icons[type] || 'folder'
 }
 
 // 切换日期展开
