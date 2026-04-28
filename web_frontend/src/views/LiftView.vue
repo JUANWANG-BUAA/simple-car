@@ -329,7 +329,8 @@ onUnmounted(() => {
 }
 
 .btn-enable:hover:not(:disabled) {
-  background: var(--success); color: var(--text-inverse);
+  background: var(--success);
+  color: var(--text-inverse);
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
 }
@@ -385,7 +386,8 @@ onUnmounted(() => {
 }
 
 .btn-manual-compact.btn-up:hover {
-  background: var(--success); color: var(--text-inverse);
+  background: var(--success);
+  color: var(--text-inverse);
   transform: translateY(-1px);
 }
 
@@ -683,7 +685,7 @@ onUnmounted(() => {
 
 .progress-fill {
   height: 100%;
-  background: var(--accent);;
+  background: var(--accent);
   transition: width 0.4s ease;
   border-radius: 7px;
   box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);
@@ -751,7 +753,8 @@ onUnmounted(() => {
 }
 
 .btn-primary:hover {
-  background: var(--success); color: var(--text-inverse);
+  background: var(--success);
+  color: var(--text-inverse);
   transform: translateY(-2px);
   box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
 }

@@ -165,15 +165,6 @@
   }
 }
 
-@keyframes glow {
-  0%, 100% {
-    box-shadow: 0 0 5px var(--accent-glow);
-  }
-  50% {
-    box-shadow: 0 0 20px var(--accent-glow), 0 0 40px var(--accent-glow);
-  }
-}
-
 @keyframes float {
   0%, 100% {
     transform: translateY(0);
@@ -304,10 +295,6 @@
   animation: spinSlow 3s linear infinite;
 }
 
-.animate-glow {
-  animation: glow 2s ease-in-out infinite;
-}
-
 .animate-float {
   animation: float 3s ease-in-out infinite;
 }
@@ -351,14 +338,6 @@
   
   &:hover {
     transform: scale(1.02);
-  }
-}
-
-.hover-glow {
-  transition: box-shadow var(--duration-normal) var(--ease-out);
-  
-  &:hover {
-    box-shadow: 0 0 20px var(--accent-glow);
   }
 }
 

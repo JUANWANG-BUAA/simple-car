@@ -633,7 +633,7 @@ onMounted(() => {
   transform: translateY(-50%);
   width: 4px;
   height: 24px;
-  background: var(--accent);;
+  background: var(--accent);
   border-radius: 2px;
 }
 
@@ -712,7 +712,7 @@ onMounted(() => {
 }
 
 .btn-refresh:hover {
-  background: var(--accent);;
+  background: var(--accent);
   border-color: var(--accent);
   color: var(--text-inverse);
   transform: translateY(-2px);
@@ -971,7 +971,7 @@ onMounted(() => {
 
 .btn-search {
   padding: 10px 20px;
-  background: var(--accent);;
+  background: var(--accent);
   color: var(--text-inverse);
   border-radius: 8px;
   font-size: 13px;
@@ -1174,7 +1174,7 @@ onMounted(() => {
 }
 
 .btn-load-more:hover {
-  background: var(--accent);;
+  background: var(--accent);
   border-color: var(--accent);
   color: var(--text-inverse);
   transform: translateY(-2px);
@@ -1214,7 +1214,7 @@ onMounted(() => {
 }
 
 .btn-footer:hover:not(:disabled) {
-  background: var(--accent);;
+  background: var(--accent);
   border-color: var(--accent);
   color: var(--text-inverse);
   transform: translateY(-2px);
