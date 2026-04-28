@@ -5,17 +5,17 @@
   </span>
 </template>
 
-<script setup>
+<script setup lang="ts">
 defineProps({
   variant: {
     type: String,
     default: 'default',
-    validator: (v) => ['default', 'success', 'warning', 'danger', 'accent'].includes(v)
+    validator: (v: string) => ['default', 'success', 'warning', 'danger', 'accent'].includes(v)
   },
   size: {
     type: String,
     default: 'md',
-    validator: (v) => ['sm', 'md', 'lg'].includes(v)
+    validator: (v: string) => ['sm', 'md', 'lg'].includes(v)
   },
   dot: Boolean
 })
@@ -26,6 +26,7 @@ defineProps({
 @use '../../styles/mixins-v2.scss' as *;
 
 .badge {
+  font-family: "Poppins", Arial, sans-serif;
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -55,17 +56,17 @@ defineProps({
 
   &.success {
     background: var(--success-subtle);
-    color: #1D7D36;
+    color: var(--success);
   }
 
   &.warning {
     background: var(--warning-subtle);
-    color: #B85C00;
+    color: var(--warning);
   }
 
   &.danger {
     background: var(--danger-subtle);
-    color: #C41C14;
+    color: var(--danger);
   }
 
   &.accent {

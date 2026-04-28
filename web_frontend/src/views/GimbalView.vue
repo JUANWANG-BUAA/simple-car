@@ -404,7 +404,7 @@ input[type='range'] {
 .num-input,
 .unit {
   height: 38px;
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--separator);
   border-radius: var(--radius-md);
   background: var(--bg-tertiary);
   color: var(--text-primary);
@@ -453,7 +453,7 @@ input[type='range'] {
 
   &:hover {
     background: var(--accent-subtle);
-    border-color: var(--border-focus);
+    border-color: var(--accent);
   }
 
   span {

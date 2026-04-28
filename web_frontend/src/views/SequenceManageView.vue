@@ -539,31 +539,12 @@ onMounted(() => {
 <style scoped>
 /* ===== 基础变量 - 浅色主题 ===== */
 .sequence-studio {
-  --studio-bg: #f8fafc;
-  --panel-bg: #ffffff;
-  --panel-border: #e2e8f0;
-  --text-primary: #1e293b;
-  --text-secondary: #64748b;
-  --text-muted: #94a3b8;
-  --accent-primary: #6366f1;
-  --accent-secondary: #8b5cf6;
-  --accent-gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
-  --success: #10b981;
-  --danger: #ef4444;
-  --warning: #f59e0b;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --shadow-glow: 0 4px 14px rgba(99, 102, 241, 0.25);
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-  
   display: flex;
   flex-direction: column;
   min-height: 100%;
-  background: var(--studio-bg);
+  background: var(--bg-secondary);
   color: var(--text-primary);
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-heading);
 }
 
 /* ===== 顶部导航 ===== */
@@ -572,9 +553,9 @@ onMounted(() => {
   align-items: center;
   justify-content: space-between;
   padding: 16px 24px;
-  background: var(--panel-bg);
-  border-bottom: 1px solid var(--panel-border);
-  box-shadow: var(--shadow-sm);
+  background: var(--bg-primary);
+  border-bottom: 1px solid var(--separator);
+  box-shadow: var(--shadow-card);
   flex-shrink: 0;
 }
 
@@ -590,10 +571,10 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--accent-gradient);
+  background: var(--accent);
   border-radius: var(--radius-md);
   font-size: 22px;
-  box-shadow: var(--shadow-glow);
+  box-shadow: var(--shadow-card);
 }
 
 .brand-text h1 {
@@ -605,7 +586,7 @@ onMounted(() => {
 
 .brand-subtitle {
   font-size: 13px;
-  color: var(--text-secondary);
+  color: var(--text-tertiary);
 }
 
 .btn-create {
@@ -613,7 +594,7 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   padding: 10px 20px;
-  background: var(--accent-gradient);
+  background: var(--accent);
   border: none;
   border-radius: var(--radius-md);
   color: white;
@@ -621,7 +602,7 @@ onMounted(() => {
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s;
-  box-shadow: var(--shadow-glow);
+  box-shadow: var(--shadow-card);
 }
 
 .btn-create:hover {
@@ -647,21 +628,21 @@ onMounted(() => {
 .sequence-library {
   display: flex;
   flex-direction: column;
-  background: var(--panel-bg);
-  border-right: 1px solid var(--panel-border);
+  background: var(--bg-primary);
+  border-right: 1px solid var(--separator);
   overflow: hidden;
 }
 
 .library-search {
   padding: 16px;
-  border-bottom: 1px solid var(--panel-border);
+  border-bottom: 1px solid var(--separator);
 }
 
 .search-input {
   width: 100%;
   padding: 10px 14px;
-  background: var(--studio-bg);
-  border: 1px solid var(--panel-border);
+  background: var(--bg-secondary);
+  border: 1px solid var(--separator);
   border-radius: var(--radius-md);
   color: var(--text-primary);
   font-size: 14px;
@@ -670,12 +651,12 @@ onMounted(() => {
 }
 
 .search-input::placeholder {
-  color: var(--text-muted);
+  color: var(--text-quaternary);
 }
 
 .search-input:focus {
-  border-color: var(--accent-primary);
-  background: var(--panel-bg);
+  border-color: var(--accent);
+  background: var(--bg-primary);
   box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
 }
 
@@ -692,7 +673,7 @@ onMounted(() => {
   justify-content: center;
   padding: 48px 24px;
   text-align: center;
-  color: var(--text-secondary);
+  color: var(--text-tertiary);
 }
 
 .empty-illustration {
@@ -709,7 +690,7 @@ onMounted(() => {
 .btn-text-link {
   background: none;
   border: none;
-  color: var(--accent-primary);
+  color: var(--accent);
   font-size: 14px;
   cursor: pointer;
   text-decoration: underline;
@@ -717,7 +698,7 @@ onMounted(() => {
 }
 
 .btn-text-link:hover {
-  color: var(--accent-secondary);
+  color: var(--accent-blue);
 }
 
 /* 序列卡片网格 */
@@ -732,24 +713,24 @@ onMounted(() => {
   align-items: center;
   gap: 14px;
   padding: 14px;
-  background: var(--panel-bg);
-  border: 1px solid var(--panel-border);
+  background: var(--bg-primary);
+  border: 1px solid var(--separator);
   border-radius: var(--radius-md);
   cursor: pointer;
   transition: all 0.2s;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-card);
 }
 
 .sequence-card:hover {
-  border-color: var(--accent-primary);
+  border-color: var(--accent);
   transform: translateX(4px);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-card-hover);
 }
 
 .sequence-card.active {
   background: rgba(99, 102, 241, 0.08);
-  border-color: var(--accent-primary);
-  box-shadow: 0 0 0 1px var(--accent-primary), var(--shadow-md);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent), var(--shadow-card-hover);
 }
 
 .sequence-card.running {
@@ -758,8 +739,8 @@ onMounted(() => {
 
 @keyframes running-pulse {
   0%, 100% { 
-    border-color: var(--accent-primary);
-    box-shadow: 0 0 0 1px var(--accent-primary);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
   }
   50% { 
     border-color: var(--success);
@@ -774,7 +755,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--studio-bg);
+  background: var(--bg-secondary);
   border-radius: var(--radius-sm);
   flex-shrink: 0;
 }
@@ -816,7 +797,7 @@ onMounted(() => {
   display: flex;
   gap: 12px;
   font-size: 12px;
-  color: var(--text-secondary);
+  color: var(--text-tertiary);
 }
 
 .meta-item {
@@ -840,8 +821,8 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--studio-bg);
-  border: 1px solid var(--panel-border);
+  background: var(--bg-secondary);
+  border: 1px solid var(--separator);
   border-radius: var(--radius-sm);
   color: var(--text-primary);
   font-size: 12px;
@@ -850,8 +831,8 @@ onMounted(() => {
 }
 
 .action-btn:hover {
-  background: var(--panel-bg);
-  border-color: var(--accent-primary);
+  background: var(--bg-primary);
+  border-color: var(--accent);
 }
 
 .action-btn.run:hover {
@@ -864,7 +845,7 @@ onMounted(() => {
 }
 
 .action-btn.stop:hover {
-  background: #dc2626;
+  background: var(--danger);
 }
 
 /* ===== 右侧：序列编辑器 ===== */
@@ -872,7 +853,7 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--studio-bg);
+  background: var(--bg-secondary);
 }
 
 .editor-empty {
@@ -883,7 +864,7 @@ onMounted(() => {
   flex: 1;
   padding: 48px;
   text-align: center;
-  color: var(--text-secondary);
+  color: var(--text-tertiary);
 }
 
 .empty-art {
@@ -908,7 +889,7 @@ onMounted(() => {
 /* 编辑器头部 */
 .editor-header {
   padding: 24px;
-  border-bottom: 1px solid var(--panel-border);
+  border-bottom: 1px solid var(--separator);
 }
 
 .header-main {
@@ -920,8 +901,8 @@ onMounted(() => {
 .title-input {
   flex: 1;
   padding: 12px 16px;
-  background: var(--panel-bg);
-  border: 1px solid var(--panel-border);
+  background: var(--bg-primary);
+  border: 1px solid var(--separator);
   border-radius: var(--radius-md);
   color: var(--text-primary);
   font-size: 18px;
@@ -930,38 +911,38 @@ onMounted(() => {
 }
 
 .title-input::placeholder {
-  color: var(--text-muted);
+  color: var(--text-quaternary);
 }
 
 .title-input:focus {
-  border-color: var(--accent-primary);
+  border-color: var(--accent);
   box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
 }
 
 .filename-input {
   width: 200px;
   padding: 12px 16px;
-  background: var(--panel-bg);
-  border: 1px solid var(--panel-border);
+  background: var(--bg-primary);
+  border: 1px solid var(--separator);
   border-radius: var(--radius-md);
-  color: var(--text-secondary);
+  color: var(--text-tertiary);
   font-size: 14px;
-  font-family: 'Consolas', monospace;
+  font-family: var(--font-mono);
   outline: none;
 }
 
 .filename-input:focus {
-  border-color: var(--accent-primary);
+  border-color: var(--accent);
   box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
 }
 
 .desc-input {
   width: 100%;
   padding: 12px 16px;
-  background: var(--panel-bg);
-  border: 1px solid var(--panel-border);
+  background: var(--bg-primary);
+  border: 1px solid var(--separator);
   border-radius: var(--radius-md);
-  color: var(--text-secondary);
+  color: var(--text-tertiary);
   font-size: 14px;
   resize: vertical;
   min-height: 60px;
@@ -969,11 +950,11 @@ onMounted(() => {
 }
 
 .desc-input::placeholder {
-  color: var(--text-muted);
+  color: var(--text-quaternary);
 }
 
 .desc-input:focus {
-  border-color: var(--accent-primary);
+  border-color: var(--accent);
   box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
 }
 
@@ -982,7 +963,7 @@ onMounted(() => {
   display: flex;
   gap: 12px;
   padding: 16px 24px;
-  border-bottom: 1px solid var(--panel-border);
+  border-bottom: 1px solid var(--separator);
   overflow-x: auto;
 }
 
@@ -991,22 +972,22 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   padding: 8px 16px;
-  background: var(--panel-bg);
-  border: 1px solid var(--panel-border);
+  background: var(--bg-primary);
+  border: 1px solid var(--separator);
   border-radius: 100px;
   font-size: 13px;
   white-space: nowrap;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-card);
 }
 
 .stat-pill.inactive {
   opacity: 0.5;
-  background: var(--studio-bg);
+  background: var(--bg-secondary);
 }
 
 .pill-value {
   font-weight: 600;
-  color: var(--accent-primary);
+  color: var(--accent);
 }
 
 .pill-icon {
@@ -1014,7 +995,7 @@ onMounted(() => {
 }
 
 .pill-label {
-  color: var(--text-secondary);
+  color: var(--text-tertiary);
 }
 
 /* 时间线编辑器 */
@@ -1031,14 +1012,14 @@ onMounted(() => {
   align-items: center;
   justify-content: space-between;
   padding: 16px 24px;
-  border-bottom: 1px solid var(--panel-border);
+  border-bottom: 1px solid var(--separator);
 }
 
 .timeline-toolbar h3 {
   font-size: 14px;
   font-weight: 500;
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--text-tertiary);
 }
 
 .btn-add-point {
@@ -1047,9 +1028,9 @@ onMounted(() => {
   gap: 6px;
   padding: 8px 16px;
   background: rgba(99, 102, 241, 0.2);
-  border: 1px solid var(--accent-primary);
+  border: 1px solid var(--accent);
   border-radius: var(--radius-md);
-  color: var(--accent-primary);
+  color: var(--accent);
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
@@ -1057,7 +1038,7 @@ onMounted(() => {
 }
 
 .btn-add-point:hover {
-  background: var(--accent-primary);
+  background: var(--accent);
   color: white;
 }
 
@@ -1074,7 +1055,7 @@ onMounted(() => {
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  color: var(--text-muted);
+  color: var(--text-quaternary);
 }
 
 .hint-icon {
@@ -1095,22 +1076,22 @@ onMounted(() => {
 }
 
 .timeline-node {
-  background: var(--panel-bg);
-  border: 1px solid var(--panel-border);
+  background: var(--bg-primary);
+  border: 1px solid var(--separator);
   border-radius: var(--radius-md);
   margin-bottom: 12px;
   overflow: hidden;
   transition: all 0.2s;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-card);
 }
 
 .timeline-node:hover {
-  border-color: var(--accent-primary);
+  border-color: var(--accent);
 }
 
 .timeline-node.expanded {
-  border-color: var(--accent-primary);
-  box-shadow: 0 0 0 1px var(--accent-primary), var(--shadow-md);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent), var(--shadow-card-hover);
 }
 
 .node-header {
@@ -1132,7 +1113,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--accent-gradient);
+  background: var(--accent);
   border-radius: 50%;
   font-size: 12px;
   font-weight: 600;
@@ -1148,8 +1129,8 @@ onMounted(() => {
 .time-input {
   width: 70px;
   padding: 6px 10px;
-  background: var(--studio-bg);
-  border: 1px solid var(--panel-border);
+  background: var(--bg-secondary);
+  border: 1px solid var(--separator);
   border-radius: var(--radius-sm);
   color: var(--text-primary);
   font-size: 16px;
@@ -1159,12 +1140,12 @@ onMounted(() => {
 }
 
 .time-input:focus {
-  border-color: var(--accent-primary);
+  border-color: var(--accent);
   box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.1);
 }
 
 .time-unit {
-  color: var(--text-secondary);
+  color: var(--text-tertiary);
   font-size: 14px;
 }
 
@@ -1182,7 +1163,7 @@ onMounted(() => {
 }
 
 .preview-dot.car { background: var(--success); }
-.preview-dot.gimbal { background: var(--accent-primary); }
+.preview-dot.gimbal { background: var(--accent); }
 .preview-dot.lift { background: var(--warning); }
 
 .node-controls {
@@ -1196,18 +1177,18 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--studio-bg);
-  border: 1px solid var(--panel-border);
+  background: var(--bg-secondary);
+  border: 1px solid var(--separator);
   border-radius: var(--radius-sm);
-  color: var(--text-secondary);
+  color: var(--text-tertiary);
   font-size: 14px;
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .ctrl-btn:hover:not(:disabled) {
-  background: var(--panel-bg);
-  border-color: var(--accent-primary);
+  background: var(--bg-primary);
+  border-color: var(--accent);
   color: var(--text-primary);
 }
 
@@ -1224,12 +1205,12 @@ onMounted(() => {
 /* 节点详情 */
 .node-details {
   padding: 0 16px 16px;
-  border-top: 1px solid var(--panel-border);
+  border-top: 1px solid var(--separator);
 }
 
 .control-section {
   padding: 16px 0;
-  border-bottom: 1px solid var(--panel-border);
+  border-bottom: 1px solid var(--separator);
 }
 
 .control-section:last-child {
@@ -1242,7 +1223,7 @@ onMounted(() => {
   gap: 8px;
   font-size: 13px;
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--text-tertiary);
   margin-bottom: 12px;
 }
 
@@ -1268,14 +1249,14 @@ onMounted(() => {
 
 .field-group label {
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--text-quaternary);
 }
 
 .field-group input,
 .field-group select {
   padding: 10px 12px;
-  background: var(--studio-bg);
-  border: 1px solid var(--panel-border);
+  background: var(--bg-secondary);
+  border: 1px solid var(--separator);
   border-radius: var(--radius-sm);
   color: var(--text-primary);
   font-size: 14px;
@@ -1284,7 +1265,7 @@ onMounted(() => {
 
 .field-group input:focus,
 .field-group select:focus {
-  border-color: var(--accent-primary);
+  border-color: var(--accent);
   box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.1);
 }
 
@@ -1294,24 +1275,24 @@ onMounted(() => {
   justify-content: flex-end;
   gap: 12px;
   padding: 16px 24px;
-  border-top: 1px solid var(--panel-border);
-  background: var(--panel-bg);
+  border-top: 1px solid var(--separator);
+  background: var(--bg-primary);
 }
 
 .btn-secondary {
   padding: 10px 20px;
-  background: var(--panel-bg);
-  border: 1px solid var(--panel-border);
+  background: var(--bg-primary);
+  border: 1px solid var(--separator);
   border-radius: var(--radius-md);
-  color: var(--text-secondary);
+  color: var(--text-tertiary);
   font-size: 14px;
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .btn-secondary:hover {
-  background: var(--studio-bg);
-  border-color: var(--accent-primary);
+  background: var(--bg-secondary);
+  border-color: var(--accent);
   color: var(--text-primary);
 }
 
@@ -1320,7 +1301,7 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   padding: 10px 24px;
-  background: var(--accent-gradient);
+  background: var(--accent);
   border: none;
   border-radius: var(--radius-md);
   color: white;
@@ -1332,7 +1313,7 @@ onMounted(() => {
 
 .btn-primary:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: var(--shadow-glow);
+  box-shadow: var(--shadow-card);
 }
 
 .btn-primary:disabled {
@@ -1353,7 +1334,7 @@ onMounted(() => {
   background: rgba(255, 255, 255, 0.95);
   border: 1px solid var(--success);
   border-radius: 100px;
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-card-hover);
   z-index: 100;
 }
 
@@ -1373,7 +1354,7 @@ onMounted(() => {
 .running-indicator span {
   font-size: 14px;
   font-weight: 500;
-  color: #065f46;
+  color: var(--success);
 }
 
 .btn-stop {
@@ -1389,7 +1370,7 @@ onMounted(() => {
 }
 
 .btn-stop:hover {
-  background: #dc2626;
+  background: var(--danger);
 }
 
 /* 移动端返回按钮 */
@@ -1398,10 +1379,10 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   padding: 16px 24px;
-  background: var(--panel-bg);
+  background: var(--bg-primary);
   border: none;
-  border-bottom: 1px solid var(--panel-border);
-  color: var(--accent-primary);
+  border-bottom: 1px solid var(--separator);
+  color: var(--accent);
   font-size: 14px;
   cursor: pointer;
 }
@@ -1523,7 +1504,7 @@ onMounted(() => {
     padding: 8px 16px;
     /* 状态栏(36px) + 原有padding(8px) = 44px */
     padding-bottom: 44px;
-    background: var(--panel-bg);
+    background: var(--bg-primary);
   }
   
   .editor-footer .btn-secondary,

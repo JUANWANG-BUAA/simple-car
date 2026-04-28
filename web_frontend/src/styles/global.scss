@@ -25,22 +25,11 @@ html {
 }
 
 body {
-  font-family: 
-    -apple-system, 
-    BlinkMacSystemFont, 
-    'SF Pro Display',
-    'SF Pro Text',
-    'Segoe UI', 
-    Roboto, 
-    'Helvetica Neue', 
-    Arial,
-    'PingFang SC',
-    'Microsoft YaHei',
-    sans-serif;
+  font-family: "Lora", Georgia, "PingFang SC", "Microsoft YaHei", serif;
   font-size: 16px;
   line-height: 1.5;
   color: var(--text-primary);
-  background: var(--bg-primary);
+  background: var(--bg-secondary);
   min-height: 100vh;
   overflow-x: hidden;
 }

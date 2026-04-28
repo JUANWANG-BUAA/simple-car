@@ -5,65 +5,66 @@
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
-    stroke-width="1.9"
+    stroke-width="1.5"
     stroke-linecap="round"
     stroke-linejoin="round"
     aria-hidden="true"
   >
+    <!-- Navigation -->
     <template v-if="name === 'dashboard'">
-      <rect x="3" y="3" width="7" height="7" rx="2" />
-      <rect x="14" y="3" width="7" height="7" rx="2" />
-      <rect x="3" y="14" width="7" height="7" rx="2" />
-      <rect x="14" y="14" width="7" height="7" rx="2" />
+      <rect x="3" y="3" width="7" height="7" rx="1.5" />
+      <rect x="14" y="3" width="7" height="7" rx="1.5" />
+      <rect x="3" y="14" width="7" height="7" rx="1.5" />
+      <rect x="14" y="14" width="7" height="7" rx="1.5" />
     </template>
     <template v-else-if="name === 'gimbal'">
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v3" />
-      <path d="M12 19v3" />
-      <path d="M2 12h3" />
-      <path d="M19 12h3" />
-      <path d="m4.9 4.9 2.1 2.1" />
-      <path d="m17 17 2.1 2.1" />
-      <path d="m19.1 4.9-2.1 2.1" />
-      <path d="m7 17-2.1 2.1" />
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 2v2" />
+      <path d="M12 20v2" />
+      <path d="M2 12h2" />
+      <path d="M20 12h2" />
+      <path d="m5.6 5.6 1.4 1.4" />
+      <path d="m17 17 1.4 1.4" />
+      <path d="m18.4 5.6-1.4 1.4" />
+      <path d="m7 17-1.4 1.4" />
     </template>
     <template v-else-if="name === 'lift'">
       <path d="M12 3v18" />
       <path d="m7 8 5-5 5 5" />
       <path d="m7 16 5 5 5-5" />
-      <path d="M4 12h16" />
+      <path d="M5 12h14" />
     </template>
     <template v-else-if="name === 'chassis'">
-      <path d="M5 17h14" />
-      <path d="M7 17 5 10l2.2-3.6A3 3 0 0 1 9.8 5h4.4a3 3 0 0 1 2.6 1.4L19 10l-2 7" />
-      <circle cx="8" cy="17" r="2" />
-      <circle cx="16" cy="17" r="2" />
+      <rect x="4" y="12" width="16" height="5" rx="2" />
+      <circle cx="7" cy="17" r="2" />
+      <circle cx="17" cy="17" r="2" />
+      <path d="M7 12V9a5 5 0 0 1 10 0v3" />
     </template>
     <template v-else-if="name === 'sensors'">
-      <path d="M12 18.5a2.5 2.5 0 0 0 0-5 2.5 2.5 0 0 0 0 5Z" />
-      <path d="M8.5 21a7 7 0 1 1 7 0" />
-      <path d="M6 4.5a10 10 0 0 0 0 15" />
-      <path d="M18 4.5a10 10 0 0 1 0 15" />
+      <path d="M5.6 17a7 7 0 1 0 0-10" />
+      <path d="M8.6 14a3 3 0 1 0 0-4" />
+      <path d="M12 12v.01" />
     </template>
     <template v-else-if="name === 'sequence'">
-      <path d="M4 6h7" />
-      <path d="M4 12h11" />
-      <path d="M4 18h7" />
+      <path d="M4 6h8" />
+      <path d="M4 12h12" />
+      <path d="M4 18h8" />
       <path d="m17 8 3 4-3 4" />
     </template>
     <template v-else-if="name === 'logs'">
-      <path d="M7 3h8l4 4v14H7z" />
-      <path d="M15 3v5h4" />
+      <path d="M8 3h7l5 5v13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" />
+      <path d="M15 3v5h5" />
       <path d="M10 12h6" />
       <path d="M10 16h6" />
     </template>
     <template v-else-if="name === 'terminal'">
-      <path d="m4 7 5 5-5 5" />
-      <path d="M12 19h8" />
+      <path d="m5 7 5 5-5 5" />
+      <path d="M14 17h5" />
     </template>
+    <!-- Actions -->
     <template v-else-if="name === 'stop'">
       <circle cx="12" cy="12" r="9" />
-      <rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" stroke="none" />
+      <rect x="8" y="8" width="8" height="8" rx="2" />
     </template>
     <template v-else-if="name === 'menu'">
       <path d="M4 7h16" />
@@ -71,16 +72,41 @@
       <path d="M4 17h16" />
     </template>
     <template v-else-if="name === 'close'">
-      <path d="m6 6 12 12" />
-      <path d="m18 6-12 12" />
+      <path d="m7 7 10 10" />
+      <path d="m17 7-10 10" />
     </template>
     <template v-else-if="name === 'play'">
-      <path d="M8 5v14l11-7z" fill="currentColor" stroke="none" />
+      <path d="m7 5 12 7-12 7V5Z" />
+    </template>
+    <template v-else-if="name === 'pause'">
+      <rect x="6" y="5" width="4" height="14" rx="1" />
+      <rect x="14" y="5" width="4" height="14" rx="1" />
     </template>
     <template v-else-if="name === 'plus'">
       <path d="M12 5v14" />
       <path d="M5 12h14" />
     </template>
+    <template v-else-if="name === 'check'">
+      <path d="m5 12 5 5 9-10" />
+    </template>
+    <template v-else-if="name === 'chevron-down'">
+      <path d="m6 9 6 6 6-6" />
+    </template>
+    <template v-else-if="name === 'chevron-right'">
+      <path d="m9 6 6 6-6 6" />
+    </template>
+    <template v-else-if="name === 'settings'">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 1v2" />
+      <path d="M12 21v2" />
+      <path d="M4.2 4.2l1.4 1.4" />
+      <path d="M18.4 18.4l1.4 1.4" />
+      <path d="M1 12h2" />
+      <path d="M21 12h2" />
+      <path d="M4.2 19.8l1.4-1.4" />
+      <path d="M18.4 5.6l1.4-1.4" />
+    </template>
+    <!-- Fallback -->
     <template v-else>
       <circle cx="12" cy="12" r="8" />
       <path d="M12 8v4" />
@@ -89,16 +115,13 @@
   </svg>
 </template>
 
-<script setup>
+<script setup lang="ts">
 defineProps({
-  name: {
-    type: String,
-    default: 'dashboard'
-  },
+  name: { type: String, default: 'dashboard' },
   size: {
     type: String,
     default: 'md',
-    validator: (v) => ['sm', 'md', 'lg'].includes(v)
+    validator: (v: string) => ['sm', 'md', 'lg'].includes(v)
   }
 })
 </script>
@@ -108,19 +131,7 @@ defineProps({
   display: inline-block;
   flex: 0 0 auto;
 }
-
-.sm {
-  width: 16px;
-  height: 16px;
-}
-
-.md {
-  width: 20px;
-  height: 20px;
-}
-
-.lg {
-  width: 24px;
-  height: 24px;
-}
+.sm { width: 16px; height: 16px; }
+.md { width: 20px; height: 20px; }
+.lg { width: 24px; height: 24px; }
 </style>

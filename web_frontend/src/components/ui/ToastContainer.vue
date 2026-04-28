@@ -78,34 +78,34 @@ const iconMap = {
   }
   
   &.success {
-    border-left-color: #10b981;
+    border-left-color: var(--success);
     .toast-icon {
-      background: #d1fae5;
-      color: #065f46;
+      background: var(--success-subtle);
+      color: var(--success);
     }
   }
   
   &.error {
-    border-left-color: #ef4444;
+    border-left-color: var(--danger);
     .toast-icon {
-      background: #fee2e2;
-      color: #991b1b;
+      background: var(--danger-subtle);
+      color: var(--danger);
     }
   }
   
   &.warning {
-    border-left-color: #f59e0b;
+    border-left-color: var(--warning);
     .toast-icon {
-      background: #fef3c7;
-      color: #92400e;
+      background: var(--warning-subtle);
+      color: var(--warning);
     }
   }
   
   &.info {
-    border-left-color: #3b82f6;
+    border-left-color: var(--accent-blue);
     .toast-icon {
-      background: #dbeafe;
-      color: #1e40af;
+      background: var(--accent-blue-subtle);
+      color: var(--accent-blue);
     }
   }
 }
@@ -130,13 +130,13 @@ const iconMap = {
 .toast-title {
   font-size: 14px;
   font-weight: 600;
-  color: #1f2937;
+  color: var(--text-primary);
   line-height: 1.4;
 }
 
 .toast-message {
   font-size: 13px;
-  color: #6b7280;
+  color: var(--text-tertiary);
   margin-top: 4px;
   line-height: 1.4;
 }
@@ -150,7 +150,7 @@ const iconMap = {
   justify-content: center;
   background: transparent;
   border: none;
-  color: #9ca3af;
+  color: var(--text-quaternary);
   cursor: pointer;
   transition: all 0.2s;
   flex-shrink: 0;
@@ -161,8 +161,8 @@ const iconMap = {
   }
   
   &:hover {
-    background: #f3f4f6;
-    color: #4b5563;
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
   }
 }
 

@@ -206,12 +206,13 @@ function resetOdometry() {
 
 <style scoped>
 .chassis-view {
-  max-width: 1200px;
+  
+  padding: 0 var(--page-padding);
   margin: 0 auto;
 }
 
 .page-title {
-  font-size: 24px;
+  font-size: var(--text-3xl); font-family: var(--font-heading);
   font-weight: 700;
   color: var(--text-primary);
   margin-bottom: 24px;
@@ -227,7 +228,7 @@ function resetOdometry() {
   transform: translateY(-50%);
   width: 4px;
   height: 24px;
-  background: linear-gradient(180deg, #6366f1 0%, #8b5cf6 100%);
+  background: var(--bg-primary); border: 1px solid var(--separator);
   border-radius: 2px;
 }
 
@@ -238,25 +239,26 @@ function resetOdometry() {
 }
 
 .card {
-  background: var(--bg-card);
-  border-radius: var(--border-radius);
-  box-shadow: var(--shadow-sm);
-  border: 1px solid var(--border-color);
-  transition: all var(--transition-normal);
+  background: var(--bg-primary);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-card);
+  border: 1px solid var(--separator);
+  transition: all var(--duration-normal) var(--ease-out);
 }
 
 .card:hover {
   transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-card-hover);
 }
 
 .card-header {
   padding: 16px 20px;
-  border-bottom: 1px solid var(--border-color);
-  background: linear-gradient(180deg, #fafbfc 0%, #f8fafc 100%);
+  border-bottom: 1px solid var(--separator);
+  background: transparent;
 }
 
 .card-header h3 {
+  font-family: var(--font-heading);
   font-size: 14px;
   font-weight: 600;
   color: var(--text-secondary);
@@ -269,45 +271,45 @@ function resetOdometry() {
 }
 
 .status-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   margin-bottom: 16px;
 }
 
 .status-item {
-  text-align: center;
-  padding: 16px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
   background: var(--bg-primary);
   border-radius: 10px;
-  transition: all var(--transition-fast);
+  border: 1px solid var(--separator);
+  transition: all var(--duration-fast) var(--ease-out);
 }
 
 .status-item:hover {
-  background: var(--bg-hover);
-  transform: translateY(-2px);
+  background: var(--bg-tertiary);
+  transform: translateY(-1px);
 }
 
 .status-label {
-  display: block;
-  font-size: 11px;
-  color: var(--text-muted);
-  margin-bottom: 8px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  font-family: var(--font-family);
+  font-size: 14px;
+  color: var(--text-tertiary);
+  font-weight: 500;
 }
 
 .status-value {
-  display: block;
-  font-size: 20px;
+  font-size: var(--text-lg);
   font-weight: 700;
   color: var(--text-primary);
-  font-family: 'Consolas', monospace;
+  font-family: var(--font-mono);
 }
 
 .gear {
-  font-size: 24px;
-  color: var(--primary-color);
+  font-size: var(--text-3xl); font-family: var(--font-heading);
+  color: var(--accent);
 }
 
 .odom-section {
@@ -315,35 +317,36 @@ function resetOdometry() {
   align-items: center;
   gap: 12px;
   padding: 14px;
-  background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+  background: var(--accent-blue-subtle);
   border-radius: 10px;
   font-size: 12px;
-  border: 1px solid #bae6fd;
+  border: 1px solid var(--separator);
 }
 
 .odom-label {
-  color: var(--text-muted);
+  font-family: var(--font-family);
+  color: var(--text-quaternary);
   font-weight: 600;
 }
 
 .odom-value {
   color: var(--text-secondary);
-  font-family: 'Consolas', monospace;
+  font-family: var(--font-mono);
   flex: 1;
   font-weight: 500;
 }
 
 .btn-text {
   padding: 6px 12px;
-  background: var(--info-bg);
-  color: var(--info-color);
+  background: var(--accent-subtle);
+  color: var(--accent-blue);
   font-size: 12px;
   font-weight: 500;
   border-radius: 6px;
 }
 
 .btn-text:hover {
-  background: #bfdbfe;
+  background: var(--accent-blue-subtle);
 }
 
 .dpad {
@@ -362,36 +365,36 @@ function resetOdometry() {
   width: 70px;
   height: 70px;
   background: var(--bg-primary);
-  border: 2px solid var(--border-color);
+  border: 2px solid var(--separator);
   border-radius: 12px;
-  font-size: 24px;
+  font-size: var(--text-3xl); font-family: var(--font-heading);
   color: var(--text-secondary);
-  transition: all var(--transition-fast);
+  transition: all var(--duration-fast) var(--ease-out);
 }
 
 .dpad-btn:hover {
   background: var(--bg-hover);
-  border-color: var(--primary-color);
+  border-color: var(--accent);
   transform: scale(1.05);
 }
 
 .dpad-btn.active {
-  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
-  color: #fff;
+  background: var(--accent);;
+  color: var(--text-inverse);
   border-color: transparent;
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4);
+  box-shadow: 0 4px 12px rgba(217, 119, 87, 0.2);
   transform: scale(1.05);
 }
 
 .dpad-btn.stop {
-  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
-  color: #b45309;
-  border-color: #fcd34d;
+  background: var(--warning-subtle);
+  color: var(--warning);
+  border-color: var(--warning);
 }
 
 .dpad-btn.stop:hover {
-  background: linear-gradient(135deg, #fde68a 0%, #fcd34d 100%);
-  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+  background: var(--warning);
+  box-shadow: 0 4px 12px rgba(217, 119, 87, 0.2);
 }
 
 .control-group {
@@ -414,6 +417,7 @@ function resetOdometry() {
 
 .input-row input[type="range"] {
   flex: 1;
+  accent-color: var(--accent);
 }
 
 .unit {
@@ -434,20 +438,20 @@ function resetOdometry() {
   flex: 1;
   padding: 12px;
   background: var(--bg-primary);
-  border: 2px solid var(--border-color);
+  border: 2px solid var(--separator);
   border-radius: 10px;
   color: var(--text-secondary);
   font-size: 12px;
   font-weight: 600;
-  transition: all var(--transition-fast);
+  transition: all var(--duration-fast) var(--ease-out);
 }
 
 .btn-preset:hover {
-  background: var(--primary-color);
-  border-color: var(--primary-color);
-  color: #fff;
+  background: var(--accent);;
+  border-color: var(--accent);
+  color: var(--text-inverse);
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+  box-shadow: 0 4px 12px rgba(217, 119, 87, 0.2);
 }
 
 .steering-presets {
@@ -466,29 +470,29 @@ function resetOdometry() {
 .btn-steer {
   padding: 8px 14px;
   background: var(--bg-primary);
-  border: 2px solid var(--border-color);
+  border: 2px solid var(--separator);
   border-radius: 8px;
   color: var(--text-secondary);
   font-size: 12px;
   font-weight: 600;
-  transition: all var(--transition-fast);
+  transition: all var(--duration-fast) var(--ease-out);
 }
 
 .btn-steer:hover {
-  background: var(--info-color);
-  border-color: var(--info-color);
-  color: #fff;
+  background: var(--accent-blue);
+  border-color: var(--accent-blue);
+  color: var(--text-inverse);
   transform: translateY(-2px);
 }
 
 /* 移动端适配 */
 @media (max-width: 768px) {
   .chassis-view {
-    padding: var(--space-sm);
+    padding: var(--space-3);
   }
   
   .page-title {
-    font-size: 20px;
+    font-size: var(--text-2xl);
     margin-bottom: 12px;
     padding-left: 12px;
   }
@@ -507,6 +511,7 @@ function resetOdometry() {
   }
   
   .card-header h3 {
+  font-family: var(--font-heading);
     font-size: 15px;
   }
   
@@ -515,26 +520,25 @@ function resetOdometry() {
   }
   
   .status-grid {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
+    gap: 6px;
     margin-bottom: 12px;
   }
-  
+
   .status-item {
-    padding: 12px 8px;
+    padding: 12px 14px;
   }
-  
+
   .status-label {
-    font-size: 10px;
-    margin-bottom: 6px;
+  font-family: var(--font-family);
+    font-size: 13px;
   }
-  
+
   .status-value {
     font-size: 16px;
   }
   
   .gear {
-    font-size: 20px;
+    font-size: var(--text-2xl);
   }
   
   .odom-section {
@@ -588,6 +592,7 @@ function resetOdometry() {
   
   .input-row input[type="range"] {
     width: 100%;
+    accent-color: var(--accent);
   }
   
   .unit {

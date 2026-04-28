@@ -1,70 +1,71 @@
 /**
- * SimpleCar Design System
- * Apple-inspired control console for a vehicle hardware application.
+ * SimpleCar Design System v3.0
+ * Anthropic Claude Brand — warm cream, earthy accents, Poppins + Lora.
+ *
+ * Rules:
+ * - Warm cream base (#faf9f5), not cold white.
+ * - Orange primary accent (#d97757), blue (#6a9bcc) and green (#788c5d) as rotation accents.
+ * - Border-based separation, minimal shadows.
+ * - Poppins for headings (24px+), Lora for body.
+ * - Red preserved for emergency stop (safety requirement).
  */
 
 :root {
   color-scheme: light;
 
-  --bg-primary: #f5f5f7;
-  --bg-secondary: #ffffff;
-  --bg-tertiary: #f0f0f2;
-  --bg-grouped: #f2f2f6;
-  --bg-elevated: rgba(255, 255, 255, 0.92);
-  --bg-card: var(--bg-secondary);
+  /* === Backgrounds === */
+  --bg-primary: #ffffff;
+  --bg-secondary: #faf9f5;
+  --bg-tertiary: #f3f1eb;
   --bg-hover: rgba(0, 0, 0, 0.035);
 
-  --glass-bg: rgba(255, 255, 255, 0.78);
-  --glass-bg-hover: rgba(255, 255, 255, 0.9);
-  --glass-border: rgba(0, 0, 0, 0.06);
-  --glass-shadow: 0 12px 36px rgba(0, 0, 0, 0.08);
-
-  --text-primary: #1d1d1f;
-  --text-secondary: #3c3c43;
-  --text-tertiary: #6e6e73;
-  --text-quaternary: #a1a1a6;
+  /* === Text === */
+  --text-primary: #141413;
+  --text-secondary: #2d2d2b;
+  --text-tertiary: #b0aea5;
+  --text-quaternary: #c5c3bb;
   --text-inverse: #ffffff;
-  --text-muted: var(--text-tertiary);
+  --text-placeholder: #c5c3bb;
 
-  --accent-blue: #007aff;
-  --accent-purple: #af52de;
-  --accent-pink: #ff2d55;
-  --accent-red: #ff3b30;
-  --accent-orange: #ff9500;
-  --accent-yellow: #ffcc00;
-  --accent-green: #34c759;
-  --accent-teal: #5ac8fa;
-  --accent-indigo: #5856d6;
+  /* === Accent (orange primary) === */
+  --accent: #d97757;
+  --accent-hover: #e08a6d;
+  --accent-active: #c56a4a;
+  --accent-subtle: rgba(217, 119, 87, 0.08);
 
-  --accent: var(--accent-blue);
-  --accent-hover: #0a84ff;
-  --accent-active: #006bd6;
-  --accent-subtle: rgba(0, 122, 255, 0.12);
-  --accent-glow: rgba(0, 122, 255, 0.2);
+  /* === Secondary accents (badge/icon rotation) === */
+  --accent-blue: #6a9bcc;
+  --accent-blue-subtle: rgba(106, 155, 204, 0.1);
+  --accent-green: #788c5d;
+  --accent-green-subtle: rgba(120, 140, 93, 0.1);
 
-  --success: var(--accent-green);
-  --success-color: var(--success);
-  --success-subtle: rgba(52, 199, 89, 0.12);
-  --success-bg: var(--success-subtle);
-  --warning: var(--accent-orange);
-  --warning-color: var(--warning);
-  --warning-subtle: rgba(255, 149, 0, 0.14);
-  --warning-bg: var(--warning-subtle);
-  --danger: var(--accent-red);
-  --danger-color: var(--danger);
-  --danger-subtle: rgba(255, 59, 48, 0.12);
-  --danger-bg: var(--danger-subtle);
-  --info: var(--accent-blue);
-  --info-color: var(--info);
-  --info-subtle: rgba(0, 122, 255, 0.12);
+  /* === Semantic === */
+  --success: #788c5d;
+  --success-subtle: rgba(120, 140, 93, 0.1);
+  --warning: #d97757;
+  --warning-subtle: rgba(217, 119, 87, 0.1);
+  --danger: #d93737;
+  --danger-hover: #c03232;
+  --danger-subtle: rgba(217, 55, 55, 0.1);
 
-  --border-subtle: rgba(0, 0, 0, 0.05);
-  --border-default: rgba(0, 0, 0, 0.09);
-  --border-color: var(--border-default);
-  --border-strong: rgba(0, 0, 0, 0.14);
-  --border-focus: rgba(0, 122, 255, 0.42);
-  --separator: rgba(0, 0, 0, 0.07);
+  /* === Borders & Separators === */
+  --separator: #e8e6dc;
+  --separator-strong: #d5d2c8;
+  --border-subtle: #e8e6dc;
 
+  /* === Shadows (minimal — borders preferred) === */
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.03);
+  --shadow-card-hover: 0 2px 6px rgba(0, 0, 0, 0.05);
+  --shadow-nav: 0 1px 0 0 #e8e6dc;
+
+  /* === Radius === */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-full: 9999px;
+
+  /* === Spacing (8pt grid) === */
   --space-0: 0;
   --space-1: 4px;
   --space-2: 8px;
@@ -75,80 +76,49 @@
   --space-8: 32px;
   --space-10: 40px;
   --space-12: 48px;
-  --space-16: 64px;
-  --space-20: 80px;
 
-  --radius-xs: 6px;
-  --radius-sm: 8px;
-  --radius-md: 10px;
-  --radius-lg: 12px;
-  --radius-xl: 14px;
-  --radius-2xl: 16px;
-  --radius-3xl: 18px;
-  --radius-full: 9999px;
-  --border-radius-sm: var(--radius-sm);
-  --border-radius: var(--radius-lg);
+  /* === Typography === */
+  --font-family: "Lora", Georgia, serif;
+  --font-heading: "Poppins", Arial, sans-serif;
+  --font-mono: "SF Mono", "Cascadia Code", "Consolas", monospace;
 
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
-  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.08);
-  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.1);
-  --shadow-xl: 0 18px 48px rgba(0, 0, 0, 0.12);
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.05);
-  --shadow-hover: 0 2px 4px rgba(0, 0, 0, 0.04), 0 12px 30px rgba(0, 0, 0, 0.07);
-  --shadow-glow: 0 8px 24px var(--accent-glow);
+  --text-xs: 14px;
+  --text-sm: 15px;
+  --text-base: 16px;
+  --text-lg: 19px;
+  --text-xl: 24px;
+  --text-2xl: 28px;
+  --text-3xl: 34px;
 
-  --duration-instant: 0ms;
-  --duration-fast: 140ms;
-  --duration-normal: 220ms;
-  --duration-slow: 320ms;
-  --duration-slower: 480ms;
-  --transition-fast: var(--duration-fast) ease;
-  --transition-normal: var(--duration-normal) ease;
+  --leading-tight: 1.2;
+  --leading-normal: 1.4;
+  --leading-relaxed: 1.5;
 
-  --ease-out: cubic-bezier(0.25, 0.1, 0.25, 1);
-  --ease-in-out: cubic-bezier(0.42, 0, 0.58, 1);
-  --ease-spring: cubic-bezier(0.34, 1.24, 0.64, 1);
-  --ease-apple: cubic-bezier(0.4, 0, 0.2, 1);
+  --weight-normal: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
 
-  --nav-height: 64px;
-  --status-bar-height: 48px;
-  --sidebar-width: 260px;
-  --content-max-width: 1280px;
-  --page-padding: var(--space-6);
-
-  --mobile-header-height: 56px;
-  --mobile-nav-height: 64px;
+  /* === Layout === */
+  --nav-height: 52px;
+  --status-bar-height: 40px;
+  --content-max-width: 1020px;
+  --page-padding: 24px;
+  --mobile-header-height: 48px;
   --mobile-status-height: 44px;
 
+  /* === Animation === */
+  --duration-fast: 150ms;
+  --duration-normal: 200ms;
+  --duration-slow: 250ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* === Z-index === */
   --z-base: 0;
-  --z-dropdown: 100;
-  --z-sticky: 200;
-  --z-fixed: 300;
-  --z-modal-backdrop: 400;
-  --z-modal: 500;
-  --z-popover: 600;
-  --z-tooltip: 700;
+  --z-raised: 10;
+  --z-sticky: 100;
+  --z-fixed: 200;
+  --z-overlay: 300;
+  --z-modal: 400;
+  --z-toast: 500;
 }
-
-$bg-primary: #f5f5f7;
-$bg-secondary: #ffffff;
-$bg-tertiary: #f0f0f2;
-
-$text-primary: #1d1d1f;
-$text-secondary: #3c3c43;
-$text-tertiary: #6e6e73;
-
-$accent: #007aff;
-$accent-hover: #0a84ff;
-
-$success: #34c759;
-$warning: #ff9500;
-$danger: #ff3b30;
-
-$border-default: rgba(0, 0, 0, 0.09);
-$radius-xl: 14px;
-$radius-2xl: 16px;
-
-$nav-height: 64px;
-$status-bar-height: 48px;

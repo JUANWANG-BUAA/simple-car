@@ -1,15 +1,9 @@
 <template>
   <div class="app" :class="{ 'is-mobile': isMobile }">
     <header class="top-bar">
-      <div class="top-bar-content">
+      <div class="top-bar-inner">
         <router-link to="/" class="brand" @click="closeMenu">
-          <div class="brand-mark">
-            <Icon name="chassis" size="sm" />
-          </div>
-          <div class="brand-copy">
-            <span class="brand-text">SimpleCar</span>
-            <span class="brand-subtitle">Control Console</span>
-          </div>
+          <span class="brand-text">SimpleCar</span>
         </router-link>
 
         <nav v-if="!isMobile" class="top-nav" aria-label="Primary">
@@ -50,102 +44,74 @@
     </main>
 
     <footer v-if="!isMobile" class="status-bar">
-      <div class="status-bar-content">
+      <div class="status-bar-inner">
         <div class="status-group">
           <div class="status-item">
-            <span class="status-label">连接</span>
-            <div class="connection-status" :class="{ connected: hardware.connected }">
-              <span class="status-dot"></span>
-              <span>{{ hardware.connected ? '已连接' : '未连接' }}</span>
-            </div>
+            <span class="status-dot" :class="{ connected: hardware.connected }"></span>
+            <span>{{ hardware.connected ? '已连接' : '未连接' }}</span>
           </div>
 
+          <span class="status-sep">·</span>
+
           <div class="status-item">
-            <span class="status-label">电池</span>
-            <div class="battery-indicator" :class="batteryStatusClass">
-              <div class="battery-icon">
-                <div class="battery-level" :style="{ width: clampPercent(hardware.chassis.battery_soc) + '%' }"></div>
+            <span>电池</span>
+            <div class="battery-bar">
+              <div class="battery-fill" :style="{ width: clampPercent(hardware.chassis.battery_soc) + '%' }"></div>
+            </div>
+            <span class="status-value">{{ formatNumber(hardware.chassis.battery_soc, 0) }}%</span>
+          </div>
+
+          <span class="status-sep">·</span>
+
+          <div class="status-item">
+            <span class="status-value">{{ formatNumber(hardware.chassis.battery_voltage, 1) }}V</span>
+          </div>
+
+          <template v-if="systemResources">
+            <span class="status-sep">·</span>
+
+            <div class="status-item">
+              <span>CPU</span>
+              <div class="mini-bar">
+                <div class="mini-fill" :style="{ width: clampPercent(systemResources.cpu_percent) + '%' }"></div>
               </div>
-              <span class="status-value">{{ formatNumber(hardware.chassis.battery_soc, 0) }}%</span>
+              <span class="status-value">{{ formatNumber(systemResources.cpu_percent, 0) }}%</span>
             </div>
-          </div>
 
-          <div class="status-item">
-            <span class="status-label">电压</span>
-            <span class="status-value font-mono">{{ formatNumber(hardware.chassis.battery_voltage, 1) }}V</span>
-          </div>
+            <span class="status-sep">·</span>
 
-          <div class="status-item" v-if="systemResources">
-            <span class="status-label">CPU</span>
-            <div class="resource-bar">
-              <div class="resource-fill" :style="{ width: clampPercent(systemResources.cpu_percent) + '%', background: getResourceColor(systemResources.cpu_percent) }"></div>
-              <span class="resource-text">{{ formatNumber(systemResources.cpu_percent, 0) }}%</span>
+            <div class="status-item">
+              <span>内存</span>
+              <div class="mini-bar">
+                <div class="mini-fill" :style="{ width: clampPercent(systemResources.memory_percent) + '%' }"></div>
+              </div>
+              <span class="status-value">{{ formatNumber(systemResources.memory_used_gb, 1) }}G</span>
             </div>
-          </div>
-
-          <div class="status-item" v-if="systemResources">
-            <span class="status-label">内存</span>
-            <div class="resource-bar">
-              <div class="resource-fill" :style="{ width: clampPercent(systemResources.memory_percent) + '%', background: getResourceColor(systemResources.memory_percent) }"></div>
-              <span class="resource-text">{{ formatNumber(systemResources.memory_used_gb, 1) }}G</span>
-            </div>
-          </div>
-
-          <div class="status-item">
-            <span class="status-label">网络</span>
-            <span class="status-value" :class="{ 'status-ok': networkStatus === '正常' }">{{ networkStatus }}</span>
-          </div>
-
-          <div class="status-item">
-            <span class="status-label">IP</span>
-            <span class="status-value font-mono text-accent">{{ localIP }}</span>
-          </div>
+          </template>
         </div>
 
-        <div class="status-item time">
-          <span class="status-label">时间</span>
+        <div class="status-item">
           <span class="status-value font-mono">{{ currentTime }}</span>
         </div>
       </div>
     </footer>
 
     <footer v-else class="status-bar-mobile">
-      <div class="status-bar-mobile-content" @click="toggleStatusExpanded">
+      <div class="status-bar-mobile-inner" @click="toggleStatusExpanded">
         <div class="status-compact">
-          <div class="connection-status" :class="{ connected: hardware.connected }">
-            <span class="status-dot"></span>
-            <span>{{ hardware.connected ? '已连' : '断连' }}</span>
-          </div>
-          <div class="battery-compact">
-            <span class="battery-icon-small">
-              <span class="battery-level-small" :style="{ width: clampPercent(hardware.chassis.battery_soc) + '%' }"></span>
-            </span>
-            <span class="battery-text">{{ formatNumber(hardware.chassis.battery_soc, 0) }}%</span>
-          </div>
+          <span class="status-dot" :class="{ connected: hardware.connected }"></span>
+          <span class="battery-compact">{{ formatNumber(hardware.chassis.battery_soc, 0) }}%</span>
           <span class="expand-hint">{{ statusExpanded ? '收起' : '详情' }}</span>
         </div>
-
         <div v-if="statusExpanded" class="status-expanded">
-          <div class="status-row">
-            <span class="status-label">电压</span>
-            <span class="status-value">{{ formatNumber(hardware.chassis.battery_voltage, 1) }}V</span>
-          </div>
-          <div class="status-row">
-            <span class="status-label">网络</span>
-            <span class="status-value">{{ networkStatus }}</span>
-          </div>
-          <div class="status-row">
-            <span class="status-label">IP</span>
-            <span class="status-value font-mono">{{ localIP }}</span>
-          </div>
-          <div class="status-row">
-            <span class="status-label">时间</span>
-            <span class="status-value">{{ currentTime }}</span>
-          </div>
+          <div class="status-row"><span>电压</span><span>{{ formatNumber(hardware.chassis.battery_voltage, 1) }}V</span></div>
+          <div class="status-row"><span>IP</span><span class="font-mono">{{ localIP }}</span></div>
+          <div class="status-row"><span>时间</span><span>{{ currentTime }}</span></div>
         </div>
       </div>
     </footer>
 
+    <!-- Mobile nav drawer -->
     <Teleport to="body">
       <Transition name="fade">
         <div v-if="isMobile && menuOpen" class="menu-overlay" @click="closeMenu"></div>
@@ -153,7 +119,7 @@
       <Transition name="slide">
         <nav v-if="isMobile && menuOpen" class="mobile-drawer">
           <div class="drawer-header">
-            <span class="drawer-title">导航</span>
+            <span class="drawer-title">SimpleCar</span>
             <button class="drawer-close" @click="closeMenu">
               <Icon name="close" />
             </button>
@@ -195,7 +161,6 @@ const routes = router.getRoutes().filter((r) => r.meta?.title)
 const isMobile = ref(false)
 const statusExpanded = ref(false)
 const menuOpen = ref(false)
-const networkStatus = ref('检测中')
 const localIP = ref('-')
 const currentTime = ref('')
 let timeTimer: ReturnType<typeof setInterval> | null = null
@@ -210,13 +175,6 @@ const handlers: Record<string, (data?: unknown) => void> = {
 const currentRouteTitle = computed(() => {
   const current = routes.find((r) => r.path === router.currentRoute.value.path)
   return String(current?.meta?.title || 'SimpleCar')
-})
-
-const batteryStatusClass = computed(() => {
-  const soc = hardware.chassis.battery_soc
-  if (soc > 50) return 'high'
-  if (soc > 20) return 'medium'
-  return 'low'
 })
 
 const systemResources = computed(() => sensorStore.systemResources)
@@ -245,8 +203,8 @@ function formatNumber(value: number, digits = 0) {
   return (Number.isFinite(value) ? value : 0).toFixed(digits)
 }
 
-function checkNetwork() {
-  networkStatus.value = navigator.onLine ? '正常' : '离线'
+async function checkNetwork() {
+  // Network status is implied by WebSocket connection; no-op for now.
 }
 
 async function fetchNetworkInfo() {
@@ -257,27 +215,16 @@ async function fetchNetworkInfo() {
       localIP.value = data.tailscale_ip || data.primary_ip || window.location.hostname
       return
     }
-  } catch (e) {
-    // Fall back to the current host below.
-  }
+  } catch (e) { /* fall through */ }
   localIP.value = window.location.hostname
 }
 
 function updateTime() {
   const now = new Date()
   currentTime.value = now.toLocaleString('zh-CN', {
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit'
+    month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit'
   })
-}
-
-function getResourceColor(percent: number): string {
-  if (percent < 50) return 'var(--success)'
-  if (percent < 80) return 'var(--warning)'
-  return 'var(--danger)'
 }
 
 function emergencyStop() {
@@ -289,31 +236,17 @@ function emergencyStop() {
 onMounted(() => {
   checkMobile()
   window.addEventListener('resize', checkMobile)
-  window.addEventListener('online', checkNetwork)
-  window.addEventListener('offline', checkNetwork)
-
-  checkNetwork()
   fetchNetworkInfo()
   updateTime()
   timeTimer = setInterval(updateTime, 1000)
-
-  Object.entries(handlers).forEach(([type, handler]) => {
-    wsClient.on(type, handler)
-  })
-
+  Object.entries(handlers).forEach(([type, handler]) => { wsClient.on(type, handler) })
   wsClient.connect()
 })
 
 onUnmounted(() => {
   window.removeEventListener('resize', checkMobile)
-  window.removeEventListener('online', checkNetwork)
-  window.removeEventListener('offline', checkNetwork)
   if (timeTimer) clearInterval(timeTimer)
-
-  Object.entries(handlers).forEach(([type, handler]) => {
-    wsClient.off(type, handler)
-  })
-
+  Object.entries(handlers).forEach(([type, handler]) => { wsClient.off(type, handler) })
   wsClient.disconnect()
 })
 </script>
@@ -327,27 +260,24 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.85), rgba(245, 245, 247, 0.9) 220px),
-    var(--bg-primary);
+  background: var(--bg-secondary);
 }
 
+/* ---- Top bar ---- */
 .top-bar {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
+  top: 0; left: 0; right: 0;
   z-index: var(--z-fixed);
   height: var(--nav-height);
-  @include liquid-glass(0.82, 22px);
-  border-bottom: 0.5px solid var(--separator);
+  background: var(--bg-primary);
+  box-shadow: var(--shadow-nav);
 
   @include mobile {
     height: var(--mobile-header-height);
   }
 }
 
-.top-bar-content {
+.top-bar-inner {
   display: flex;
   align-items: center;
   height: 100%;
@@ -365,46 +295,18 @@ onUnmounted(() => {
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-3);
+  min-width: 120px;
   color: var(--text-primary);
-  min-width: 176px;
-}
-
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  color: var(--accent);
-  background: var(--accent-subtle);
-  border: 0.5px solid rgba(0, 122, 255, 0.16);
-  border-radius: var(--radius-lg);
-}
-
-.brand-copy {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.1;
-
-  @include mobile {
-    display: none;
-  }
 }
 
 .brand-text {
+  font-family: "Poppins", Arial, sans-serif;
   font-size: 17px;
-  font-weight: 700;
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.01em;
 }
 
-.brand-subtitle {
-  margin-top: 2px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-tertiary);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-
+/* ---- Nav ---- */
 .top-nav {
   display: flex;
   align-items: center;
@@ -416,16 +318,17 @@ onUnmounted(() => {
 }
 
 .nav-item {
+  font-family: "Poppins", Arial, sans-serif;
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  padding: 7px 11px;
+  padding: 6px 10px;
   border-radius: var(--radius-md);
   color: var(--text-tertiary);
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
   white-space: nowrap;
-  transition: background var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+  transition: background var(--duration-fast), color var(--duration-fast);
 
   &:hover {
     background: var(--bg-hover);
@@ -442,10 +345,11 @@ onUnmounted(() => {
   flex: 1;
   text-align: center;
   font-size: 17px;
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   color: var(--text-primary);
 }
 
+/* ---- Top actions ---- */
 .top-actions {
   display: flex;
   align-items: center;
@@ -458,16 +362,15 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
-  border: 0.5px solid var(--border-subtle);
+  width: 36px;
+  height: 36px;
+  border: none;
   border-radius: var(--radius-md);
-  color: var(--text-secondary);
-  background: var(--bg-tertiary);
+  color: var(--text-tertiary);
+  background: transparent;
   cursor: pointer;
 
-  &.active,
-  &:hover {
+  &:hover, &.active {
     color: var(--accent);
     background: var(--accent-subtle);
   }
@@ -475,24 +378,23 @@ onUnmounted(() => {
 
 .btn-emergency {
   @include btn-danger;
-  min-height: 38px;
-  padding: 0 var(--space-3);
+  min-height: 36px;
+  padding: 0 var(--space-4);
   font-size: 14px;
 
   @include mobile {
-    width: 38px;
+    width: 36px;
     padding: 0;
-
-    .btn-text {
-      display: none;
-    }
+    .btn-text { display: none; }
   }
 }
 
+/* ---- Main content ---- */
 .main-content {
   flex: 1;
   margin-top: var(--nav-height);
   padding-bottom: var(--status-bar-height);
+  background: var(--bg-secondary);
 
   @include mobile {
     margin-top: var(--mobile-header-height);
@@ -500,22 +402,17 @@ onUnmounted(() => {
   }
 }
 
-.status-bar,
-.status-bar-mobile {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: var(--z-fixed);
-  @include liquid-glass(0.86, 20px);
-  border-top: 0.5px solid var(--separator);
-}
-
+/* ---- Status bar (desktop) ---- */
 .status-bar {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: var(--z-fixed);
   height: var(--status-bar-height);
+  background: var(--bg-primary);
+  box-shadow: 0 -0.5px 0 0 rgba(0, 0, 0, 0.08);
 }
 
-.status-bar-content {
+.status-bar-inner {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -528,144 +425,102 @@ onUnmounted(() => {
 .status-group {
   display: flex;
   align-items: center;
-  gap: var(--space-5);
+  gap: var(--space-1);
   min-width: 0;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  color: var(--text-tertiary);
 }
 
 .status-item {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  font-size: 12px;
+  gap: var(--space-1);
   white-space: nowrap;
 }
 
-.status-label {
-  color: var(--text-tertiary);
-  font-weight: 600;
+.status-sep {
+  color: var(--text-quaternary);
+  margin: 0 var(--space-1);
+  user-select: none;
 }
 
 .status-value {
   color: var(--text-secondary);
-  font-weight: 700;
-
-  &.status-ok,
-  &.text-accent {
-    color: var(--accent);
-  }
+  font-weight: var(--weight-semibold);
 }
 
-.connection-status {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 3px 8px;
-  border-radius: var(--radius-full);
-  color: var(--danger);
-  background: var(--danger-subtle);
-  font-weight: 700;
-
-  &.connected {
-    color: var(--success);
-    background: var(--success-subtle);
-  }
+.font-mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
 }
 
 .status-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: currentColor;
-}
+  background: var(--danger);
+  flex-shrink: 0;
 
-.battery-indicator,
-.battery-compact {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.battery-icon,
-.battery-icon-small {
-  position: relative;
-  border: 1.5px solid var(--text-quaternary);
-  padding: 2px;
-
-  &::after {
-    content: '';
-    position: absolute;
-    right: -4px;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 2px;
-    height: 5px;
-    background: var(--text-quaternary);
-    border-radius: 0 1px 1px 0;
+  &.connected {
+    background: var(--success);
   }
 }
 
-.battery-icon {
-  width: 27px;
-  height: 13px;
-  border-radius: 3px;
-}
-
-.battery-icon-small {
-  width: 23px;
-  height: 11px;
-  border-radius: 3px;
-}
-
-.battery-level,
-.battery-level-small {
-  display: block;
-  height: 100%;
-  min-width: 2px;
-  border-radius: 1px;
-  background: var(--success);
-}
-
-.battery-indicator.medium .battery-level {
-  background: var(--warning);
-}
-
-.battery-indicator.low .battery-level {
-  background: var(--danger);
-}
-
-.resource-bar {
+/* ---- Battery bar ---- */
+.battery-bar {
   position: relative;
-  width: 54px;
-  height: 16px;
-  background: var(--bg-tertiary);
-  border-radius: var(--radius-xs);
+  width: 42px;
+  height: 6px;
+  background: rgba(0, 0, 0, 0.06);
+  border-radius: 3px;
   overflow: hidden;
 }
 
-.resource-fill {
+.battery-fill {
   height: 100%;
+  border-radius: 3px;
+  background: var(--success);
   transition: width var(--duration-normal) var(--ease-out);
 }
 
-.resource-text {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  color: var(--text-primary);
-  font-size: 10px;
-  font-weight: 700;
+.mini-bar {
+  width: 32px;
+  height: 4px;
+  background: rgba(0, 0, 0, 0.06);
+  border-radius: 2px;
+  overflow: hidden;
 }
 
-.status-item.time {
-  margin-left: auto;
+.mini-fill {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--text-quaternary);
+  transition: width var(--duration-normal) var(--ease-out);
 }
 
+.battery-compact {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  color: var(--text-secondary);
+}
+
+.expand-hint {
+  font-size: var(--text-xs);
+  color: var(--text-quaternary);
+}
+
+/* ---- Mobile status ---- */
 .status-bar-mobile {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: var(--z-fixed);
+  background: var(--bg-primary);
+  box-shadow: 0 -0.5px 0 0 rgba(0, 0, 0, 0.08);
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-.status-bar-mobile-content {
+.status-bar-mobile-inner {
   padding: var(--space-2) var(--space-4);
 }
 
@@ -676,17 +531,10 @@ onUnmounted(() => {
   gap: var(--space-3);
 }
 
-.battery-text,
-.expand-hint {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text-secondary);
-}
-
 .status-expanded {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: var(--space-2);
+  gap: var(--space-1);
   margin-top: var(--space-2);
   padding-top: var(--space-2);
   border-top: 0.5px solid var(--separator);
@@ -696,31 +544,30 @@ onUnmounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: var(--space-2);
-  font-size: 12px;
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
 }
 
+/* ---- Mobile drawer ---- */
 .menu-overlay {
   position: fixed;
   inset: 0;
-  z-index: var(--z-modal-backdrop);
-  background: rgba(0, 0, 0, 0.28);
-  backdrop-filter: blur(6px);
+  z-index: var(--z-overlay);
+  background: rgba(0, 0, 0, 0.2);
+  backdrop-filter: blur(4px);
 }
 
 .mobile-drawer {
   position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
+  top: 0; right: 0; bottom: 0;
   z-index: var(--z-modal);
   display: flex;
   flex-direction: column;
-  width: 286px;
+  width: 280px;
   max-width: 82vw;
   background: var(--bg-primary);
   border-left: 0.5px solid var(--separator);
-  box-shadow: -12px 0 32px rgba(0, 0, 0, 0.14);
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.06);
 }
 
 .drawer-header {
@@ -729,12 +576,11 @@ onUnmounted(() => {
   justify-content: space-between;
   padding: var(--space-4) var(--space-5);
   border-bottom: 0.5px solid var(--separator);
-  background: var(--bg-secondary);
 }
 
 .drawer-title {
   font-size: 18px;
-  font-weight: 700;
+  font-weight: var(--weight-bold);
 }
 
 .drawer-content {
@@ -752,24 +598,23 @@ onUnmounted(() => {
   border-radius: var(--radius-lg);
   color: var(--text-secondary);
   font-size: 15px;
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
 
   &:hover {
     color: var(--text-primary);
     background: var(--bg-secondary);
   }
-
   &.active {
     color: var(--accent);
     background: var(--accent-subtle);
   }
 }
 
+/* ---- Transitions ---- */
 .fade-enter-active,
 .fade-leave-active {
   transition: opacity var(--duration-fast) var(--ease-out);
 }
-
 .fade-enter-from,
 .fade-leave-to {
   opacity: 0;
@@ -777,9 +622,8 @@ onUnmounted(() => {
 
 .slide-enter-active,
 .slide-leave-active {
-  transition: transform var(--duration-normal) var(--ease-spring);
+  transition: transform var(--duration-normal) var(--ease-out);
 }
-
 .slide-enter-from,
 .slide-leave-to {
   transform: translateX(100%);
@@ -787,12 +631,12 @@ onUnmounted(() => {
 
 .page-enter-active,
 .page-leave-active {
-  transition: opacity var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+  transition: opacity var(--duration-slow) var(--ease-out),
+              transform var(--duration-slow) var(--ease-out);
 }
-
 .page-enter-from,
 .page-leave-to {
   opacity: 0;
-  transform: translateY(8px);
+  transform: translateY(4px);
 }
 </style>

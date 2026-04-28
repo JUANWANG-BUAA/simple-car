@@ -260,12 +260,13 @@ onUnmounted(() => {
 
 <style scoped>
 .lift-view {
-  max-width: 1200px;
+  
+  padding: 0 var(--page-padding);
   margin: 0 auto;
 }
 
 .page-title {
-  font-size: 24px;
+  font-size: var(--text-3xl); font-family: var(--font-heading);
   font-weight: 700;
   color: var(--text-primary);
   margin-bottom: 24px;
@@ -281,7 +282,7 @@ onUnmounted(() => {
   transform: translateY(-50%);
   width: 4px;
   height: 24px;
-  background: linear-gradient(180deg, #6366f1 0%, #8b5cf6 100%);
+  background: var(--bg-primary); border: 1px solid var(--separator);
   border-radius: 2px;
 }
 
@@ -290,10 +291,10 @@ onUnmounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: var(--bg-card);
-  border-radius: var(--border-radius);
-  box-shadow: var(--shadow-sm);
-  border: 1px solid var(--border-color);
+  background: var(--bg-primary);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-card);
+  border: 1px solid var(--separator);
   padding: 16px 20px;
   margin-bottom: 20px;
   gap: 16px;
@@ -319,38 +320,38 @@ onUnmounted(() => {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: all var(--duration-fast) var(--ease-out);
 }
 
 .btn-enable {
-  background: #10b981;
+  background: var(--success);
   color: white;
 }
 
 .btn-enable:hover:not(:disabled) {
-  background: #059669;
+  background: var(--success); color: var(--text-inverse);
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
 }
 
 .btn-disable {
-  background: #f59e0b;
+  background: var(--warning);
   color: white;
 }
 
 .btn-disable:hover:not(:disabled) {
-  background: #d97706;
+  background: var(--accent-active);
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
 }
 
 .btn-stop {
-  background: #ef4444;
+  background: var(--danger);
   color: white;
 }
 
 .btn-stop:hover:not(:disabled) {
-  background: #dc2626;
+  background: var(--danger);
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
 }
@@ -375,26 +376,26 @@ onUnmounted(() => {
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: all var(--duration-fast) var(--ease-out);
 }
 
 .btn-manual-compact.btn-up {
-  background: #10b981;
+  background: var(--success);
   color: white;
 }
 
 .btn-manual-compact.btn-up:hover {
-  background: #059669;
+  background: var(--success); color: var(--text-inverse);
   transform: translateY(-1px);
 }
 
 .btn-manual-compact.btn-down {
-  background: #3b82f6;
+  background: var(--accent-blue);
   color: white;
 }
 
 .btn-manual-compact.btn-down:hover {
-  background: #2563eb;
+  background: var(--accent-blue);
   transform: translateY(-1px);
 }
 
@@ -406,13 +407,13 @@ onUnmounted(() => {
 }
 
 .status-on {
-  background: #d1fae5;
-  color: #059669;
+  background: var(--success-subtle);
+  color: var(--success);
 }
 
 .status-off {
-  background: #fee2e2;
-  color: #dc2626;
+  background: var(--danger-subtle);
+  color: var(--danger);
 }
 
 .control-grid {
@@ -429,11 +430,11 @@ onUnmounted(() => {
 
 @media (max-width: 768px) {
   .lift-view {
-    padding: var(--space-sm);
+    padding: var(--space-3);
   }
   
   .page-title {
-    font-size: 20px;
+    font-size: var(--text-2xl);
     margin-bottom: 12px;
     padding-left: 12px;
   }
@@ -479,7 +480,7 @@ onUnmounted(() => {
   .btn-up, .btn-down {
     width: 56px;
     height: 56px;
-    font-size: 24px;
+    font-size: var(--text-3xl); font-family: var(--font-heading);
   }
   
   .status-indicator {
@@ -494,6 +495,7 @@ onUnmounted(() => {
   }
   
   .card-header h3 {
+  font-family: var(--font-heading);
     font-size: 15px;
   }
   
@@ -537,6 +539,7 @@ onUnmounted(() => {
   
   .input-row input[type="range"] {
     width: 100%;
+    accent-color: var(--accent);
   }
   
   .input-row input[type="number"] {
@@ -572,16 +575,16 @@ onUnmounted(() => {
 }
 
 .card {
-  background: var(--bg-card);
-  border-radius: var(--border-radius);
-  box-shadow: var(--shadow-sm);
-  border: 1px solid var(--border-color);
-  transition: all var(--transition-normal);
+  background: var(--bg-primary);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-card);
+  border: 1px solid var(--separator);
+  transition: all var(--duration-normal) var(--ease-out);
 }
 
 .card:hover {
   transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-card-hover);
 }
 
 .card-header {
@@ -589,11 +592,12 @@ onUnmounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 16px 20px;
-  border-bottom: 1px solid var(--border-color);
-  background: linear-gradient(180deg, #fafbfc 0%, #f8fafc 100%);
+  border-bottom: 1px solid var(--separator);
+  background: transparent;
 }
 
 .card-header h3 {
+  font-family: var(--font-heading);
   font-size: 14px;
   font-weight: 600;
   color: var(--text-secondary);
@@ -609,13 +613,13 @@ onUnmounted(() => {
 }
 
 .badge-on {
-  background: var(--success-bg);
-  color: var(--success-color);
+  background: var(--success-subtle);
+  color: var(--success);
 }
 
 .badge-off {
-  background: var(--danger-bg);
-  color: var(--danger-color);
+  background: var(--danger-subtle);
+  color: var(--danger);
 }
 
 .card-body {
@@ -634,10 +638,10 @@ onUnmounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 14px 16px;
-  background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+  background: var(--success-subtle);
   border-radius: 10px;
-  border: 1px solid #bbf7d0;
-  transition: all var(--transition-fast);
+  border: 1px solid var(--separator);
+  transition: all var(--duration-fast) var(--ease-out);
 }
 
 .readout-item:hover {
@@ -646,6 +650,7 @@ onUnmounted(() => {
 }
 
 .readout-label {
+  font-family: var(--font-family);
   font-size: 14px;
   color: var(--text-secondary);
   font-weight: 600;
@@ -654,13 +659,13 @@ onUnmounted(() => {
 .readout-value {
   font-size: 22px;
   font-weight: 700;
-  color: var(--success-color);
-  font-family: 'Consolas', monospace;
+  color: var(--success);
+  font-family: var(--font-mono);
   text-shadow: 0 0 20px rgba(16, 185, 129, 0.3);
 }
 
 .readout-value.negative {
-  color: #3b82f6;
+  color: var(--accent-blue);
   text-shadow: 0 0 20px rgba(59, 130, 246, 0.3);
 }
 
@@ -678,7 +683,7 @@ onUnmounted(() => {
 
 .progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #10b981 0%, #34d399 50%, #6ee7b7 100%);
+  background: var(--accent);;
   transition: width 0.4s ease;
   border-radius: 7px;
   box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);
@@ -688,7 +693,7 @@ onUnmounted(() => {
   display: flex;
   justify-content: space-between;
   font-size: 11px;
-  color: var(--text-muted);
+  color: var(--text-quaternary);
   margin-top: 8px;
   font-weight: 500;
 }
@@ -713,22 +718,23 @@ onUnmounted(() => {
 
 .input-row input[type="range"] {
   flex: 1;
+  accent-color: var(--accent);
 }
 
 .num-input {
   width: 80px;
   text-align: right;
-  font-family: 'Consolas', monospace;
+  font-family: var(--font-mono);
   font-weight: 600;
 }
 
 .num-input.negative {
-  color: #3b82f6;
+  color: var(--accent-blue);
 }
 
 .unit {
   font-size: 13px;
-  color: var(--text-muted);
+  color: var(--text-quaternary);
   min-width: 30px;
   font-weight: 500;
 }
@@ -736,8 +742,8 @@ onUnmounted(() => {
 .btn-primary {
   width: 100%;
   padding: 14px;
-  background: linear-gradient(135deg, #10b981 0%, #34d399 100%);
-  color: #fff;
+  background: var(--success);
+  color: var(--text-inverse);
   font-size: 14px;
   font-weight: 600;
   border-radius: 10px;
@@ -745,7 +751,7 @@ onUnmounted(() => {
 }
 
 .btn-primary:hover {
-  background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+  background: var(--success); color: var(--text-inverse);
   transform: translateY(-2px);
   box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
 }
@@ -762,17 +768,17 @@ onUnmounted(() => {
   justify-content: space-between;
   padding: 14px 16px;
   background: var(--bg-primary);
-  border: 2px solid var(--border-color);
+  border: 2px solid var(--separator);
   border-radius: 10px;
   color: var(--text-secondary);
   font-size: 13px;
-  transition: all var(--transition-fast);
+  transition: all var(--duration-fast) var(--ease-out);
 }
 
 .btn-preset:hover {
-  background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
-  border-color: var(--success-color);
-  color: var(--success-color);
+  background: var(--success-subtle);
+  border-color: var(--success);
+  color: var(--success);
   transform: translateX(4px);
   box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2);
 }
@@ -782,27 +788,27 @@ onUnmounted(() => {
 }
 
 .preset-value {
-  color: var(--text-muted);
+  color: var(--text-quaternary);
   font-size: 12px;
-  font-family: 'Consolas', monospace;
+  font-family: var(--font-mono);
 }
 
 .btn-home {
   width: 100%;
   padding: 14px;
   background: var(--bg-primary);
-  border: 2px solid var(--border-color);
+  border: 2px solid var(--separator);
   border-radius: 10px;
   color: var(--text-secondary);
   font-size: 14px;
   font-weight: 600;
-  transition: all var(--transition-fast);
+  transition: all var(--duration-fast) var(--ease-out);
 }
 
 .btn-home:hover {
-  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
-  border-color: var(--warning-color);
-  color: #b45309;
+  background: var(--warning-subtle);
+  border-color: var(--warning);
+  color: var(--warning);
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(245, 158, 11, 0.2);
 }
@@ -822,37 +828,37 @@ onUnmounted(() => {
 }
 
 .btn-up {
-  background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
-  color: #047857;
-  border: 2px solid #6ee7b7;
+  background: var(--success-subtle);
+  color: var(--success);
+  border: 2px solid var(--success);
 }
 
 .btn-up:hover {
-  background: linear-gradient(135deg, #a7f3d0 0%, #6ee7b7 100%);
+  background: var(--success);
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
 }
 
 .btn-down {
-  background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
-  color: #b91c1c;
-  border: 2px solid #fca5a5;
+  background: var(--danger-subtle);
+  color: var(--danger);
+  border: 2px solid var(--danger);
 }
 
 .btn-down:hover {
-  background: linear-gradient(135deg, #fecaca 0%, #f87171 100%);
+  background: var(--danger);
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
 }
 
 .btn-stop {
-  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
-  color: #b45309;
-  border: 2px solid #fcd34d;
+  background: var(--warning-subtle);
+  color: var(--warning);
+  border: 2px solid var(--warning);
 }
 
 .btn-stop:hover {
-  background: linear-gradient(135deg, #fde68a 0%, #fcd34d 100%);
+  background: var(--warning);
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
 }
@@ -869,17 +875,17 @@ onUnmounted(() => {
 .btn-secondary {
   padding: 12px;
   background: var(--bg-primary);
-  border: 2px solid var(--border-color);
+  border: 2px solid var(--separator);
   border-radius: 10px;
   color: var(--text-secondary);
   font-size: 13px;
   font-weight: 600;
-  transition: all var(--transition-fast);
+  transition: all var(--duration-fast) var(--ease-out);
 }
 
 .btn-secondary:hover {
   background: var(--bg-hover);
-  border-color: var(--text-muted);
+  border-color: var(--text-quaternary);
   transform: translateY(-2px);
 }
 </style>
