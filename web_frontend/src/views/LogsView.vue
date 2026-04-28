@@ -902,12 +902,10 @@ onMounted(() => {
 
 .status-dot.error {
   background: var(--danger);
-  box-shadow: 0 0 8px rgba(239, 68, 68, 0.5);
 }
 
 .status-dot.warn {
   background: var(--warning);
-  box-shadow: 0 0 8px rgba(245, 158, 11, 0.5);
 }
 
 /* 内容区域 */

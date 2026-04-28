@@ -332,7 +332,6 @@ onUnmounted(() => {
   background: var(--success);
   color: var(--text-inverse);
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
 }
 
 .btn-disable {
@@ -343,7 +342,6 @@ onUnmounted(() => {
 .btn-disable:hover:not(:disabled) {
   background: var(--accent-active);
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
 }
 
 .btn-stop {
@@ -354,7 +352,6 @@ onUnmounted(() => {
 .btn-stop:hover:not(:disabled) {
   background: var(--danger);
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
 }
 
 .btn-action:disabled {
@@ -648,7 +645,6 @@ onUnmounted(() => {
 
 .readout-item:hover {
   transform: translateX(4px);
-  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.2);
 }
 
 .readout-label {
@@ -663,12 +659,10 @@ onUnmounted(() => {
   font-weight: 700;
   color: var(--success);
   font-family: var(--font-mono);
-  text-shadow: 0 0 20px rgba(16, 185, 129, 0.3);
 }
 
 .readout-value.negative {
   color: var(--accent-blue);
-  text-shadow: 0 0 20px rgba(59, 130, 246, 0.3);
 }
 
 .progress-section {
@@ -688,7 +682,6 @@ onUnmounted(() => {
   background: var(--accent);
   transition: width 0.4s ease;
   border-radius: 7px;
-  box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);
 }
 
 .progress-labels {
@@ -749,14 +742,12 @@ onUnmounted(() => {
   font-size: 14px;
   font-weight: 600;
   border-radius: 10px;
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
 }
 
 .btn-primary:hover {
   background: var(--success);
   color: var(--text-inverse);
   transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
 }
 
 .preset-list {
@@ -783,7 +774,6 @@ onUnmounted(() => {
   border-color: var(--success);
   color: var(--success);
   transform: translateX(4px);
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2);
 }
 
 .preset-name {
@@ -813,7 +803,6 @@ onUnmounted(() => {
   border-color: var(--warning);
   color: var(--warning);
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.2);
 }
 
 .manual-controls {
@@ -839,7 +828,6 @@ onUnmounted(() => {
 .btn-up:hover {
   background: var(--success);
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
 }
 
 .btn-down {
@@ -851,7 +839,6 @@ onUnmounted(() => {
 .btn-down:hover {
   background: var(--danger);
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
 }
 
 .btn-stop {
@@ -863,7 +850,6 @@ onUnmounted(() => {
 .btn-stop:hover {
   background: var(--warning);
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
 }
 
 .action-row {
