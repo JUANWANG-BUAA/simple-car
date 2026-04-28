@@ -10,7 +10,7 @@
     <div class="stats-grid">
       <div class="stat-card" v-for="(stat, index) in stats" :key="index" :style="{ animationDelay: index * 50 + 'ms' }">
         <div class="stat-icon-wrapper" :class="stat.color">
-          <span class="stat-icon">{{ stat.icon }}</span>
+          <Icon :name="stat.icon" size="lg" />
         </div>
         <div class="stat-content">
           <span class="stat-label">{{ stat.label }}</span>
@@ -176,7 +176,7 @@
       </template>
       <div class="log-container">
         <div v-if="hardware.logs.length === 0" class="log-empty">
-          <div class="empty-icon">📝</div>
+          <div class="empty-icon"><Icon name="terminal" size="lg" /></div>
           <span class="empty-text">暂无日志</span>
         </div>
         <div v-else class="log-list">
@@ -198,7 +198,7 @@
 <script setup>
 import { computed, ref, onMounted } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
-import { Card, Badge, Button } from '../components/ui'
+import { Card, Badge, Button, Icon } from '../components/ui'
 
 const hardware = useHardwareStore()
 const isEntering = ref(true)
@@ -217,7 +217,7 @@ const recentLogs = computed(() => {
 // 统计数据
 const stats = computed(() => [
   {
-    icon: '🎥',
+    icon: 'gimbal',
     label: '云台状态',
     value: hardware.gimbal.enabled ? '运行中' : '已停止',
     badge: hardware.gimbal.enabled ? '在线' : '离线',
@@ -225,7 +225,7 @@ const stats = computed(() => [
     color: 'purple'
   },
   {
-    icon: '⬆️',
+    icon: 'lift',
     label: '升降平台',
     value: hardware.lift.position_mm.toFixed(0) + ' mm',
     badge: hardware.lift.enabled ? '运行' : '停止',
@@ -233,14 +233,14 @@ const stats = computed(() => [
     color: 'blue'
   },
   {
-    icon: '🚗',
+    icon: 'vehicle',
     label: '底盘速度',
     value: hardware.chassis.speed.toFixed(2) + ' m/s',
     meta: '档位: ' + hardware.chassis.gear,
     color: 'green'
   },
   {
-    icon: '🔋',
+    icon: 'battery',
     label: '电池电量',
     value: hardware.chassis.battery_soc.toFixed(0) + '%',
     meta: hardware.chassis.battery_voltage.toFixed(1) + 'V',
