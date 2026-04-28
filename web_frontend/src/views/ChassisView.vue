@@ -1,7 +1,11 @@
 <template>
   <div class="chassis-view">
-    <h1 class="page-title">底盘控制</h1>
-    
+    <div class="page-header">
+      <p class="eyebrow">CHASSIS</p>
+      <h1 class="page-title">底盘控制</h1>
+      <p class="page-subtitle">实时控制车辆运动状态</p>
+    </div>
+
     <div class="control-grid">
       <!-- 状态显示 -->
       <div class="card">
@@ -30,7 +34,7 @@
               Y: {{ hardware.chassis.odom_y.toFixed(3) }} 
               θ: {{ hardware.chassis.odom_theta.toFixed(2) }}°
             </span>
-            <button class="btn-text" @click="resetOdometry">重置</button>
+            <Button variant="ghost" size="sm" @click="resetOdometry">重置</Button>
           </div>
         </div>
       </div>
@@ -110,18 +114,18 @@
             </div>
           </div>
           <div class="preset-row">
-            <button class="btn-preset" @click="setSpeed(0.1)">低速</button>
-            <button class="btn-preset" @click="setSpeed(0.5)">中速</button>
-            <button class="btn-preset" @click="setSpeed(1.0)">高速</button>
-            <button class="btn-preset" @click="setSpeed(2.0)">极速</button>
+            <Button variant="secondary" size="sm" @click="setSpeed(0.1)">低速</Button>
+            <Button variant="secondary" size="sm" @click="setSpeed(0.5)">中速</Button>
+            <Button variant="secondary" size="sm" @click="setSpeed(1.0)">高速</Button>
+            <Button variant="secondary" size="sm" @click="setSpeed(2.0)">极速</Button>
           </div>
           <div class="steering-presets">
             <span class="preset-label">转向:</span>
-            <button class="btn-steer" @click="setSteering(-30)">-30°</button>
-            <button class="btn-steer" @click="setSteering(-15)">-15°</button>
-            <button class="btn-steer" @click="setSteering(0)">0°</button>
-            <button class="btn-steer" @click="setSteering(15)">+15°</button>
-            <button class="btn-steer" @click="setSteering(30)">+30°</button>
+            <Button variant="secondary" size="sm" @click="setSteering(-30)">-30°</Button>
+            <Button variant="secondary" size="sm" @click="setSteering(-15)">-15°</Button>
+            <Button variant="secondary" size="sm" @click="setSteering(0)">0°</Button>
+            <Button variant="secondary" size="sm" @click="setSteering(15)">+15°</Button>
+            <Button variant="secondary" size="sm" @click="setSteering(30)">+30°</Button>
           </div>
         </div>
       </div>
@@ -129,10 +133,11 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
 import wsClient from '../utils/websocket'
+import { Button } from '../components/ui'
 
 const hardware = useHardwareStore()
 
@@ -155,7 +160,7 @@ function loadCachedValues() {
   return { speed: 0.5, steering: 0 }
 }
 
-function saveCachedValues(values) {
+function saveCachedValues(values: { speed: number; steering: number }) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(values))
   } catch (e) {
@@ -166,13 +171,13 @@ function saveCachedValues(values) {
 const cached = loadCachedValues()
 const speed = ref(cached.speed)
 const steering = ref(cached.steering)
-const activeDirection = ref(null)
+const activeDirection = ref<string | null>(null)
 
 watch([speed, steering], ([spd, str]) => {
   saveCachedValues({ speed: spd, steering: str })
 }, { deep: true })
 
-function startMove(direction) {
+function startMove(direction: string) {
   activeDirection.value = direction
   let moveSteering = 0
   
@@ -191,11 +196,11 @@ function stopMove() {
   wsClient.send('chassis.stop')
 }
 
-function setSpeed(val) {
+function setSpeed(val: number) {
   speed.value = val
 }
 
-function setSteering(val) {
+function setSteering(val: number) {
   steering.value = val
 }
 
@@ -211,31 +216,40 @@ function resetOdometry() {
   margin: 0 auto;
 }
 
-.page-title {
-  font-size: var(--text-3xl); font-family: var(--font-heading);
-  font-weight: 700;
-  color: var(--text-primary);
-  margin-bottom: 24px;
-  position: relative;
-  padding-left: 16px;
+.page-header {
+  margin-bottom: var(--space-6);
 }
 
-.page-title::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 4px;
-  height: 24px;
-  background: var(--bg-primary); border: 1px solid var(--separator);
-  border-radius: 2px;
+.page-title {
+  font-size: var(--text-3xl);
+  font-family: var(--font-heading);
+  font-weight: var(--weight-bold);
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+
+.page-subtitle {
+  font-size: 17px;
+  color: var(--text-tertiary);
+  font-family: var(--font-family);
+  margin: var(--space-1) 0 0;
+  font-weight: var(--weight-normal);
+}
+
+.eyebrow {
+  margin: 0 0 var(--space-1);
+  color: var(--text-tertiary);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .control-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 20px;
+  gap: var(--space-5);
 }
 
 .card {
@@ -273,8 +287,8 @@ function resetOdometry() {
 .status-grid {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-bottom: 16px;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
 }
 
 .status-item {
@@ -283,7 +297,7 @@ function resetOdometry() {
   justify-content: space-between;
   padding: 14px 16px;
   background: var(--bg-primary);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--separator);
   transition: all var(--duration-fast) var(--ease-out);
 }
@@ -315,10 +329,10 @@ function resetOdometry() {
 .odom-section {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   padding: 14px;
   background: var(--accent-blue-subtle);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   font-size: 12px;
   border: 1px solid var(--separator);
 }
@@ -336,29 +350,16 @@ function resetOdometry() {
   font-weight: 500;
 }
 
-.btn-text {
-  padding: 6px 12px;
-  background: var(--accent-subtle);
-  color: var(--accent-blue);
-  font-size: 12px;
-  font-weight: 500;
-  border-radius: 6px;
-}
-
-.btn-text:hover {
-  background: var(--accent-blue-subtle);
-}
-
 .dpad {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
 }
 
 .dpad-row {
   display: flex;
-  gap: 10px;
+  gap: var(--space-2);
 }
 
 .dpad-btn {
@@ -366,7 +367,7 @@ function resetOdometry() {
   height: 70px;
   background: var(--bg-primary);
   border: 2px solid var(--separator);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   font-size: var(--text-3xl); font-family: var(--font-heading);
   color: var(--text-secondary);
   transition: all var(--duration-fast) var(--ease-out);
@@ -382,7 +383,6 @@ function resetOdometry() {
   background: var(--accent);
   color: var(--text-inverse);
   border-color: transparent;
-  box-shadow: 0 4px 12px rgba(217, 119, 87, 0.2);
   transform: scale(1.05);
 }
 
@@ -394,11 +394,10 @@ function resetOdometry() {
 
 .dpad-btn.stop:hover {
   background: var(--warning);
-  box-shadow: 0 4px 12px rgba(217, 119, 87, 0.2);
 }
 
 .control-group {
-  margin-bottom: 20px;
+  margin-bottom: var(--space-5);
 }
 
 .control-group label {
@@ -412,7 +411,7 @@ function resetOdometry() {
 .input-row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .input-row input[type="range"] {
@@ -430,34 +429,14 @@ function resetOdometry() {
 
 .preset-row {
   display: flex;
-  gap: 10px;
-  margin-bottom: 20px;
-}
-
-.btn-preset {
-  flex: 1;
-  padding: 12px;
-  background: var(--bg-primary);
-  border: 2px solid var(--separator);
-  border-radius: 10px;
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 600;
-  transition: all var(--duration-fast) var(--ease-out);
-}
-
-.btn-preset:hover {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--text-inverse);
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(217, 119, 87, 0.2);
+  gap: var(--space-2);
+  margin-bottom: var(--space-5);
 }
 
 .steering-presets {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
 
@@ -465,24 +444,6 @@ function resetOdometry() {
   font-size: 13px;
   color: var(--text-secondary);
   font-weight: 500;
-}
-
-.btn-steer {
-  padding: 8px 14px;
-  background: var(--bg-primary);
-  border: 2px solid var(--separator);
-  border-radius: 8px;
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 600;
-  transition: all var(--duration-fast) var(--ease-out);
-}
-
-.btn-steer:hover {
-  background: var(--accent-blue);
-  border-color: var(--accent-blue);
-  color: var(--text-inverse);
-  transform: translateY(-2px);
 }
 
 /* 移动端适配 */
@@ -493,14 +454,12 @@ function resetOdometry() {
   
   .page-title {
     font-size: var(--text-2xl);
-    margin-bottom: 12px;
-    padding-left: 12px;
   }
-  
-  .page-title::before {
-    height: 20px;
+
+  .page-subtitle {
+    font-size: 15px;
   }
-  
+
   .control-grid {
     grid-template-columns: 1fr;
     gap: 12px;
@@ -554,10 +513,6 @@ function resetOdometry() {
     word-break: break-all;
   }
   
-  .btn-text {
-    align-self: flex-end;
-  }
-  
   /* 方向控制优化 */
   .dpad {
     gap: 12px;
@@ -609,11 +564,6 @@ function resetOdometry() {
     margin-bottom: 16px;
   }
   
-  .btn-preset {
-    padding: 14px 8px;
-    font-size: 13px;
-  }
-  
   /* 转向预设优化 */
   .steering-presets {
     justify-content: center;
@@ -625,11 +575,5 @@ function resetOdometry() {
     margin-bottom: 8px;
   }
   
-  .btn-steer {
-    flex: 1;
-    min-width: 60px;
-    padding: 12px 8px;
-    font-size: 13px;
-  }
 }
 </style>
