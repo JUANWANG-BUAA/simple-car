@@ -13,7 +13,7 @@
           <Icon name="trash" size="sm" /> 清空
         </button>
         <button class="btn btn-secondary" @click="togglePause" :title="logStore.isPaused ? '继续' : '暂停'">
-          <span class="icon">{{ logStore.isPaused ? '▶️' : '⏸️' }}</span> {{ logStore.isPaused ? '继续' : '暂停' }}
+          <Icon :name="logStore.isPaused ? 'play' : 'pause'" size="sm" /> {{ logStore.isPaused ? '继续' : '暂停' }}
         </button>
         <button class="btn btn-primary" @click="reconnect" :disabled="logStore.isConnected" title="重新连接">
           <Icon name="power" size="sm" /> 重连
@@ -239,7 +239,8 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   height: calc(100vh - 140px);
-  background: var(--bg-primary); border: 1px solid var(--separator);
+  background: var(--bg-primary);
+  border: 1px solid var(--separator);
   border-radius: 12px;
   overflow: hidden;
 }
@@ -526,7 +527,8 @@ onUnmounted(() => {
 }
 
 .log-container::-webkit-scrollbar-track {
-  background: var(--bg-primary); border: 1px solid var(--separator);
+  background: var(--bg-primary);
+  border: 1px solid var(--separator);
 }
 
 .log-container::-webkit-scrollbar-thumb {

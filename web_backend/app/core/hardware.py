@@ -285,14 +285,29 @@ class HardwareManager:
         await self._broadcast_service.stop()
 
         await self._sensor_broadcast_service.stop()
+
+        # 给操作锁加超时，防止被中断的协程持有锁导致死锁
+        lock = self._get_operation_lock()
+        lock_acquired = False
         try:
-            async with self._get_operation_lock():
-                await self._run_blocking(
-                    self._do_shutdown,
-                    timeout=self._exec_timeout,
-                    op_name="hardware_shutdown",
+            lock_acquired = await asyncio.wait_for(
+                lock.acquire(), timeout=self._emergency_timeout
+            )
+        except asyncio.TimeoutError:
+            if self._logger:
+                self._logger.module('hardware').warning(
+                    "Shutdown: failed to acquire operation lock within timeout, proceeding without it"
                 )
+
+        try:
+            await self._run_blocking(
+                self._do_shutdown,
+                timeout=self._exec_timeout,
+                op_name="hardware_shutdown",
+            )
         finally:
+            if lock_acquired:
+                lock.release()
             if self._logger:
                 self._logger.close()
             self._mark_shutdown_completed()
