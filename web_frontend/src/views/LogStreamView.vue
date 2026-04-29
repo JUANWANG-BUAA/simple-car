@@ -64,6 +64,10 @@ const logContainer = ref(null)
 let ws = null
 let reconnectTimer = null
 let heartbeatTimer = null
+let reconnectAttempts = 0
+let intentionallyClosed = false
+const RECONNECT_BASE_MS = 1000
+const RECONNECT_MAX_MS = 30000
 
 // ANSI 颜色代码映射到 CSS 类
 const ansiToCss = {
@@ -130,47 +134,67 @@ function scrollToTop() {
 
 // 连接 WebSocket
 function connect() {
-  if (ws?.readyState === WebSocket.OPEN) {
+  // Avoid stacking sockets when re-entering connect() before previous attempt resolved
+  if (ws?.readyState === WebSocket.OPEN || ws?.readyState === WebSocket.CONNECTING) {
     return
   }
-  
+  // Defensively clear any orphan heartbeat from a previous session — onclose
+  // may not have fired (network drop, browser tab throttle).
+  if (heartbeatTimer) {
+    clearInterval(heartbeatTimer)
+    heartbeatTimer = null
+  }
+  intentionallyClosed = false
+
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
   const wsUrl = `${protocol}//${window.location.host}/ws/logs`
-  
+
   ws = new WebSocket(wsUrl)
-  
+
   ws.onopen = () => {
     logStore.setConnected(true)
     logStore.setPendingCount(0)
-    // 启动心跳
+    reconnectAttempts = 0
     heartbeatTimer = setInterval(() => {
       if (ws?.readyState === WebSocket.OPEN) {
         ws.send('ping')
       }
     }, 30000)
   }
-  
+
   ws.onmessage = (event) => {
     if (event.data === 'pong') return
-    
+
     logStore.addLog(event.data)
-    
+
     nextTick(() => {
       scrollToTop()
     })
   }
-  
+
   ws.onclose = () => {
     logStore.setConnected(false)
-    clearInterval(heartbeatTimer)
-    // 自动重连
+    if (heartbeatTimer) {
+      clearInterval(heartbeatTimer)
+      heartbeatTimer = null
+    }
+    if (intentionallyClosed) {
+      return
+    }
+    // Exponential backoff: 1s, 2s, 4s, 8s, 16s, 30s (capped)
+    const delay = Math.min(
+      RECONNECT_BASE_MS * 2 ** reconnectAttempts,
+      RECONNECT_MAX_MS,
+    )
+    reconnectAttempts += 1
+    if (reconnectTimer) clearTimeout(reconnectTimer)
     reconnectTimer = setTimeout(() => {
       if (!logStore.isConnected) {
         connect()
       }
-    }, 3000)
+    }, delay)
   }
-  
+
   ws.onerror = (error) => {
     console.error('Log stream WebSocket error:', error)
   }
@@ -178,8 +202,16 @@ function connect() {
 
 // 断开连接
 function disconnect() {
-  clearInterval(heartbeatTimer)
-  clearTimeout(reconnectTimer)
+  intentionallyClosed = true
+  if (heartbeatTimer) {
+    clearInterval(heartbeatTimer)
+    heartbeatTimer = null
+  }
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer)
+    reconnectTimer = null
+  }
+  reconnectAttempts = 0
   if (ws) {
     ws.close()
     ws = null

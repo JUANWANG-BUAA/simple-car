@@ -52,9 +52,7 @@ defineEmits(['click'])
   cursor: pointer;
   user-select: none;
   white-space: nowrap;
-  transition:
-    background var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out);
+  transition: background var(--duration-fast) var(--ease-out);
 
   &.sm { height: 34px; padding: 0 var(--space-3); font-size: var(--text-sm); border-radius: var(--radius-md); }
   &.lg { height: 48px; padding: 0 var(--space-6); font-size: var(--text-lg); }

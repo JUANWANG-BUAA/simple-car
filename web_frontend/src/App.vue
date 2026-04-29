@@ -203,10 +203,6 @@ function formatNumber(value: number, digits = 0) {
   return (Number.isFinite(value) ? value : 0).toFixed(digits)
 }
 
-async function checkNetwork() {
-  // Network status is implied by WebSocket connection; no-op for now.
-}
-
 async function fetchNetworkInfo() {
   try {
     const response = await fetch('/api/network')
