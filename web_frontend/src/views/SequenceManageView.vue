@@ -773,10 +773,12 @@ onMounted(() => {
   border-radius: var(--radius-sm);
   background: var(--success);
   opacity: 0.3;
-  animation: running-pulse 1.5s ease-in-out infinite;
+  /* Distinct name from .sequence-card.running's "running-pulse" — same name
+     would let CSS last-wins overwrite the card's border-color animation. */
+  animation: visual-pulse-fade 1.5s ease-in-out infinite;
 }
 
-@keyframes running-pulse {
+@keyframes visual-pulse-fade {
   0%, 100% { opacity: 0.3; }
   50% { opacity: 0.1; }
 }
