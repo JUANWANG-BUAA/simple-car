@@ -408,7 +408,7 @@ onUnmounted(() => {
 :deep(.ansi-black) { color: #000000; }
 :deep(.ansi-red) { color: #cd3131; }
 :deep(.ansi-green) { color: #0dbc79; }
-:deep(.ansi-yellow) { color: #e5e510; }
+:deep(.ansi-yellow) { color: var(--accent); }
 :deep(.ansi-blue) { color: #2472c8; }
 :deep(.ansi-magenta) { color: #bc3fbc; }
 :deep(.ansi-cyan) { color: #11a8cd; }
@@ -417,7 +417,7 @@ onUnmounted(() => {
 :deep(.ansi-bright-black) { color: #666666; }
 :deep(.ansi-bright-red) { color: #f14c4c; }
 :deep(.ansi-bright-green) { color: #23d18b; }
-:deep(.ansi-bright-yellow) { color: #f5f543; }
+:deep(.ansi-bright-yellow) { color: var(--accent-hover); }
 :deep(.ansi-bright-blue) { color: #3b8eea; }
 :deep(.ansi-bright-magenta) { color: #d670d6; }
 :deep(.ansi-bright-cyan) { color: #29b8db; }
