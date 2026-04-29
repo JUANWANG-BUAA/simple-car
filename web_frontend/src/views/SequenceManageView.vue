@@ -773,12 +773,12 @@ onMounted(() => {
   border-radius: var(--radius-sm);
   background: var(--success);
   opacity: 0.3;
-  animation: pulse-scale 1.5s infinite;
+  animation: running-pulse 1.5s ease-in-out infinite;
 }
 
-@keyframes pulse-scale {
-  0%, 100% { transform: scale(1); opacity: 0.3; }
-  50% { transform: scale(1.1); opacity: 0.1; }
+@keyframes running-pulse {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 0.1; }
 }
 
 .card-body {

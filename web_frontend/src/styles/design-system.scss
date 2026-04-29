@@ -1,13 +1,13 @@
 /**
- * SimpleCar Design System v3.0
- * Anthropic Claude Brand — warm cream, earthy accents, Poppins + Lora.
+ * SimpleCar Design System v4.0
+ * Industrial Control Panel — warm cream base, sans-serif body, unified accents.
  *
  * Rules:
  * - Warm cream base (#faf9f5), not cold white.
- * - Orange primary accent (#d97757), blue (#6a9bcc) and green (#788c5d) as rotation accents.
+ * - Sans-serif body (Noto Sans SC), Poppins headings.
+ * - Three subsystem accents at matched lightness, desaturated functional colors.
  * - Border-based separation, minimal shadows.
- * - Poppins for headings (24px+), Lora for body.
- * - Red preserved for emergency stop (safety requirement).
+ * - No decorative animations. Functional signals only (recording, alert, execution).
  */
 
 :root {
@@ -22,31 +22,31 @@
   /* === Text === */
   --text-primary: #141413;
   --text-secondary: #2d2d2b;
-  --text-tertiary: #b0aea5;
+  --text-tertiary: #8a8880;
   --text-quaternary: #c5c3bb;
   --text-inverse: #ffffff;
   --text-placeholder: #c5c3bb;
 
   /* === Accent (orange primary) === */
-  --accent: #d97757;
-  --accent-hover: #e08a6d;
-  --accent-active: #c56a4a;
-  --accent-subtle: rgba(217, 119, 87, 0.08);
+  --accent: #c56a4a;
+  --accent-hover: #d4835e;
+  --accent-active: #b05a3d;
+  --accent-subtle: rgba(197, 106, 74, 0.08);
 
   /* === Secondary accents (badge/icon rotation) === */
-  --accent-blue: #6a9bcc;
-  --accent-blue-subtle: rgba(106, 155, 204, 0.1);
-  --accent-green: #788c5d;
-  --accent-green-subtle: rgba(120, 140, 93, 0.1);
+  --accent-blue: #5a8fb5;
+  --accent-blue-subtle: rgba(90, 143, 181, 0.1);
+  --accent-green: #6d8a52;
+  --accent-green-subtle: rgba(109, 138, 82, 0.1);
 
   /* === Semantic === */
-  --success: #788c5d;
-  --success-subtle: rgba(120, 140, 93, 0.1);
-  --warning: #d97757;
-  --warning-subtle: rgba(217, 119, 87, 0.1);
-  --danger: #d93737;
-  --danger-hover: #c03232;
-  --danger-subtle: rgba(217, 55, 55, 0.1);
+  --success: #5c8a4a;
+  --success-subtle: rgba(92, 138, 74, 0.1);
+  --warning: #c27a2d;
+  --warning-subtle: rgba(194, 122, 45, 0.1);
+  --danger: #c0392b;
+  --danger-hover: #a83225;
+  --danger-subtle: rgba(192, 57, 43, 0.1);
 
   /* === Borders & Separators === */
   --separator: #e8e6dc;
@@ -78,7 +78,7 @@
   --space-12: 48px;
 
   /* === Typography === */
-  --font-family: "Lora", Georgia, serif;
+  --font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
   --font-heading: "Poppins", Arial, sans-serif;
   --font-mono: "SF Mono", "Cascadia Code", "Consolas", monospace;
 
@@ -92,7 +92,7 @@
 
   --leading-tight: 1.2;
   --leading-normal: 1.4;
-  --leading-relaxed: 1.5;
+  --leading-relaxed: 1.6;
 
   --weight-normal: 400;
   --weight-medium: 500;

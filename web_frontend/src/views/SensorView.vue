@@ -872,12 +872,6 @@ onUnmounted(() => {
   height: 8px;
   border-radius: 50%;
   background: currentColor;
-  animation: pulse 2s infinite;
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
 }
 
 .node-count {
@@ -1705,13 +1699,7 @@ onUnmounted(() => {
 
 .content-item.rosbag.active {
   background: var(--danger-subtle);
-  border: 1px solid var(--separator);
-  animation: pulse 2s infinite;
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.8; }
+  border: 1px solid var(--danger);
 }
 
 .content-main {

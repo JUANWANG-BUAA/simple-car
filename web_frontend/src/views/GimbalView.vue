@@ -318,7 +318,7 @@ h1 {
     margin: 0;
     color: var(--text-primary);
     font-size: 18px;
-    font-weight: 750;
+    font-weight: var(--weight-bold); /* 700 */
   }
 
   p {
@@ -373,7 +373,7 @@ h1 {
 .axis-value {
   color: var(--text-primary);
   font-size: 20px;
-  font-weight: 750;
+  font-weight: var(--weight-bold); /* 700 */
   text-align: right;
 }
 
@@ -467,7 +467,7 @@ input[type='range'] {
 
   span {
     font-size: 15px;
-    font-weight: 750;
+    font-weight: var(--weight-bold); /* 700 */
   }
 
   small {

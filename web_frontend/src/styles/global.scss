@@ -25,9 +25,9 @@ html {
 }
 
 body {
-  font-family: "Lora", Georgia, "PingFang SC", "Microsoft YaHei", serif;
+  font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
   font-size: 16px;
-  line-height: 1.5;
+  line-height: var(--leading-relaxed);
   color: var(--text-primary);
   background: var(--bg-secondary);
   min-height: 100vh;
@@ -238,11 +238,6 @@ img, video {
   to { transform: rotate(360deg); }
 }
 
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
-}
-
 @keyframes bounce {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-25%); }
@@ -250,10 +245,6 @@ img, video {
 
 .animate-spin {
   animation: spin 1s linear infinite;
-}
-
-.animate-pulse {
-  animation: pulse 2s ease-in-out infinite;
 }
 
 .animate-bounce {

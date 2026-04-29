@@ -276,7 +276,7 @@ function clearLogs() {
 
 .page-subtitle {
   font-size: 17px;
-  color: var(--text-tertiary); font-family: "Lora", Georgia, serif;
+  color: var(--text-tertiary); font-family: var(--font-family);
   margin: var(--space-1) 0 0;
   font-weight: 400;
 }
@@ -386,7 +386,7 @@ function clearLogs() {
 
 .stat-label {
   font-size: 13px;
-  color: var(--text-tertiary); font-family: "Lora", Georgia, serif;
+  color: var(--text-tertiary); font-family: var(--font-family);
   font-weight: 500; font-family: "Poppins", Arial, sans-serif;
 }
 
@@ -403,7 +403,7 @@ function clearLogs() {
 
 .stat-meta {
   font-size: 13px;
-  color: var(--text-tertiary); font-family: "Lora", Georgia, serif;
+  color: var(--text-tertiary); font-family: var(--font-family);
 }
 
 // 卡片网格
@@ -433,7 +433,7 @@ function clearLogs() {
 
   .subtitle {
     font-size: 14px;
-    color: var(--text-tertiary); font-family: "Lora", Georgia, serif;
+    color: var(--text-tertiary); font-family: var(--font-family);
     margin: var(--space-1) 0 0;
   }
 }
@@ -475,14 +475,13 @@ function clearLogs() {
 
   &:hover {
     background: var(--bg-primary);
-    transform: scale(1.02);
   }
 }
 
 .param-label {
   font-size: 12px;
   font-weight: 600; font-family: "Poppins", Arial, sans-serif;
-  color: var(--text-tertiary); font-family: "Lora", Georgia, serif;
+  color: var(--text-tertiary); font-family: var(--font-family);
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -557,7 +556,7 @@ function clearLogs() {
 .chassis-label {
   font-size: 12px;
   font-weight: 600; font-family: "Poppins", Arial, sans-serif;
-  color: var(--text-tertiary); font-family: "Lora", Georgia, serif;
+  color: var(--text-tertiary); font-family: var(--font-family);
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -573,7 +572,7 @@ function clearLogs() {
 .odom-label {
   font-size: 12px;
   font-weight: 600; font-family: "Poppins", Arial, sans-serif;
-  color: var(--text-tertiary); font-family: "Lora", Georgia, serif;
+  color: var(--text-tertiary); font-family: var(--font-family);
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -625,7 +624,7 @@ function clearLogs() {
 .log-empty {
   @include flex(column, center, center, var(--space-3));
   padding: var(--space-10);
-  color: var(--text-tertiary); font-family: "Lora", Georgia, serif;
+  color: var(--text-tertiary); font-family: var(--font-family);
 }
 
 .empty-icon {
@@ -661,7 +660,7 @@ function clearLogs() {
 
 .log-time {
   font-size: 13px;
-  color: var(--text-tertiary); font-family: "Lora", Georgia, serif;
+  color: var(--text-tertiary); font-family: var(--font-family);
   white-space: nowrap;
 }
 

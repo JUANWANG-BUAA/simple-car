@@ -74,17 +74,8 @@
 }
 
 // ============================================
-// 2. 强调动画
+// 2. 强调动画（仅用于功能信号）
 // ============================================
-
-@keyframes pulse {
-  0%, 100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.5;
-  }
-}
 
 @keyframes pulseRing {
   0% {
@@ -275,10 +266,6 @@
   animation: slideInLeft var(--duration-normal) var(--ease-out);
 }
 
-.animate-pulse {
-  animation: pulse 2s ease-in-out infinite;
-}
-
 .animate-bounce {
   animation: bounce 1s ease-in-out infinite;
 }
@@ -330,14 +317,6 @@
   
   &:hover {
     transform: translateY(-2px);
-  }
-}
-
-.hover-scale {
-  transition: transform var(--duration-fast) var(--ease-out);
-  
-  &:hover {
-    transform: scale(1.02);
   }
 }
 

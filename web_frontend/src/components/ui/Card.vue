@@ -95,7 +95,7 @@ defineProps({
 .card-body {
   flex: 1;
   color: var(--text-secondary);
-  font-family: "Lora", Georgia, serif;
+  font-family: var(--font-family);
   font-size: var(--text-base);
 }
 

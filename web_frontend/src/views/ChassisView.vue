@@ -376,14 +376,12 @@ function resetOdometry() {
 .dpad-btn:hover {
   background: var(--bg-hover);
   border-color: var(--accent);
-  transform: scale(1.05);
 }
 
 .dpad-btn.active {
   background: var(--accent);
   color: var(--text-inverse);
   border-color: transparent;
-  transform: scale(1.05);
 }
 
 .dpad-btn.stop {

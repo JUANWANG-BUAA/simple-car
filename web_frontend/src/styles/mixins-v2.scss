@@ -1,8 +1,8 @@
 /**
- * Mixins V3 — Anthropic Claude Brand
+ * Mixins V4 — Industrial Control Panel
  *
- * Warm cream base. Border separation. Orange accent.
- * Poppins headings. Lora body.
+ * Warm cream base. Border separation. Matched accents.
+ * Poppins headings. Noto Sans SC body.
  */
 
 @use './design-system.scss' as *;
@@ -47,12 +47,7 @@
   user-select: none;
   white-space: nowrap;
   transition:
-    background var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out);
-
-  &:active {
-    transform: scale(0.97);
-  }
+    background var(--duration-fast) var(--ease-out);
 }
 
 @mixin btn-primary {
