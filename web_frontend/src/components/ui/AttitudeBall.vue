@@ -2,15 +2,15 @@
   <div class="attitude-ball" ref="containerRef">
     <canvas ref="canvasRef"></canvas>
     <div class="attitude-overlay">
-      <div class="attitude-label">
+      <div class="attitude-label yaw">
         <span class="label">Yaw</span>
         <strong>{{ formatAngle(yaw) }}°</strong>
       </div>
-      <div class="attitude-label">
+      <div class="attitude-label pitch">
         <span class="label">Pitch</span>
         <strong>{{ formatAngle(pitch) }}°</strong>
       </div>
-      <div class="attitude-label">
+      <div class="attitude-label roll">
         <span class="label">Roll</span>
         <strong>{{ formatAngle(roll) }}°</strong>
       </div>
@@ -50,7 +50,7 @@ const initThree = () => {
   scene = new THREE.Scene()
   scene.background = new THREE.Color(0xfaf9f5)
 
-  // Camera
+  // Camera - viewer looking at the sphere from front
   camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000)
   camera.position.set(0, 0, 5)
   camera.lookAt(0, 0, 0)
@@ -86,18 +86,17 @@ const initThree = () => {
   const wireframe = new THREE.Mesh(wireframeGeometry, wireframeMaterial)
   sphere.add(wireframe)
 
-  // Axes group
+  // Axes group attached to sphere
   axesGroup = new THREE.Group()
   sphere.add(axesGroup)
 
   // Roll axis (X) - Red, horizontal left-right
   const rollAxisGeometry = new THREE.CylinderGeometry(0.02, 0.02, 2.5, 8)
-  const rollAxisMaterial = new THREE.MeshBasicMaterial({ color: 0xc0392b })
+  const rollAxisMaterial = new THREE.MeshBasicMaterial({ color: 0xe74c3c })
   const rollAxis = new THREE.Mesh(rollAxisGeometry, rollAxisMaterial)
   rollAxis.rotation.z = Math.PI / 2
   axesGroup.add(rollAxis)
 
-  // Arrow for Roll axis
   const rollArrowGeometry = new THREE.ConeGeometry(0.08, 0.2, 8)
   const rollArrow = new THREE.Mesh(rollArrowGeometry, rollAxisMaterial)
   rollArrow.position.x = 1.35
@@ -106,24 +105,22 @@ const initThree = () => {
 
   // Yaw axis (Y) - Blue, vertical up-down
   const yawAxisGeometry = new THREE.CylinderGeometry(0.02, 0.02, 2.5, 8)
-  const yawAxisMaterial = new THREE.MeshBasicMaterial({ color: 0x5a8fb5 })
+  const yawAxisMaterial = new THREE.MeshBasicMaterial({ color: 0x3498db })
   const yawAxis = new THREE.Mesh(yawAxisGeometry, yawAxisMaterial)
   axesGroup.add(yawAxis)
 
-  // Arrow for Yaw axis
   const yawArrowGeometry = new THREE.ConeGeometry(0.08, 0.2, 8)
   const yawArrow = new THREE.Mesh(yawArrowGeometry, yawAxisMaterial)
   yawArrow.position.y = 1.35
   axesGroup.add(yawArrow)
 
-  // Pitch axis (Z) - Green, pointing into screen
+  // Pitch axis (Z) - Green, pointing into screen (away from viewer)
   const pitchAxisGeometry = new THREE.CylinderGeometry(0.02, 0.02, 2.5, 8)
-  const pitchAxisMaterial = new THREE.MeshBasicMaterial({ color: 0x5c8a4a })
+  const pitchAxisMaterial = new THREE.MeshBasicMaterial({ color: 0x27ae60 })
   const pitchAxis = new THREE.Mesh(pitchAxisGeometry, pitchAxisMaterial)
   pitchAxis.rotation.x = Math.PI / 2
   axesGroup.add(pitchAxis)
 
-  // Arrow for Pitch axis
   const pitchArrowGeometry = new THREE.ConeGeometry(0.08, 0.2, 8)
   const pitchArrow = new THREE.Mesh(pitchArrowGeometry, pitchAxisMaterial)
   pitchArrow.position.z = 1.35
@@ -151,15 +148,21 @@ const updateAttitude = () => {
   if (!sphere) return
 
   // Convert degrees to radians
-  const yawRad = (props.yaw * Math.PI) / 180
-  const pitchRad = (props.pitch * Math.PI) / 180
-  const rollRad = (props.roll * Math.PI) / 180
+  const yawRad = THREE.MathUtils.degToRad(props.yaw)
+  const pitchRad = THREE.MathUtils.degToRad(props.pitch)
+  const rollRad = THREE.MathUtils.degToRad(props.roll)
 
-  // Apply rotations to match viewer perspective:
-  // - Roll: rotation around X axis (left-right axis)
-  // - Pitch: rotation around Z axis (into screen), positive = nose down
-  // - Yaw: rotation around Y axis (vertical axis)
-  // Use intrinsic rotations: Roll -> Pitch -> Yaw
+  // Coordinate system from viewer perspective:
+  // - X axis (Red): Roll, horizontal left-right
+  // - Y axis (Blue): Yaw, vertical up-down
+  // - Z axis (Green): Pitch, pointing into screen (away from viewer)
+  //
+  // Rotation convention:
+  // - Yaw: rotation around Y axis (vertical)
+  // - Pitch: rotation around Z axis, positive = nose down
+  // - Roll: rotation around X axis (horizontal)
+  //
+  // Apply rotations in order: Yaw -> Pitch -> Roll
   sphere.rotation.set(rollRad, yawRad, -pitchRad, 'YZX')
 }
 
@@ -202,19 +205,18 @@ watch([() => props.yaw, () => props.pitch, () => props.roll], updateAttitude)
   min-height: 300px;
   border-radius: var(--radius-lg);
   overflow: hidden;
-  background: var(--bg-secondary);
-}
 
-canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
 }
 
 .attitude-overlay {
   position: absolute;
-  top: var(--space-4);
-  right: var(--space-4);
+  top: var(--space-3);
+  right: var(--space-3);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -224,28 +226,41 @@ canvas {
 .attitude-label {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 140px;
   padding: var(--space-2) var(--space-3);
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(250, 249, 245, 0.95);
   border: 1px solid var(--separator);
   border-radius: var(--radius-md);
   backdrop-filter: blur(8px);
 
   .label {
-    font-size: var(--text-xs);
     color: var(--text-tertiary);
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-semibold);
     text-transform: uppercase;
     letter-spacing: 0.05em;
   }
 
   strong {
-    font-size: var(--text-base);
     color: var(--text-primary);
     font-family: var(--font-mono);
+    font-size: var(--text-base);
     font-weight: var(--weight-bold);
-    min-width: 60px;
-    text-align: right;
+  }
+
+  &.yaw {
+    border-left: 3px solid #3498db;
+  }
+
+  &.pitch {
+    border-left: 3px solid #27ae60;
+  }
+
+  &.roll {
+    border-left: 3px solid #e74c3c;
   }
 }
 </style>

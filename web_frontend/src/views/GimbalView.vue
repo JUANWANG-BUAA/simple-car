@@ -54,46 +54,72 @@
         </div>
       </Card>
 
-      <Card class="control-card">
-        <template #header>
-          <div class="section-title">
-            <h3>目标位置</h3>
-            <p>范围限制在 -30° 到 30°</p>
+      <div class="control-column">
+        <Card class="control-card">
+          <template #header>
+            <div class="section-title">
+              <h3>目标位置</h3>
+              <p>设置云台三轴目标角度</p>
+            </div>
+          </template>
+
+          <div class="control-stack">
+            <div v-for="axis in axisControls" :key="axis.key" class="control-group">
+              <div class="control-header">
+                <span class="axis-indicator" :class="axis.key"></span>
+                <span class="axis-name">{{ axis.label }}</span>
+                <input
+                  type="number"
+                  min="-30"
+                  max="30"
+                  step="0.1"
+                  v-model.number="axis.model.value"
+                  class="axis-input"
+                />
+              </div>
+              <input
+                type="range"
+                min="-30"
+                max="30"
+                step="0.1"
+                v-model.number="axis.model.value"
+                class="axis-slider"
+                :class="axis.key"
+              />
+            </div>
+
+            <div class="control-group velocity-group">
+              <div class="control-header">
+                <span class="velocity-label">运动速度</span>
+                <span class="velocity-value">{{ velocity.toFixed(1) }}°/s</span>
+              </div>
+              <input
+                type="range"
+                min="0.1"
+                max="20"
+                step="0.1"
+                v-model.number="velocity"
+                class="velocity-slider"
+              />
+            </div>
           </div>
-        </template>
 
-        <div class="control-stack">
-          <label v-for="axis in axisControls" :key="axis.key" class="control-row">
-            <span class="control-label">{{ axis.label }}</span>
-            <input
-              type="range"
-              min="-30"
-              max="30"
-              step="0.1"
-              v-model.number="axis.model.value"
-            />
-            <input
-              type="number"
-              min="-30"
-              max="30"
-              step="0.1"
-              v-model.number="axis.model.value"
-              class="num-input"
-            />
-          </label>
+          <template #footer>
+            <div class="footer-actions">
+              <Button variant="ghost" size="sm" @click="goHome">归零</Button>
+              <Button variant="primary" @click="sendBatch">执行位置设置</Button>
+            </div>
+          </template>
+        </Card>
 
-          <label class="control-row velocity-row">
-            <span class="control-label">速度</span>
-            <input type="range" min="0.1" max="20" step="0.1" v-model.number="velocity" />
-            <span class="unit font-mono">{{ velocity.toFixed(1) }}°/s</span>
-          </label>
-        </div>
+        <Card class="preset-card">
+          <template #header>
+            <div class="section-title">
+              <h3>预设位置</h3>
+              <p>快速切换常用姿态</p>
+            </div>
+          </template>
 
-        <div class="preset-section">
-          <div class="preset-header">
-            <h4>预设位置</h4>
-            <p>常用姿态快速下发</p>
-          </div>
           <div class="preset-grid">
             <button
               v-for="preset in presets"
@@ -101,21 +127,12 @@
               class="preset-button"
               @click="setPreset(preset.key)"
             >
-              <span>{{ preset.label }}</span>
-              <small>{{ preset.description }}</small>
+              <span class="preset-name">{{ preset.label }}</span>
+              <span class="preset-desc">{{ preset.description }}</span>
             </button>
           </div>
-        </div>
-
-        <template #footer>
-          <div class="footer-actions">
-            <Button variant="ghost" @click="goHome">归零</Button>
-            <Button variant="primary" @click="sendBatch">
-              执行位置设置
-            </Button>
-          </div>
-        </template>
-      </Card>
+        </Card>
+      </div>
     </section>
   </div>
 </template>
@@ -311,6 +328,13 @@ h1 {
   display: grid;
   grid-template-columns: minmax(280px, 0.9fr) minmax(360px, 1.4fr);
   gap: var(--space-4);
+  align-items: start;
+}
+
+.control-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
 }
 
 .section-title {
@@ -336,8 +360,7 @@ h1 {
   overflow: hidden;
 }
 
-.attitude-stack,
-.control-stack {
+.attitude-stack {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -400,29 +423,56 @@ h1 {
   }
 }
 
-.control-row {
-  display: grid;
-  grid-template-columns: 64px 1fr 84px;
+.control-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.control-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.control-header {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-3);
+}
+
+.axis-indicator {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+
+  &.yaw {
+    background: #3498db;
+  }
+
+  &.pitch {
+    background: #27ae60;
+  }
+
+  &.roll {
+    background: #e74c3c;
+  }
+}
+
+.axis-name {
+  flex: 1;
   color: var(--text-secondary);
+  font-family: var(--font-sans);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
 }
 
-.control-label {
-  color: var(--text-tertiary);
-  font-weight: var(--weight-semibold);
-}
-
-input[type='range'] {
-  width: 100%;
-  accent-color: var(--accent);
-}
-
-.num-input,
-.unit {
+.axis-input {
+  width: 84px;
   height: 36px;
+  padding: 0 var(--space-3);
   border: 1px solid var(--separator);
   border-radius: var(--radius-md);
   background: var(--bg-tertiary);
@@ -431,18 +481,134 @@ input[type='range'] {
   font-size: var(--text-sm);
   font-weight: var(--weight-bold);
   text-align: right;
+  transition: all 0.15s ease;
+
+  &:focus {
+    outline: none;
+    border-color: var(--accent);
+    background: var(--bg-primary);
+  }
 }
 
-.num-input {
-  width: 84px;
-  padding: 0 var(--space-3);
+.axis-slider {
+  width: 100%;
+  height: 6px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: var(--bg-tertiary);
+  border-radius: var(--radius-full);
+  outline: none;
+
+  &::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    transition: all 0.15s ease;
+
+    &:hover {
+      transform: scale(1.1);
+    }
+  }
+
+  &::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    border: none;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    transition: all 0.15s ease;
+
+    &:hover {
+      transform: scale(1.1);
+    }
+  }
+
+  &.yaw::-webkit-slider-thumb {
+    background: #3498db;
+  }
+
+  &.yaw::-moz-range-thumb {
+    background: #3498db;
+  }
+
+  &.pitch::-webkit-slider-thumb {
+    background: #27ae60;
+  }
+
+  &.pitch::-moz-range-thumb {
+    background: #27ae60;
+  }
+
+  &.roll::-webkit-slider-thumb {
+    background: #e74c3c;
+  }
+
+  &.roll::-moz-range-thumb {
+    background: #e74c3c;
+  }
 }
 
-.unit {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  padding: 0 var(--space-3);
+.velocity-group {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--separator);
+}
+
+.velocity-label {
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.velocity-value {
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+}
+
+.velocity-slider {
+  width: 100%;
+  height: 6px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: var(--bg-tertiary);
+  border-radius: var(--radius-full);
+  outline: none;
+
+  &::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    transition: all 0.15s ease;
+
+    &:hover {
+      transform: scale(1.1);
+    }
+  }
+
+  &::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    border: none;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    transition: all 0.15s ease;
+
+    &:hover {
+      transform: scale(1.1);
+    }
+  }
 }
 
 .footer-actions {
@@ -453,7 +619,7 @@ input[type='range'] {
 
 .preset-grid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: var(--space-3);
 }
 
@@ -462,34 +628,47 @@ input[type='range'] {
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-1);
-  min-height: 64px;
+  min-height: 72px;
   padding: var(--space-3);
   border: 1px solid var(--separator);
   border-radius: var(--radius-md);
   background: var(--bg-tertiary);
   color: var(--text-primary);
   cursor: pointer;
+  transition: all 0.15s ease;
 
   &:hover {
     background: var(--accent-subtle);
     border-color: var(--accent);
+    transform: translateY(-1px);
   }
 
-  span {
-    font-size: var(--text-sm);
-    font-weight: var(--weight-bold);
+  &:active {
+    transform: translateY(0);
   }
+}
 
-  small {
-    color: var(--text-tertiary);
-    font-size: var(--text-xs);
-    font-weight: var(--weight-semibold);
-  }
+.preset-name {
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+}
+
+.preset-desc {
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
 }
 
 @include tablet {
   .console-grid {
     grid-template-columns: 1fr;
+  }
+
+  .preset-grid {
+    grid-template-columns: repeat(2, 1fr);
   }
 }
 
@@ -512,8 +691,7 @@ input[type='range'] {
     justify-content: flex-start;
   }
 
-  .attitude-row,
-  .control-row {
+  .attitude-row {
     grid-template-columns: 1fr;
   }
 
@@ -521,17 +699,8 @@ input[type='range'] {
     text-align: left;
   }
 
-  .num-input,
-  .unit {
-    width: 100%;
-  }
-
-  .footer-actions {
-    flex-direction: column;
-  }
-
   .preset-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: 1fr;
   }
 }
 </style>
