@@ -171,12 +171,22 @@ class _ModuleSingleton:
 ### Frontend Conventions
 - All Vue components use `<script setup lang="ts">`
 - Pinia stores use Composition API style (`defineStore` with refs/computed)
-- WebSocket client in `src/utils/websocket.ts`
+- WebSocket client in `src/utils/websocket.ts`; HTTP helper in `src/utils/api.ts`
 - Types centralized in `src/types/index.ts`
 - UI components in `src/components/ui/` (Badge, Button, Card, Icon, ToastContainer)
 - Design tokens in `src/styles/design-system.scss`; mixins in `mixins-v2.scss`
 - Path alias `@/` maps to `src/`
-- Visual language is governed by `web_frontend/DESIGN_SPEC.md` (Apple Design Language v2.0): monochrome, no gradients, color reserved for accent (`#007aff`), emergency (`#ff3b30`), and status dots
+- Visual language: **Industrial Control Panel v4.0** — warm cream base (`#faf9f5`), terracotta accent (`#c56a4a`), desaturated subsystem colors, border-based separation, minimal shadows. Fonts: `var(--font-heading)` for titles, `var(--font-family)` for body, `var(--font-mono)` for telemetry/PID/timestamps.
+
+### Page Layout Standard
+Every view follows this rhythm (see `docs/superpowers/plans/` for full spec):
+```text
+Page Header  (eyebrow 12px mono → h1 → subtitle 1-line)
+Action Bar   (primary/secondary/danger groups, 48–56px target height)
+Main Area    (feedback panel adjacent to control panel)
+Secondary    (presets / logs / file list / collapsed help)
+```
+Desktop-first. Mobile uses view-switching (library↔editor) for complex pages like Sequence; overlays only for inspectors. No decorative animations — functional signals only (recording pulse, emergency alert, sequence progress).
 
 ---
 
@@ -194,4 +204,6 @@ class _ModuleSingleton:
 
 - `AGENTS.md` — Exhaustive knowledge base: API usage, testing strategy, deployment, full change history
 - `docs/API_REFERENCE.md` — Complete API documentation
+- `web_frontend/DESIGN_SPEC.md` — Visual design specification (v4.0 industrial control panel)
+- `docs/superpowers/plans/` — Implementation plans for major redesigns
 - `analysis/` — Code quality tooling (comparison script, auto-fix, chart generation)

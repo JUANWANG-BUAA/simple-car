@@ -165,18 +165,21 @@ class MotorController:
                     ["sudo", "ip", "link", "set", channel, "down"],
                     capture_output=True,
                     timeout=5,
+                    check=True,
                 )
                 time.sleep(0.1)
                 subprocess.run(
                     ["sudo", "ip", "link", "set", channel, "type", "can", "bitrate", str(bitrate)],
                     capture_output=True,
                     timeout=5,
+                    check=True,
                 )
                 time.sleep(0.1)
                 subprocess.run(
                     ["sudo", "ip", "link", "set", channel, "up"],
                     capture_output=True,
                     timeout=5,
+                    check=True,
                 )
                 time.sleep(0.3)
 
