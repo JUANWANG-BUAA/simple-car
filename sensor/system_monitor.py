@@ -3,6 +3,9 @@
 系统资源监控模块
 """
 
+import os
+import platform
+
 try:
     import psutil  # type: ignore
 except ImportError:
@@ -29,7 +32,14 @@ def get_system_resources() -> SystemResources:
         memory_percent = memory.percent
 
         # 磁盘信息（根目录）
-        disk = psutil.disk_usage('/')
+        # Windows 使用盘符，Linux/Mac 使用 /
+        if platform.system() == 'Windows':
+            # 获取当前工作目录所在的盘符
+            disk_path = os.path.splitdrive(os.getcwd())[0] + '\\'
+        else:
+            disk_path = '/'
+
+        disk = psutil.disk_usage(disk_path)
         disk_used_gb = disk.used / (1024**3)
         disk_total_gb = disk.total / (1024**3)
         disk_percent = disk.percent
