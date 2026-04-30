@@ -54,5 +54,7 @@ def get_system_resources() -> SystemResources:
             disk_total_gb=disk_total_gb
         )
     except Exception as e:
-        _log_warning(f"Failed to get system resources: {e}")
+        # 转义异常消息中的 % 字符，避免 logging 格式化错误
+        error_msg = str(e).replace('%', '%%')
+        _log_warning(f"Failed to get system resources: {error_msg}")
         return SystemResources()

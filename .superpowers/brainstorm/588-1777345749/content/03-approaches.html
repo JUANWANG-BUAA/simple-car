@@ -1,0 +1,108 @@
+<h2>设计方向：Claude 品牌 × 车控台实用性</h2>
+<p class="subtitle">两种应用深度，但内核一致</p>
+
+<div class="split">
+  <div class="mockup">
+    <div class="mockup-header">方案 A：全量 Claude 品牌</div>
+    <div class="mockup-body">
+      <div style="font-family:Poppins,Arial,sans-serif;display:flex;flex-direction:column;gap:20px;background:#faf9f5;padding:24px;border-radius:16px;">
+        <!-- Top Bar -->
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 20px;background:#fff;border-radius:14px;border:1px solid #e8e6dc;">
+          <span style="font-size:18px;font-weight:600;color:#141413;font-family:Poppins,Arial;">SimpleCar</span>
+          <div style="display:flex;gap:6px;font-size:14px;">
+            <span style="padding:6px 12px;background:rgba(217,119,87,0.08);color:#d97757;border-radius:10px;font-weight:500;">总览</span>
+            <span style="padding:6px 12px;color:#b0aea5;">云台</span>
+            <span style="padding:6px 12px;color:#b0aea5;">底盘</span>
+          </div>
+          <button style="padding:8px 18px;background:#d1a294;color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:600;font-family:Poppins,Arial;">急停</button>
+        </div>
+        <!-- Stats Cards -->
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;">
+          <div style="padding:20px;background:#fff;border-radius:14px;border:1px solid #e8e6dc;">
+            <div style="font-size:12px;color:#b0aea5;font-family:Lora,Georgia;text-transform:uppercase;letter-spacing:0.5px;">云台状态</div>
+            <div style="font-size:24px;font-weight:600;color:#141413;font-family:Poppins,Arial;margin-top:4px;">运行中</div>
+            <div style="margin-top:8px;"><span style="padding:2px 8px;background:rgba(120,140,93,0.1);color:#788c5d;border-radius:6px;font-size:12px;font-family:Poppins,Arial;">&#9679; 在线</span></div>
+          </div>
+          <div style="padding:20px;background:#fff;border-radius:14px;border:1px solid #e8e6dc;">
+            <div style="font-size:12px;color:#b0aea5;font-family:Lora,Georgia;text-transform:uppercase;letter-spacing:0.5px;">底盘速度</div>
+            <div style="font-size:24px;font-weight:600;color:#141413;font-family:Poppins,Arial;margin-top:4px;">0.00 m/s</div>
+            <div style="font-size:13px;color:#b0aea5;margin-top:8px;">档位: D</div>
+          </div>
+          <div style="padding:20px;background:#fff;border-radius:14px;border:1px solid #e8e6dc;">
+            <div style="font-size:12px;color:#b0aea5;font-family:Lora,Georgia;text-transform:uppercase;letter-spacing:0.5px;">电池电量</div>
+            <div style="font-size:24px;font-weight:600;color:#141413;font-family:Poppins,Arial;margin-top:4px;">85%</div>
+            <div style="margin-top:8px;"><div style="width:100%;height:4px;background:#e8e6dc;border-radius:2px;"><div style="width:85%;height:100%;background:#d97757;border-radius:2px;"></div></div></div>
+          </div>
+          <div style="padding:20px;background:#fff;border-radius:14px;border:1px solid #e8e6dc;">
+            <div style="font-size:12px;color:#b0aea5;font-family:Lora,Georgia;text-transform:uppercase;letter-spacing:0.5px;">序列任务</div>
+            <div style="font-size:24px;font-weight:600;color:#141413;font-family:Poppins,Arial;margin-top:4px;">空闲</div>
+            <div style="margin-top:8px;"><span style="padding:2px 8px;background:rgba(176,174,165,0.12);color:#b0aea5;border-radius:6px;font-size:12px;font-family:Poppins,Arial;">待机</span></div>
+          </div>
+        </div>
+        <!-- Detail Cards -->
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px;">
+          <div style="padding:20px;background:#fff;border-radius:14px;border:1px solid #e8e6dc;">
+            <div style="font-size:14px;font-weight:600;color:#141413;font-family:Poppins,Arial;">云台姿态</div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px;">
+              <div style="text-align:center;padding:12px;background:#faf9f5;border-radius:10px;">
+                <div style="font-size:11px;color:#b0aea5;font-family:Lora;">YAW</div>
+                <div style="font-size:18px;font-weight:600;color:#141413;font-family:'SF Mono',monospace;">45.2°</div>
+              </div>
+              <div style="text-align:center;padding:12px;background:#faf9f5;border-radius:10px;">
+                <div style="font-size:11px;color:#b0aea5;font-family:Lora;">PITCH</div>
+                <div style="font-size:18px;font-weight:600;color:#141413;font-family:'SF Mono',monospace;">-2.1°</div>
+              </div>
+              <div style="text-align:center;padding:12px;background:#faf9f5;border-radius:10px;">
+                <div style="font-size:11px;color:#b0aea5;font-family:Lora;">ROLL</div>
+                <div style="font-size:18px;font-weight:600;color:#141413;font-family:'SF Mono',monospace;">0.8°</div>
+              </div>
+            </div>
+          </div>
+          <div style="padding:20px;background:#fff;border-radius:14px;border:1px solid #e8e6dc;">
+            <div style="font-size:14px;font-weight:600;color:#141413;font-family:Poppins,Arial;">升降高度</div>
+            <div style="margin-top:12px;">
+              <div style="display:flex;justify-content:space-between;font-size:14px;">
+                <span style="color:#b0aea5;font-family:Lora;">当前</span>
+                <span style="font-weight:600;color:#141413;font-family:'SF Mono',monospace;">320 mm</span>
+              </div>
+              <div style="width:100%;height:6px;background:#e8e6dc;border-radius:3px;margin-top:8px;">
+                <div style="width:32%;height:100%;background:#d97757;border-radius:3px;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="mockup">
+    <div class="mockup-header">方案 B：Claude 内核 + 控制台保留</div>
+    <div class="mockup-body">
+      <div style="font-family:-apple-system,BlinkMacSystemFont,sans-serif;display:flex;flex-direction:column;gap:12px;background:#faf9f5;padding:20px;border-radius:16px;">
+        <div style="padding:12px;background:rgba(0,0,0,0.02);border-radius:10px;font-size:12px;color:#b0aea5;text-align:center;font-family:Lora;">
+          基本同 A，差异点如下：
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:#fff;border-radius:10px;border:1px solid #e8e6dc;font-size:13px;">
+            <span style="font-weight:600;color:#141413;min-width:80px;">正文字体</span>
+            <span style="color:#b0aea5;">System UI（非 Lora）— 控制台不适合 serif 正文</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:#fff;border-radius:10px;border:1px solid #e8e6dc;font-size:13px;">
+            <span style="font-weight:600;color:#141413;min-width:80px;">密度</span>
+            <span style="color:#b0aea5;">保持当前信息密度，不因为 Claude 风格而放大间距</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:#fff;border-radius:10px;border:1px solid #e8e6dc;font-size:13px;">
+            <span style="font-weight:600;color:#141413;min-width:80px;">等宽</span>
+            <span style="color:#b0aea5;">数值显示保留 SF Mono / Cascadia Code</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:#fff;border-radius:10px;border:1px solid #e8e6dc;font-size:13px;">
+            <span style="font-weight:600;color:#141413;min-width:80px;">急停</span>
+            <span style="color:#d1a294;">红色必须保留，Claude 品牌无工业安全色</span>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:16px;font-size:13px;color:#b0aea5;font-family:Lora;line-height:1.6;padding:0 4px;">
+        方案 B 本质是「Claude 品牌色 + 排版系统」嫁接在控制台骨架上的实用主义方案。
+      </div>
+    </div>
+  </div>
+</div>

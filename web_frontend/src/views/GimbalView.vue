@@ -89,6 +89,24 @@
           </label>
         </div>
 
+        <div class="preset-section">
+          <div class="preset-header">
+            <h4>预设位置</h4>
+            <p>常用姿态快速下发</p>
+          </div>
+          <div class="preset-grid">
+            <button
+              v-for="preset in presets"
+              :key="preset.key"
+              class="preset-button"
+              @click="setPreset(preset.key)"
+            >
+              <span>{{ preset.label }}</span>
+              <small>{{ preset.description }}</small>
+            </button>
+          </div>
+        </div>
+
         <template #footer>
           <div class="footer-actions">
             <Button variant="ghost" @click="goHome">归零</Button>
@@ -97,27 +115,6 @@
             </Button>
           </div>
         </template>
-      </Card>
-
-      <Card class="preset-card">
-        <template #header>
-          <div class="section-title">
-            <h3>预设位置</h3>
-            <p>常用姿态快速下发</p>
-          </div>
-        </template>
-
-        <div class="preset-grid">
-          <button
-            v-for="preset in presets"
-            :key="preset.key"
-            class="preset-button"
-            @click="setPreset(preset.key)"
-          >
-            <span>{{ preset.label }}</span>
-            <small>{{ preset.description }}</small>
-          </button>
-        </div>
       </Card>
     </section>
   </div>
@@ -314,10 +311,6 @@ h1 {
   display: grid;
   grid-template-columns: minmax(280px, 0.9fr) minmax(360px, 1.4fr);
   gap: var(--space-4);
-}
-
-.preset-card {
-  grid-column: 1 / -1;
 }
 
 .section-title {
