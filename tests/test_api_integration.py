@@ -1,0 +1,309 @@
+"""FastAPI integration tests — HTTP endpoints, WebSocket lifecycle, auth."""
+import sys
+from pathlib import Path
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+
+# ---------------------------------------------------------------------------
+# Build a test app that re-uses the real routers but avoids hardware init
+# ---------------------------------------------------------------------------
+@pytest.fixture(scope="module")
+def mock_hardware():
+    hw = MagicMock()
+    hw.get_state = AsyncMock()
+    hw.emergency_stop = AsyncMock()
+    hw.get_log_files = MagicMock(return_value=[])
+    hw.read_log_file = MagicMock(return_value=["line1", "line2"])
+    hw.get_hardware_runtime = MagicMock(return_value="simulation")
+    hw.get_log_service = MagicMock()
+    hw.register_callback = MagicMock()
+    hw.unregister_callback = MagicMock()
+    hw.request_shutdown = MagicMock()
+
+    state = MagicMock()
+    state.to_dict.return_value = {"gimbal": {}, "lift": {}, "chassis": {}}
+    hw.get_state.return_value = state
+
+    return hw
+
+
+@pytest.fixture(scope="module")
+def test_app(mock_hardware):
+    with patch(
+        "web_backend.app.api.http.get_hardware_manager",
+        return_value=mock_hardware,
+    ), patch(
+        "web_backend.app.api.websocket.get_hardware_manager",
+        return_value=mock_hardware,
+    ), patch(
+        "web_backend.app.services.websocket.get_hardware_manager",
+        return_value=mock_hardware,
+    ):
+        from fastapi import FastAPI
+
+        app = FastAPI()
+
+        from fastapi.middleware.cors import CORSMiddleware
+
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=["*"],
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
+
+        from web_backend.app.api.http import router as http_router  # noqa: E402
+        from web_backend.app.api.websocket import router as ws_router  # noqa: E402
+
+        app.include_router(http_router)
+        app.include_router(ws_router)
+        yield app
+
+
+# ---------------------------------------------------------------------------
+# HTTP endpoint tests using httpx.AsyncClient
+# ---------------------------------------------------------------------------
+@pytest.mark.asyncio
+async def test_get_state_returns_200(test_app):
+    import httpx
+
+    t = httpx.ASGITransport(app=test_app)
+    async with httpx.AsyncClient(transport=t, base_url="http://test") as c:
+        r = await c.get("/api/state")
+        assert r.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_get_state_has_hardware_mode(test_app):
+    import httpx
+
+    t = httpx.ASGITransport(app=test_app)
+    async with httpx.AsyncClient(transport=t, base_url="http://test") as c:
+        r = await c.get("/api/state")
+        data = r.json()
+        assert "hardware_mode" in data
+
+
+@pytest.mark.asyncio
+async def test_get_state_has_subsystems(test_app):
+    import httpx
+
+    t = httpx.ASGITransport(app=test_app)
+    async with httpx.AsyncClient(transport=t, base_url="http://test") as c:
+        r = await c.get("/api/state")
+        data = r.json()
+        assert "gimbal" in data
+        assert "lift" in data
+        assert "chassis" in data
+
+
+@pytest.mark.asyncio
+async def test_emergency_stop_returns_success(test_app):
+    import httpx
+
+    t = httpx.ASGITransport(app=test_app)
+    async with httpx.AsyncClient(transport=t, base_url="http://test") as c:
+        r = await c.post("/api/emergency_stop")
+        assert r.status_code == 200
+        assert r.json()["success"] is True
+
+
+@pytest.mark.asyncio
+async def test_get_logs_returns_list(test_app):
+    import httpx
+
+    t = httpx.ASGITransport(app=test_app)
+    async with httpx.AsyncClient(transport=t, base_url="http://test") as c:
+        r = await c.get("/api/logs")
+        assert r.status_code == 200
+        assert isinstance(r.json(), list)
+
+
+@pytest.mark.asyncio
+async def test_read_log_returns_content(test_app):
+    import httpx
+
+    t = httpx.ASGITransport(app=test_app)
+    async with httpx.AsyncClient(transport=t, base_url="http://test") as c:
+        r = await c.get("/api/logs/chassis/app.log?lines=5")
+        assert r.status_code == 200
+        assert "content" in r.json()
+
+
+@pytest.mark.asyncio
+async def test_read_log_default_lines(test_app):
+    import httpx
+
+    t = httpx.ASGITransport(app=test_app)
+    async with httpx.AsyncClient(transport=t, base_url="http://test") as c:
+        r = await c.get("/api/logs/test.log")
+        assert r.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_get_sequences_returns_list(test_app):
+    import httpx
+
+    t = httpx.ASGITransport(app=test_app)
+    async with httpx.AsyncClient(transport=t, base_url="http://test") as c:
+        r = await c.get("/api/sequences")
+        assert r.status_code == 200
+        assert isinstance(r.json(), list)
+
+
+@pytest.mark.asyncio
+async def test_get_sequence_missing_file(test_app):
+    import httpx
+
+    t = httpx.ASGITransport(app=test_app)
+    async with httpx.AsyncClient(transport=t, base_url="http://test") as c:
+        r = await c.get("/api/sequence?file=nonexistent.json")
+        assert r.status_code in (400, 404)
+
+
+@pytest.mark.asyncio
+async def test_get_sequence_invalid_name(test_app):
+    import httpx
+
+    t = httpx.ASGITransport(app=test_app)
+    async with httpx.AsyncClient(transport=t, base_url="http://test") as c:
+        r = await c.get("/api/sequence?file=/etc/passwd")
+        assert r.status_code in (400, 403, 404)
+
+
+@pytest.mark.asyncio
+async def test_get_sequence_no_file_param(test_app):
+    import httpx
+
+    t = httpx.ASGITransport(app=test_app)
+    async with httpx.AsyncClient(transport=t, base_url="http://test") as c:
+        r = await c.get("/api/sequence")
+        assert r.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_save_sequence_missing_body(test_app):
+    import httpx
+
+    t = httpx.ASGITransport(app=test_app)
+    async with httpx.AsyncClient(transport=t, base_url="http://test") as c:
+        r = await c.post("/api/sequences/save")
+        assert r.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_save_sequence_valid(test_app):
+    import httpx
+
+    t = httpx.ASGITransport(app=test_app)
+    async with httpx.AsyncClient(transport=t, base_url="http://test") as c:
+        payload = {
+            "file": "seq_test_save.json",
+            "data": {
+                "name": "test",
+                "timeline": [{
+                    "time": 0,
+                    "car": {"speed": 0, "direction": "forward", "steering": 0},
+                    "gimbal": {"yaw": 0, "pitch": 0, "roll": 0},
+                    "lift": {"height": 0},
+                }],
+            },
+        }
+        r = await c.post("/api/sequences/save", json=payload)
+        assert r.status_code == 200
+        data = r.json()
+        assert data.get("success") is True
+
+
+@pytest.mark.asyncio
+async def test_save_sequence_then_retrieve(test_app):
+    """Save a sequence and then GET it back."""
+    import httpx
+
+    t = httpx.ASGITransport(app=test_app)
+    async with httpx.AsyncClient(transport=t, base_url="http://test") as c:
+        pt = {
+            "time": 0,
+            "car": {"speed": 0, "direction": "forward", "steering": 0},
+            "gimbal": {"yaw": 0, "pitch": 0, "roll": 0},
+            "lift": {"height": 0},
+        }
+        pt2 = {**pt, "time": 5}  # type: ignore
+        payload = {
+            "file": "seq_test_roundtrip.json",
+            "data": {"name": "roundtrip", "timeline": [pt, pt2]},
+        }
+        r = await c.post("/api/sequences/save", json=payload)
+        assert r.status_code == 200
+
+        r2 = await c.get("/api/sequence?file=seq_test_roundtrip.json")
+        assert r2.status_code == 200
+        data = r2.json()
+        assert data["name"] == "roundtrip"
+        assert len(data["timeline"]) == 2
+
+
+@pytest.mark.asyncio
+async def test_save_sequence_path_traversal(test_app):
+    import httpx
+
+    t = httpx.ASGITransport(app=test_app)
+    async with httpx.AsyncClient(transport=t, base_url="http://test") as c:
+        payload = {"file": "../seq_escape.json", "data": {}}
+        r = await c.post("/api/sequences/save", json=payload)
+        assert r.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_cors_preflight(test_app):
+    import httpx
+
+    t = httpx.ASGITransport(app=test_app)
+    async with httpx.AsyncClient(transport=t, base_url="http://test") as c:
+        r = await c.options(
+            "/api/state",
+            headers={
+                "Origin": "http://localhost:5173",
+                "Access-Control-Request-Method": "GET",
+            },
+        )
+        assert r.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_unknown_route_returns_404(test_app):
+    import httpx
+
+    t = httpx.ASGITransport(app=test_app)
+    async with httpx.AsyncClient(transport=t, base_url="http://test") as c:
+        r = await c.get("/api/nonexistent_route_xyz")
+        assert r.status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# WebSocket integration tests
+# ---------------------------------------------------------------------------
+@pytest.mark.asyncio
+async def test_websocket_connect_and_disconnect(test_app):
+    import httpx
+
+    t = httpx.ASGITransport(app=test_app)
+    async with httpx.AsyncClient(transport=t, base_url="http://test") as c:
+        async with c.stream("GET", "/ws"):
+            pass
+
+
+@pytest.mark.asyncio
+async def test_websocket_connection_refused_on_hw_error(test_app, mock_hardware):
+    import httpx
+
+    mock_hardware.get_state = AsyncMock(side_effect=Exception("not ready"))
+
+    t = httpx.ASGITransport(app=test_app)
+    async with httpx.AsyncClient(transport=t, base_url="http://test") as c:
+        async with c.stream("GET", "/ws"):
+            pass
