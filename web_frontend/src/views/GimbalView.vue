@@ -32,6 +32,14 @@
           </div>
         </template>
 
+        <div class="attitude-3d">
+          <AttitudeBall
+            :yaw="hardware.gimbal.yaw"
+            :pitch="hardware.gimbal.pitch"
+            :roll="hardware.gimbal.roll"
+          />
+        </div>
+
         <div class="attitude-stack">
           <div v-for="axis in axisReadouts" :key="axis.key" class="attitude-row">
             <div class="axis-label">
@@ -120,6 +128,7 @@ import { computed, ref, watch } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
 import wsClient from '../utils/websocket'
 import { Badge, Button, Card, Icon } from '../components/ui'
+import AttitudeBall from '../components/ui/AttitudeBall.vue'
 
 type PresetKey = 'level' | 'look_up' | 'look_down' | 'look_left' | 'look_right'
 
@@ -325,6 +334,13 @@ h1 {
     color: var(--text-tertiary);
     font-size: var(--text-xs);
   }
+}
+
+.attitude-3d {
+  margin-bottom: var(--space-4);
+  height: 320px;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
 }
 
 .attitude-stack,
