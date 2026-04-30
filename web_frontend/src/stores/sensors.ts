@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { SensorManagerState, SensorNodeInfo, ProcessInfo, RosNodeInfo, RosTopicInfo } from '@/types'
+import { apiFetch } from '@/utils/api'
 
 // 格式化录制时长为 mm:ss
 function formatDuration(seconds: number): string {
@@ -158,6 +159,13 @@ export const useSensorStore = defineStore('sensors', () => {
     if (isReplaying.value) return '回放中'
     if (hasAnyRunning.value) return '运行中'
     return '已停止'
+  })
+
+  const statusClass = computed(() => {
+    if (isRecording.value) return 'status-recording'
+    if (isReplaying.value) return 'status-replaying'
+    if (hasAnyRunning.value) return 'status-running'
+    return 'status-stopped'
   })
   
   // 录制时长显示文本
@@ -371,7 +379,7 @@ export const useSensorStore = defineStore('sensors', () => {
   
   async function fetchRecordingFolders() {
     try {
-      const response = await fetch('/api/recordings/folders')
+      const response = await apiFetch('/api/recordings/folders')
       if (response.ok) {
         const data = await response.json()
         setRecordingFolders(data.folders)
@@ -383,7 +391,7 @@ export const useSensorStore = defineStore('sensors', () => {
   
   async function fetchFolderContents(folderName: string) {
     try {
-      const response = await fetch(`/api/recordings/folder/${encodeURIComponent(folderName)}`)
+      const response = await apiFetch(`/api/recordings/folder/${encodeURIComponent(folderName)}`)
       if (response.ok) {
         const data = await response.json()
         setFolderContents(data)
@@ -426,6 +434,7 @@ export const useSensorStore = defineStore('sensors', () => {
     hasAnyRunning,
     isCommandPending,
     statusText,
+    statusClass,
     recordingDurationText,
     groupedNodes,
     runningRosNodesCount,

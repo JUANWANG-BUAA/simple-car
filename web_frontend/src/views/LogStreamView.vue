@@ -1,47 +1,38 @@
 <template>
   <div class="log-stream-view">
-    <!-- 顶部工具栏 -->
-    <div class="toolbar">
-      <div class="toolbar-left">
-        <h2>后端日志实时流</h2>
-        <span class="status-badge" :class="{ connected: logStore.isConnected }">
+    <header class="page-heading">
+      <div>
+        <p class="eyebrow">STREAM</p>
+        <h1>实时日志</h1>
+      </div>
+      <div class="heading-actions">
+        <Badge :variant="logStore.isConnected ? 'success' : 'danger'" dot>
           {{ logStore.isConnected ? '已连接' : '断开' }}
-        </span>
+        </Badge>
+        <Button variant="secondary" size="sm" @click="clearLogs">清空</Button>
+        <Button variant="secondary" size="sm" @click="togglePause">
+          {{ logStore.isPaused ? '继续' : '暂停' }}
+        </Button>
+        <Button variant="primary" size="sm" @click="reconnect" :disabled="logStore.isConnected">重连</Button>
       </div>
-      <div class="toolbar-right">
-        <button class="btn btn-secondary" @click="clearLogs" title="清空">
-          <Icon name="trash" size="sm" /> 清空
-        </button>
-        <button class="btn btn-secondary" @click="togglePause" :title="logStore.isPaused ? '继续' : '暂停'">
-          <Icon :name="logStore.isPaused ? 'play' : 'pause'" size="sm" /> {{ logStore.isPaused ? '继续' : '暂停' }}
-        </button>
-        <button class="btn btn-primary" @click="reconnect" :disabled="logStore.isConnected" title="重新连接">
-          <Icon name="power" size="sm" /> 重连
-        </button>
-        <div class="autoscroll-toggle">
-          <label>
-            <input type="checkbox" v-model="logStore.autoScroll" />
-            自动滚动
-          </label>
-        </div>
-      </div>
+    </header>
+
+    <div class="toolbar">
+      <label class="checkbox-option">
+        <input type="checkbox" v-model="logStore.autoScroll" />
+        自动滚动
+      </label>
+      <div class="spacer"></div>
     </div>
 
-    <!-- 日志显示区域 -->
     <div class="log-container" ref="logContainer">
       <div v-if="logStore.logs.length === 0" class="empty-state">
         <Icon name="terminal" size="lg" />
-        <span class="empty-text">等待日志输出...</span>
+        <span>等待日志输出...</span>
       </div>
-      <div 
-        v-for="(log, index) in logStore.logs" 
-        :key="index"
-        class="log-line"
-        v-html="renderAnsi(log)"
-      ></div>
+      <div v-for="(log, index) in logStore.logs" :key="index" class="log-line" v-html="renderAnsi(log)"></div>
     </div>
 
-    <!-- 底部统计 -->
     <div class="status-bar">
       <span>行数: {{ logStore.logCount }}</span>
       <span v-if="logStore.pendingCount > 0" class="pending-badge">待处理: {{ logStore.pendingCount }}</span>
@@ -49,33 +40,25 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useLogStreamStore } from '../stores/logStream'
-import { Icon } from '../components/ui'
+import { Button, Badge, Icon } from '../components/ui'
 
-// Store
 const logStore = useLogStreamStore()
+const logContainer = ref<HTMLElement | null>(null)
 
-// 本地状态
-const logContainer = ref(null)
-
-// WebSocket
-let ws = null
-let reconnectTimer = null
-let heartbeatTimer = null
+let ws: WebSocket | null = null
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null
+let heartbeatTimer: ReturnType<typeof setInterval> | null = null
 let reconnectAttempts = 0
 let intentionallyClosed = false
 const RECONNECT_BASE_MS = 1000
 const RECONNECT_MAX_MS = 30000
 
-// ANSI 颜色代码映射到 CSS 类
-const ansiToCss = {
-  // 重置
+const ansiToCss: Record<string, string> = {
   '\x1b[0m': '</span>',
   '\x1b[m': '</span>',
-  
-  // 颜色
   '\x1b[30m': '<span class="ansi-black">',
   '\x1b[31m': '<span class="ansi-red">',
   '\x1b[32m': '<span class="ansi-green">',
@@ -84,8 +67,6 @@ const ansiToCss = {
   '\x1b[35m': '<span class="ansi-magenta">',
   '\x1b[36m': '<span class="ansi-cyan">',
   '\x1b[37m': '<span class="ansi-white">',
-  
-  // 亮色
   '\x1b[90m': '<span class="ansi-bright-black">',
   '\x1b[91m': '<span class="ansi-bright-red">',
   '\x1b[92m': '<span class="ansi-bright-green">',
@@ -94,61 +75,35 @@ const ansiToCss = {
   '\x1b[95m': '<span class="ansi-bright-magenta">',
   '\x1b[96m': '<span class="ansi-bright-cyan">',
   '\x1b[97m': '<span class="ansi-bright-white">',
-  
-  // 样式
   '\x1b[1m': '<span class="ansi-bold">',
   '\x1b[2m': '<span class="ansi-dim">',
 }
 
-// 将 ANSI 转义序列转换为 HTML
-function renderAnsi(text) {
+function renderAnsi(text: string) {
   if (!text) return ''
-  
-  // 转义 HTML 特殊字符
-  let html = text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-  
-  // 转换 ANSI 代码
+  let html = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   for (const [ansi, css] of Object.entries(ansiToCss)) {
     html = html.split(ansi).join(css)
   }
-  
-  // 处理未关闭的标签
   const openTags = (html.match(/<span class="ansi-/g) || []).length
   const closeTags = (html.match(/<\/span>/g) || []).length
-  for (let i = 0; i < openTags - closeTags; i++) {
-    html += '</span>'
-  }
-  
+  for (let i = 0; i < openTags - closeTags; i++) { html += '</span>' }
   return html
 }
 
-// 滚动到顶部（因为日志是倒序显示的）
 function scrollToTop() {
   if (logStore.autoScroll && logContainer.value) {
     logContainer.value.scrollTop = 0
   }
 }
 
-// 连接 WebSocket
 function connect() {
-  // Avoid stacking sockets when re-entering connect() before previous attempt resolved
-  if (ws?.readyState === WebSocket.OPEN || ws?.readyState === WebSocket.CONNECTING) {
-    return
-  }
-  // Defensively clear any orphan heartbeat from a previous session — onclose
-  // may not have fired (network drop, browser tab throttle).
-  if (heartbeatTimer) {
-    clearInterval(heartbeatTimer)
-    heartbeatTimer = null
-  }
+  if (ws?.readyState === WebSocket.OPEN || ws?.readyState === WebSocket.CONNECTING) return
+  if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null }
   intentionallyClosed = false
 
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
   const wsUrl = `${protocol}//${window.location.host}/ws/logs`
-
   ws = new WebSocket(wsUrl)
 
   ws.onopen = () => {
@@ -156,236 +111,126 @@ function connect() {
     logStore.setPendingCount(0)
     reconnectAttempts = 0
     heartbeatTimer = setInterval(() => {
-      if (ws?.readyState === WebSocket.OPEN) {
-        ws.send('ping')
-      }
+      if (ws?.readyState === WebSocket.OPEN) ws.send('ping')
     }, 30000)
   }
 
   ws.onmessage = (event) => {
     if (event.data === 'pong') return
-
     logStore.addLog(event.data)
-
-    nextTick(() => {
-      scrollToTop()
-    })
+    nextTick(() => scrollToTop())
   }
 
   ws.onclose = () => {
     logStore.setConnected(false)
-    if (heartbeatTimer) {
-      clearInterval(heartbeatTimer)
-      heartbeatTimer = null
-    }
-    if (intentionallyClosed) {
-      return
-    }
-    // Exponential backoff: 1s, 2s, 4s, 8s, 16s, 30s (capped)
-    const delay = Math.min(
-      RECONNECT_BASE_MS * 2 ** reconnectAttempts,
-      RECONNECT_MAX_MS,
-    )
+    if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null }
+    if (intentionallyClosed) return
+    const delay = Math.min(RECONNECT_BASE_MS * 2 ** reconnectAttempts, RECONNECT_MAX_MS)
     reconnectAttempts += 1
     if (reconnectTimer) clearTimeout(reconnectTimer)
-    reconnectTimer = setTimeout(() => {
-      if (!logStore.isConnected) {
-        connect()
-      }
-    }, delay)
+    reconnectTimer = setTimeout(() => { if (!logStore.isConnected) connect() }, delay)
   }
 
-  ws.onerror = (error) => {
-    console.error('Log stream WebSocket error:', error)
-  }
+  ws.onerror = () => {}
 }
 
-// 断开连接
 function disconnect() {
   intentionallyClosed = true
-  if (heartbeatTimer) {
-    clearInterval(heartbeatTimer)
-    heartbeatTimer = null
-  }
-  if (reconnectTimer) {
-    clearTimeout(reconnectTimer)
-    reconnectTimer = null
-  }
+  if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null }
+  if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null }
   reconnectAttempts = 0
-  if (ws) {
-    ws.close()
-    ws = null
-  }
+  if (ws) { ws.close(); ws = null }
 }
 
-// 重新连接
-function reconnect() {
-  disconnect()
-  logStore.clearLogs()
-  connect()
-}
+function reconnect() { disconnect(); logStore.clearLogs(); connect() }
+function clearLogs() { logStore.clearLogs() }
+function togglePause() { logStore.togglePause() }
 
-// 清空日志
-function clearLogs() {
-  logStore.clearLogs()
-}
-
-// 暂停/继续
-function togglePause() {
-  logStore.togglePause()
-}
-
-// 监听暂停状态变化
 watch(() => logStore.isPaused, (paused) => {
   if (!paused && logStore.pendingCount > 0) {
-    // 恢复时清除待处理计数
     logStore.setPendingCount(0)
-    nextTick(() => {
-      scrollToTop()
-    })
+    nextTick(() => scrollToTop())
   }
 })
 
 onMounted(() => {
-  // 更新最后访问时间
   logStore.updateLastVisitTime()
-  
-  // 连接 WebSocket
   connect()
-  
-  // 如果有现有日志且开启了自动滚动，滚动到顶部
-  if (logStore.logs.length > 0 && logStore.autoScroll) {
-    nextTick(() => {
-      scrollToTop()
-    })
-  }
 })
 
-onUnmounted(() => {
-  disconnect()
-})
+onUnmounted(() => { disconnect() })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
+@use '../styles/design-system.scss' as *;
+@use '../styles/mixins-v2.scss' as *;
+
 .log-stream-view {
-  display: flex;
-  flex-direction: column;
-  height: calc(100vh - 140px);
-  background: var(--bg-primary);
-  border: 1px solid var(--separator);
-  border-radius: 12px;
-  overflow: hidden;
+  @include page-container;
+  gap: var(--space-3);
+  height: calc(100vh - var(--nav-height) - var(--status-bar-height) - var(--space-6));
 }
 
-/* 工具栏 */
+.page-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.eyebrow {
+  margin: 0 0 var(--space-1);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: var(--weight-semibold);
+}
+
+h1 {
+  margin: 0;
+  color: var(--text-primary);
+  font-family: var(--font-heading);
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+}
+
+.heading-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .toolbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 12px 16px;
-  background: var(--bg-secondary);
-  border-bottom: 1px solid var(--separator);
+  padding: var(--space-2) 0;
 }
 
-.toolbar-left {
+.checkbox-option {
   display: flex;
   align-items: center;
-  gap: 12px;
-}
-
-.toolbar-left h2 {
-  margin: 0;
-  font-size: 16px;
-  color: var(--text-primary);
-}
-
-.status-badge {
-  padding: 4px 10px;
-  border-radius: 12px;
-  font-size: 12px;
-  font-weight: 500;
-  background: var(--danger);
-  color: white;
-}
-
-.status-badge.connected {
-  background: var(--success);
-}
-
-.toolbar-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
-  border: none;
-  border-radius: 6px;
-  font-size: 13px;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
   cursor: pointer;
-  transition: all 0.2s;
+
+  input { accent-color: var(--accent); }
 }
 
-.btn-primary {
-  background: var(--accent);
-  color: white;
-}
+.spacer { flex: 1; }
 
-.btn-primary:hover:not(:disabled) {
-  background: var(--accent-active);
-}
-
-.btn-primary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.btn-secondary {
-  background: var(--bg-tertiary);
-  color: var(--text-primary);
-}
-
-.btn-secondary:hover {
-  background: var(--bg-hover);
-}
-
-.icon {
-  font-size: 14px;
-}
-
-.autoscroll-toggle {
-  display: flex;
-  align-items: center;
-  margin-left: 8px;
-  padding-left: 12px;
-  border-left: 1px solid var(--separator);
-}
-
-.autoscroll-toggle label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--text-tertiary);
-  cursor: pointer;
-}
-
-.autoscroll-toggle input[type="checkbox"] {
-  cursor: pointer;
-}
-
-/* 日志容器 */
 .log-container {
   flex: 1;
   overflow-y: auto;
-  padding: 12px 16px;
+  padding: var(--space-4);
+  background: var(--bg-primary);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
   font-family: var(--font-mono);
   font-size: 13px;
   line-height: 1.6;
+  @include scrollbar-thin;
 }
 
 .empty-state {
@@ -394,181 +239,66 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   height: 100%;
+  gap: var(--space-2);
   color: var(--text-tertiary);
-}
-
-.empty-icon {
-  font-size: 48px;
-  margin-bottom: 12px;
-}
-
-.empty-text {
-  font-size: 14px;
+  font-family: var(--font-family);
+  font-size: var(--text-sm);
 }
 
 .log-line {
   white-space: pre-wrap;
   word-break: break-all;
-  padding: 2px 0;
+  padding: 1px 0;
   color: var(--text-primary);
 }
 
-.log-end {
-  height: 1px;
-}
-
-/* 状态栏 */
 .status-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 16px;
-  background: var(--bg-secondary);
-  border-top: 1px solid var(--separator);
-  font-size: 12px;
+  padding: var(--space-2) 0;
   color: var(--text-tertiary);
+  font-size: var(--text-xs);
+  flex-shrink: 0;
 }
 
 .pending-badge {
-  padding: 2px 8px;
-  border-radius: 10px;
+  padding: 2px 10px;
+  border-radius: var(--radius-sm);
   background: var(--warning);
   color: white;
+  font-weight: var(--weight-semibold);
 }
 
-/* ANSI 颜色样式 */
-:deep(.ansi-black) { color: #000000; }
-:deep(.ansi-red) { color: #cd3131; }
-:deep(.ansi-green) { color: #0dbc79; }
-:deep(.ansi-yellow) { color: var(--accent); }
-:deep(.ansi-blue) { color: #2472c8; }
+:deep(.ansi-black) { color: #333; }
+:deep(.ansi-red) { color: var(--danger); }
+:deep(.ansi-green) { color: var(--success); }
+:deep(.ansi-yellow) { color: var(--warning); }
+:deep(.ansi-blue) { color: var(--accent-blue); }
 :deep(.ansi-magenta) { color: #bc3fbc; }
 :deep(.ansi-cyan) { color: #11a8cd; }
 :deep(.ansi-white) { color: var(--text-primary); }
-
-:deep(.ansi-bright-black) { color: #666666; }
-:deep(.ansi-bright-red) { color: #f14c4c; }
-:deep(.ansi-bright-green) { color: #23d18b; }
-:deep(.ansi-bright-yellow) { color: var(--accent-hover); }
-:deep(.ansi-bright-blue) { color: #3b8eea; }
+:deep(.ansi-bright-black) { color: var(--text-tertiary); }
+:deep(.ansi-bright-red) { color: var(--danger-hover); }
+:deep(.ansi-bright-green) { color: var(--success); }
+:deep(.ansi-bright-yellow) { color: var(--warning); }
+:deep(.ansi-bright-blue) { color: var(--accent-blue); }
 :deep(.ansi-bright-magenta) { color: #d670d6; }
 :deep(.ansi-bright-cyan) { color: #29b8db; }
-:deep(.ansi-bright-white) { color: #ffffff; }
-
-:deep(.ansi-bold) { font-weight: bold; }
+:deep(.ansi-bright-white) { color: #fff; }
+:deep(.ansi-bold) { font-weight: var(--weight-bold); }
 :deep(.ansi-dim) { opacity: 0.6; }
 
-/* 移动端适配 */
-@media (max-width: 768px) {
-  .log-stream-view {
-    border-radius: 0;
-    height: calc(100vh - 120px);
-  }
-  
-  .toolbar {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
-    padding: 12px;
-  }
-  
-  .toolbar-left {
-    justify-content: space-between;
-  }
-  
-  .toolbar-left h2 {
-    font-size: 15px;
-    font-weight: 600;
-  }
-  
-  .toolbar-right {
+@include mobile {
+  h1 { font-size: var(--text-2xl); }
+
+  .heading-actions {
     flex-wrap: wrap;
-    gap: 8px;
   }
-  
-  .btn {
-    flex: 1;
-    min-width: 70px;
-    padding: 10px 12px;
-    font-size: 13px;
-    justify-content: center;
-    min-height: 40px;
-  }
-  
-  .btn .icon {
-    font-size: 16px;
-  }
-  
-  .autoscroll-toggle {
-    margin-left: 0;
-    padding-left: 0;
-    border-left: none;
-    flex-basis: 100%;
-    justify-content: center;
-    padding-top: 8px;
-    border-top: 1px solid var(--separator);
-  }
-  
+
   .log-container {
-    padding: 8px 12px;
-    font-size: 12px;
-    line-height: 1.5;
-  }
-  
-  .status-bar {
-    padding: 8px 12px;
     font-size: 11px;
+    padding: var(--space-3);
   }
-}
-
-/* 小屏手机 */
-@media (max-width: 480px) {
-  .toolbar {
-    padding: 10px;
-    gap: 10px;
-  }
-  
-  .toolbar-left h2 {
-    font-size: 14px;
-  }
-  
-  .status-badge {
-    font-size: 11px;
-    padding: 3px 8px;
-  }
-  
-  .btn {
-    padding: 8px 10px;
-    font-size: 12px;
-    min-height: 38px;
-  }
-  
-  .btn .icon {
-    font-size: 14px;
-  }
-  
-  .log-container {
-    padding: 6px 10px;
-    font-size: 11px;
-  }
-}
-
-/* 滚动条 */
-.log-container::-webkit-scrollbar {
-  width: 10px;
-}
-
-.log-container::-webkit-scrollbar-track {
-  background: var(--bg-primary);
-  border: 1px solid var(--separator);
-}
-
-.log-container::-webkit-scrollbar-thumb {
-  background: var(--bg-hover);
-  border-radius: 5px;
-}
-
-.log-container::-webkit-scrollbar-thumb:hover {
-  background: var(--bg-hover);
 }
 </style>

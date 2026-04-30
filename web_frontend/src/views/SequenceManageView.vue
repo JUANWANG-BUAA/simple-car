@@ -1,434 +1,285 @@
 <template>
   <div class="sequence-studio">
-    <!-- 顶部导航栏 -->
     <header class="studio-header">
       <div class="header-brand">
-        <div class="brand-icon"><Icon name="sequence" size="lg" /></div>
-        <div class="brand-text">
-          <h1>序列工作室</h1>
-          <span class="brand-subtitle">{{ sequences.length }} 个序列</span>
-        </div>
+        <p class="eyebrow">SEQUENCE</p>
+        <h1>序列工作室</h1>
+        <span class="header-sub">{{ sequences.length }} 个序列</span>
       </div>
-      <button class="btn-create" @click="createNewSequence">
-        <span class="btn-icon">+</span>
-        <span class="btn-text">新建序列</span>
-      </button>
+      <div class="header-actions">
+        <button class="btn-create" @click="createNewSequence">+ 新建</button>
+        <Button variant="primary" size="sm" @click="saveSequence" :disabled="!canSave">保存</Button>
+        <Button variant="ghost" size="sm" @click="cancelEdit">取消</Button>
+      </div>
     </header>
 
-    <!-- 主工作区 -->
-    <main class="studio-workspace">
-      <!-- 左侧：序列库 -->
-      <aside class="sequence-library" :class="{ 'hidden-mobile': activeView === 'editor' }">
-        <div class="library-search">
-          <input 
-            v-model="searchQuery" 
-            type="text" 
-            placeholder="搜索序列..."
-            class="search-input"
-          >
+    <div class="studio-body">
+      <!-- 左侧：序列库 — 桌面端始终可见，移动端作为独立视图 -->
+      <aside class="left-sidebar" :class="{ 'mobile-hidden': !isLibraryView }">
+        <div class="sidebar-search">
+          <input v-model="searchQuery" type="text" placeholder="搜索序列..." class="search-input" />
         </div>
-        
-        <div class="library-content">
-          <div v-if="filteredSequences.length === 0" class="library-empty">
-            <div class="empty-illustration"><Icon name="folder" size="lg" /></div>
-            <p>暂无序列文件</p>
-            <button class="btn-text-link" @click="createNewSequence">创建第一个序列</button>
+        <div class="sidebar-list">
+          <div v-if="filteredSequences.length === 0" class="sidebar-empty">
+            <Icon name="folder" size="lg" />
+            <span>暂无序列</span>
           </div>
-          
-          <div v-else class="sequence-grid">
-            <div
-              v-for="seq in filteredSequences"
-              :key="seq.file"
-              class="sequence-card"
-              :class="{ 
-                active: selectedFile === seq.file,
-                running: hardware.sequenceRunning && hardware.selectedSequenceFile === seq.file 
-              }"
-              @click="selectSequence(seq)"
-            >
-              <div class="card-visual">
-                <div class="visual-icon">
-                  <Icon v-if="hardware.sequenceRunning && hardware.selectedSequenceFile === seq.file" name="play" size="md" />
-                  <Icon v-else name="sequence" size="md" />
-                </div>
-                <div v-if="hardware.sequenceRunning && hardware.selectedSequenceFile === seq.file" class="visual-pulse"></div>
-              </div>
-              
-              <div class="card-body">
-                <h3 class="card-title">{{ seq.name }}</h3>
-                <div class="card-meta">
-                  <span class="meta-item"><Icon name="clock" size="sm" /> {{ seq.duration }}s</span>
-                  <span class="meta-item">{{ seq.steps }}步</span>
-                  <span class="meta-item"><Icon name="folder" size="sm" /> {{ formatFileSize(seq.size) }}</span>
-                </div>
-              </div>
-              
-              <div class="card-actions" @click.stop>
-                <button
-                  v-if="!hardware.sequenceRunning || hardware.selectedSequenceFile !== seq.file"
-                  class="action-btn run"
-                  @click="runSequence(seq.file)"
-                  title="执行序列"
-                >
-                  <Icon name="play" size="sm" />
-                </button>
-                <button
-                  v-else
-                  class="action-btn stop"
-                  @click="stopSequence"
-                  title="停止执行"
-                >
-                  <Icon name="stop" size="sm" />
-                </button>
-              </div>
+          <div
+            v-for="seq in filteredSequences"
+            :key="seq.file"
+            class="seq-item"
+            :class="{ active: selectedFile === seq.file, running: hardware.sequenceRunning && hardware.selectedSequenceFile === seq.file }"
+            @click="selectSequence(seq)"
+          >
+            <div class="seq-item-main">
+              <span class="seq-name">{{ seq.name }}</span>
+              <span class="seq-meta">{{ seq.steps }}步 · {{ seq.duration }}s</span>
+            </div>
+            <div class="seq-item-actions" @click.stop>
+              <button v-if="!hardware.sequenceRunning || hardware.selectedSequenceFile !== seq.file" class="mini-btn run" @click="runSequence(seq.file)" title="运行">
+                <Icon name="play" size="sm" />
+              </button>
+              <button v-else class="mini-btn stop" @click="stopSequence" title="停止">
+                <Icon name="stop" size="sm" />
+              </button>
             </div>
           </div>
         </div>
       </aside>
 
-      <!-- 右侧：序列编辑器 -->
-      <section class="sequence-editor" :class="{ 'active-mobile': activeView === 'editor' }">
-        <!-- 移动端返回 -->
-        <button v-if="activeView === 'editor'" class="mobile-back" @click="backToLibrary">
-          <span>←</span> 返回序列库
-        </button>
-
-        <!-- 空状态 -->
-        <div v-if="!sequenceData" class="editor-empty">
-          <div class="empty-art"><Icon name="sequence" size="lg" /></div>
-          <h2>开始创建序列</h2>
-          <p>从左侧选择一个序列进行编辑，或点击右上角创建新序列</p>
+      <!-- 中央：编辑器 — 桌面端始终可见，移动端作为编辑视图 -->
+      <section class="center-workspace" :class="{ 'mobile-hidden': !isEditorView }" v-if="sequenceData">
+        <div class="workspace-toolbar">
+          <button class="mobile-back-btn" @click="backToLibrary">← 序列库</button>
+          <div class="toolbar-info">
+            <span class="toolbar-stat">{{ sequenceData.timeline?.length || 0 }} 个关键点</span>
+            <span class="toolbar-stat">{{ totalDuration }}s</span>
+          </div>
+          <div class="toolbar-chips">
+            <span class="chip" :class="{ on: hasCarControl }"><Icon name="vehicle" size="sm" /> 车辆</span>
+            <span class="chip" :class="{ on: hasGimbalControl }"><Icon name="gimbal" size="sm" /> 云台</span>
+            <span class="chip" :class="{ on: hasLiftControl }"><Icon name="lift" size="sm" /> 升降</span>
+          </div>
+          <button class="btn-add" @click="addPoint">+ 添加关键点</button>
         </div>
 
-        <!-- 编辑器内容 -->
-        <template v-else>
-          <!-- 序列头部信息 -->
-          <div class="editor-header">
-            <div class="header-main">
-              <input 
-                v-model="sequenceData.name" 
-                type="text" 
-                class="title-input"
-                placeholder="序列名称"
-              >
-              <input 
-                v-model="fileName" 
-                type="text" 
-                class="filename-input"
-                placeholder="文件名"
-              >
-            </div>
-            <textarea 
-              v-model="sequenceData.description" 
-              class="desc-input"
-              placeholder="添加序列描述..."
-              rows="2"
-            ></textarea>
-          </div>
+        <div class="sequence-meta">
+          <input v-model="sequenceData.name" type="text" class="title-input" placeholder="序列名称" />
+          <input v-model="fileName" type="text" class="filename-input" placeholder="文件名" />
+        </div>
 
-          <!-- 序列统计 -->
-          <div class="editor-stats">
-            <div class="stat-pill">
-              <span class="pill-value">{{ sequenceData.timeline?.length || 0 }}</span>
-              <span class="pill-label">关键点</span>
+        <div v-if="!sequenceData.timeline?.length" class="workspace-empty">
+          <Icon name="plus" size="lg" />
+          <span>点击"添加关键点"开始构建序列</span>
+        </div>
+
+        <div v-else class="timeline-track">
+          <div
+            v-for="(point, index) in sequenceData.timeline"
+            :key="index"
+            class="tl-point"
+            :class="{ selected: selectedPointIndex === index }"
+            @click="selectPoint(index)"
+          >
+            <span class="tl-index">{{ index + 1 }}</span>
+            <div class="tl-time">
+              <input v-model.number="point.time" type="number" step="0.1" class="tl-time-input" @click.stop @change="sortTimeline" />
+              <span>s</span>
             </div>
-            <div class="stat-pill">
-              <span class="pill-value">{{ totalDuration }}s</span>
-              <span class="pill-label">总时长</span>
+            <div class="tl-dots">
+              <span v-if="point.car?.speed > 0" class="dot car"></span>
+              <span v-if="hasGimbalAction(point.gimbal)" class="dot gimbal"></span>
+              <span v-if="point.lift?.height > 0" class="dot lift"></span>
             </div>
-            <div class="stat-pill" :class="{ inactive: !hasCarControl }">
-              <Icon name="vehicle" size="sm" />
-              <span class="pill-label">车辆</span>
-            </div>
-            <div class="stat-pill" :class="{ inactive: !hasGimbalControl }">
-              <Icon name="gimbal" size="sm" />
-              <span class="pill-label">云台</span>
-            </div>
-            <div class="stat-pill" :class="{ inactive: !hasLiftControl }">
-              <Icon name="lift" size="sm" />
-              <span class="pill-label">升降</span>
+            <div class="tl-controls" @click.stop>
+              <button class="ctrl-btn" @click="movePoint(index, -1)" :disabled="index === 0">↑</button>
+              <button class="ctrl-btn" @click="movePoint(index, 1)" :disabled="index === sequenceData.timeline.length - 1">↓</button>
+              <button class="ctrl-btn del" @click="removePoint(index)">×</button>
             </div>
           </div>
+        </div>
 
-          <!-- 时间线编辑区 -->
-          <div class="timeline-editor">
-            <div class="timeline-toolbar">
-              <h3>时间线</h3>
-              <button class="btn-add-point" @click="addPoint">
-                <span>+</span> 添加关键点
-              </button>
-            </div>
-
-            <div v-if="!sequenceData.timeline?.length" class="timeline-empty">
-              <div class="empty-hint">
-                <Icon name="plus" size="sm" />
-                <p>点击"添加关键点"开始构建序列</p>
-              </div>
-            </div>
-
-            <div v-else class="timeline-track">
-              <div
-                v-for="(point, index) in sequenceData.timeline"
-                :key="index"
-                class="timeline-node"
-                :class="{ expanded: expandedPoint === index }"
-              >
-                <!-- 节点头部 -->
-                <div class="node-header" @click="togglePoint(index)">
-                  <div class="node-index">{{ index + 1 }}</div>
-                  <div class="node-time">
-                    <input 
-                      v-model.number="point.time" 
-                      type="number" 
-                      step="0.1"
-                      class="time-input"
-                      @click.stop
-                      @change="sortTimeline"
-                    >
-                    <span class="time-unit">s</span>
-                  </div>
-                  <div class="node-preview">
-                    <span v-if="point.car?.speed > 0" class="preview-dot car" title="车辆"></span>
-                    <span v-if="hasGimbalAction(point.gimbal)" class="preview-dot gimbal" title="云台"></span>
-                    <span v-if="point.lift?.height > 0" class="preview-dot lift" title="升降"></span>
-                  </div>
-                  <div class="node-controls" @click.stop>
-                    <button 
-                      class="ctrl-btn" 
-                      @click="movePoint(index, -1)"
-                      :disabled="index === 0"
-                      title="上移"
-                    >↑</button>
-                    <button 
-                      class="ctrl-btn" 
-                      @click="movePoint(index, 1)"
-                      :disabled="index === sequenceData.timeline.length - 1"
-                      title="下移"
-                    >↓</button>
-                    <button 
-                      class="ctrl-btn delete" 
-                      @click="removePoint(index)"
-                      title="删除"
-                    >×</button>
-                  </div>
-                </div>
-
-                <!-- 节点详情 -->
-                <div v-show="expandedPoint === index" class="node-details">
-                  <!-- 车辆控制 -->
-                  <div class="control-section">
-                    <div class="section-label">
-                      <Icon name="vehicle" size="sm" />
-                      <span>车辆控制</span>
-                    </div>
-                    <div class="control-fields">
-                      <div class="field-group">
-                        <label>速度 (m/s)</label>
-                        <input v-model.number="point.car.speed" type="number" step="0.1" min="0" max="2">
-                      </div>
-                      <div class="field-group">
-                        <label>方向</label>
-                        <select v-model="point.car.direction">
-                          <option value="forward">前进</option>
-                          <option value="backward">后退</option>
-                        </select>
-                      </div>
-                      <div class="field-group">
-                        <label>转向 (°)</label>
-                        <input v-model.number="point.car.steering" type="number" step="1" min="-30" max="30">
-                      </div>
-                    </div>
-                  </div>
-
-                  <!-- 云台控制 -->
-                  <div class="control-section">
-                    <div class="section-label">
-                      <Icon name="gimbal" size="sm" />
-                      <span>云台控制</span>
-                    </div>
-                    <div class="control-fields">
-                      <div class="field-group">
-                        <label>偏航 Yaw (°)</label>
-                        <input v-model.number="point.gimbal.yaw" type="number" step="1" min="-30" max="30">
-                      </div>
-                      <div class="field-group">
-                        <label>俯仰 Pitch (°)</label>
-                        <input v-model.number="point.gimbal.pitch" type="number" step="1" min="-30" max="30">
-                      </div>
-                      <div class="field-group">
-                        <label>翻滚 Roll (°)</label>
-                        <input v-model.number="point.gimbal.roll" type="number" step="1" min="-30" max="30">
-                      </div>
-                    </div>
-                  </div>
-
-                  <!-- 升降控制 -->
-                  <div class="control-section">
-                    <div class="section-label">
-                      <span class="label-icon">⬆️</span>
-                      <span>升降控制</span>
-                    </div>
-                    <div class="control-fields single">
-                      <div class="field-group">
-                        <label>高度 (mm)</label>
-                        <input v-model.number="point.lift.height" type="number" step="10" min="0" max="1000">
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 底部操作栏 -->
-          <div class="editor-footer">
-            <button class="btn-secondary" @click="cancelEdit">取消</button>
-            <button 
-              class="btn-primary" 
-              @click="saveSequence"
-              :disabled="!canSave"
-            >
-              保存序列
-            </button>
-          </div>
-        </template>
+        <div class="workspace-footer">
+          <Button variant="danger" size="sm" @click="stopSequence" :disabled="!hardware.sequenceRunning">
+            <Icon name="stop" size="sm" /> 停止
+          </Button>
+          <Button variant="primary" size="sm" @click="saveSequence" :disabled="!canSave">保存</Button>
+        </div>
       </section>
-    </main>
 
-    <!-- 执行状态浮层 -->
-    <div v-if="hardware.sequenceRunning" class="running-indicator">
-      <div class="indicator-pulse"></div>
+      <section class="center-workspace" :class="{ 'mobile-hidden': !isEditorView }" v-else>
+        <div class="workspace-empty-large">
+          <Icon name="sequence" size="lg" />
+          <h2>选择或创建序列</h2>
+          <span>从左侧序列库选择，或点击右上角新建</span>
+        </div>
+      </section>
+
+      <!-- 右侧：关键点检查器 — 桌面端始终在右侧，移动端滑入 -->
+      <aside class="right-inspector" :class="{ 'mobile-open': selectedPoint && isEditorView }" v-if="selectedPoint">
+        <div class="inspector-header">
+          <h3>关键点 #{{ selectedPointIndex + 1 }}</h3>
+          <button class="close-btn" @click="selectedPointIndex = -1">×</button>
+        </div>
+
+        <div class="inspector-body">
+          <div class="field-group">
+            <label>时间 (秒)</label>
+            <input v-model.number="selectedPoint.time" type="number" step="0.1" min="0" class="field-input" @change="sortTimeline" />
+          </div>
+
+          <div class="section">
+            <div class="section-head"><Icon name="vehicle" size="sm" /><span>车辆</span></div>
+            <div class="field-group">
+              <label>速度 (m/s)</label>
+              <input v-model.number="selectedPoint.car.speed" type="number" step="0.1" min="0" max="2" class="field-input" />
+            </div>
+            <div class="field-group">
+              <label>方向</label>
+              <select v-model="selectedPoint.car.direction" class="field-input">
+                <option value="forward">前进</option>
+                <option value="backward">后退</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label>转向 (°)</label>
+              <input v-model.number="selectedPoint.car.steering" type="number" step="1" min="-30" max="30" class="field-input" />
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-head"><Icon name="gimbal" size="sm" /><span>云台</span></div>
+            <div class="field-group">
+              <label>Yaw (°)</label>
+              <input v-model.number="selectedPoint.gimbal.yaw" type="number" step="1" min="-30" max="30" class="field-input" />
+            </div>
+            <div class="field-group">
+              <label>Pitch (°)</label>
+              <input v-model.number="selectedPoint.gimbal.pitch" type="number" step="1" min="-30" max="30" class="field-input" />
+            </div>
+            <div class="field-group">
+              <label>Roll (°)</label>
+              <input v-model.number="selectedPoint.gimbal.roll" type="number" step="1" min="-30" max="30" class="field-input" />
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-head"><Icon name="lift" size="sm" /><span>升降</span></div>
+            <div class="field-group">
+              <label>高度 (mm)</label>
+              <input v-model.number="selectedPoint.lift.height" type="number" step="10" min="0" max="1000" class="field-input" />
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <div v-if="hardware.sequenceRunning" class="running-bar">
+      <span class="running-dot"></span>
       <span>序列执行中: {{ runningSequenceName }}</span>
-      <button class="btn-stop" @click="stopSequence">停止</button>
+      <button class="btn-stop-mini" @click="stopSequence">停止</button>
     </div>
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
 import wsClient from '../utils/websocket'
-import { Icon } from '../components/ui'
+import { apiFetch } from '../utils/api'
+import { Button, Icon } from '../components/ui'
 
 const hardware = useHardwareStore()
 const API_BASE = '/api'
 
-// 状态
-const sequences = ref([])
+const sequences = ref<Array<{ file: string; name: string; duration: number; steps: number; size: number }>>([])
 const selectedFile = ref('')
-const sequenceData = ref(null)
+const sequenceData = ref<{ name: string; description?: string; timeline: Array<{ time: number; car: { speed: number; direction: string; steering: number }; gimbal: { yaw: number; pitch: number; roll: number }; lift: { height: number } }> } | null>(null)
 const fileName = ref('')
-const expandedPoint = ref(-1)
+const selectedPointIndex = ref(-1)
 const isCreating = ref(false)
-const activeView = ref('library') // 'library' | 'editor'
 const searchQuery = ref('')
+const mobileView = ref<'library' | 'editor'>('library')
 
-// 计算属性
+const isLibraryView = computed(() => mobileView.value === 'library')
+const isEditorView = computed(() => mobileView.value === 'editor')
+
+const selectedPoint = computed(() => {
+  if (selectedPointIndex.value < 0 || !sequenceData.value?.timeline) return null
+  return sequenceData.value.timeline[selectedPointIndex.value]
+})
+
 const filteredSequences = computed(() => {
   if (!searchQuery.value) return sequences.value
-  const query = searchQuery.value.toLowerCase()
-  return sequences.value.filter(seq => 
-    seq.name.toLowerCase().includes(query) ||
-    seq.file.toLowerCase().includes(query)
-  )
+  const q = searchQuery.value.toLowerCase()
+  return sequences.value.filter(s => s.name.toLowerCase().includes(q) || s.file.toLowerCase().includes(q))
 })
 
 const totalDuration = computed(() => {
   if (!sequenceData.value?.timeline?.length) return 0
-  const lastPoint = sequenceData.value.timeline[sequenceData.value.timeline.length - 1]
-  return lastPoint?.time || 0
+  return sequenceData.value.timeline[sequenceData.value.timeline.length - 1]?.time || 0
 })
 
-const hasCarControl = computed(() => {
-  return sequenceData.value?.timeline?.some(p => p.car && p.car.speed > 0)
-})
-
-const hasGimbalControl = computed(() => {
-  return sequenceData.value?.timeline?.some(p => 
-    p.gimbal && (p.gimbal.yaw !== 0 || p.gimbal.pitch !== 0 || p.gimbal.roll !== 0)
-  )
-})
-
-const hasLiftControl = computed(() => {
-  return sequenceData.value?.timeline?.some(p => p.lift && p.lift.height > 0)
-})
-
-const canSave = computed(() => {
-  return sequenceData.value?.name && fileName.value && sequenceData.value?.timeline?.length > 0
-})
-
+const hasCarControl = computed(() => sequenceData.value?.timeline?.some(p => p.car && p.car.speed > 0))
+const hasGimbalControl = computed(() => sequenceData.value?.timeline?.some(p => p.gimbal && (p.gimbal.yaw !== 0 || p.gimbal.pitch !== 0 || p.gimbal.roll !== 0)))
+const hasLiftControl = computed(() => sequenceData.value?.timeline?.some(p => p.lift && p.lift.height > 0))
+const canSave = computed(() => sequenceData.value?.name && fileName.value && sequenceData.value?.timeline?.length > 0)
 const runningSequenceName = computed(() => {
   const seq = sequences.value.find(s => s.file === hardware.selectedSequenceFile)
   return seq?.name || hardware.selectedSequenceFile
 })
 
-// 方法
-function hasGimbalAction(gimbal) {
+function hasGimbalAction(gimbal: { yaw: number; pitch: number; roll: number }) {
   return gimbal && (gimbal.yaw !== 0 || gimbal.pitch !== 0 || gimbal.roll !== 0)
 }
 
 async function loadSequences() {
   try {
-    const res = await fetch(`${API_BASE}/sequences`)
+    const res = await apiFetch(`${API_BASE}/sequences`)
     sequences.value = await res.json()
-  } catch (e) {
-    console.error('Failed to load sequences:', e)
-  }
+  } catch (e) { /* ignore */ }
 }
 
-async function selectSequence(seq) {
+async function selectSequence(seq: { file: string; name: string }) {
   selectedFile.value = seq.file
   isCreating.value = false
-  activeView.value = 'editor'
-  
+  selectedPointIndex.value = -1
+  mobileView.value = 'editor'
+
   try {
-    const res = await fetch(`${API_BASE}/sequence?file=${encodeURIComponent(seq.file)}`)
+    const res = await apiFetch(`${API_BASE}/sequence?file=${encodeURIComponent(seq.file)}`)
     const data = await res.json()
     sequenceData.value = {
       name: data.name || '未命名序列',
       description: data.description || '',
-      timeline: Array.isArray(data.timeline) ? data.timeline.map(point => {
-        // 兼容旧格式：height可能在gimbal中
+      timeline: Array.isArray(data.timeline) ? data.timeline.map((point: any) => {
         const gimbal = point.gimbal || { yaw: 0, pitch: 0, roll: 0 }
         const lift = point.lift || { height: 0 }
-        
-        // 如果gimbal中有height，提取到lift中
         if (gimbal.height !== undefined && lift.height === 0) {
           lift.height = gimbal.height
           delete gimbal.height
         }
-        
         return {
           time: point.time || 0,
           car: point.car || { speed: 0, direction: 'forward', steering: 0 },
-          gimbal: gimbal,
-          lift: lift
+          gimbal,
+          lift
         }
       }) : []
     }
     fileName.value = seq.file
-    expandedPoint.value = -1
   } catch (e) {
-    console.error('Failed to load sequence:', e)
-    sequenceData.value = {
-      name: '加载失败',
-      description: '',
-      timeline: []
-    }
+    sequenceData.value = { name: '加载失败', timeline: [] }
   }
 }
 
 function createNewSequence() {
   selectedFile.value = ''
   isCreating.value = true
-  activeView.value = 'editor'
   fileName.value = `seq_${Date.now()}.json`
-  sequenceData.value = {
-    name: '新序列',
-    description: '',
-    timeline: []
-  }
-  expandedPoint.value = -1
+  sequenceData.value = { name: '新序列', timeline: [] }
+  selectedPointIndex.value = -1
+  mobileView.value = 'editor'
 }
 
 function cancelEdit() {
@@ -437,1144 +288,432 @@ function cancelEdit() {
     sequenceData.value = null
     isCreating.value = false
   }
-  activeView.value = 'library'
+  selectedPointIndex.value = -1
+  mobileView.value = 'library'
 }
 
 function backToLibrary() {
-  activeView.value = 'library'
+  mobileView.value = 'library'
+  selectedPointIndex.value = -1
+}
+
+function selectPoint(index: number) {
+  selectedPointIndex.value = selectedPointIndex.value === index ? -1 : index
 }
 
 function addPoint() {
-  const lastPoint = sequenceData.value.timeline[sequenceData.value.timeline.length - 1]
-  const newTime = lastPoint ? lastPoint.time + 5 : 0
-  
+  if (!sequenceData.value) return
+  const last = sequenceData.value.timeline[sequenceData.value.timeline.length - 1]
+  const newTime = last ? last.time + 5 : 0
   sequenceData.value.timeline.push({
     time: newTime,
     car: { speed: 0, direction: 'forward', steering: 0 },
     gimbal: { yaw: 0, pitch: 0, roll: 0 },
     lift: { height: 0 }
   })
-  
-  // 自动按时间排序
   sortTimeline()
-  
-  // 展开新添加的点
-  const newIndex = sequenceData.value.timeline.findIndex(p => p.time === newTime)
-  expandedPoint.value = newIndex
+  selectedPointIndex.value = sequenceData.value.timeline.length - 1
 }
 
 function sortTimeline() {
-  sequenceData.value.timeline.sort((a, b) => a.time - b.time)
+  if (sequenceData.value) sequenceData.value.timeline.sort((a, b) => a.time - b.time)
 }
 
-function removePoint(index) {
-  if (!confirm('确定删除这个关键点吗？')) return
+function removePoint(index: number) {
+  if (!sequenceData.value) return
   sequenceData.value.timeline.splice(index, 1)
-  if (expandedPoint.value >= sequenceData.value.timeline.length) {
-    expandedPoint.value = sequenceData.value.timeline.length - 1
+  if (selectedPointIndex.value >= sequenceData.value.timeline.length) {
+    selectedPointIndex.value = sequenceData.value.timeline.length - 1
   }
 }
 
-function movePoint(index, direction) {
-  const newIndex = index + direction
-  if (newIndex < 0 || newIndex >= sequenceData.value.timeline.length) return
-  
-  const temp = sequenceData.value.timeline[index]
-  sequenceData.value.timeline[index] = sequenceData.value.timeline[newIndex]
-  sequenceData.value.timeline[newIndex] = temp
-  expandedPoint.value = newIndex
-}
-
-function togglePoint(index) {
-  expandedPoint.value = expandedPoint.value === index ? -1 : index
+function movePoint(index: number, dir: number) {
+  if (!sequenceData.value) return
+  const ni = index + dir
+  if (ni < 0 || ni >= sequenceData.value.timeline.length) return
+  const t = sequenceData.value.timeline[index]
+  sequenceData.value.timeline[index] = sequenceData.value.timeline[ni]
+  sequenceData.value.timeline[ni] = t
+  selectedPointIndex.value = ni
 }
 
 async function saveSequence() {
+  if (!sequenceData.value) return
+  sortTimeline()
   try {
-    // 保存前按时间排序
-    sortTimeline()
-    
-    const res = await fetch(`${API_BASE}/sequences/save`, {
+    const res = await apiFetch(`${API_BASE}/sequences/save`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        file: fileName.value,
-        data: sequenceData.value
-      })
+      body: JSON.stringify({ file: fileName.value, data: sequenceData.value })
     })
     const result = await res.json()
     if (result.success) {
-      alert('保存成功')
       loadSequences()
-      if (isCreating.value) {
-        isCreating.value = false
-        selectedFile.value = fileName.value
-      }
-    } else {
-      alert('保存失败: ' + result.message)
+      if (isCreating.value) { isCreating.value = false; selectedFile.value = fileName.value }
     }
-  } catch (e) {
-    alert('保存失败: ' + e.message)
-  }
+  } catch (e: any) { /* ignore */ }
 }
 
-function runSequence(file) {
+function runSequence(file: string) {
   hardware.setSelectedSequenceFile(file)
   wsClient.send('sequence.run', { file })
 }
 
-function stopSequence() {
-  wsClient.send('sequence.stop')
-}
+function stopSequence() { wsClient.send('sequence.stop') }
 
-function formatFileSize(bytes) {
-  if (bytes < 1024) return bytes + ' B'
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB'
-  return (bytes / (1024 * 1024)).toFixed(1) + ' MB'
-}
-
-onMounted(() => {
-  loadSequences()
-})
+onMounted(() => { loadSequences() })
 </script>
 
-<style scoped>
-/* ===== 基础变量 - 浅色主题 ===== */
+<style scoped lang="scss">
+@use '../styles/design-system.scss' as *;
+@use '../styles/mixins-v2.scss' as *;
+
 .sequence-studio {
   display: flex;
   flex-direction: column;
-  min-height: 100%;
+  height: calc(100vh - var(--nav-height) - var(--status-bar-height));
   background: var(--bg-secondary);
-  color: var(--text-primary);
-  font-family: var(--font-heading);
 }
 
-/* ===== 顶部导航 ===== */
+// ---- Header ----
 .studio-header {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  padding: 16px 24px;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--page-padding);
   background: var(--bg-primary);
   border-bottom: 1px solid var(--separator);
-  box-shadow: var(--shadow-card);
   flex-shrink: 0;
 }
 
-.header-brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.brand-icon {
-  width: 44px;
-  height: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--accent);
-  border-radius: var(--radius-md);
-  font-size: 22px;
-  box-shadow: var(--shadow-card);
-}
-
-.brand-text h1 {
-  font-size: 18px;
-  font-weight: 600;
-  margin: 0;
-  line-height: 1.2;
-}
-
-.brand-subtitle {
-  font-size: 13px;
-  color: var(--text-tertiary);
-}
+.eyebrow { margin: 0 0 var(--space-1); color: var(--accent); font-family: var(--font-mono); font-size: 12px; font-weight: var(--weight-semibold); }
+h1 { margin: 0; color: var(--text-primary); font-family: var(--font-heading); font-size: var(--text-3xl); font-weight: var(--weight-bold); line-height: var(--leading-tight); }
+.header-sub { display: block; margin-top: 2px; color: var(--text-tertiary); font-size: var(--text-sm); }
+.header-actions { display: flex; align-items: center; gap: var(--space-2); }
 
 .btn-create {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 20px;
-  background: var(--accent);
-  border: none;
-  border-radius: var(--radius-md);
-  color: white;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s;
-  box-shadow: var(--shadow-card);
+  padding: 6px 16px; border: 1px solid var(--accent); border-radius: var(--radius-md);
+  background: var(--accent-subtle); color: var(--accent); font-size: var(--text-sm); font-weight: var(--weight-semibold); cursor: pointer;
+  &:hover { background: var(--accent); color: white; }
 }
 
-.btn-create:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 24px rgba(99, 102, 241, 0.4);
-}
-
-.btn-create .btn-icon {
-  font-size: 18px;
-  font-weight: 300;
-}
-
-/* ===== 主工作区 ===== */
-.studio-workspace {
+// ---- Body Grid ----
+.studio-body {
   display: grid;
-  grid-template-columns: 360px 1fr;
+  grid-template-columns: 280px 1fr 320px;
   flex: 1;
   min-height: 0;
   overflow: hidden;
 }
 
-/* ===== 左侧：序列库 ===== */
-.sequence-library {
+// ---- Left Sidebar ----
+.left-sidebar {
   display: flex;
   flex-direction: column;
-  background: var(--bg-primary);
   border-right: 1px solid var(--separator);
+  background: var(--bg-primary);
   overflow: hidden;
 }
 
-.library-search {
-  padding: 16px;
-  border-bottom: 1px solid var(--separator);
-}
+.sidebar-search { padding: var(--space-3); border-bottom: 1px solid var(--separator); }
 
 .search-input {
-  width: 100%;
-  padding: 10px 14px;
-  background: var(--bg-secondary);
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-md);
-  color: var(--text-primary);
-  font-size: 14px;
-  outline: none;
-  transition: all 0.2s;
+  width: 100%; padding: 8px 12px; border: 1px solid var(--separator); border-radius: var(--radius-md);
+  background: var(--bg-secondary); color: var(--text-primary); font-size: var(--text-sm); outline: none;
+  &:focus { border-color: var(--accent); }
 }
 
-.search-input::placeholder {
-  color: var(--text-quaternary);
+.sidebar-list { flex: 1; overflow-y: auto; padding: var(--space-2); }
+
+.sidebar-empty {
+  display: flex; flex-direction: column; align-items: center; gap: var(--space-2);
+  padding: var(--space-8); color: var(--text-tertiary); font-size: var(--text-sm);
 }
 
-.search-input:focus {
-  border-color: var(--accent);
-  background: var(--bg-primary);
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+.seq-item {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); cursor: pointer;
+  &:hover { background: var(--bg-tertiary); }
+  &.active { background: var(--accent-subtle); border-color: var(--accent); }
+  &.running .seq-name { color: var(--success); }
 }
 
-.library-content {
-  flex: 1;
-  overflow-y: auto;
-  padding: 16px;
+.seq-item-main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.seq-name { font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seq-meta { font-size: var(--text-xs); color: var(--text-tertiary); }
+
+.seq-item-actions { display: flex; gap: 4px; opacity: 0; .seq-item:hover & { opacity: 1; } }
+
+.mini-btn {
+  width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--separator); border-radius: var(--radius-sm); background: var(--bg-tertiary); cursor: pointer;
+  &.run:hover { background: var(--success); color: white; border-color: var(--success); }
+  &.stop { background: var(--danger); color: white; border-color: var(--danger); }
 }
 
-.library-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 48px 24px;
-  text-align: center;
-  color: var(--text-tertiary);
-}
-
-.empty-illustration {
-  font-size: 48px;
-  margin-bottom: 16px;
-  opacity: 0.5;
-}
-
-.library-empty p {
-  margin: 0 0 16px;
-  font-size: 14px;
-}
-
-.btn-text-link {
-  background: none;
-  border: none;
-  color: var(--accent);
-  font-size: 14px;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.btn-text-link:hover {
-  color: var(--accent-blue);
-}
-
-/* 序列卡片网格 */
-.sequence-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.sequence-card {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px;
-  background: var(--bg-primary);
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: all 0.2s;
-  box-shadow: var(--shadow-card);
-}
-
-.sequence-card:hover {
-  border-color: var(--accent);
-  transform: translateX(4px);
-  box-shadow: var(--shadow-card-hover);
-}
-
-.sequence-card.active {
-  background: rgba(99, 102, 241, 0.08);
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent), var(--shadow-card-hover);
-}
-
-.sequence-card.running {
-  animation: running-pulse 2s infinite;
-}
-
-@keyframes running-pulse {
-  0%, 100% { 
-    border-color: var(--accent);
-    box-shadow: 0 0 0 1px var(--accent);
-  }
-  50% { 
-    border-color: var(--success);
-    box-shadow: 0 0 0 1px var(--success);
-  }
-}
-
-.card-visual {
-  position: relative;
-  width: 44px;
-  height: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--bg-secondary);
-  border-radius: var(--radius-sm);
-  flex-shrink: 0;
-}
-
-.visual-icon {
-  font-size: 20px;
-  z-index: 1;
-}
-
-.visual-pulse {
-  position: absolute;
-  inset: 0;
-  border-radius: var(--radius-sm);
-  background: var(--success);
-  opacity: 0.3;
-  /* Distinct name from .sequence-card.running's "running-pulse" — same name
-     would let CSS last-wins overwrite the card's border-color animation. */
-  animation: visual-pulse-fade 1.5s ease-in-out infinite;
-}
-
-@keyframes visual-pulse-fade {
-  0%, 100% { opacity: 0.3; }
-  50% { opacity: 0.1; }
-}
-
-.card-body {
-  flex: 1;
-  min-width: 0;
-}
-
-.card-title {
-  font-size: 14px;
-  font-weight: 500;
-  margin: 0 0 6px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.card-meta {
-  display: flex;
-  gap: 12px;
-  font-size: 12px;
-  color: var(--text-tertiary);
-}
-
-.meta-item {
-  white-space: nowrap;
-}
-
-.card-actions {
-  display: flex;
-  gap: 6px;
-  opacity: 0;
-  transition: opacity 0.2s;
-}
-
-.sequence-card:hover .card-actions {
-  opacity: 1;
-}
-
-.action-btn {
-  width: 32px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--bg-secondary);
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-sm);
-  color: var(--text-primary);
-  font-size: 12px;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.action-btn:hover {
-  background: var(--bg-primary);
-  border-color: var(--accent);
-}
-
-.action-btn.run:hover {
-  background: var(--success);
-}
-
-.action-btn.stop {
-  background: var(--danger);
-  opacity: 1;
-}
-
-.action-btn.stop:hover {
-  background: var(--danger);
-}
-
-/* ===== 右侧：序列编辑器 ===== */
-.sequence-editor {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+// ---- Center Workspace ----
+.center-workspace {
+  display: flex; flex-direction: column; overflow: hidden;
   background: var(--bg-secondary);
 }
 
-.editor-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  flex: 1;
-  padding: 48px;
-  text-align: center;
-  color: var(--text-tertiary);
+.mobile-back-btn {
+  display: none;
+  padding: 4px 10px; border: 1px solid var(--separator); border-radius: var(--radius-sm);
+  background: transparent; color: var(--accent); font-size: var(--text-xs); cursor: pointer;
 }
 
-.empty-art {
-  font-size: 80px;
-  margin-bottom: 24px;
-  opacity: 0.3;
+.workspace-toolbar {
+  display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-3); border-bottom: 1px solid var(--separator); background: var(--bg-primary); flex-shrink: 0;
 }
 
-.editor-empty h2 {
-  font-size: 20px;
-  font-weight: 500;
-  margin: 0 0 8px;
-  color: var(--text-primary);
+.toolbar-info { display: flex; gap: var(--space-3); }
+.toolbar-stat { color: var(--text-secondary); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+.toolbar-chips { display: flex; gap: var(--space-2); flex: 1; }
+
+.chip {
+  padding: 2px 10px; border-radius: var(--radius-sm); background: var(--bg-tertiary);
+  color: var(--text-tertiary); font-size: var(--text-xs); border: 1px solid var(--separator);
+  &.on { color: var(--accent); background: var(--accent-subtle); border-color: var(--accent); }
 }
 
-.editor-empty p {
-  margin: 0;
-  font-size: 14px;
-  max-width: 300px;
+.btn-add {
+  padding: 6px 14px; border: 1px solid var(--accent); border-radius: var(--radius-md);
+  background: var(--accent-subtle); color: var(--accent); font-size: var(--text-sm); font-weight: var(--weight-semibold);
+  cursor: pointer; white-space: nowrap;
+  &:hover { background: var(--accent); color: white; }
 }
 
-/* 编辑器头部 */
-.editor-header {
-  padding: 24px;
-  border-bottom: 1px solid var(--separator);
-}
-
-.header-main {
-  display: flex;
-  gap: 12px;
-  margin-bottom: 12px;
-}
+.sequence-meta { display: flex; gap: var(--space-2); padding: var(--space-3); background: var(--bg-primary); border-bottom: 1px solid var(--separator); }
 
 .title-input {
-  flex: 1;
-  padding: 12px 16px;
-  background: var(--bg-primary);
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-md);
-  color: var(--text-primary);
-  font-size: 18px;
-  font-weight: 500;
-  outline: none;
-}
-
-.title-input::placeholder {
-  color: var(--text-quaternary);
-}
-
-.title-input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+  flex: 1; padding: 6px 10px; border: 1px solid var(--separator); border-radius: var(--radius-sm);
+  background: var(--bg-secondary); color: var(--text-primary); font-size: var(--text-sm); font-weight: var(--weight-semibold); outline: none;
+  &:focus { border-color: var(--accent); }
 }
 
 .filename-input {
-  width: 200px;
-  padding: 12px 16px;
-  background: var(--bg-primary);
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-md);
-  color: var(--text-tertiary);
-  font-size: 14px;
-  font-family: var(--font-mono);
-  outline: none;
+  width: 180px; padding: 6px 10px; border: 1px solid var(--separator); border-radius: var(--radius-sm);
+  background: var(--bg-secondary); color: var(--text-tertiary); font-family: var(--font-mono); font-size: var(--text-xs); outline: none;
+  &:focus { border-color: var(--accent); }
 }
 
-.filename-input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+.workspace-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); color: var(--text-tertiary); font-size: var(--text-sm); }
+
+.workspace-empty-large {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-3); color: var(--text-tertiary);
+  h2 { margin: 0; color: var(--text-primary); font-family: var(--font-heading); font-size: var(--text-xl); font-weight: var(--weight-bold); }
+  span { font-size: var(--text-sm); }
 }
 
-.desc-input {
-  width: 100%;
-  padding: 12px 16px;
-  background: var(--bg-primary);
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-md);
-  color: var(--text-tertiary);
-  font-size: 14px;
-  resize: vertical;
-  min-height: 60px;
-  outline: none;
+// ---- Timeline ----
+.timeline-track { flex: 1; overflow-y: auto; padding: var(--space-3); }
+
+.tl-point {
+  display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-2) var(--space-3); margin-bottom: var(--space-2);
+  background: var(--bg-primary); border: 1px solid var(--separator); border-radius: var(--radius-md); cursor: pointer;
+  &:hover { border-color: var(--accent); }
+  &.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 }
 
-.desc-input::placeholder {
-  color: var(--text-quaternary);
+.tl-index { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; background: var(--accent); color: white; border-radius: 50%; font-size: var(--text-xs); font-weight: var(--weight-bold); flex-shrink: 0; }
+.tl-time { display: flex; align-items: center; gap: 4px; }
+
+.tl-time-input {
+  width: 64px; padding: 4px 8px; border: 1px solid var(--separator); border-radius: var(--radius-sm);
+  background: var(--bg-secondary); color: var(--text-primary); font-family: var(--font-mono);
+  font-size: var(--text-sm); font-weight: var(--weight-bold); text-align: right; outline: none;
+  &:focus { border-color: var(--accent); }
 }
 
-.desc-input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+.tl-dots { flex: 1; display: flex; gap: 6px; justify-content: center; }
+
+.dot { width: 8px; height: 8px; border-radius: 50%;
+  &.car { background: var(--success); }
+  &.gimbal { background: var(--accent); }
+  &.lift { background: var(--warning); }
 }
 
-/* 统计标签 */
-.editor-stats {
-  display: flex;
-  gap: 12px;
-  padding: 16px 24px;
-  border-bottom: 1px solid var(--separator);
-  overflow-x: auto;
-}
-
-.stat-pill {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
-  background: var(--bg-primary);
-  border: 1px solid var(--separator);
-  border-radius: 100px;
-  font-size: 13px;
-  white-space: nowrap;
-  box-shadow: var(--shadow-card);
-}
-
-.stat-pill.inactive {
-  opacity: 0.5;
-  background: var(--bg-secondary);
-}
-
-.pill-value {
-  font-weight: 600;
-  color: var(--accent);
-}
-
-.pill-icon {
-  font-size: 14px;
-}
-
-.pill-label {
-  color: var(--text-tertiary);
-}
-
-/* 时间线编辑器 */
-.timeline-editor {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.timeline-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px 24px;
-  border-bottom: 1px solid var(--separator);
-}
-
-.timeline-toolbar h3 {
-  font-size: 14px;
-  font-weight: 500;
-  margin: 0;
-  color: var(--text-tertiary);
-}
-
-.btn-add-point {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 16px;
-  background: rgba(99, 102, 241, 0.2);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-md);
-  color: var(--accent);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.btn-add-point:hover {
-  background: var(--accent);
-  color: white;
-}
-
-.timeline-empty {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 48px;
-}
-
-.empty-hint {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  color: var(--text-quaternary);
-}
-
-.hint-icon {
-  font-size: 32px;
-  opacity: 0.5;
-}
-
-.empty-hint p {
-  margin: 0;
-  font-size: 14px;
-}
-
-/* 时间线轨道 */
-.timeline-track {
-  flex: 1;
-  overflow-y: auto;
-  padding: 24px;
-}
-
-.timeline-node {
-  background: var(--bg-primary);
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-md);
-  margin-bottom: 12px;
-  overflow: hidden;
-  transition: all 0.2s;
-  box-shadow: var(--shadow-card);
-}
-
-.timeline-node:hover {
-  border-color: var(--accent);
-}
-
-.timeline-node.expanded {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent), var(--shadow-card-hover);
-}
-
-.node-header {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 16px;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-
-.node-header:hover {
-  background: rgba(99, 102, 241, 0.03);
-}
-
-.node-index {
-  width: 28px;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--accent);
-  border-radius: 50%;
-  font-size: 12px;
-  font-weight: 600;
-  flex-shrink: 0;
-}
-
-.node-time {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.time-input {
-  width: 70px;
-  padding: 6px 10px;
-  background: var(--bg-secondary);
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-sm);
-  color: var(--text-primary);
-  font-size: 16px;
-  font-weight: 600;
-  text-align: right;
-  outline: none;
-}
-
-.time-input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.1);
-}
-
-.time-unit {
-  color: var(--text-tertiary);
-  font-size: 14px;
-}
-
-.node-preview {
-  flex: 1;
-  display: flex;
-  gap: 8px;
-  justify-content: center;
-}
-
-.preview-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-}
-
-.preview-dot.car { background: var(--success); }
-.preview-dot.gimbal { background: var(--accent); }
-.preview-dot.lift { background: var(--warning); }
-
-.node-controls {
-  display: flex;
-  gap: 4px;
-}
+.tl-controls { display: flex; gap: 2px; }
 
 .ctrl-btn {
-  width: 28px;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--bg-secondary);
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-sm);
-  color: var(--text-tertiary);
-  font-size: 14px;
-  cursor: pointer;
-  transition: all 0.2s;
+  width: 26px; height: 26px; display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--separator); border-radius: var(--radius-sm); background: var(--bg-tertiary);
+  color: var(--text-tertiary); font-size: 12px; cursor: pointer;
+  &:hover:not(:disabled) { border-color: var(--accent); color: var(--text-primary); }
+  &:disabled { opacity: 0.3; cursor: not-allowed; }
+  &.del:hover { background: var(--danger); color: white; border-color: var(--danger); }
 }
 
-.ctrl-btn:hover:not(:disabled) {
-  background: var(--bg-primary);
-  border-color: var(--accent);
-  color: var(--text-primary);
+.workspace-footer {
+  display: flex; justify-content: flex-end; gap: var(--space-2);
+  padding: var(--space-3); border-top: 1px solid var(--separator); background: var(--bg-primary);
 }
 
-.ctrl-btn:disabled {
-  opacity: 0.3;
-  cursor: not-allowed;
+// ---- Right Inspector ----
+.right-inspector {
+  display: flex; flex-direction: column; border-left: 1px solid var(--separator);
+  background: var(--bg-primary); overflow: hidden;
 }
 
-.ctrl-btn.delete:hover {
-  background: var(--danger);
-  color: white;
+.inspector-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--separator);
+  h3 { margin: 0; color: var(--text-primary); font-size: var(--text-base); font-weight: var(--weight-bold); }
 }
 
-/* 节点详情 */
-.node-details {
-  padding: 0 16px 16px;
-  border-top: 1px solid var(--separator);
+.close-btn {
+  width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+  border: none; border-radius: var(--radius-sm); background: transparent; color: var(--text-tertiary); font-size: 18px; cursor: pointer;
+  &:hover { background: var(--bg-tertiary); color: var(--text-primary); }
 }
 
-.control-section {
-  padding: 16px 0;
-  border-bottom: 1px solid var(--separator);
+.inspector-body { flex: 1; overflow-y: auto; padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-4); }
+
+.field-group { display: flex; flex-direction: column; gap: var(--space-1);
+  label { color: var(--text-tertiary); font-size: var(--text-xs); font-weight: var(--weight-semibold); }
 }
 
-.control-section:last-child {
-  border-bottom: none;
+.field-input {
+  padding: 6px 10px; border: 1px solid var(--separator); border-radius: var(--radius-sm);
+  background: var(--bg-secondary); color: var(--text-primary); font-size: var(--text-sm); outline: none;
+  &:focus { border-color: var(--accent); }
 }
 
-.section-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-tertiary);
-  margin-bottom: 12px;
+.section { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--separator); }
+.section-head { display: flex; align-items: center; gap: var(--space-2); color: var(--text-secondary); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+
+// ---- Running Bar ----
+.running-bar {
+  position: fixed; bottom: calc(var(--status-bar-height) + 8px); left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-4);
+  background: var(--bg-primary); border: 1px solid var(--success); border-radius: var(--radius-full);
+  box-shadow: var(--shadow-card); z-index: var(--z-sticky);
 }
 
-.label-icon {
-  font-size: 16px;
+.running-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); animation: pulse-dot 1s infinite; }
+@keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+.running-bar span { font-size: var(--text-sm); color: var(--success); font-weight: var(--weight-semibold); }
+
+.btn-stop-mini {
+  padding: 4px 14px; border: none; border-radius: var(--radius-full);
+  background: var(--danger); color: white; font-size: var(--text-xs); font-weight: var(--weight-semibold); cursor: pointer;
 }
 
-.control-fields {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
+// ===================== RESPONSIVE =====================
+
+@include tablet {
+  .studio-body { grid-template-columns: 240px 1fr 280px; }
 }
 
-.control-fields.single {
-  grid-template-columns: 200px;
-}
+// 窄屏：双栏（侧栏 + 编辑器），检查器从右侧滑入
+@media (max-width: 1100px) {
+  .studio-body { grid-template-columns: 240px 1fr; }
 
-.field-group {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.field-group label {
-  font-size: 12px;
-  color: var(--text-quaternary);
-}
-
-.field-group input,
-.field-group select {
-  padding: 10px 12px;
-  background: var(--bg-secondary);
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-sm);
-  color: var(--text-primary);
-  font-size: 14px;
-  outline: none;
-}
-
-.field-group input:focus,
-.field-group select:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.1);
-}
-
-/* 编辑器底部 */
-.editor-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-  padding: 16px 24px;
-  border-top: 1px solid var(--separator);
-  background: var(--bg-primary);
-}
-
-.btn-secondary {
-  padding: 10px 20px;
-  background: var(--bg-primary);
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-md);
-  color: var(--text-tertiary);
-  font-size: 14px;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.btn-secondary:hover {
-  background: var(--bg-secondary);
-  border-color: var(--accent);
-  color: var(--text-primary);
-}
-
-.btn-primary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 24px;
-  background: var(--accent);
-  border: none;
-  border-radius: var(--radius-md);
-  color: white;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.btn-primary:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-card);
-}
-
-.btn-primary:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-/* 执行状态指示器 */
-.running-indicator {
-  position: fixed;
-  bottom: 24px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 20px;
-  background: rgba(255, 255, 255, 0.95);
-  border: 1px solid var(--success);
-  border-radius: 100px;
-  box-shadow: var(--shadow-card-hover);
-  z-index: 100;
-}
-
-.indicator-pulse {
-  width: 10px;
-  height: 10px;
-  background: var(--success);
-  border-radius: 50%;
-  animation: indicator-blink 1s infinite;
-}
-
-@keyframes indicator-blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.3; }
-}
-
-.running-indicator span {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--success);
-}
-
-.btn-stop {
-  padding: 6px 14px;
-  background: var(--danger);
-  border: none;
-  border-radius: 100px;
-  color: white;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.btn-stop:hover {
-  background: var(--danger);
-}
-
-/* 移动端返回按钮 */
-.mobile-back {
-  display: none;
-  align-items: center;
-  gap: 8px;
-  padding: 16px 24px;
-  background: var(--bg-primary);
-  border: none;
-  border-bottom: 1px solid var(--separator);
-  color: var(--accent);
-  font-size: 14px;
-  cursor: pointer;
-}
-
-/* Web端底部状态栏适配 */
-@media (min-width: 769px) {
-  .sequence-studio {
-    padding-bottom: 40px; /* 为底部状态栏留出空间 */
-  }
-  
-  .editor-footer {
-    position: sticky;
-    bottom: 0;
-    z-index: 10;
+  .right-inspector {
+    position: fixed; top: var(--nav-height); right: 0; width: 320px;
+    height: calc(100vh - var(--nav-height)); z-index: var(--z-overlay);
+    box-shadow: -4px 0 16px rgba(0,0,0,0.12);
   }
 }
 
-/* ===== 响应式设计 ===== */
-@media (max-width: 1024px) {
-  .studio-workspace {
-    grid-template-columns: 300px 1fr;
-  }
-  
-  .control-fields {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  
-  .control-fields.single {
-    grid-template-columns: 1fr;
-  }
-}
-
+// 手机端：视图切换模式（library / editor），不使用 fixed overlay
 @media (max-width: 768px) {
   .studio-header {
-    padding: 12px 16px;
+    padding: var(--space-3); flex-wrap: wrap; gap: var(--space-3);
   }
-  
-  .brand-text h1 {
-    font-size: 16px;
-  }
-  
-  .brand-subtitle {
-    display: none;
-  }
-  
-  .btn-create .btn-text {
-    display: none;
-  }
-  
-  .btn-create {
-    padding: 10px;
-  }
-  
-  .studio-workspace {
-    grid-template-columns: 1fr;
-  }
-  
-  .sequence-library {
-    display: flex;
-  }
-  
-  .sequence-library.hidden-mobile {
-    display: none;
-  }
-  
-  .sequence-editor {
-    display: none;
-  }
-  
-  .sequence-editor.active-mobile {
-    display: flex;
-    position: fixed;
-    inset: 0;
-    z-index: 50;
-    /* 为底部状态栏留出最小空间（约36px） */
-    padding-bottom: 36px;
-  }
-  
-  .mobile-back {
-    display: flex;
-  }
-  
-  .editor-header {
-    padding: 16px;
-  }
-  
-  .header-main {
-    flex-direction: column;
-  }
-  
-  .filename-input {
-    width: 100%;
-  }
-  
-  .editor-stats {
-    padding: 12px 16px;
-  }
-  
-  .timeline-track {
-    padding: 16px;
-    /* 底部操作栏(52px) + 状态栏(36px) + 间距(8px) = 96px */
-    padding-bottom: 96px;
-  }
-  
-  .control-fields {
-    grid-template-columns: 1fr;
-  }
-  
-  .node-header {
-    gap: 12px;
-    padding: 12px;
-  }
-  
-  .node-preview {
-    display: none;
-  }
-  
-  .editor-footer {
-    padding: 8px 16px;
-    /* 状态栏(36px) + 原有padding(8px) = 44px */
-    padding-bottom: 44px;
-    background: var(--bg-primary);
-  }
-  
-  .editor-footer .btn-secondary,
-  .editor-footer .btn-primary {
-    flex: 1;
-    justify-content: center;
-    padding: 10px 16px;
-    min-height: 44px;
-  }
-  
-  .running-indicator {
-    bottom: 44px; /* 位于状态栏上方 */
-    left: 16px;
-    right: 16px;
-    transform: none;
-    border-radius: var(--radius-md);
-    padding: 10px 16px;
-  }
-  
-  /* 序列库内容区域留出底部空间 */
-  .library-content {
-    padding-bottom: 36px;
-  }
-}
 
-@media (max-width: 480px) {
-  .brand-icon {
-    width: 38px;
-    height: 38px;
-    font-size: 18px;
+  h1 { font-size: var(--text-xl); }
+  .header-sub { display: none; }
+  .header-actions { width: 100%; justify-content: space-between; }
+
+  // 手机端：单列布局，一次只显示一个视图
+  .studio-body {
+    grid-template-columns: 1fr;
+    position: relative;
   }
-  
-  .sequence-card {
-    padding: 12px;
+
+  // 左右面板在手机端都是普通流式布局，不用 fixed
+  .left-sidebar {
+    border-right: none;
+    &.mobile-hidden { display: none; }
   }
-  
-  .card-visual {
-    width: 38px;
-    height: 38px;
+
+  .center-workspace {
+    &.mobile-hidden { display: none; }
   }
-  
-  .card-meta {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  
-  .card-actions {
-    opacity: 1;
-  }
-  
-  .stat-pill {
+
+  // 手机端返回按钮可见
+  .mobile-back-btn {
+    display: inline-flex;
+    font-size: var(--text-sm);
     padding: 6px 12px;
-    font-size: 12px;
+    min-height: 36px;
   }
-  
-  .timeline-toolbar {
-    padding: 12px 16px;
+
+  // 检查器在手机端从底部滑入
+  .right-inspector {
+    display: none;
+
+    &.mobile-open {
+      display: flex;
+      position: fixed;
+      top: auto;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      width: 100%;
+      max-height: 70vh;
+      z-index: var(--z-overlay);
+      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+      border-left: none;
+      border-top: 1px solid var(--separator);
+      box-shadow: 0 -4px 20px rgba(0,0,0,0.15);
+    }
+
+    .inspector-header { padding: var(--space-4); }
+    .inspector-body { padding: var(--space-4); }
+
+    .field-input {
+      min-height: 44px;
+      font-size: var(--text-base);
+      padding: 10px 12px;
+    }
   }
-  
-  .node-controls {
-    gap: 2px;
+
+  // 序列列表项加大触控区
+  .seq-item {
+    padding: var(--space-3);
+    min-height: 52px;
   }
-  
-  .ctrl-btn {
-    width: 32px;
-    height: 32px;
+  .seq-name { font-size: var(--text-base); }
+  .seq-item-actions { opacity: 1; }
+  .mini-btn { width: 36px; height: 36px; }
+
+  // 工具栏
+  .workspace-toolbar { flex-wrap: wrap; padding: var(--space-3); gap: var(--space-2); }
+  .toolbar-chips { display: none; }
+
+  .sequence-meta { flex-direction: column; padding: var(--space-3); }
+  .filename-input { width: 100%; }
+
+  // 时间线关键点
+  .tl-point {
+    padding: var(--space-3); min-height: 52px; gap: var(--space-2);
   }
+  .tl-index { width: 28px; height: 28px; font-size: 13px; }
+  .tl-time-input { width: 72px; height: 36px; font-size: var(--text-base); }
+  .ctrl-btn { width: 32px; height: 32px; font-size: 14px; }
+
+  // 底部操作栏
+  .workspace-footer {
+    padding: var(--space-3); position: sticky; bottom: 0;
+    button { flex: 1; min-height: 44px; }
+  }
+
+  .btn-create { min-height: 38px; padding: 8px 18px; }
 }
 </style>

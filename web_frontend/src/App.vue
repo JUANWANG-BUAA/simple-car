@@ -150,6 +150,8 @@ import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useHardwareStore } from './stores/hardware'
 import { useSensorStore } from './stores/sensors'
 import wsClient from './utils/websocket'
+import { apiFetch } from './utils/api'
+import { fetchAuthStatus, getToken, promptForToken } from './utils/auth'
 import router from './router'
 import ToastContainer from './components/ui/ToastContainer.vue'
 import { Icon } from './components/ui'
@@ -205,7 +207,7 @@ function formatNumber(value: number, digits = 0) {
 
 async function fetchNetworkInfo() {
   try {
-    const response = await fetch('/api/network')
+    const response = await apiFetch('/api/network')
     if (response.ok) {
       const data = await response.json()
       localIP.value = data.tailscale_ip || data.primary_ip || window.location.hostname
@@ -213,6 +215,15 @@ async function fetchNetworkInfo() {
     }
   } catch (e) { /* fall through */ }
   localIP.value = window.location.hostname
+}
+
+async function initializeAuth() {
+  const status = await fetchAuthStatus()
+  wsClient.setAuthRequired(status.required)
+
+  if (status.required && !getToken()) {
+    promptForToken()
+  }
 }
 
 function updateTime() {
@@ -229,9 +240,10 @@ function emergencyStop() {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
   checkMobile()
   window.addEventListener('resize', checkMobile)
+  await initializeAuth()
   fetchNetworkInfo()
   updateTime()
   timeTimer = setInterval(updateTime, 1000)
@@ -296,7 +308,7 @@ onUnmounted(() => {
 }
 
 .brand-text {
-  font-family: "Poppins", Arial, sans-serif;
+  font-family: var(--font-heading);
   font-size: 17px;
   font-weight: var(--weight-bold);
   letter-spacing: -0.01em;
@@ -314,7 +326,7 @@ onUnmounted(() => {
 }
 
 .nav-item {
-  font-family: "Poppins", Arial, sans-serif;
+  font-family: var(--font-heading);
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);

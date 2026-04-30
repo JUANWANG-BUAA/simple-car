@@ -26,7 +26,7 @@ defineProps({
 @use '../../styles/mixins-v2.scss' as *;
 
 .badge {
-  font-family: "Poppins", Arial, sans-serif;
+  font-family: var(--font-heading);
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);

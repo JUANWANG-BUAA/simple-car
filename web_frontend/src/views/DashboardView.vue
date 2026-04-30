@@ -1,183 +1,157 @@
 <template>
-  <div class="dashboard" :class="{ 'page-entering': isEntering }">
-    <!-- 页面标题 - Apple 风格大标题 -->
-    <div class="page-header">
-      <h1 class="page-title">系统概览</h1>
-      <p class="page-subtitle">实时监控车辆各子系统状态</p>
-    </div>
-
-    <!-- 统计卡片网格 - Apple 风格大圆角卡片 -->
-    <div class="stats-grid">
-      <div class="stat-card" v-for="(stat, index) in stats" :key="index" :style="{ animationDelay: index * 50 + 'ms' }">
-        <div class="stat-icon-wrapper" :class="stat.color">
-          <Icon :name="stat.icon" size="lg" />
-        </div>
-        <div class="stat-content">
-          <span class="stat-label">{{ stat.label }}</span>
-          <span class="stat-value">{{ stat.value }}</span>
-          <div class="stat-footer">
-            <Badge :variant="stat.badgeVariant" dot v-if="stat.badge">
-              {{ stat.badge }}
-            </Badge>
-            <span v-else class="stat-meta">{{ stat.meta }}</span>
-          </div>
-        </div>
+  <div class="dashboard">
+    <header class="dashboard-header">
+      <div>
+        <p class="eyebrow">CONTROL CONSOLE</p>
+        <h1>系统总控台</h1>
+        <p class="subtitle">车辆、云台、升降、传感器与序列执行状态</p>
       </div>
-    </div>
+      <div class="header-links">
+        <router-link to="/sequence" class="quick-link">
+          <Icon name="sequence" size="sm" />
+          序列
+        </router-link>
+        <router-link to="/logs" class="quick-link">
+          <Icon name="logs" size="sm" />
+          日志
+        </router-link>
+      </div>
+    </header>
 
-    <!-- 详细状态卡片网格 -->
-    <div class="cards-grid">
-      <!-- 云台状态 -->
-      <Card class="system-card">
-        <template #header>
-          <div class="card-title-section">
-            <h3>云台姿态</h3>
-            <p class="subtitle">实时角度数据</p>
+    <section class="command-strip">
+      <div class="strip-item">
+        <span class="status-dot" :class="{ online: hardware.connected }"></span>
+        <span class="strip-label">连接</span>
+        <strong>{{ hardware.connected ? '已连接' : '未连接' }}</strong>
+      </div>
+      <div class="strip-item">
+        <span class="strip-label">电池</span>
+        <strong>{{ formatNumber(hardware.chassis.battery_soc, 0) }}%</strong>
+        <span class="muted">{{ formatNumber(hardware.chassis.battery_voltage, 1) }}V</span>
+      </div>
+      <div class="strip-item">
+        <span class="strip-label">档位</span>
+        <strong>{{ hardware.chassis.gear }}</strong>
+      </div>
+      <div class="strip-item">
+        <span class="strip-label">序列</span>
+        <strong>{{ hardware.sequenceRunning ? '运行中' : '空闲' }}</strong>
+      </div>
+    </section>
+
+    <section class="summary-grid">
+      <article v-for="stat in stats" :key="stat.label" class="summary-tile" :class="stat.color">
+        <div class="tile-icon">
+          <Icon :name="stat.icon" size="md" />
+        </div>
+        <div class="tile-main">
+          <span>{{ stat.label }}</span>
+          <strong>{{ stat.value }}</strong>
+        </div>
+        <Badge :variant="stat.badgeVariant" dot v-if="stat.badge">
+          {{ stat.badge }}
+        </Badge>
+        <span v-else class="tile-meta">{{ stat.meta }}</span>
+      </article>
+    </section>
+
+    <section class="console-grid">
+      <article class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>云台姿态</h2>
+            <span>Yaw / Pitch / Roll</span>
           </div>
-        </template>
-        <template #actions>
-          <router-link to="/gimbal" class="link-arrow">
-            控制 <span class="arrow">→</span>
-          </router-link>
-        </template>
-        <div class="params-row">
-          <div class="param-item" v-for="axis in ['Yaw', 'Pitch', 'Roll']" :key="axis">
-            <span class="param-label">{{ axis }}</span>
-            <span class="param-value font-mono">
-              {{ hardware.gimbal[axis.toLowerCase()].toFixed(1) }}°
-            </span>
+          <router-link to="/gimbal">控制</router-link>
+        </div>
+        <div class="axis-grid">
+          <div v-for="axis in axes" :key="axis.key" class="axis-cell">
+            <span>{{ axis.label }}</span>
+            <strong>{{ formatNumber(hardware.gimbal[axis.key], 1) }}°</strong>
           </div>
         </div>
-      </Card>
+      </article>
 
-      <!-- 升降位置 -->
-      <Card class="system-card">
-        <template #header>
-          <div class="card-title-section">
-            <h3>升降位置</h3>
-            <p class="subtitle">高度控制</p>
+      <article class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>升降位置</h2>
+            <span>0 - 1000 mm</span>
           </div>
-        </template>
-        <template #actions>
-          <router-link to="/lift" class="link-arrow">
-            控制 <span class="arrow">→</span>
-          </router-link>
-        </template>
-        <div class="progress-section">
-          <div class="progress-header">
-            <span class="text-secondary">当前高度</span>
-            <span class="font-mono text-primary font-semibold">
-              {{ hardware.lift.position_mm.toFixed(0) }} mm
-            </span>
+          <router-link to="/lift">控制</router-link>
+        </div>
+        <div class="progress-block">
+          <div class="progress-row">
+            <span>当前高度</span>
+            <strong>{{ formatNumber(hardware.lift.position_mm, 0) }} mm</strong>
           </div>
           <div class="progress-track">
-            <div
-              class="progress-fill"
-              :style="{ width: Math.min((hardware.lift.position_mm / 1000) * 100, 100) + '%' }"
-            ></div>
+            <div class="progress-fill" :style="{ width: liftPercent + '%' }"></div>
           </div>
-          <div class="progress-labels">
-            <span class="text-tertiary text-sm">0</span>
-            <span class="text-tertiary text-sm">500</span>
-            <span class="text-tertiary text-sm">1000 mm</span>
+          <div class="scale-row">
+            <span>0</span>
+            <span>500</span>
+            <span>1000</span>
           </div>
         </div>
-      </Card>
+      </article>
 
-      <!-- 底盘状态 -->
-      <Card class="system-card">
-        <template #header>
-          <div class="card-title-section">
-            <h3>底盘状态</h3>
-            <p class="subtitle">车辆运动数据</p>
+      <article class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>底盘状态</h2>
+            <span>速度 / 转向 / 里程</span>
           </div>
-        </template>
-        <template #actions>
-          <router-link to="/chassis" class="link-arrow">
-            控制 <span class="arrow">→</span>
-          </router-link>
-        </template>
-        <div class="chassis-content">
-          <div class="chassis-row">
-            <div class="chassis-item">
-              <span class="chassis-label">档位</span>
-              <Badge variant="accent">{{ hardware.chassis.gear }}</Badge>
-            </div>
-            <div class="chassis-item">
-              <span class="chassis-label">速度</span>
-              <span class="font-mono">{{ hardware.chassis.speed.toFixed(2) }} m/s</span>
-            </div>
-            <div class="chassis-item">
-              <span class="chassis-label">转向</span>
-              <span class="font-mono">{{ hardware.chassis.steering.toFixed(1) }}°</span>
-            </div>
+          <router-link to="/chassis">控制</router-link>
+        </div>
+        <div class="data-grid">
+          <div class="data-cell">
+            <span>速度</span>
+            <strong>{{ formatNumber(hardware.chassis.speed, 2) }} m/s</strong>
           </div>
-          <div class="odom-section">
-            <span class="odom-label">里程</span>
-            <div class="odom-values">
-              <span class="odom-value">
-                <span class="odom-axis">X</span>
-                <span class="font-mono">{{ hardware.chassis.odom_x.toFixed(2) }}</span>
-              </span>
-              <span class="odom-value">
-                <span class="odom-axis">Y</span>
-                <span class="font-mono">{{ hardware.chassis.odom_y.toFixed(2) }}</span>
-              </span>
-            </div>
+          <div class="data-cell">
+            <span>转向</span>
+            <strong>{{ formatNumber(hardware.chassis.steering, 1) }}°</strong>
+          </div>
+          <div class="data-cell wide">
+            <span>里程</span>
+            <strong>X {{ formatNumber(hardware.chassis.odom_x, 2) }} / Y {{ formatNumber(hardware.chassis.odom_y, 2) }}</strong>
           </div>
         </div>
-      </Card>
+      </article>
 
-      <!-- 序列状态 -->
-      <Card class="system-card">
-        <template #header>
-          <div class="card-title-section">
-            <h3>序列执行</h3>
-            <p class="subtitle">自动化任务</p>
+      <article class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>序列执行</h2>
+            <span>自动化任务状态</span>
           </div>
-        </template>
-        <template #actions>
-          <router-link to="/sequence" class="link-arrow">
-            管理 <span class="arrow">→</span>
-          </router-link>
-        </template>
-        <div class="sequence-content">
-          <div class="sequence-status-row">
-            <span class="text-secondary">当前状态</span>
-            <Badge
-              :variant="hardware.sequenceRunning ? 'success' : 'default'"
-              dot
-            >
-              {{ hardware.sequenceRunning ? '运行中' : '空闲' }}
-            </Badge>
-          </div>
-          <div v-if="hardware.sequenceRunning" class="sequence-progress">
-            <div class="progress-track">
-              <div class="progress-fill indeterminate"></div>
-            </div>
-            <span class="text-tertiary text-sm">正在执行序列...</span>
-          </div>
+          <router-link to="/sequence">管理</router-link>
         </div>
-      </Card>
-    </div>
+        <div class="sequence-state">
+          <Badge :variant="hardware.sequenceRunning ? 'success' : 'default'" dot>
+            {{ hardware.sequenceRunning ? '运行中' : '空闲' }}
+          </Badge>
+          <div v-if="hardware.sequenceRunning" class="progress-track">
+            <div class="progress-fill indeterminate"></div>
+          </div>
+          <span v-else class="muted">当前没有运行中的序列</span>
+        </div>
+      </article>
+    </section>
 
-    <!-- 系统日志 -->
-    <Card class="log-card">
-      <template #header>
-        <div class="card-title-section">
-          <h3>系统日志</h3>
-          <p class="subtitle">实时运行日志</p>
+    <section class="log-panel">
+      <div class="panel-header">
+        <div>
+          <h2>系统日志</h2>
+          <span>最近 20 条运行信息</span>
         </div>
-      </template>
-      <template #actions>
-        <Button variant="ghost" size="sm" @click="clearLogs">
-          清空日志
-        </Button>
-      </template>
+        <button class="text-button" @click="clearLogs">清空</button>
+      </div>
       <div class="log-container">
         <div v-if="hardware.logs.length === 0" class="log-empty">
-          <div class="empty-icon"><Icon name="terminal" size="lg" /></div>
-          <span class="empty-text">暂无日志</span>
+          <Icon name="terminal" size="lg" />
+          <span>暂无日志</span>
         </div>
         <div v-else class="log-list">
           <div
@@ -186,47 +160,48 @@
             class="log-item"
             :class="'log-' + log.level"
           >
-            <span class="log-time font-mono">{{ log.time }}</span>
+            <span class="log-time">{{ log.time }}</span>
             <span class="log-message">{{ log.message }}</span>
           </div>
         </div>
       </div>
-    </Card>
+    </section>
   </div>
 </template>
 
 <script setup>
-import { computed, ref, onMounted } from 'vue'
+import { computed } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
-import { Card, Badge, Button, Icon } from '../components/ui'
+import { Badge, Icon } from '../components/ui'
 
 const hardware = useHardwareStore()
-const isEntering = ref(true)
 
-onMounted(() => {
-  // 页面进入动画完成后移除标记
-  setTimeout(() => {
-    isEntering.value = false
-  }, 300)
-})
+const axes = [
+  { key: 'yaw', label: 'Yaw' },
+  { key: 'pitch', label: 'Pitch' },
+  { key: 'roll', label: 'Roll' }
+]
 
 const recentLogs = computed(() => {
   return hardware.logs.slice(-20).reverse()
 })
 
-// 统计数据
+const liftPercent = computed(() => {
+  return clampPercent((hardware.lift.position_mm / 1000) * 100)
+})
+
 const stats = computed(() => [
   {
     icon: 'gimbal',
-    label: '云台状态',
+    label: '云台',
     value: hardware.gimbal.enabled ? '运行中' : '已停止',
     badge: hardware.gimbal.enabled ? '在线' : '离线',
     badgeVariant: hardware.gimbal.enabled ? 'success' : 'default',
-    color: 'purple'
+    color: 'accent'
   },
   {
     icon: 'lift',
-    label: '升降平台',
+    label: '升降',
     value: hardware.lift.position_mm.toFixed(0) + ' mm',
     badge: hardware.lift.enabled ? '运行' : '停止',
     badgeVariant: hardware.lift.enabled ? 'success' : 'default',
@@ -234,19 +209,27 @@ const stats = computed(() => [
   },
   {
     icon: 'vehicle',
-    label: '底盘速度',
+    label: '底盘',
     value: hardware.chassis.speed.toFixed(2) + ' m/s',
-    meta: '档位: ' + hardware.chassis.gear,
+    meta: '档位 ' + hardware.chassis.gear,
     color: 'green'
   },
   {
     icon: 'battery',
-    label: '电池电量',
+    label: '电池',
     value: hardware.chassis.battery_soc.toFixed(0) + '%',
     meta: hardware.chassis.battery_voltage.toFixed(1) + 'V',
-    color: 'orange'
+    color: 'accent'
   }
 ])
+
+function clampPercent(value) {
+  return Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0))
+}
+
+function formatNumber(value, digits = 0) {
+  return (Number.isFinite(value) ? value : 0).toFixed(digits)
+}
 
 function clearLogs() {
   hardware.clearLogs()
@@ -259,381 +242,299 @@ function clearLogs() {
 
 .dashboard {
   @include page-container;
-}
-
-// 页面标题 - Apple 风格
-.page-header {
-  margin-bottom: var(--space-2);
-}
-
-.page-title {
-  font-size: 34px;
-  font-family: "Poppins", Arial, sans-serif; font-weight: 700;
-  color: var(--text-primary);
-  letter-spacing: -0.02em;
-  margin: 0;
-}
-
-.page-subtitle {
-  font-size: 17px;
-  color: var(--text-tertiary); font-family: var(--font-family);
-  margin: var(--space-1) 0 0;
-  font-weight: 400;
-}
-
-// 移动端标题优化
-@include mobile {
-  .page-header {
-    margin-bottom: var(--space-3);
-  }
-  
-  .page-title {
-    font-size: 28px;
-  }
-  
-  .page-subtitle {
-    font-size: 15px;
-  }
-  
-  .stat-card {
-    padding: var(--space-4);
-  }
-  
-  .stat-icon-wrapper {
-    width: 44px;
-    height: 44px;
-    
-    .stat-icon {
-      font-size: 22px;
-    }
-  }
-  
-  .stat-value {
-    font-size: 20px;
-  }
-  
-  .card-title-section {
-    h3 {
-      font-size: 18px;
-    }
-    
-    .subtitle {
-      font-size: 13px;
-    }
-  }
-}
-
-// 统计网格 - Apple 风格卡片
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
   gap: var(--space-4);
-
-  @include tablet {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  @include mobile {
-    grid-template-columns: 1fr;
-  }
 }
 
-.stat-card {
-  background: var(--bg-primary);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-card);
-  @include flex(row, flex-start, flex-start, var(--space-4));
-  padding: var(--space-5);
-  animation: slideUp var(--duration-normal) var(--ease-spring) backwards;
+.dashboard-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
 }
 
-.stat-icon-wrapper {
-  width: 48px;
-  height: 48px;
-  border-radius: var(--radius-xl);
+.eyebrow {
+  margin: 0 0 var(--space-1);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: var(--weight-semibold);
+}
+
+h1 {
+  margin: 0;
+  color: var(--text-primary);
+  font-family: var(--font-heading);
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+}
+
+.subtitle {
+  margin: var(--space-1) 0 0;
+  color: var(--text-tertiary);
+  font-size: var(--text-sm);
+}
+
+.header-links {
   display: flex;
   align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-
-  &.purple {
-    background: var(--accent-subtle); color: var(--accent);
-  }
-
-  &.blue {
-    background: var(--accent-blue-subtle); color: var(--accent-blue);
-  }
-
-  &.green {
-    background: var(--accent-green-subtle); color: var(--accent-green);
-  }
-
-  &.orange {
-    background: var(--accent-subtle); color: var(--accent);
-  }
-
-  .stat-icon {
-    font-size: 24px;
-  }
+  gap: var(--space-2);
 }
 
-.stat-content {
+.quick-link,
+.text-button,
+.panel-header a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.quick-link:hover,
+.text-button:hover,
+.panel-header a:hover {
+  color: var(--accent);
+  background: var(--accent-subtle);
+}
+
+.command-strip {
+  display: grid;
+  grid-template-columns: 1.3fr repeat(3, 1fr);
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+  background: var(--bg-primary);
+}
+
+.strip-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.strip-label,
+.muted,
+.tile-meta,
+.scale-row {
+  color: var(--text-tertiary);
+}
+
+.strip-item strong,
+.tile-main strong,
+.axis-cell strong,
+.data-cell strong,
+.progress-row strong {
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-weight: var(--weight-bold);
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--danger);
+  flex: 0 0 auto;
+}
+
+.status-dot.online {
+  background: var(--success);
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.summary-tile,
+.panel,
+.log-panel {
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+  background: var(--bg-primary);
+  box-shadow: var(--shadow-card);
+}
+
+.summary-tile {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 82px;
+  padding: var(--space-4);
+}
+
+.tile-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+}
+
+.summary-tile.accent .tile-icon {
+  color: var(--accent);
+  background: var(--accent-subtle);
+}
+
+.summary-tile.blue .tile-icon {
+  color: var(--accent-blue);
+  background: var(--accent-blue-subtle);
+}
+
+.summary-tile.green .tile-icon {
+  color: var(--accent-green);
+  background: var(--accent-green-subtle);
+}
+
+.tile-main {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 2px;
   min-width: 0;
 }
 
-.stat-label {
-  font-size: 13px;
-  color: var(--text-tertiary); font-family: var(--font-family);
-  font-weight: 500; font-family: "Poppins", Arial, sans-serif;
+.tile-main span {
+  color: var(--text-tertiary);
+  font-size: var(--text-xs);
 }
 
-.stat-value {
-  font-size: 22px;
-  font-family: "Poppins", Arial, sans-serif; font-weight: 700;
-  color: var(--text-primary);
-  letter-spacing: -0.01em;
+.tile-main strong {
+  font-size: var(--text-lg);
 }
 
-.stat-footer {
-  margin-top: var(--space-1);
-}
-
-.stat-meta {
-  font-size: 13px;
-  color: var(--text-tertiary); font-family: var(--font-family);
-}
-
-// 卡片网格
-.cards-grid {
+.console-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: var(--space-4);
-
-  @include mobile {
-    grid-template-columns: 1fr;
-  }
-}
-
-.system-card {
-  animation: slideUp var(--duration-normal) var(--ease-spring) backwards;
-  animation-delay: 200ms;
-}
-
-.card-title-section {
-  h3 {
-    font-size: 20px;
-    font-family: "Poppins", Arial, sans-serif; font-weight: 700;
-    color: var(--text-primary);
-    margin: 0;
-    letter-spacing: -0.02em;
-  }
-
-  .subtitle {
-    font-size: 14px;
-    color: var(--text-tertiary); font-family: var(--font-family);
-    margin: var(--space-1) 0 0;
-  }
-}
-
-// 链接箭头
-.link-arrow {
-  @include flex(row, center, center, var(--space-1));
-  font-size: 15px;
-  font-weight: 500; font-family: "Poppins", Arial, sans-serif;
-  color: var(--accent);
-  transition: all var(--duration-fast) var(--ease-out);
-
-  &:hover {
-    color: var(--accent-hover);
-
-    .arrow {
-      transform: translateX(3px);
-    }
-  }
-
-  .arrow {
-    transition: transform var(--duration-fast) var(--ease-out);
-  }
-}
-
-// 参数行
-.params-row {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
 }
 
-.param-item {
-  @include flex(column, center, center, var(--space-1));
+.panel,
+.log-panel {
   padding: var(--space-4);
-  background: var(--bg-tertiary);
-  border-radius: var(--radius-lg);
-  transition: all var(--duration-fast) var(--ease-out);
-
-  &:hover {
-    background: var(--bg-primary);
-  }
 }
 
-.param-label {
-  font-size: 12px;
-  font-weight: 600; font-family: "Poppins", Arial, sans-serif;
-  color: var(--text-tertiary); font-family: var(--font-family);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+.panel-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+  margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--separator);
 }
 
-.param-value {
-  font-size: 22px;
-  font-family: "Poppins", Arial, sans-serif; font-weight: 700;
+.panel-header h2 {
+  margin: 0;
   color: var(--text-primary);
+  font-family: var(--font-heading);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
 }
 
-// 进度条 - Apple 风格
-.progress-section {
+.panel-header span {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-tertiary);
+  font-size: var(--text-xs);
+}
+
+.axis-grid,
+.data-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.axis-cell,
+.data-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--bg-tertiary);
+}
+
+.axis-cell span,
+.data-cell span,
+.progress-row span {
+  color: var(--text-tertiary);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+.axis-cell strong,
+.data-cell strong {
+  font-size: var(--text-base);
+}
+
+.data-cell.wide {
+  grid-column: span 3;
+}
+
+.progress-block,
+.sequence-state {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
 }
 
-.progress-header {
-  @include flex(row, center, space-between);
-  font-size: 15px;
+.progress-row,
+.scale-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .progress-track {
+  position: relative;
   height: 8px;
-  background: var(--bg-tertiary);
-  border-radius: var(--radius-full);
   overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--bg-tertiary);
 }
 
 .progress-fill {
   height: 100%;
-  background: var(--accent);
   border-radius: var(--radius-full);
-  transition: width var(--duration-normal) var(--ease-out);
-
-  &.indeterminate {
-    width: 30%;
-    animation: indeterminate 1.5s ease-in-out infinite;
-  }
+  background: var(--accent);
 }
 
-@keyframes indeterminate {
-  0% { transform: translateX(-100%); }
-  50% { transform: translateX(233%); }
-  100% { transform: translateX(-100%); }
-}
-
-.progress-labels {
-  @include flex(row, center, space-between);
-}
-
-// 底盘内容
-.chassis-content {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.chassis-row {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-3);
-}
-
-.chassis-item {
-  @include flex(column, flex-start, flex-start, var(--space-1));
-  padding: var(--space-3);
-  background: var(--bg-tertiary);
-  border-radius: var(--radius-lg);
-}
-
-.chassis-label {
-  font-size: 12px;
-  font-weight: 600; font-family: "Poppins", Arial, sans-serif;
-  color: var(--text-tertiary); font-family: var(--font-family);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-// 里程
-.odom-section {
-  @include flex(row, center, space-between);
-  padding: var(--space-3);
-  background: var(--bg-tertiary);
-  border-radius: var(--radius-lg);
-}
-
-.odom-label {
-  font-size: 12px;
-  font-weight: 600; font-family: "Poppins", Arial, sans-serif;
-  color: var(--text-tertiary); font-family: var(--font-family);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.odom-values {
-  @include flex(row, center, flex-end, var(--space-4));
-}
-
-.odom-value {
-  @include flex(row, center, flex-start, var(--space-1));
-}
-
-.odom-axis {
-  font-size: 12px;
-  font-weight: 600; font-family: "Poppins", Arial, sans-serif;
-  color: var(--accent);
-}
-
-// 序列内容
-.sequence-content {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.sequence-status-row {
-  @include flex(row, center, space-between);
-}
-
-.sequence-progress {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-// 日志卡片
-.log-card {
-  grid-column: 1 / -1;
-  animation: slideUp var(--duration-normal) var(--ease-spring) backwards;
-  animation-delay: 300ms;
+.progress-fill.indeterminate {
+  width: 38%;
+  animation: indeterminate 1.6s ease-in-out infinite;
 }
 
 .log-container {
-  max-height: 280px;
+  min-height: 180px;
+  max-height: 260px;
   overflow-y: auto;
   @include scrollbar-thin;
 }
 
 .log-empty {
-  @include flex(column, center, center, var(--space-3));
-  padding: var(--space-10);
-  color: var(--text-tertiary); font-family: var(--font-family);
-}
-
-.empty-icon {
-  font-size: 40px;
-  opacity: 0.5;
-}
-
-.empty-text {
-  font-size: 15px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 180px;
+  color: var(--text-tertiary);
 }
 
 .log-list {
@@ -642,53 +543,78 @@ function clearLogs() {
 }
 
 .log-item {
-  @include flex(row, center, flex-start, var(--space-4));
-  padding: var(--space-2) var(--space-3);
-  font-size: 14px;
-  border-bottom: 0.5px solid var(--separator);
-  transition: background var(--duration-fast) var(--ease-out);
-
-  &:last-child {
-    border-bottom: none;
-  }
-
-  &:hover {
-    background: var(--bg-tertiary);
-    border-radius: var(--radius-md);
-  }
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--separator);
+  font-size: var(--text-sm);
 }
 
 .log-time {
-  font-size: 13px;
-  color: var(--text-tertiary); font-family: var(--font-family);
-  white-space: nowrap;
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
 }
 
 .log-message {
   color: var(--text-secondary);
 }
 
-.log-info .log-message {
-  color: var(--text-primary);
+.log-warn .log-message { color: var(--warning); }
+.log-error .log-message { color: var(--danger); }
+
+@keyframes indeterminate {
+  0% { transform: translateX(-110%); }
+  55% { transform: translateX(230%); }
+  100% { transform: translateX(230%); }
 }
 
-.log-warn .log-message {
-  color: var(--warning);
-}
-
-.log-error .log-message {
-  color: var(--danger);
-}
-
-// 入场动画
-@keyframes slideUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
+@include tablet {
+  .command-strip,
+  .summary-grid,
+  .console-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+}
+
+@include mobile {
+  .dashboard-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  h1 {
+    font-size: var(--text-2xl);
+  }
+
+  .header-links {
+    width: 100%;
+  }
+
+  .quick-link {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .command-strip,
+  .summary-grid,
+  .console-grid,
+  .axis-grid,
+  .data-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .summary-tile {
+    grid-template-columns: 36px minmax(0, 1fr);
+  }
+
+  .summary-tile :deep(.badge),
+  .tile-meta {
+    grid-column: 2;
+  }
+
+  .data-cell.wide {
+    grid-column: auto;
   }
 }
 </style>

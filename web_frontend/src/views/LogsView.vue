@@ -1,248 +1,150 @@
 <template>
   <div class="logs-view">
-    <h1 class="page-title">日志浏览器</h1>
-    
+    <header class="page-heading">
+      <div>
+        <p class="eyebrow">LOGS</p>
+        <h1>日志浏览器</h1>
+      </div>
+      <div class="heading-actions">
+        <Button variant="secondary" size="sm" @click="fetchLogFiles">刷新</Button>
+        <Button variant="secondary" size="sm" @click="flushLogFile" :disabled="!selectedFile">Flush</Button>
+        <Button variant="secondary" size="sm" @click="downloadLog" :disabled="!selectedFile">下载</Button>
+      </div>
+    </header>
+
+    <div class="filter-toolbar">
+      <select v-model="selectedDate" class="filter-select">
+        <option value="">全部日期</option>
+        <option v-for="date in availableDates" :key="date" :value="date">{{ formatDate(date) }}</option>
+      </select>
+      <select v-model="selectedModule" class="filter-select">
+        <option value="">全部模块</option>
+        <option value="backend">后端</option>
+        <option value="chassis">底盘</option>
+        <option value="damiao">云台</option>
+        <option value="hardware">硬件</option>
+        <option value="lift">升降</option>
+        <option value="orchestrator">序列</option>
+        <option value="can">CAN</option>
+      </select>
+      <select v-model="selectedType" class="filter-select">
+        <option value="">全部类型</option>
+        <option value="app">应用日志</option>
+        <option value="state">状态日志</option>
+        <option value="sensor">传感器</option>
+        <option value="can">CAN</option>
+      </select>
+      <input v-model="searchKeyword" type="text" placeholder="搜索日志..." class="search-input" @keyup.enter="searchInFile" />
+      <button class="btn-search" @click="searchInFile">搜索</button>
+      <div class="spacer"></div>
+      <label class="checkbox-option">
+        <input type="checkbox" v-model="autoScroll" /> 自动滚动
+      </label>
+      <label class="checkbox-option">
+        <input type="checkbox" v-model="showTimestamp" /> 时间戳
+      </label>
+    </div>
+
     <div class="logs-layout">
-      <!-- 左侧：日志文件浏览器 -->
-      <div class="sidebar">
-        <!-- 筛选器 -->
-        <div class="filter-section">
-          <div class="filter-group">
-            <label>时间范围</label>
-            <select v-model="selectedDate" class="filter-select">
-              <option value="">全部日期</option>
-              <option v-for="date in availableDates" :key="date" :value="date">
-                {{ formatDate(date) }}
-              </option>
-            </select>
-          </div>
-          
-          <div class="filter-group">
-            <label>模块</label>
-            <select v-model="selectedModule" class="filter-select">
-              <option value="">全部模块</option>
-              <option value="backend">后端 (Backend)</option>
-              <option value="chassis">底盘 (Chassis)</option>
-              <option value="damiao">云台 (Damiao)</option>
-              <option value="hardware">硬件管理 (Hardware)</option>
-              <option value="lift">升降 (Lift)</option>
-              <option value="orchestrator">序列 (Orchestrator)</option>
-              <option value="can">CAN总线</option>
-            </select>
-          </div>
-          
-          <div class="filter-group">
-            <label>日志类型</label>
-            <select v-model="selectedType" class="filter-select">
-              <option value="">全部类型</option>
-              <option value="app">应用日志 (app.log)</option>
-              <option value="state">状态日志 (state.log)</option>
-              <option value="sensor">传感器日志 (sensor.log)</option>
-              <option value="can">CAN日志 (can/)</option>
-            </select>
-          </div>
-          
-          <button class="btn-refresh" @click="fetchLogFiles">
-            <span class="icon">↻</span> 刷新
-          </button>
-          <button class="btn-flush" @click="flushLogFile" :disabled="!selectedFile">
-            <Icon name="folder" size="sm" /> Flush
-          </button>
-        </div>
-        
-        <!-- 文件列表 -->
-        <div class="file-list">
-          <div class="list-header">
-            <span class="header-text">日志文件 ({{ filteredFiles.length }})</span>
-          </div>
-          <div class="list-body">
-            <div v-if="filteredFiles.length === 0" class="empty-state">
-              无匹配的日志文件
-            </div>
-            <div v-else class="file-tree">
-              <!-- 按日期分组 -->
-              <div 
-                v-for="group in groupedFiles" 
-                :key="group.date"
-                class="date-group"
-              >
-                <div class="date-header" @click="toggleDate(group.date)">
-                  <span class="toggle-icon">{{ expandedDates[group.date] ? '▼' : '▶' }}</span>
-                  <span class="date-label">{{ formatDate(group.date) }}</span>
-                  <span class="date-count">({{ group.files.length }})</span>
-                </div>
-                
-                <div v-show="expandedDates[group.date]" class="date-files">
-                  <div 
-                    v-for="file in group.files" 
-                    :key="file.path"
-                    class="file-item"
-                    :class="{ 
-                      active: selectedFile?.path === file.path,
-                      'has-error': file.hasError,
-                      'has-warn': file.hasWarn 
-                    }"
-                    @click="selectFile(file)"
-                  >
-                    <div class="file-icon" :class="'icon-' + file.type">
-                      <Icon :name="getFileIcon(file.type)" size="sm" />
-                    </div>
-                    <div class="file-info">
-                      <div class="file-name">{{ file.displayName }}</div>
-                      <div class="file-meta">
-                        <span class="meta-module">{{ file.module }}</span>
-                        <span class="meta-size">{{ formatSize(file.size) }}</span>
-                        <span class="meta-time">{{ formatTime(file.mtime) }}</span>
-                      </div>
-                    </div>
-                    <div v-if="file.hasError" class="status-dot error"></div>
-                    <div v-else-if="file.hasWarn" class="status-dot warn"></div>
+      <aside class="file-sidebar">
+        <div class="file-list-body">
+          <div v-if="filteredFiles.length === 0" class="empty-state">无匹配文件</div>
+          <div v-else class="file-tree">
+            <div v-for="group in groupedFiles" :key="group.date" class="date-group">
+              <div class="date-header" @click="toggleDate(group.date)">
+                <span class="toggle-icon">{{ expandedDates[group.date] ? '▼' : '▶' }}</span>
+                <span class="date-label">{{ formatDate(group.date) }}</span>
+                <span class="date-count">({{ group.files.length }})</span>
+              </div>
+              <div v-show="expandedDates[group.date]" class="date-files">
+                <div
+                  v-for="file in group.files" :key="file.path"
+                  class="file-item"
+                  :class="{ active: selectedFile?.path === file.path }"
+                  @click="selectFile(file)"
+                >
+                  <div class="file-icon" :class="'icon-' + file.type">
+                    <Icon :name="getFileIcon(file.type)" size="sm" />
                   </div>
+                  <div class="file-info">
+                    <span class="file-name">{{ file.displayName }}</span>
+                    <span class="file-meta">{{ file.module }} · {{ formatSize(file.size) }}</span>
+                  </div>
+                  <span v-if="file.hasError" class="status-dot error"></span>
+                  <span v-else-if="file.hasWarn" class="status-dot warn"></span>
                 </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
+      </aside>
 
-      <!-- 右侧：日志内容 -->
-      <div class="content-area">
-        <div class="content-header">
-          <div class="file-path" v-if="selectedFile">
-            <span class="path-label">当前文件:</span>
-            <span class="path-value">{{ selectedFile.path }}</span>
-          </div>
-          <div class="content-actions">
-            <div class="search-box">
-              <input 
-                type="text" 
-                v-model="searchKeyword"
-                placeholder="搜索日志内容..."
-                @keyup.enter="searchInFile"
-              />
-              <button class="btn-search" @click="searchInFile">搜索</button>
-            </div>
-            <div class="view-options">
-              <label class="checkbox">
-                <input type="checkbox" v-model="autoScroll" />
-                自动滚动
-              </label>
-              <label class="checkbox">
-                <input type="checkbox" v-model="showTimestamp" />
-                显示时间戳
-              </label>
-            </div>
-          </div>
-        </div>
-        
+      <section class="content-area">
         <div class="log-viewer" ref="logViewer">
           <div v-if="!selectedFile" class="empty-viewer">
-            <div class="empty-icon"><Icon name="terminal" size="lg" /></div>
-            <div class="empty-text">请选择左侧日志文件查看内容</div>
+            <Icon name="terminal" size="lg" />
+            <span>选择左侧日志文件查看</span>
           </div>
-          <div v-else-if="loading" class="loading-state">
-            加载中...
+          <div v-else-if="loading" class="empty-viewer">
+            <span>加载中...</span>
           </div>
           <div v-else-if="logLines.length === 0" class="empty-viewer">
-            <div class="empty-text">日志文件为空</div>
+            <span>日志文件为空</span>
           </div>
           <div v-else class="log-content">
-            <div 
-              v-for="(line, index) in displayedLines" 
-              :key="index"
+            <div
+              v-for="(line, index) in displayedLines" :key="index"
               class="log-line"
               :class="[getLineLevel(line), { highlight: isHighlighted(line) }]"
-              @click="selectLine(index)"
             >
               <span class="line-num">#{{ line.displayNumber || line.number }}</span>
-              <span class="line-time" v-if="showTimestamp && line.timestamp">
-                {{ line.timestamp }}
-              </span>
-              <span class="line-level" v-if="line.level">
-                {{ line.level }}
-              </span>
-              <!-- 使用 v-html 显示彩色日志内容 -->
+              <span class="line-time" v-if="showTimestamp && line.timestamp">{{ line.timestamp }}</span>
+              <span class="line-level" v-if="line.level">{{ line.level }}</span>
               <span class="line-text" v-html="formatColoredText(line.text)"></span>
             </div>
-            
-            <!-- 倒序显示时，加载更多按钮在底部 -->
             <div v-if="hasMoreLines" class="load-more">
-              <button class="btn-load-more" @click="loadMoreLines">
-                加载更多 (还有 {{ logLines.length - displayedLines.length }} 行)
-              </button>
+              <button class="btn-load-more" @click="loadMoreLines">加载更多 ({{ logLines.length - displayedLines.length }} 行)</button>
             </div>
           </div>
         </div>
-        
+
         <div class="content-footer">
           <div class="footer-stats">
-            <span v-if="selectedFile">
-              共 {{ logLines.length }} 行 | 
-              显示 {{ displayedLines.length }} 行 |
-              错误: {{ errorCount }} |
-              警告: {{ warnCount }}
-            </span>
+            <span v-if="selectedFile">共 {{ logLines.length }} 行 | {{ displayedLines.length }} 显示</span>
+            <span class="stat-error">错误: {{ errorCount }}</span>
+            <span class="stat-warn">警告: {{ warnCount }}</span>
           </div>
-          <div class="footer-actions">
-            <button class="btn-footer" @click="downloadLog" :disabled="!selectedFile">
-              下载日志
-            </button>
-            <button class="btn-footer" @click="clearFilters">
-              清除筛选
-            </button>
-          </div>
+          <button class="btn-clear-filters" @click="clearFilters">清除筛选</button>
         </div>
-      </div>
+      </section>
     </div>
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
-import { useHardwareStore } from '../stores/hardware'
-import { Icon } from '../components/ui'
+import { apiFetch } from '../utils/api'
+import { Button, Icon } from '../components/ui'
+const STORAGE_KEYS = { filters: 'logs_view_filters', expandedDates: 'logs_view_expanded', lastFile: 'logs_view_last_file' }
 
-const hardware = useHardwareStore()
-
-// localStorage 缓存键
-const STORAGE_KEYS = {
-  filters: 'logs_view_filters',
-  expandedDates: 'logs_view_expanded',
-  lastFile: 'logs_view_last_file'
-}
-
-// 从 localStorage 加载状态
 function loadCachedState() {
   try {
     const filters = JSON.parse(localStorage.getItem(STORAGE_KEYS.filters) || '{}')
     const expanded = JSON.parse(localStorage.getItem(STORAGE_KEYS.expandedDates) || '{}')
     const lastFile = localStorage.getItem(STORAGE_KEYS.lastFile)
     return { filters, expanded, lastFile }
-  } catch (e) {
-    return { filters: {}, expanded: {}, lastFile: null }
-  }
+  } catch (e) { return { filters: {}, expanded: {}, lastFile: null } }
 }
 
-// 保存状态到 localStorage
 function saveCachedState() {
   try {
-    localStorage.setItem(STORAGE_KEYS.filters, JSON.stringify({
-      date: selectedDate.value,
-      module: selectedModule.value,
-      type: selectedType.value
-    }))
+    localStorage.setItem(STORAGE_KEYS.filters, JSON.stringify({ date: selectedDate.value, module: selectedModule.value, type: selectedType.value }))
     localStorage.setItem(STORAGE_KEYS.expandedDates, JSON.stringify(expandedDates.value))
-    if (selectedFile.value) {
-      localStorage.setItem(STORAGE_KEYS.lastFile, selectedFile.value.path)
-    }
-  } catch (e) {
-    console.error('Failed to save cached state:', e)
-  }
+    if (selectedFile.value) localStorage.setItem(STORAGE_KEYS.lastFile, selectedFile.value.path)
+  } catch (e) { /* ignore */ }
 }
 
 const cached = loadCachedState()
-
-// 筛选状态
 const selectedDate = ref(cached.filters.date || '')
 const selectedModule = ref(cached.filters.module || '')
 const selectedType = ref(cached.filters.type || '')
@@ -250,24 +152,19 @@ const searchKeyword = ref('')
 const autoScroll = ref(false)
 const showTimestamp = ref(true)
 
-// 文件列表
-const logFiles = ref([])
-const expandedDates = ref(cached.expanded || {})
-const selectedFile = ref(null)
-
-// 日志内容
-const logLines = ref([])
+const logFiles = ref<any[]>([])
+const expandedDates = ref<Record<string, boolean>>(cached.expanded || {})
+const selectedFile = ref<any>(null)
+const logLines = ref<any[]>([])
 const displayedCount = ref(200)
 const loading = ref(false)
-const logViewer = ref(null)
+const logViewer = ref<HTMLElement | null>(null)
 
-// 可用的日期列表
 const availableDates = computed(() => {
   const dates = new Set(logFiles.value.map(f => f.date))
   return Array.from(dates).sort().reverse()
 })
 
-// 筛选后的文件列表
 const filteredFiles = computed(() => {
   return logFiles.value.filter(file => {
     if (selectedDate.value && file.date !== selectedDate.value) return false
@@ -277,91 +174,54 @@ const filteredFiles = computed(() => {
   })
 })
 
-// 按日期分组的文件
 const groupedFiles = computed(() => {
-  const groups = {}
+  const groups: Record<string, any[]> = {}
   filteredFiles.value.forEach(file => {
-    if (!groups[file.date]) {
-      groups[file.date] = []
-    }
+    if (!groups[file.date]) groups[file.date] = []
     groups[file.date].push(file)
   })
-  
-  return Object.entries(groups)
-    .sort(([a], [b]) => b.localeCompare(a))
-    .map(([date, files]) => ({
-      date,
-      files: files.sort((a, b) => b.mtime - a.mtime)
-    }))
+  return Object.entries(groups).sort(([a], [b]) => b.localeCompare(a)).map(([date, files]) => ({
+    date,
+    files: files.sort((a: any, b: any) => b.mtime - a.mtime)
+  }))
 })
 
-// 显示的行数（倒序，最新的在最上面）
 const displayedLines = computed(() => {
-  const totalLines = logLines.value.length
-  const reversed = [...logLines.value].reverse().map((line, idx) => ({
-    ...line,
-    displayNumber: totalLines - idx  // 倒序行号：最新的显示为最大行号
-  }))
+  const reversed = [...logLines.value].reverse().map((line, idx) => ({ ...line, displayNumber: logLines.value.length - idx }))
   return reversed.slice(0, displayedCount.value)
 })
 
-const hasMoreLines = computed(() => {
-  return displayedCount.value < logLines.value.length
-})
+const hasMoreLines = computed(() => displayedCount.value < logLines.value.length)
+const errorCount = computed(() => logLines.value.filter(l => l.level === 'ERROR').length)
+const warnCount = computed(() => logLines.value.filter(l => l.level === 'WARN').length)
 
-// 统计
-const errorCount = computed(() => {
-  return logLines.value.filter(l => l.level === 'ERROR').length
-})
-
-const warnCount = computed(() => {
-  return logLines.value.filter(l => l.level === 'WARN').length
-})
-
-// 获取日志文件列表
 async function fetchLogFiles() {
   try {
-    const response = await fetch('/api/logs')
+    const response = await apiFetch('/api/logs')
     const files = await response.json()
-    
-    // 处理文件信息
-    logFiles.value = files.map(file => {
+    logFiles.value = files.map((file: any) => {
       const parts = file.path.split('/')
-      const filename = parts[parts.length - 1]
-      const module = parts[parts.length - 2] || 'unknown'
-      const date = parts[parts.length - 3] || 'unknown'
-      
       return {
         ...file,
-        date,
-        module,
-        type: getFileType(filename),
-        displayName: filename,
+        date: parts[parts.length - 3] || 'unknown',
+        module: parts[parts.length - 2] || 'unknown',
+        type: getFileType(parts[parts.length - 1] || ''),
+        displayName: parts[parts.length - 1] || '',
         hasError: false,
         hasWarn: false
       }
     })
-    
-    // 如果有缓存的最后文件，尝试选中
     if (cached.lastFile) {
-      const lastFile = logFiles.value.find(f => f.path === cached.lastFile)
-      if (lastFile) {
-        // 确保日期展开
-        expandedDates.value[lastFile.date] = true
-      }
+      const last = logFiles.value.find(f => f.path === cached.lastFile)
+      if (last) expandedDates.value[last.date] = true
     }
-    
-    // 默认展开第一个日期
     if (Object.keys(expandedDates.value).length === 0 && groupedFiles.value.length > 0) {
       expandedDates.value[groupedFiles.value[0].date] = true
     }
-  } catch (e) {
-    console.error('Failed to fetch log files:', e)
-  }
+  } catch (e) { /* ignore */ }
 }
 
-// 获取文件类型
-function getFileType(filename) {
+function getFileType(filename: string) {
   if (filename.includes('app')) return 'app'
   if (filename.includes('state')) return 'state'
   if (filename.includes('sensor')) return 'sensor'
@@ -369,497 +229,296 @@ function getFileType(filename) {
   return 'other'
 }
 
-// 获取文件图标
-function getFileIcon(type) {
-  const icons = {
-    app: 'terminal',
-    state: 'dashboard',
-    sensor: 'sensors',
-    can: 'settings',
-    other: 'folder'
-  }
+function getFileIcon(type: string) {
+  const icons: Record<string, string> = { app: 'terminal', state: 'dashboard', sensor: 'sensors', can: 'settings', other: 'folder' }
   return icons[type] || 'folder'
 }
 
-// 切换日期展开
-function toggleDate(date) {
+function toggleDate(date: string) {
   expandedDates.value[date] = !expandedDates.value[date]
   saveCachedState()
 }
 
-// 选择文件
-async function selectFile(file) {
+async function selectFile(file: any) {
   selectedFile.value = file
   displayedCount.value = 200
   logLines.value = []
   loading.value = true
-  
   saveCachedState()
-  
-  await loadLogContent(file)
-}
-
-// 加载日志内容
-async function loadLogContent(file) {
   try {
-    const response = await fetch(`/api/logs/${file.path}?lines=5000`)
+    const response = await apiFetch(`/api/logs/${file.path}?lines=5000`)
     const data = await response.json()
-    
-    // 解析日志行（保存原始行号用于显示）
-    const totalLines = (data.content || []).length
-    logLines.value = (data.content || []).map((text, idx) => {
+    const total = (data.content || []).length
+    logLines.value = (data.content || []).map((text: string, idx: number) => {
       const line = parseLogLine(text, idx + 1)
-      line.originalNumber = idx + 1  // 保存原始行号
-      line.displayNumber = totalLines - idx  // 倒序显示的行号
+      line.originalNumber = idx + 1
+      line.displayNumber = total - idx
       return line
     })
   } catch (e) {
-    console.error('Failed to load log content:', e)
     logLines.value = [{ number: 1, text: 'Error: Failed to load log file', level: 'ERROR' }]
-  } finally {
-    loading.value = false
-  }
+  } finally { loading.value = false }
 }
 
-// Flush 日志文件（刷新并清空缓冲区）
 async function flushLogFile() {
   if (!selectedFile.value) return
-  
-  // 重新加载日志内容
-  await loadLogContent(selectedFile.value)
-  
-  // 滚动到顶部（最新的日志）
-  if (logViewer.value) {
-    logViewer.value.scrollTop = 0
-  }
+  await selectFile(selectedFile.value)
 }
 
-// 解析日志行
-function parseLogLine(text, number) {
-  const line = { number, text: text, timestamp: '', level: '', original: text }
-  
-  // 尝试提取时间戳 (支持 HH:MM:SS 格式)
+function parseLogLine(text: string, number: number) {
+  const line: any = { number, text, timestamp: '', level: '', original: text }
   const timeMatch = text.match(/^(\d{2}:\d{2}:\d{2})/)
-  if (timeMatch) {
-    line.timestamp = timeMatch[1]
-  }
-  
-  // 尝试提取日志级别
+  if (timeMatch) line.timestamp = timeMatch[1]
   const levelMatch = text.match(/\b(ERROR|WARN|INFO|DEBUG)\b/)
-  if (levelMatch) {
-    line.level = levelMatch[1]
-  }
-  
-  // 提取纯文本内容：去掉时间戳、[session.module]、LEVEL
-  let cleanText = text
-    .replace(/^\d{2}:\d{2}:\d{2}\s*/, '')  // 去掉时间戳
-    .replace(/\[\d{8}_\d+\.\w+\]\s*/, '')  // 去掉 [session.module]
-    .replace(/\b(ERROR|WARN|INFO|DEBUG)\b\s*/, '')  // 去掉 LEVEL
-    .trim()
-  
-  line.text = cleanText
-  
+  if (levelMatch) line.level = levelMatch[1]
+  line.text = text.replace(/^\d{2}:\d{2}:\d{2}\s*/, '').replace(/\[\d{8}_\d+\.\w+\]\s*/, '').replace(/\b(ERROR|WARN|INFO|DEBUG)\b\s*/, '').trim()
   return line
 }
 
-// 获取行级别样式
-function getLineLevel(line) {
-  return line.level?.toLowerCase() || ''
-}
+function getLineLevel(line: any) { return line.level?.toLowerCase() || '' }
 
-// 格式化彩色文本（将特定内容包裹在带颜色的 span 中）
-function formatColoredText(text) {
+function formatColoredText(text: string) {
   if (!text) return ''
-  
   let html = escapeHtml(text)
-  
-  // 模块名着色 [XXX]
   html = html.replace(/\[([A-Z_]+)\]/g, '<span class="log-module">[$1]</span>')
-  
-  // 数字着色（包括整数、小数、负数）
   html = html.replace(/(-?\d+\.?\d*)/g, '<span class="log-number">$1</span>')
-  
-  // 状态词着色
-  const statusWords = {
-    'ARRIVED': 'log-status-arrived',
-    'MOVING': 'log-status-moving',
-    'IDLE': 'log-status-idle',
-    'UP': 'log-status-up',
-    'DOWN': 'log-status-down',
-    'STOP': 'log-status-stop',
-    'FWD': 'log-status-fwd',
-    'REV': 'log-status-rev',
-    'ON': 'log-status-on',
-    'OFF': 'log-status-off'
+  const statusWords: Record<string, string> = {
+    ARRIVED: 'log-status-arrived', MOVING: 'log-status-moving', IDLE: 'log-status-idle',
+    UP: 'log-status-up', DOWN: 'log-status-down', STOP: 'log-status-stop',
+    FWD: 'log-status-fwd', REV: 'log-status-rev', ON: 'log-status-on', OFF: 'log-status-off'
   }
-  
-  for (const [word, className] of Object.entries(statusWords)) {
-    const regex = new RegExp(`\\b${word}\\b`, 'g')
-    html = html.replace(regex, `<span class="${className}">${word}</span>`)
+  for (const [word, cls] of Object.entries(statusWords)) {
+    html = html.replace(new RegExp(`\\b${word}\\b`, 'g'), `<span class="${cls}">${word}</span>`)
   }
-  
   return html
 }
 
-// HTML 转义
-function escapeHtml(text) {
+function escapeHtml(text: string) {
   const div = document.createElement('div')
   div.textContent = text
   return div.innerHTML
 }
 
-// 是否高亮
-function isHighlighted(line) {
+function isHighlighted(line: any) {
   if (!searchKeyword.value) return false
   return line.original.toLowerCase().includes(searchKeyword.value.toLowerCase())
 }
 
-// 搜索
 function searchInFile() {
   if (!searchKeyword.value || !logLines.value.length) return
-  
-  const matchIndex = logLines.value.findIndex(l => 
-    l.original.toLowerCase().includes(searchKeyword.value.toLowerCase())
-  )
-  
+  const matchIndex = logLines.value.findIndex(l => l.original.toLowerCase().includes(searchKeyword.value.toLowerCase()))
   if (matchIndex >= 0) {
-    if (matchIndex >= displayedCount.value) {
-      displayedCount.value = matchIndex + 50
-    }
-    
+    if (matchIndex >= displayedCount.value) displayedCount.value = matchIndex + 50
     nextTick(() => {
       const lineEl = logViewer.value?.querySelector(`.log-line:nth-child(${matchIndex + 1})`)
       lineEl?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-      lineEl?.classList.add('flash')
-      setTimeout(() => lineEl?.classList.remove('flash'), 1000)
     })
   }
 }
 
-// 加载更多行
-function loadMoreLines() {
-  displayedCount.value += 200
-}
-
-// 选择行
-function selectLine(index) {
-  console.log('Selected line:', index)
-}
-
-// 下载日志
+function loadMoreLines() { displayedCount.value += 200 }
 function downloadLog() {
   if (!selectedFile.value || !logLines.value.length) return
-  
-  const content = logLines.value.map(l => l.original).join('\n')
+  const content = logLines.value.map((l: any) => l.original).join('\n')
   const blob = new Blob([content], { type: 'text/plain' })
   const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = selectedFile.value.name
-  a.click()
+  const a = document.createElement('a'); a.href = url; a.download = selectedFile.value.name; a.click()
   URL.revokeObjectURL(url)
 }
 
-// 清除筛选
-function clearFilters() {
-  selectedDate.value = ''
-  selectedModule.value = ''
-  selectedType.value = ''
-  searchKeyword.value = ''
-  saveCachedState()
-}
-
-// 格式化日期
-function formatDate(dateStr) {
+function clearFilters() { selectedDate.value = ''; selectedModule.value = ''; selectedType.value = ''; searchKeyword.value = ''; saveCachedState() }
+function formatDate(dateStr: string) {
   if (!dateStr || dateStr === 'unknown') return '未知日期'
   const str = dateStr.replace(/-/g, '')
-  if (str.length === 8) {
-    return `${str.slice(0, 4)}-${str.slice(4, 6)}-${str.slice(6, 8)}`
-  }
+  if (str.length === 8) return `${str.slice(0, 4)}-${str.slice(4, 6)}-${str.slice(6, 8)}`
   return dateStr
 }
+function formatSize(bytes: number) { if (bytes < 1024) return bytes + ' B'; if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB'; return (bytes / (1024 * 1024)).toFixed(1) + ' MB' }
 
-// 格式化时间
-function formatTime(timestamp) {
-  if (!timestamp) return ''
-  const date = new Date(timestamp * 1000)
-  return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
-}
-
-// 格式化大小
-function formatSize(bytes) {
-  if (bytes < 1024) return bytes + ' B'
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB'
-  return (bytes / (1024 * 1024)).toFixed(1) + ' MB'
-}
-
-// 监听筛选变化
 watch([selectedDate, selectedModule, selectedType], () => {
-  if (selectedDate.value) {
-    expandedDates.value[selectedDate.value] = true
-  }
+  if (selectedDate.value) expandedDates.value[selectedDate.value] = true
   saveCachedState()
-}, { deep: true })
-
-onMounted(() => {
-  fetchLogFiles()
 })
+
+onMounted(() => { fetchLogFiles() })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
+@use '../styles/design-system.scss' as *;
+@use '../styles/mixins-v2.scss' as *;
+
 .logs-view {
-  
-  padding: 0 var(--page-padding);
-  margin: 0 auto;
-  height: calc(100vh - 100px);
+  @include page-container;
+  gap: var(--space-3);
+  height: calc(100vh - var(--nav-height) - var(--status-bar-height) - var(--space-6));
+}
+
+.page-heading {
   display: flex;
-  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
 }
 
-.page-title {
-  font-size: var(--text-3xl); font-family: var(--font-heading);
-  font-weight: 700;
+.eyebrow {
+  margin: 0 0 var(--space-1);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: var(--weight-semibold);
+}
+
+h1 {
+  margin: 0;
   color: var(--text-primary);
-  margin-bottom: 20px;
-  flex-shrink: 0;
-  position: relative;
-  padding-left: 16px;
+  font-family: var(--font-heading);
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
 }
 
-.page-title::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 4px;
-  height: 24px;
-  background: var(--accent);
-  border-radius: 2px;
+.heading-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
+
+.filter-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.filter-select {
+  padding: 5px 10px;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-sm);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: var(--text-xs);
+  outline: none;
+
+  &:focus { border-color: var(--accent); }
+}
+
+.search-input {
+  padding: 5px 10px;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-sm);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: var(--text-xs);
+  outline: none;
+  width: 160px;
+
+  &:focus { border-color: var(--accent); }
+}
+
+.btn-search {
+  padding: 5px 14px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: white;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+
+  &:hover { background: var(--accent-hover); }
+}
+
+.checkbox-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  cursor: pointer;
+  white-space: nowrap;
+
+  input { accent-color: var(--accent); }
+}
+
+.spacer { flex: 1; }
 
 .logs-layout {
   display: grid;
   grid-template-columns: 280px 1fr;
-  gap: 16px;
+  gap: var(--space-3);
   flex: 1;
   min-height: 0;
 }
 
-/* 侧边栏 */
-.sidebar {
+.file-sidebar {
   display: flex;
   flex-direction: column;
   background: var(--bg-primary);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-card);
   border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
   overflow: hidden;
 }
 
-.filter-section {
-  padding: 12px;
-  border-bottom: 1px solid var(--separator);
-  background: transparent;
-  flex-shrink: 0;
-}
-
-.filter-group {
-  margin-bottom: 8px;
-}
-
-.filter-group:last-of-type {
-  margin-bottom: 8px;
-}
-
-.filter-group label {
-  display: block;
-  font-size: 11px;
-  color: var(--text-secondary);
-  margin-bottom: 4px;
-  font-weight: 500;
-}
-
-.filter-select {
-  width: 100%;
-  padding: 6px 8px;
-  border: 1px solid var(--separator);
-  border-radius: 6px;
-  font-size: 12px;
-  background: var(--bg-primary);
-  transition: all var(--duration-fast) var(--ease-out);
-}
-
-.filter-select:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
-}
-
-.btn-refresh {
-  width: 100%;
-  padding: 6px 10px;
-  background: var(--bg-primary);
-  border: 1px solid var(--separator);
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-secondary);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  transition: all var(--duration-fast) var(--ease-out);
-}
-
-.btn-refresh:hover {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--text-inverse);
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
-}
-
-.btn-flush {
-  width: 100%;
-  padding: 6px 10px;
-  margin-top: 8px;
-  background: var(--bg-primary);
-  border: 1px solid var(--separator);
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-secondary);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  transition: all var(--duration-fast) var(--ease-out);
-}
-
-.btn-flush:hover:not(:disabled) {
-  background: var(--success);
-  border-color: var(--success);
-  color: var(--text-inverse);
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
-}
-
-.btn-flush:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.icon {
-  font-size: 16px;
-}
-
-/* 文件列表 */
-.file-list {
-  flex: 1;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
-.list-header {
-  padding: 10px 12px;
-  background: var(--bg-primary);
-  border-bottom: 1px solid var(--separator);
-  font-size: 11px;
-  color: var(--text-quaternary);
-  font-weight: 600;
-  flex-shrink: 0;
-}
-
-.list-body {
+.file-list-body {
   flex: 1;
   overflow-y: auto;
+  padding: var(--space-2);
 }
 
 .empty-state {
-  padding: 40px;
+  padding: var(--space-8);
   text-align: center;
-  color: var(--text-quaternary);
-  font-size: 13px;
+  color: var(--text-tertiary);
+  font-size: var(--text-sm);
 }
 
-.file-tree {
-  padding: 10px 0;
-}
+.file-tree { display: flex; flex-direction: column; }
 
-.date-group {
-  margin-bottom: 2px;
-}
+.date-group { margin-bottom: 2px; }
 
 .date-header {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--text-secondary);
-  background: var(--bg-primary);
-  border-bottom: 1px solid var(--separator);
-  transition: all var(--duration-fast) var(--ease-out);
+  border-radius: var(--radius-sm);
+
+  &:hover { background: var(--bg-tertiary); }
 }
 
-.date-header:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
-
-.toggle-icon {
-  font-size: 10px;
-  color: var(--text-quaternary);
-  transition: transform var(--duration-fast) var(--ease-out);
-}
-
-.date-label {
-  font-weight: 600;
-}
-
-.date-count {
-  color: var(--text-quaternary);
-  font-size: 11px;
-}
-
-.date-files {
-  padding: 2px 0;
-}
+.toggle-icon { font-size: 10px; color: var(--text-tertiary); }
+.date-label { font-weight: var(--weight-semibold); }
+.date-count { color: var(--text-quaternary); font-size: 11px; }
 
 .file-item {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 12px 6px 24px;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) 24px;
   cursor: pointer;
-  border-bottom: 1px solid var(--separator);
-  transition: all var(--duration-fast) var(--ease-out);
-}
+  border-radius: var(--radius-sm);
 
-.file-item:hover {
-  background: var(--bg-hover);
-}
+  &:hover { background: var(--bg-tertiary); }
 
-.file-item.active {
-  background: var(--accent-blue-subtle);
-  border-left: 3px solid var(--accent);
+  &.active {
+    background: var(--accent-subtle);
+    border-left: 2px solid var(--accent);
+  }
 }
 
 .file-icon {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
-  background: var(--bg-primary);
-  border-radius: 4px;
-  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  background: var(--bg-tertiary);
   border: 1px solid var(--separator);
+  flex-shrink: 0;
 }
 
 .icon-app { background: var(--accent-blue-subtle); border-color: var(--accent-blue); }
@@ -870,147 +529,51 @@ onMounted(() => {
 .file-info {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
 }
 
 .file-name {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--text-primary);
-  font-weight: 500;
-  white-space: nowrap;
+  font-weight: var(--weight-medium);
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .file-meta {
-  display: flex;
-  gap: 6px;
-  font-size: 9px;
+  font-size: 10px;
   color: var(--text-quaternary);
-  margin-top: 2px;
-}
-
-.meta-module {
-  color: var(--accent);
-  font-weight: 500;
 }
 
 .status-dot {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   flex-shrink: 0;
+
+  &.error { background: var(--danger); }
+  &.warn { background: var(--warning); }
 }
 
-.status-dot.error {
-  background: var(--danger);
-}
-
-.status-dot.warn {
-  background: var(--warning);
-}
-
-/* 内容区域 */
 .content-area {
   display: flex;
   flex-direction: column;
   background: var(--bg-primary);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-card);
   border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
   overflow: hidden;
 }
 
-.content-header {
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--separator);
-  background: transparent;
-}
-
-.file-path {
-  margin-bottom: 12px;
-  font-size: 12px;
-}
-
-.path-label {
-  color: var(--text-quaternary);
-  margin-right: 8px;
-}
-
-.path-value {
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-}
-
-.content-actions {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-}
-
-.search-box {
-  display: flex;
-  gap: 10px;
-  flex: 1;
-}
-
-.search-box input {
-  flex: 1;
-  padding: 10px 14px;
-  border: 2px solid var(--separator);
-  border-radius: 8px;
-  font-size: 13px;
-  transition: all var(--duration-fast) var(--ease-out);
-}
-
-.search-box input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
-}
-
-.btn-search {
-  padding: 10px 20px;
-  background: var(--accent);
-  color: var(--text-inverse);
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 500;
-  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.3);
-}
-
-.btn-search:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4);
-}
-
-.view-options {
-  display: flex;
-  gap: 20px;
-}
-
-.checkbox {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--text-secondary);
-  cursor: pointer;
-  font-weight: 500;
-}
-
-.checkbox input {
-  cursor: pointer;
-  accent-color: var(--accent);
-}
-
-/* 日志查看器 */
 .log-viewer {
   flex: 1;
   overflow: auto;
   font-family: var(--font-mono);
   font-size: 12px;
   line-height: 1.7;
-  background: transparent;
+  @include scrollbar-thin;
 }
 
 .empty-viewer {
@@ -1019,434 +582,164 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   height: 100%;
-  color: var(--text-quaternary);
+  gap: var(--space-3);
+  color: var(--text-tertiary);
+  font-family: var(--font-family);
+  font-size: var(--text-sm);
 }
 
-.empty-icon {
-  font-size: 56px;
-  margin-bottom: 20px;
-  opacity: 0.5;
-}
-
-.empty-text {
-  font-size: 14px;
-}
-
-.loading-state {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  color: var(--text-quaternary);
-}
-
-.log-content {
-  padding: 10px 0;
-}
+.log-content { padding: var(--space-2) 0; }
 
 .log-line {
   display: flex;
-  padding: 4px 20px;
+  padding: 3px var(--space-4);
   white-space: pre-wrap;
   word-break: break-all;
-  cursor: pointer;
-  transition: all var(--duration-fast) var(--ease-out);
-}
+  cursor: default;
 
-.log-line:hover {
-  background: var(--bg-hover);
-}
+  &:hover { background: var(--bg-hover); }
 
-.log-line.highlight {
-  background: var(--warning-subtle);
-}
-
-.log-line.flash {
-  animation: flash 1s ease;
-}
-
-@keyframes flash {
-  0%, 100% { background: transparent; }
-  50% { background: var(--warning-subtle); }
+  &.highlight { background: var(--warning-subtle); }
 }
 
 .line-num {
-  width: 55px;
+  width: 50px;
   color: var(--text-quaternary);
   text-align: right;
-  margin-right: 16px;
+  margin-right: var(--space-3);
   flex-shrink: 0;
   user-select: none;
-  font-weight: 500;
 }
 
 .line-time {
   color: var(--text-tertiary);
-  margin-right: 16px;
+  margin-right: var(--space-3);
   flex-shrink: 0;
-  font-weight: 500;
 }
 
 .line-level {
-  width: 55px;
-  margin-right: 16px;
+  width: 50px;
+  margin-right: var(--space-3);
   flex-shrink: 0;
-  font-weight: 700;
+  font-weight: var(--weight-bold);
 }
 
-.line-text {
-  color: var(--text-primary);
-  flex: 1;
-}
+.line-text { color: var(--text-primary); flex: 1; }
 
-/* 只有 level 标签显示颜色，日志文字保持默认 */
-.log-line.error .line-level {
-  color: var(--danger);
-}
+.log-line.error .line-level { color: var(--danger); }
+.log-line.warn .line-level { color: var(--warning); }
+.log-line.info .line-level { color: var(--accent-blue); }
+.log-line.debug .line-level { color: var(--text-tertiary); }
 
-.log-line.warn .line-level {
-  color: var(--warning);
-}
+:deep(.log-module) { color: var(--accent-blue); font-weight: var(--weight-semibold); }
+:deep(.log-number) { color: var(--accent-green); font-weight: var(--weight-semibold); }
 
-.log-line.info .line-level {
-  color: var(--accent-blue);
-}
+:deep(.log-status-arrived),
+:deep(.log-status-up),
+:deep(.log-status-fwd),
+:deep(.log-status-on) { color: var(--success); font-weight: var(--weight-semibold); }
 
-.log-line.debug .line-level {
-  color: var(--text-tertiary);
-}
+:deep(.log-status-moving) { color: var(--warning); font-weight: var(--weight-semibold); }
+:deep(.log-status-idle) { color: var(--text-tertiary); }
 
-/* 日志内容彩色样式 */
-.log-text .log-module {
-  color: var(--accent-blue);  /* 紫色 */
-  font-weight: 600;
-}
+:deep(.log-status-down),
+:deep(.log-status-rev),
+:deep(.log-status-stop),
+:deep(.log-status-off) { color: var(--danger); font-weight: var(--weight-semibold); }
 
-.log-text .log-number {
-  color: var(--accent-green);  /* 青色 */
-  font-weight: 600;
-}
-
-.log-text .log-status-arrived {
-  color: var(--success);  /* 绿色 */
-  font-weight: 600;
-}
-
-.log-text .log-status-moving {
-  color: var(--warning);  /* 橙色 */
-  font-weight: 600;
-}
-
-.log-text .log-status-idle {
-  color: var(--text-tertiary);  /* 灰色 */
-}
-
-.log-text .log-status-up,
-.log-text .log-status-fwd,
-.log-text .log-status-on {
-  color: var(--success);  /* 绿色 */
-  font-weight: 600;
-}
-
-.log-text .log-status-down,
-.log-text .log-status-rev,
-.log-text .log-status-stop,
-.log-text .log-status-off {
-  color: var(--danger);  /* 红色 */
-  font-weight: 600;
-}
-
-.load-more {
-  padding: 20px;
-  text-align: center;
-}
+.load-more { padding: var(--space-4); text-align: center; }
 
 .btn-load-more {
-  padding: 12px 24px;
+  padding: var(--space-2) var(--space-4);
   background: var(--bg-primary);
-  border: 2px solid var(--separator);
-  border-radius: 8px;
-  font-size: 13px;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
   color: var(--text-secondary);
-  font-weight: 500;
-  transition: all var(--duration-fast) var(--ease-out);
+  font-size: var(--text-xs);
+  cursor: pointer;
+
+  &:hover { background: var(--accent); border-color: var(--accent); color: white; }
 }
 
-.btn-load-more:hover {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--text-inverse);
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
-}
-
-/* 内容底部 */
 .content-footer {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: 14px 20px;
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-4);
   border-top: 1px solid var(--separator);
-  background: transparent;
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 
 .footer-stats {
-  color: var(--text-secondary);
-  font-weight: 500;
-}
-
-.footer-actions {
   display: flex;
-  gap: 10px;
-}
-
-.btn-footer {
-  padding: 8px 16px;
-  background: var(--bg-primary);
-  border: 2px solid var(--separator);
-  border-radius: 8px;
-  font-size: 12px;
+  gap: var(--space-3);
   color: var(--text-secondary);
-  font-weight: 500;
-  transition: all var(--duration-fast) var(--ease-out);
 }
 
-.btn-footer:hover:not(:disabled) {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--text-inverse);
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+.stat-error { color: var(--danger); font-weight: var(--weight-semibold); }
+.stat-warn { color: var(--warning); font-weight: var(--weight-semibold); }
+
+.btn-clear-filters {
+  padding: 4px 12px;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  cursor: pointer;
+
+  &:hover { border-color: var(--accent); color: var(--accent); }
 }
 
-.btn-footer:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
+@include mobile {
+  h1 { font-size: var(--text-2xl); }
 
-.btn-realtime {
-  background: var(--accent-subtle);
-  border-color: var(--accent-blue);
-  color: var(--accent-blue);
-}
-
-.btn-realtime:hover {
-  background: var(--accent-blue);
-  color: var(--text-inverse);
-}
-
-/* 响应式 */
-@media (max-width: 1100px) {
-  .logs-layout {
-    grid-template-columns: 300px 1fr;
-  }
-}
-
-@media (max-width: 900px) {
-  .logs-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .sidebar {
-    max-height: 400px;
-  }
-}
-
-/* 移动端适配 */
-@media (max-width: 768px) {
-  .logs-view {
-    height: auto;
-    min-height: calc(100vh - 120px);
-  }
-  
-  .page-title {
-    font-size: var(--text-2xl);
-    margin-bottom: 12px;
-    padding-left: 12px;
-  }
-  
-  .page-title::before {
-    height: 20px;
-  }
-  
-  .logs-layout {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-  
-  .sidebar {
-    max-height: none;
-    border-radius: 12px;
-  }
-  
-  /* 筛选器横向排列 */
-  .filter-section {
+  .filter-toolbar {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 8px;
-    padding: 12px;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--space-2);
   }
-  
-  .filter-group {
-    margin-bottom: 0;
-  }
-  
-  .filter-group label {
-    font-size: 11px;
-    margin-bottom: 4px;
-  }
-  
+
   .filter-select {
-    padding: 8px;
-    font-size: 13px;
-  }
-  
-  .btn-refresh,
-  .btn-flush {
-    grid-column: span 1;
-    margin-top: 0;
-    padding: 10px;
-    font-size: 13px;
-  }
-  
-  /* 文件列表 */
-  .list-header {
-    padding: 12px;
-    font-size: 13px;
-  }
-  
-  .date-header {
-    padding: 10px 12px;
-    font-size: 13px;
-  }
-  
-  .file-item {
-    padding: 10px 12px 10px 16px;
-  }
-  
-  .file-icon {
-    width: 28px;
-    height: 28px;
+    min-width: 0;
     font-size: 14px;
+    padding: 8px 10px;
   }
-  
-  .file-name {
-    font-size: 13px;
-  }
-  
-  .file-meta {
-    font-size: 11px;
-  }
-  
-  /* 内容区域 */
-  .content-area {
-    border-radius: 12px;
-    min-height: 400px;
-  }
-  
-  .content-header {
-    padding: 12px;
-  }
-  
-  .file-path {
-    font-size: 11px;
-    margin-bottom: 12px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  
-  .content-actions {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
-  }
-  
-  .search-box {
-    width: 100%;
-  }
-  
-  .search-box input {
-    padding: 10px 12px;
+
+  .search-input {
+    grid-column: 1 / 3;
+    width: auto;
+    min-width: 0;
     font-size: 14px;
+    padding: 8px 10px;
   }
-  
+
   .btn-search {
-    padding: 10px 16px;
-    font-size: 14px;
+    grid-column: 3;
   }
-  
-  .view-options {
-    justify-content: space-around;
-    gap: 12px;
-  }
-  
-  .checkbox {
+
+  .spacer { display: none; }
+
+  .checkbox-option {
+    justify-self: start;
     font-size: 13px;
   }
-  
-  /* 日志查看器 */
-  .log-viewer {
-    font-size: 11px;
-    line-height: 1.5;
-    min-height: 300px;
+
+  .logs-layout {
+    grid-template-columns: 1fr;
+    gap: var(--space-2);
   }
-  
-  .empty-icon {
-    font-size: 48px;
-  }
-  
+
+  .file-sidebar { max-height: 240px; }
+
   .log-line {
-    padding: 6px 12px;
+    padding: 4px var(--space-3);
     flex-wrap: wrap;
-    gap: 4px;
   }
-  
-  .line-num {
-    width: 45px;
-    margin-right: 8px;
-    font-size: 10px;
-  }
-  
-  .line-time {
-    margin-right: 8px;
-    font-size: 10px;
-  }
-  
-  .line-level {
-    width: 45px;
-    margin-right: 8px;
-    font-size: 10px;
-  }
-  
-  .line-text {
-    flex-basis: 100%;
-    margin-top: 2px;
-    padding-left: 53px;
-  }
-  
-  /* 底部 */
-  .content-footer {
-    flex-direction: column;
-    gap: 12px;
-    padding: 12px;
-    text-align: center;
-  }
-  
-  .footer-stats {
-    font-size: 12px;
-  }
-  
-  .footer-actions {
-    width: 100%;
-    justify-content: center;
-  }
-  
-  .btn-footer {
-    flex: 1;
-    padding: 10px 16px;
-    font-size: 13px;
-  }
+
+  .line-num { width: 40px; margin-right: var(--space-2); font-size: 10px; }
+  .line-time { margin-right: var(--space-2); font-size: 10px; }
+  .line-level { width: 40px; margin-right: var(--space-2); font-size: 10px; }
+  .line-text { flex-basis: 100%; padding-left: 48px; }
 }
 </style>

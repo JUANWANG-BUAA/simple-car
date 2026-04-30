@@ -34,7 +34,8 @@ defineProps({
 
 .card {
   background: var(--bg-primary);
-  border-radius: var(--radius-xl);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
@@ -43,12 +44,12 @@ defineProps({
     transform var(--duration-normal) var(--ease-out);
 
   &:not(.no-padding) {
-    padding: var(--space-6);
+    padding: var(--space-4);
   }
 
   &.no-padding {
-    .card-header { padding: var(--space-5) var(--space-6); }
-    .card-footer { padding: var(--space-4) var(--space-6); }
+    .card-header { padding: var(--space-4); }
+    .card-footer { padding: var(--space-3) var(--space-4); }
   }
 }
 
@@ -70,16 +71,15 @@ defineProps({
 
 .card-title-section {
   h3 {
-      font-family: "Poppins", Arial, sans-serif;
-    font-size: var(--text-xl);
+    font-family: var(--font-heading);
+    font-size: var(--text-lg);
     font-weight: var(--weight-bold);
     color: var(--text-primary);
     margin: 0;
-    letter-spacing: -0.01em;
     line-height: var(--leading-tight);
   }
   .subtitle {
-    font-size: var(--text-base);
+    font-size: var(--text-sm);
     color: var(--text-tertiary);
     margin: var(--space-1) 0 0;
   }

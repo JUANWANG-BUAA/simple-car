@@ -485,7 +485,11 @@
         </div>
         
         <!-- 使用说明 -->
-        <div class="panel help-panel">
+        <details class="panel help-panel">
+          <summary class="help-summary">
+            <span>操作提示</span>
+            <Icon name="chevron-down" size="sm" />
+          </summary>
           <div class="panel-header">
             <h3>使用说明</h3>
           </div>
@@ -507,7 +511,7 @@
               <span class="help-text">当前为模拟模式，进程状态为虚拟显示</span>
             </div>
           </div>
-        </div>
+        </details>
       </div>
     </div>
   </div>
@@ -809,7 +813,7 @@ onUnmounted(() => {
   gap: 16px;
   padding: 12px 16px;
   background: var(--bg-primary);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
 }
 
@@ -970,7 +974,7 @@ onUnmounted(() => {
   gap: 12px;
   padding: 12px 16px;
   background: var(--bg-primary);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
   flex-wrap: wrap;
 }
@@ -1018,8 +1022,7 @@ onUnmounted(() => {
 }
 
 .btn-primary:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4);
+  background: var(--success);
 }
 
 .btn-danger {
@@ -1028,8 +1031,7 @@ onUnmounted(() => {
 }
 
 .btn-danger:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.4);
+  background: var(--danger-hover);
 }
 
 .btn-record {
@@ -1048,8 +1050,7 @@ onUnmounted(() => {
 }
 
 .btn-record:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.4);
+  background: var(--warning);
 }
 
 .btn-replay {
@@ -1062,8 +1063,7 @@ onUnmounted(() => {
 }
 
 .btn-replay:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4);
+  background: var(--accent-hover);
 }
 
 .btn-secondary {
@@ -1081,8 +1081,7 @@ onUnmounted(() => {
 }
 
 .btn-warning:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(249, 115, 22, 0.4);
+  background: var(--accent-hover);
 }
 
 .btn-kill {
@@ -1119,7 +1118,7 @@ onUnmounted(() => {
 /* 面板 */
 .panel {
   background: var(--bg-primary);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
@@ -2345,6 +2344,130 @@ onUnmounted(() => {
   
   .tree-children {
     padding: 8px 10px 10px 32px;
+  }
+}
+
+/* Industrial density pass: keep controls compact and make panels feel like a console. */
+.sensor-view {
+  gap: var(--space-3);
+}
+
+.status-header,
+.action-bar,
+.panel {
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+}
+
+.status-header,
+.action-bar {
+  padding: var(--space-3) var(--space-4);
+}
+
+.status-header {
+  gap: var(--space-3);
+}
+
+.mode-badge,
+.status-info,
+.recording-duration {
+  border-radius: var(--radius-md);
+}
+
+.action-bar {
+  gap: var(--space-2);
+}
+
+.btn {
+  min-height: 38px;
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+}
+
+.btn-group {
+  border-radius: var(--radius-md);
+}
+
+.btn-primary:hover:not(:disabled),
+.btn-danger:hover:not(:disabled),
+.btn-record:hover:not(:disabled),
+.btn-replay:hover:not(:disabled),
+.btn-warning:hover:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: var(--danger-hover);
+}
+
+.btn-replay:hover:not(:disabled),
+.btn-warning:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.main-grid {
+  grid-template-columns: minmax(0, 1.7fr) minmax(320px, 0.9fr);
+  gap: var(--space-3);
+}
+
+.right-column {
+  gap: var(--space-3);
+}
+
+.panel {
+  border-radius: var(--radius-md);
+}
+
+.panel-header {
+  padding: var(--space-3) var(--space-4);
+}
+
+.panel-content {
+  padding: var(--space-3);
+}
+
+.ros-graph-panel {
+  min-height: 440px;
+}
+
+.help-panel {
+  display: block;
+  flex: 0 0 auto;
+}
+
+.help-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  list-style: none;
+}
+
+.help-summary::-webkit-details-marker {
+  display: none;
+}
+
+.help-panel:not([open]) .panel-header,
+.help-panel:not([open]) .panel-content {
+  display: none;
+}
+
+@media (max-width: 1024px) {
+  .main-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .help-panel {
+    display: none;
   }
 }
 </style>

@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { getToken } from './auth'
 
 export type MessageHandler = (data: any) => void
 
@@ -12,6 +13,11 @@ class WebSocketClient {
   private reconnectAttempts = 0
   private messageHandlers = new Map<string, MessageHandler[]>()
   private intentionallyClosed = false
+  private authRequired = false
+
+  setAuthRequired(required: boolean) {
+    this.authRequired = required
+  }
 
   connect() {
     // Avoid stacking connections: a re-entrant connect() call before the
@@ -31,6 +37,12 @@ class WebSocketClient {
       console.log('WebSocket connected')
       this.connected.value = true
       this.reconnectAttempts = 0
+      if (this.authRequired) {
+        const token = getToken()
+        if (token) {
+          this.send('auth', { token })
+        }
+      }
       this.emit('connected', undefined)
     }
 
