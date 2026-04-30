@@ -90,45 +90,45 @@ const initThree = () => {
   axesGroup = new THREE.Group()
   sphere.add(axesGroup)
 
-  // X axis (Roll) - Red
-  const xAxisGeometry = new THREE.CylinderGeometry(0.02, 0.02, 2.5, 8)
-  const xAxisMaterial = new THREE.MeshBasicMaterial({ color: 0xc0392b })
-  const xAxis = new THREE.Mesh(xAxisGeometry, xAxisMaterial)
-  xAxis.rotation.z = Math.PI / 2
-  axesGroup.add(xAxis)
+  // Roll axis (X) - Red, horizontal left-right
+  const rollAxisGeometry = new THREE.CylinderGeometry(0.02, 0.02, 2.5, 8)
+  const rollAxisMaterial = new THREE.MeshBasicMaterial({ color: 0xc0392b })
+  const rollAxis = new THREE.Mesh(rollAxisGeometry, rollAxisMaterial)
+  rollAxis.rotation.z = Math.PI / 2
+  axesGroup.add(rollAxis)
 
-  // Arrow for X axis
-  const xArrowGeometry = new THREE.ConeGeometry(0.08, 0.2, 8)
-  const xArrow = new THREE.Mesh(xArrowGeometry, xAxisMaterial)
-  xArrow.position.x = 1.35
-  xArrow.rotation.z = -Math.PI / 2
-  axesGroup.add(xArrow)
+  // Arrow for Roll axis
+  const rollArrowGeometry = new THREE.ConeGeometry(0.08, 0.2, 8)
+  const rollArrow = new THREE.Mesh(rollArrowGeometry, rollAxisMaterial)
+  rollArrow.position.x = 1.35
+  rollArrow.rotation.z = -Math.PI / 2
+  axesGroup.add(rollArrow)
 
-  // Y axis (Pitch) - Green
-  const yAxisGeometry = new THREE.CylinderGeometry(0.02, 0.02, 2.5, 8)
-  const yAxisMaterial = new THREE.MeshBasicMaterial({ color: 0x5c8a4a })
-  const yAxis = new THREE.Mesh(yAxisGeometry, yAxisMaterial)
-  axesGroup.add(yAxis)
+  // Yaw axis (Y) - Blue, vertical up-down
+  const yawAxisGeometry = new THREE.CylinderGeometry(0.02, 0.02, 2.5, 8)
+  const yawAxisMaterial = new THREE.MeshBasicMaterial({ color: 0x5a8fb5 })
+  const yawAxis = new THREE.Mesh(yawAxisGeometry, yawAxisMaterial)
+  axesGroup.add(yawAxis)
 
-  // Arrow for Y axis
-  const yArrowGeometry = new THREE.ConeGeometry(0.08, 0.2, 8)
-  const yArrow = new THREE.Mesh(yArrowGeometry, yAxisMaterial)
-  yArrow.position.y = 1.35
-  axesGroup.add(yArrow)
+  // Arrow for Yaw axis
+  const yawArrowGeometry = new THREE.ConeGeometry(0.08, 0.2, 8)
+  const yawArrow = new THREE.Mesh(yawArrowGeometry, yawAxisMaterial)
+  yawArrow.position.y = 1.35
+  axesGroup.add(yawArrow)
 
-  // Z axis (Yaw) - Blue
-  const zAxisGeometry = new THREE.CylinderGeometry(0.02, 0.02, 2.5, 8)
-  const zAxisMaterial = new THREE.MeshBasicMaterial({ color: 0x5a8fb5 })
-  const zAxis = new THREE.Mesh(zAxisGeometry, zAxisMaterial)
-  zAxis.rotation.x = Math.PI / 2
-  axesGroup.add(zAxis)
+  // Pitch axis (Z) - Green, pointing into screen
+  const pitchAxisGeometry = new THREE.CylinderGeometry(0.02, 0.02, 2.5, 8)
+  const pitchAxisMaterial = new THREE.MeshBasicMaterial({ color: 0x5c8a4a })
+  const pitchAxis = new THREE.Mesh(pitchAxisGeometry, pitchAxisMaterial)
+  pitchAxis.rotation.x = Math.PI / 2
+  axesGroup.add(pitchAxis)
 
-  // Arrow for Z axis
-  const zArrowGeometry = new THREE.ConeGeometry(0.08, 0.2, 8)
-  const zArrow = new THREE.Mesh(zArrowGeometry, zAxisMaterial)
-  zArrow.position.z = 1.35
-  zArrow.rotation.x = -Math.PI / 2
-  axesGroup.add(zArrow)
+  // Arrow for Pitch axis
+  const pitchArrowGeometry = new THREE.ConeGeometry(0.08, 0.2, 8)
+  const pitchArrow = new THREE.Mesh(pitchArrowGeometry, pitchAxisMaterial)
+  pitchArrow.position.z = 1.35
+  pitchArrow.rotation.x = -Math.PI / 2
+  axesGroup.add(pitchArrow)
 
   // Lights
   const ambientLight = new THREE.AmbientLight(0xffffff, 0.6)
@@ -155,8 +155,12 @@ const updateAttitude = () => {
   const pitchRad = (props.pitch * Math.PI) / 180
   const rollRad = (props.roll * Math.PI) / 180
 
-  // Apply rotations in ZYX order (Yaw-Pitch-Roll)
-  sphere.rotation.set(pitchRad, yawRad, rollRad, 'ZYX')
+  // Apply rotations to match viewer perspective:
+  // - Roll: rotation around X axis (left-right axis)
+  // - Pitch: rotation around Z axis (into screen), positive = nose down
+  // - Yaw: rotation around Y axis (vertical axis)
+  // Use intrinsic rotations: Roll -> Pitch -> Yaw
+  sphere.rotation.set(rollRad, yawRad, -pitchRad, 'YZX')
 }
 
 const handleResize = () => {
