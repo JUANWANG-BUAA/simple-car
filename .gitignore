@@ -25,6 +25,8 @@ wheels/
 .coverage
 htmlcov/
 pytest-of-*/
+/pytest-cache-files-*/
+/tmp*/
 
 # Logs
 log_file/
