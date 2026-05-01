@@ -14,6 +14,7 @@ import time
 import signal
 import os
 import platform
+import sys
 import threading
 import itertools
 import shlex
@@ -616,5 +617,10 @@ class SensorManagerV2:
         """析构函数"""
         try:
             self.close()
-        except Exception:
-            pass
+        except Exception as e:
+            if getattr(sys, "is_finalizing", lambda: False)():
+                return
+            try:
+                _log_warning(f"Sensor manager destructor close failed: {e}")
+            except Exception:
+                pass

@@ -167,6 +167,27 @@ async def test_get_sequences_returns_list(test_app):
 
 
 @pytest.mark.asyncio
+async def test_get_sequences_logs_invalid_metadata_and_falls_back(test_app, caplog):
+    import httpx
+
+    bad_file = Path(__file__).resolve().parents[1] / "seq_bad_metadata.json"
+    bad_file.write_text("{bad json", encoding="utf-8")
+
+    try:
+        t = httpx.ASGITransport(app=test_app)
+        with caplog.at_level("WARNING", logger="web_backend.app.api.http"):
+            async with httpx.AsyncClient(transport=t, base_url="http://test") as c:
+                r = await c.get("/api/sequences")
+        assert r.status_code == 200
+        item = next(entry for entry in r.json() if entry["file"] == "seq_bad_metadata.json")
+        assert item["name"] == "seq_bad_metadata"
+        assert item["steps"] == 0
+        assert "Failed to read sequence metadata from seq_bad_metadata.json" in caplog.text
+    finally:
+        bad_file.unlink(missing_ok=True)
+
+
+@pytest.mark.asyncio
 async def test_get_sequence_missing_file(test_app):
     import httpx
 

@@ -35,11 +35,16 @@ def test_reset_sensor_service_clears_instance_even_if_close_fails():
             raise RuntimeError("close failed")
 
     original = factory._sensor_service
+    warnings = []
     try:
         factory._sensor_service = FakeService()
+        original_log_warning = factory._log_warning
+        factory._log_warning = warnings.append
 
         factory.reset_sensor_service()
 
         assert factory._sensor_service is None
+        assert warnings == ["Failed to close sensor service during reset: close failed"]
     finally:
+        factory._log_warning = original_log_warning
         factory._sensor_service = original

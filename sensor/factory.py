@@ -9,6 +9,7 @@ from typing import Optional
 
 from .core import SensorManagerV2
 from .interfaces import SensorService
+from .utils import _log_warning
 
 _sensor_service: Optional[SensorService] = None
 _sensor_lock = threading.Lock()
@@ -35,8 +36,8 @@ def reset_sensor_service() -> None:
         if service is not None:
             try:
                 service.close()
-            except Exception:
-                pass
+            except Exception as e:
+                _log_warning(f"Failed to close sensor service during reset: {e}")
         _sensor_service = None
 
 

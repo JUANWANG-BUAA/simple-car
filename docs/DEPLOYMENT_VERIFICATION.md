@@ -1,5 +1,7 @@
 # 工控机部署验证指南
 
+> 运行模式、认证和环境变量请先看 [RUNTIME_CONFIGURATION.md](/abs/path/F:/SimpleCar/docs/RUNTIME_CONFIGURATION.md:1)。
+
 ## 架构说明
 
 ```

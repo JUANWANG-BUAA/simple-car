@@ -174,6 +174,40 @@ def test_runtime_cmd_refuses_spawn_while_closing(monkeypatch):
     assert warnings == ["Refusing to spawn sensor subprocess while manager is closing"]
 
 
+def test_runtime_cmd_logs_spawn_failure(monkeypatch):
+    manager = _build_manager()
+    runtime = SensorRuntime(manager)
+    warnings = []
+
+    def fake_popen(*args, **kwargs):
+        raise RuntimeError("spawn boom")
+
+    monkeypatch.setattr(sensor_runtime, "_log_warning", warnings.append)
+    monkeypatch.setattr(sensor_runtime.subprocess, "Popen", fake_popen)
+
+    result = runtime.cmd(["bash", "-c", "echo hi"])
+
+    assert result is None
+    assert warnings == ["Failed to spawn sensor subprocess bash -c echo hi: spawn boom"]
+
+
+def test_stop_auto_update_logs_executor_shutdown_failure(monkeypatch):
+    updater = _build_updater()
+    warnings = []
+
+    class BrokenExecutor:
+        def shutdown(self, wait=False):
+            raise RuntimeError("shutdown boom")
+
+    updater._executor = BrokenExecutor()
+    monkeypatch.setattr(sensor_updater, "_log_warning", warnings.append)
+
+    updater.stop_auto_update()
+
+    assert updater._executor is None
+    assert warnings == ["Auto update executor shutdown failed: shutdown boom"]
+
+
 def test_set_ros_graph_ignores_late_write_while_closing():
     owner = SimpleNamespace(is_closing_or_closed=lambda: False)
     updater = SensorUpdater(owner)
@@ -220,3 +254,15 @@ def test_async_update_ros_info_does_not_write_after_close():
 
     assert nodes == [{"name": "/before"}]
     assert topics == [{"name": "/topic_before"}]
+
+
+def test_sensor_manager_destructor_logs_close_failure(monkeypatch):
+    manager = object.__new__(SensorManagerV2)
+    warnings = []
+    manager.close = lambda: (_ for _ in ()).throw(RuntimeError("close boom"))
+
+    monkeypatch.setattr(sensor_core, "_log_warning", warnings.append)
+
+    SensorManagerV2.__del__(manager)
+
+    assert warnings == ["Sensor manager destructor close failed: close boom"]

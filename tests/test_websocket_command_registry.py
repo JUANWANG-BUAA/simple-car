@@ -113,6 +113,66 @@ class EndpointWebSocket:
         raise self._terminal_error
 
 
+class AuthEndpointWebSocket(EndpointWebSocket):
+    def __init__(
+        self,
+        *,
+        json_messages=None,
+        text_messages=None,
+        query_params=None,
+        headers=None,
+        terminal_error=None,
+    ):
+        super().__init__(messages=json_messages, terminal_error=terminal_error)
+        self.query_params = query_params or {}
+        self.headers = headers or {}
+        self.sent_json = []
+        self.sent_text = []
+        self.accepted = False
+        self.closed = None
+        self._text_messages = list(text_messages or [])
+
+    async def accept(self):
+        self.accepted = True
+
+    async def send_json(self, payload):
+        self.sent_json.append(payload)
+
+    async def close(self, code=1000, reason=""):
+        self.closed = {"code": code, "reason": reason}
+
+    async def receive_text(self):
+        if self._text_messages:
+            return self._text_messages.pop(0)
+        raise self._terminal_error
+
+    async def send_text(self, text):
+        self.sent_text.append(text)
+
+
+class FakeAuthEndpointManager:
+    def __init__(self):
+        self.connected = []
+        self.disconnected = []
+        self.personal_messages = []
+        self.state_subscriptions = []
+
+    async def connect(self, websocket, subscribe_state=True):
+        self.connected.append((websocket, subscribe_state))
+
+    async def disconnect(self, websocket):
+        self.disconnected.append(websocket)
+
+    async def send_personal(self, websocket, message):
+        self.personal_messages.append((websocket, message))
+        await websocket.send_json(message)
+
+    async def register_state_subscription(self, websocket):
+        self.state_subscriptions.append(websocket)
+        await websocket.send_json({"type": "status", "data": {"ok": True}})
+        return True
+
+
 @pytest.mark.parametrize(
     "cmd_type,data,method_name,result_type,method_return,expected_data",
     [
@@ -206,6 +266,154 @@ def test_command_registry_dispatches_payload_commands():
     finally:
         ws_api.manager = old_manager
         ws_api.hardware = old_hardware
+
+
+def test_websocket_endpoint_requires_auth_before_commands(monkeypatch):
+    websocket = AuthEndpointWebSocket(
+        json_messages=[{"type": "chassis.stop", "data": {}}],
+    )
+    manager = FakeAuthEndpointManager()
+
+    old_manager = ws_api.manager
+    old_logger = ws_api.get_backend_logger
+    old_broadcast = ws_api.broadcast_ws_log
+    try:
+        monkeypatch.setenv("SIMPLECAR_AUTH_TOKEN", "secret-token")
+        ws_api.manager = manager
+        ws_api.get_backend_logger = lambda: None
+        ws_api.broadcast_ws_log = lambda *args, **kwargs: None
+
+        run_async(ws_api.websocket_endpoint(websocket))
+
+        assert manager.connected == [(websocket, False)]
+        assert websocket.sent_json == [
+            {"type": "auth.required", "data": {"required": True}},
+            {
+                "type": "auth.result",
+                "data": {"success": False, "error": "Authentication required"},
+            },
+        ]
+        assert manager.disconnected == [websocket]
+    finally:
+        ws_api.manager = old_manager
+        ws_api.get_backend_logger = old_logger
+        ws_api.broadcast_ws_log = old_broadcast
+
+
+def test_websocket_endpoint_auth_flow_rejects_invalid_then_accepts_valid(monkeypatch):
+    websocket = AuthEndpointWebSocket(
+        json_messages=[
+            {"type": "auth", "data": {"token": "wrong-token"}},
+            {"type": "auth", "data": {"token": "secret-token"}},
+        ],
+    )
+    manager = FakeAuthEndpointManager()
+
+    old_manager = ws_api.manager
+    old_logger = ws_api.get_backend_logger
+    old_broadcast = ws_api.broadcast_ws_log
+    try:
+        monkeypatch.setenv("SIMPLECAR_AUTH_TOKEN", "secret-token")
+        ws_api.manager = manager
+        ws_api.get_backend_logger = lambda: None
+        ws_api.broadcast_ws_log = lambda *args, **kwargs: None
+
+        run_async(ws_api.websocket_endpoint(websocket))
+
+        assert manager.state_subscriptions == [websocket]
+        assert websocket.sent_json == [
+            {"type": "auth.required", "data": {"required": True}},
+            {
+                "type": "auth.result",
+                "data": {"success": False, "error": "Invalid token"},
+            },
+            {"type": "status", "data": {"ok": True}},
+            {"type": "auth.result", "data": {"success": True}},
+        ]
+    finally:
+        ws_api.manager = old_manager
+        ws_api.get_backend_logger = old_logger
+        ws_api.broadcast_ws_log = old_broadcast
+
+
+def test_websocket_endpoint_shortcut_query_token_skips_auth_prompt(monkeypatch):
+    websocket = AuthEndpointWebSocket(query_params={"token": "secret-token"})
+    manager = FakeAuthEndpointManager()
+
+    old_manager = ws_api.manager
+    old_logger = ws_api.get_backend_logger
+    old_broadcast = ws_api.broadcast_ws_log
+    try:
+        monkeypatch.setenv("SIMPLECAR_AUTH_TOKEN", "secret-token")
+        ws_api.manager = manager
+        ws_api.get_backend_logger = lambda: None
+        ws_api.broadcast_ws_log = lambda *args, **kwargs: None
+
+        run_async(ws_api.websocket_endpoint(websocket))
+
+        assert manager.connected == [(websocket, False)]
+        assert manager.state_subscriptions == [websocket]
+        assert websocket.sent_json == [{"type": "status", "data": {"ok": True}}]
+    finally:
+        ws_api.manager = old_manager
+        ws_api.get_backend_logger = old_logger
+        ws_api.broadcast_ws_log = old_broadcast
+
+
+def test_log_stream_endpoint_rejects_missing_token(monkeypatch):
+    websocket = AuthEndpointWebSocket()
+
+    old_logger = ws_api.get_backend_logger
+    old_broadcast = ws_api.broadcast_ws_log
+    try:
+        monkeypatch.setenv("SIMPLECAR_AUTH_TOKEN", "secret-token")
+        ws_api.get_backend_logger = lambda: None
+        ws_api.broadcast_ws_log = lambda *args, **kwargs: None
+
+        run_async(ws_api.log_stream_endpoint(websocket))
+
+        assert websocket.accepted is True
+        assert websocket.closed == {"code": 1008, "reason": "Unauthorized"}
+    finally:
+        ws_api.get_backend_logger = old_logger
+        ws_api.broadcast_ws_log = old_broadcast
+
+
+def test_log_stream_endpoint_accepts_query_token_and_replies_to_ping(monkeypatch):
+    websocket = AuthEndpointWebSocket(
+        query_params={"token": "secret-token"},
+        text_messages=["ping", "close"],
+    )
+    handler_events = []
+
+    class FakeLogHandler:
+        def __init__(self, _websocket):
+            pass
+
+        async def start(self):
+            handler_events.append("start")
+
+        def stop(self):
+            handler_events.append("stop")
+
+    old_logger = ws_api.get_backend_logger
+    old_broadcast = ws_api.broadcast_ws_log
+    old_handler = ws_api.WebSocketLogHandler
+    try:
+        monkeypatch.setenv("SIMPLECAR_AUTH_TOKEN", "secret-token")
+        ws_api.get_backend_logger = lambda: None
+        ws_api.broadcast_ws_log = lambda *args, **kwargs: None
+        ws_api.WebSocketLogHandler = FakeLogHandler
+
+        run_async(ws_api.log_stream_endpoint(websocket))
+
+        assert websocket.accepted is True
+        assert websocket.sent_text == ["pong"]
+        assert handler_events == ["start", "stop"]
+    finally:
+        ws_api.get_backend_logger = old_logger
+        ws_api.broadcast_ws_log = old_broadcast
+        ws_api.WebSocketLogHandler = old_handler
 
 
 def test_handle_command_returns_unknown_command_error():

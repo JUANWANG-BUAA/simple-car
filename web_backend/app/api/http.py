@@ -2,6 +2,7 @@
 HTTP API路由
 """
 import json
+import logging
 from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
@@ -14,6 +15,7 @@ from ..services.sequence_validation import (
 )
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 class SequenceData(BaseModel):
@@ -91,8 +93,8 @@ async def get_sequences():
                         duration = timeline[-1].get('time', 0)
                     description = data.get('description', '')
                     name = data.get('name', file.stem)
-            except Exception:
-                pass
+            except Exception as e:
+                logger.warning("Failed to read sequence metadata from %s: %s", file.name, e)
 
             sequences.append({
                 'name': name,

@@ -39,7 +39,8 @@ class SensorRuntime:
                 kwargs["stdout"] = subprocess.DEVNULL
                 kwargs["stderr"] = subprocess.DEVNULL
             return subprocess.Popen(cmd, **kwargs)
-        except Exception:
+        except Exception as e:
+            _log_warning(f"Failed to spawn sensor subprocess {' '.join(cmd)}: {e}")
             return None
 
     def kill(self, proc: subprocess.Popen, name: str = "") -> None:

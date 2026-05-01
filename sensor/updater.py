@@ -128,8 +128,8 @@ class SensorUpdater:
         if self._executor:
             try:
                 self._executor.shutdown(wait=False)
-            except Exception:
-                pass
+            except Exception as e:
+                _log_warning(f"Auto update executor shutdown failed: {e}")
             self._executor = None
         self._release_ros_info_update_lock()
         _log_info("Auto update thread stopped")
