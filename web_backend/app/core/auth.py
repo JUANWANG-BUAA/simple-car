@@ -10,6 +10,8 @@ from typing import Optional
 
 from fastapi import HTTPException, Request
 
+from .hardware_mode import HARDWARE_MODE_ENV, HARDWARE_MODE_REAL_STRICT
+
 AUTH_TOKEN_ENV = "SIMPLECAR_AUTH_TOKEN"
 
 
@@ -19,9 +21,24 @@ def get_configured_auth_token() -> Optional[str]:
     return token or None
 
 
+def is_real_strict_mode() -> bool:
+    """Whether the runtime is configured for real hardware without sim fallback."""
+    mode = (os.getenv(HARDWARE_MODE_ENV, "") or "").strip().lower()
+    return mode == HARDWARE_MODE_REAL_STRICT
+
+
 def is_auth_required() -> bool:
     """Whether token auth is enabled for this process."""
-    return get_configured_auth_token() is not None
+    return is_real_strict_mode() or get_configured_auth_token() is not None
+
+
+def ensure_auth_configuration() -> None:
+    """Fail fast when strict real-hardware mode is used without a token."""
+    if is_real_strict_mode() and get_configured_auth_token() is None:
+        raise RuntimeError(
+            f"{AUTH_TOKEN_ENV} must be set when "
+            f"{HARDWARE_MODE_ENV}={HARDWARE_MODE_REAL_STRICT}"
+        )
 
 
 def get_auth_status_payload() -> dict[str, bool]:
@@ -46,7 +63,7 @@ def is_token_valid(token: Optional[str]) -> bool:
     """Validate a token against the configured secret."""
     configured = get_configured_auth_token()
     if configured is None:
-        return True
+        return not is_auth_required()
     if not token:
         return False
     return hmac.compare_digest(configured, token)
@@ -54,7 +71,7 @@ def is_token_valid(token: Optional[str]) -> bool:
 
 def require_http_auth(request: Request) -> None:
     """Raise an HTTP 401 when a protected request lacks a valid token."""
-    if not is_auth_required() or request.method == "OPTIONS":
+    if request.method == "OPTIONS" or not is_auth_required():
         return
 
     token = extract_bearer_token(request.headers.get("Authorization"))

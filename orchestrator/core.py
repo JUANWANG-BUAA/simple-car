@@ -13,6 +13,7 @@ import time
 import threading
 from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Optional, Dict, Any, List
 
 from chassis import chassis, Gear
@@ -20,6 +21,7 @@ from damiao import motors
 from lift import lift, mm_to_pulse
 from log import ModuleInterface
 from web_backend.app.services.sequence_validation import (
+    normalize_sequence_filename,
     validate_and_normalize_sequence_data,
 )
 
@@ -121,6 +123,7 @@ class Orchestrator:
     MAX_GIMBAL_VELOCITY_DEG = 30.0  # 云台最大速度 30 deg/s
     MAX_LIFT_SPEED_PARAM = 1200  # 升降最大速度参数
     MIN_LIFT_SPEED_PARAM = 1  # 升降最小速度参数
+    _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
     def __init__(self, sequence_file: str = None, logger: ModuleInterface = None):
         self.timeline: List[Point] = []
@@ -216,32 +219,8 @@ class Orchestrator:
 
     def load(self, path: str) -> "Orchestrator":
         """加载序列文件"""
-        import os
-        from pathlib import Path
-
-        search_paths = []
-
-        if os.path.isabs(path):
-            search_paths.append(path)
-        else:
-            search_paths.append(os.path.abspath(path))
-            orchestrator_dir = Path(__file__).resolve().parent.parent
-            search_paths.append(str(orchestrator_dir / path))
-            web_backend_dir = orchestrator_dir.parent / "web_backend"
-            search_paths.append(str(web_backend_dir / path))
-
-        found_path = None
-        for search_path in search_paths:
-            if os.path.exists(search_path):
-                found_path = search_path
-                break
-
-        if not found_path:
-            raise FileNotFoundError(
-                f"Sequence file not found: {path} (searched: {search_paths})"
-            )
-
-        self._sequence_file = found_path
+        found_path = self._resolve_sequence_path(path)
+        self._sequence_file = str(found_path)
 
         with open(found_path, encoding="utf-8") as f:
             data = json.load(f)
@@ -266,6 +245,42 @@ class Orchestrator:
             self.log.info(f"Loaded {len(self.timeline)} points from {path}")
 
         return self
+
+    def _resolve_sequence_path(self, path: str) -> Path:
+        """Resolve a sequence file path while keeping access inside the project root."""
+        project_root = self._PROJECT_ROOT
+        raw_path = Path(path)
+        candidate_paths: list[Path] = []
+
+        if raw_path.is_absolute():
+            candidate_paths.append(raw_path)
+        else:
+            try:
+                normalized = normalize_sequence_filename(path)
+                candidate_paths.append(project_root / normalized)
+            except ValueError:
+                pass
+
+            candidate_paths.append(project_root / raw_path)
+            candidate_paths.append(Path.cwd() / raw_path)
+
+        search_paths: list[str] = []
+        for candidate in candidate_paths:
+            try:
+                resolved = candidate.resolve(strict=False)
+                search_paths.append(str(resolved))
+                resolved.relative_to(project_root)
+            except ValueError as exc:
+                raise ValueError(
+                    f"Sequence path must stay within project root: {path}"
+                ) from exc
+
+            if resolved.exists() and resolved.is_file():
+                return resolved
+
+        raise FileNotFoundError(
+            f"Sequence file not found: {path} (searched: {search_paths})"
+        )
 
     def run(self) -> Dict[str, Any]:
         """执行序列（开环控制）

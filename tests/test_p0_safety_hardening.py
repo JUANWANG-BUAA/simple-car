@@ -18,6 +18,11 @@ from damiao.enums import Control_Mode, DM_Motor_Type
 from lift.config import ControlParams
 from lift.controller import LiftController
 from orchestrator.core import Orchestrator
+from web_backend.app.core.auth import (
+    ensure_auth_configuration,
+    is_auth_required,
+    is_token_valid,
+)
 from web_backend.app.core import cleanup
 from web_backend.app.core.hardware import HardwareManager
 from web_backend.app.core.hardware_mode import resolve_hardware_mode_policy
@@ -243,6 +248,17 @@ def test_hardware_mode_policy_real_strict_and_invalid(monkeypatch):
     monkeypatch.setenv("SIMPLECAR_HARDWARE_MODE", "bad-mode")
     with pytest.raises(ValueError, match="Invalid SIMPLECAR_HARDWARE_MODE"):
         resolve_hardware_mode_policy()
+
+
+def test_real_strict_mode_requires_auth_token(monkeypatch):
+    monkeypatch.setenv("SIMPLECAR_HARDWARE_MODE", "real-strict")
+    monkeypatch.delenv("SIMPLECAR_AUTH_TOKEN", raising=False)
+
+    assert is_auth_required() is True
+    assert is_token_valid(None) is False
+
+    with pytest.raises(RuntimeError, match="SIMPLECAR_AUTH_TOKEN must be set"):
+        ensure_auth_configuration()
 
 
 def test_lift_close_defaults_to_safe_no_disable(monkeypatch):

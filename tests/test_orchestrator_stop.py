@@ -31,7 +31,8 @@ class TestOrchestratorLoad:
                  "gimbal": {"yaw": 10, "pitch": 0, "roll": 0}, "lift": {"height": 100}},
             ],
         }
-        seq_file = Path(tempfile.gettempdir()) / "_orch_test.json"
+        project_root = Path(__file__).resolve().parents[1]
+        seq_file = project_root / "_orch_test.json"
         with open(seq_file, "w", encoding="utf-8") as f:
             json.dump(seq_data, f)
 
@@ -46,7 +47,13 @@ class TestOrchestratorLoad:
     def test_load_missing_file_raises(self):
         orch = Orchestrator()
         with pytest.raises((FileNotFoundError, OSError)):
-            orch.load("/nonexistent/path/seq.json")
+            orch.load("seq_missing_test_file.json")
+
+    def test_load_rejects_absolute_path_outside_project_root(self):
+        orch = Orchestrator()
+        outside_file = Path(__file__).resolve().parents[1].parent / "seq_outside_project.json"
+        with pytest.raises(ValueError, match="project root"):
+            orch.load(str(outside_file))
 
 
 class TestOrchestratorSpeedCalc:

@@ -11,7 +11,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
-from .core.auth import require_http_auth
+from .core.auth import ensure_auth_configuration, require_http_auth
 from .core.hardware import get_hardware_manager
 from .core.log_stream import get_log_broadcaster
 from .core.cleanup import register_cleanup
@@ -62,6 +62,8 @@ def _resolve_static_asset(file: str) -> Path:
 async def lifespan(app: FastAPI):
     """应用生命周期管理"""
     global _backend_logger
+
+    ensure_auth_configuration()
 
     # 注册清理函数
     register_cleanup(_request_shutdown)
