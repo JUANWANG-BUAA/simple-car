@@ -138,11 +138,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
 import wsClient from '../utils/websocket'
 import { Badge, Button, Card, Icon } from '../components/ui'
-import AttitudeBall from '../components/ui/AttitudeBall.vue'
+
+const AttitudeBall = defineAsyncComponent(() => import('../components/ui/AttitudeBall.vue'))
 
 type PresetKey = 'level' | 'look_up' | 'look_down' | 'look_left' | 'look_right'
 

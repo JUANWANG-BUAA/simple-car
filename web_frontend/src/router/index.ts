@@ -1,13 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
-import DashboardView from '../views/DashboardView.vue'
-import GimbalView from '../views/GimbalView.vue'
-import LiftView from '../views/LiftView.vue'
-import ChassisView from '../views/ChassisView.vue'
-import SensorView from '../views/SensorView.vue'
-import SequenceManageView from '../views/SequenceManageView.vue'
-import LogsView from '../views/LogsView.vue'
-import LogStreamView from '../views/LogStreamView.vue'
 
 interface RouteMeta {
   title: string
@@ -15,53 +7,64 @@ interface RouteMeta {
   icon: string
 }
 
+const viewLoaders = {
+  DashboardView: () => import('../views/DashboardView.vue'),
+  GimbalView: () => import('../views/GimbalView.vue'),
+  LiftView: () => import('../views/LiftView.vue'),
+  ChassisView: () => import('../views/ChassisView.vue'),
+  SensorView: () => import('../views/SensorView.vue'),
+  SequenceManageView: () => import('../views/SequenceManageView.vue'),
+  LogsView: () => import('../views/LogsView.vue'),
+  LogStreamView: () => import('../views/LogStreamView.vue')
+}
+
 const routes: Array<RouteRecordRaw & { meta: RouteMeta }> = [
   {
     path: '/',
     name: 'dashboard',
-    component: DashboardView,
+    component: viewLoaders.DashboardView,
     meta: { title: '总览', shortTitle: '总览', icon: 'dashboard' }
   },
   {
     path: '/gimbal',
     name: 'gimbal',
-    component: GimbalView,
+    component: viewLoaders.GimbalView,
     meta: { title: '云台控制', shortTitle: '云台', icon: 'gimbal' }
   },
   {
     path: '/lift',
     name: 'lift',
-    component: LiftView,
+    component: viewLoaders.LiftView,
     meta: { title: '升降控制', shortTitle: '升降', icon: 'lift' }
   },
   {
     path: '/chassis',
     name: 'chassis',
-    component: ChassisView,
+    component: viewLoaders.ChassisView,
     meta: { title: '底盘控制', shortTitle: '底盘', icon: 'chassis' }
   },
   {
     path: '/sensors',
     name: 'sensors',
-    component: SensorView,
+    component: viewLoaders.SensorView,
     meta: { title: '传感器', shortTitle: '传感器', icon: 'sensors' }
   },
   {
     path: '/sequence',
     name: 'sequence',
-    component: SequenceManageView,
+    component: viewLoaders.SequenceManageView,
     meta: { title: '序列管理', shortTitle: '序列', icon: 'sequence' }
   },
   {
     path: '/logs',
     name: 'logs',
-    component: LogsView,
+    component: viewLoaders.LogsView,
     meta: { title: '日志浏览', shortTitle: '日志', icon: 'logs' }
   },
   {
     path: '/log-stream',
     name: 'log-stream',
-    component: LogStreamView,
+    component: viewLoaders.LogStreamView,
     meta: { title: '实时日志', shortTitle: '终端', icon: 'terminal' }
   }
 ]

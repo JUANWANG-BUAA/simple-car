@@ -20,7 +20,22 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, watch } from 'vue'
-import * as THREE from 'three'
+import {
+  AmbientLight,
+  Color,
+  ConeGeometry,
+  CylinderGeometry,
+  Group,
+  MathUtils,
+  Mesh,
+  MeshBasicMaterial,
+  MeshPhongMaterial,
+  PerspectiveCamera,
+  Scene,
+  SphereGeometry,
+  WebGLRenderer,
+  DirectionalLight
+} from 'three'
 
 const props = defineProps({
   yaw: { type: Number, default: 0 },
@@ -31,11 +46,11 @@ const props = defineProps({
 const containerRef = ref<HTMLDivElement>()
 const canvasRef = ref<HTMLCanvasElement>()
 
-let scene: THREE.Scene
-let camera: THREE.PerspectiveCamera
-let renderer: THREE.WebGLRenderer
-let sphere: THREE.Mesh
-let axesGroup: THREE.Group
+let scene: Scene
+let camera: PerspectiveCamera
+let renderer: WebGLRenderer
+let sphere: Mesh
+let axesGroup: Group
 let animationId: number
 
 const formatAngle = (angle: number) => angle.toFixed(1)
@@ -47,16 +62,16 @@ const initThree = () => {
   const height = containerRef.value.clientHeight
 
   // Scene
-  scene = new THREE.Scene()
-  scene.background = new THREE.Color(0xfaf9f5)
+  scene = new Scene()
+  scene.background = new Color(0xfaf9f5)
 
   // Camera - viewer looking at the sphere from front
-  camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000)
+  camera = new PerspectiveCamera(45, width / height, 0.1, 1000)
   camera.position.set(0, 0, 5)
   camera.lookAt(0, 0, 0)
 
   // Renderer
-  renderer = new THREE.WebGLRenderer({
+  renderer = new WebGLRenderer({
     canvas: canvasRef.value,
     antialias: true,
     alpha: true
@@ -65,73 +80,73 @@ const initThree = () => {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
 
   // Sphere (vehicle body)
-  const sphereGeometry = new THREE.SphereGeometry(1, 32, 32)
-  const sphereMaterial = new THREE.MeshPhongMaterial({
+  const sphereGeometry = new SphereGeometry(1, 32, 32)
+  const sphereMaterial = new MeshPhongMaterial({
     color: 0xc56a4a,
     shininess: 30,
     transparent: true,
     opacity: 0.8
   })
-  sphere = new THREE.Mesh(sphereGeometry, sphereMaterial)
+  sphere = new Mesh(sphereGeometry, sphereMaterial)
   scene.add(sphere)
 
   // Wireframe overlay
-  const wireframeGeometry = new THREE.SphereGeometry(1.01, 16, 16)
-  const wireframeMaterial = new THREE.MeshBasicMaterial({
+  const wireframeGeometry = new SphereGeometry(1.01, 16, 16)
+  const wireframeMaterial = new MeshBasicMaterial({
     color: 0x8a8880,
     wireframe: true,
     transparent: true,
     opacity: 0.3
   })
-  const wireframe = new THREE.Mesh(wireframeGeometry, wireframeMaterial)
+  const wireframe = new Mesh(wireframeGeometry, wireframeMaterial)
   sphere.add(wireframe)
 
   // Axes group attached to sphere
-  axesGroup = new THREE.Group()
+  axesGroup = new Group()
   sphere.add(axesGroup)
 
   // Roll axis (X) - Red, horizontal left-right
-  const rollAxisGeometry = new THREE.CylinderGeometry(0.02, 0.02, 2.5, 8)
-  const rollAxisMaterial = new THREE.MeshBasicMaterial({ color: 0xe74c3c })
-  const rollAxis = new THREE.Mesh(rollAxisGeometry, rollAxisMaterial)
+  const rollAxisGeometry = new CylinderGeometry(0.02, 0.02, 2.5, 8)
+  const rollAxisMaterial = new MeshBasicMaterial({ color: 0xe74c3c })
+  const rollAxis = new Mesh(rollAxisGeometry, rollAxisMaterial)
   rollAxis.rotation.z = Math.PI / 2
   axesGroup.add(rollAxis)
 
-  const rollArrowGeometry = new THREE.ConeGeometry(0.08, 0.2, 8)
-  const rollArrow = new THREE.Mesh(rollArrowGeometry, rollAxisMaterial)
+  const rollArrowGeometry = new ConeGeometry(0.08, 0.2, 8)
+  const rollArrow = new Mesh(rollArrowGeometry, rollAxisMaterial)
   rollArrow.position.x = 1.35
   rollArrow.rotation.z = -Math.PI / 2
   axesGroup.add(rollArrow)
 
   // Yaw axis (Y) - Blue, vertical up-down
-  const yawAxisGeometry = new THREE.CylinderGeometry(0.02, 0.02, 2.5, 8)
-  const yawAxisMaterial = new THREE.MeshBasicMaterial({ color: 0x3498db })
-  const yawAxis = new THREE.Mesh(yawAxisGeometry, yawAxisMaterial)
+  const yawAxisGeometry = new CylinderGeometry(0.02, 0.02, 2.5, 8)
+  const yawAxisMaterial = new MeshBasicMaterial({ color: 0x3498db })
+  const yawAxis = new Mesh(yawAxisGeometry, yawAxisMaterial)
   axesGroup.add(yawAxis)
 
-  const yawArrowGeometry = new THREE.ConeGeometry(0.08, 0.2, 8)
-  const yawArrow = new THREE.Mesh(yawArrowGeometry, yawAxisMaterial)
+  const yawArrowGeometry = new ConeGeometry(0.08, 0.2, 8)
+  const yawArrow = new Mesh(yawArrowGeometry, yawAxisMaterial)
   yawArrow.position.y = 1.35
   axesGroup.add(yawArrow)
 
   // Pitch axis (Z) - Green, pointing into screen (away from viewer)
-  const pitchAxisGeometry = new THREE.CylinderGeometry(0.02, 0.02, 2.5, 8)
-  const pitchAxisMaterial = new THREE.MeshBasicMaterial({ color: 0x27ae60 })
-  const pitchAxis = new THREE.Mesh(pitchAxisGeometry, pitchAxisMaterial)
+  const pitchAxisGeometry = new CylinderGeometry(0.02, 0.02, 2.5, 8)
+  const pitchAxisMaterial = new MeshBasicMaterial({ color: 0x27ae60 })
+  const pitchAxis = new Mesh(pitchAxisGeometry, pitchAxisMaterial)
   pitchAxis.rotation.x = Math.PI / 2
   axesGroup.add(pitchAxis)
 
-  const pitchArrowGeometry = new THREE.ConeGeometry(0.08, 0.2, 8)
-  const pitchArrow = new THREE.Mesh(pitchArrowGeometry, pitchAxisMaterial)
+  const pitchArrowGeometry = new ConeGeometry(0.08, 0.2, 8)
+  const pitchArrow = new Mesh(pitchArrowGeometry, pitchAxisMaterial)
   pitchArrow.position.z = 1.35
   pitchArrow.rotation.x = -Math.PI / 2
   axesGroup.add(pitchArrow)
 
   // Lights
-  const ambientLight = new THREE.AmbientLight(0xffffff, 0.6)
+  const ambientLight = new AmbientLight(0xffffff, 0.6)
   scene.add(ambientLight)
 
-  const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8)
+  const directionalLight = new DirectionalLight(0xffffff, 0.8)
   directionalLight.position.set(5, 5, 5)
   scene.add(directionalLight)
 
@@ -148,9 +163,9 @@ const updateAttitude = () => {
   if (!sphere) return
 
   // Convert degrees to radians
-  const yawRad = THREE.MathUtils.degToRad(props.yaw)
-  const pitchRad = THREE.MathUtils.degToRad(props.pitch)
-  const rollRad = THREE.MathUtils.degToRad(props.roll)
+  const yawRad = MathUtils.degToRad(props.yaw)
+  const pitchRad = MathUtils.degToRad(props.pitch)
+  const rollRad = MathUtils.degToRad(props.roll)
 
   // Coordinate system from viewer perspective:
   // - X axis (Red): Roll, horizontal left-right
