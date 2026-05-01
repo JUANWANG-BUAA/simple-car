@@ -171,7 +171,21 @@ const handlers: Record<string, (data?: unknown) => void> = {
   status: (data) => hardware.updateState(data as Record<string, unknown>),
   connected: () => hardware.setConnected(true),
   disconnected: () => hardware.setConnected(false),
-  emergency_stop: () => hardware.addLog('急停已触发', 'warn')
+  emergency_stop: () => hardware.addLog('急停已触发', 'warn'),
+  'sequence.update': (data) => syncSequenceState(data),
+  'sequence.run.result': (data) => {
+    const payload = (data || {}) as { success?: boolean }
+    if (payload.success === false) {
+      hardware.setSequenceRunning(false)
+    }
+  },
+  'auth.required': () => retryWebSocketAuth('请输入访问 token'),
+  'auth.result': (data) => {
+    const payload = (data || {}) as { success?: boolean; error?: string }
+    if (payload.success === false) {
+      retryWebSocketAuth(payload.error || 'Token 已失效，请重新输入')
+    }
+  }
 }
 
 const currentRouteTitle = computed(() => {
@@ -180,6 +194,33 @@ const currentRouteTitle = computed(() => {
 })
 
 const systemResources = computed(() => sensorStore.systemResources)
+
+function syncSequenceState(data?: unknown) {
+  const payload = (data || {}) as {
+    running?: boolean
+    file?: string | null
+    status?: string
+  }
+
+  if (typeof payload.running === 'boolean') {
+    hardware.setSequenceRunning(payload.running)
+  }
+
+  if (payload.file !== undefined) {
+    hardware.setSelectedSequenceFile(payload.file ?? null)
+  }
+
+  if (payload.status === 'completed' || payload.status === 'stopped') {
+    hardware.setSequenceRunning(false)
+  }
+}
+
+function retryWebSocketAuth(message: string) {
+  const token = promptForToken(message)
+  if (token) {
+    wsClient.send('auth', { token })
+  }
+}
 
 function checkMobile() {
   isMobile.value = window.innerWidth <= 768

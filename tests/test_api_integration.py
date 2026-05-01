@@ -68,6 +68,17 @@ def test_app(mock_hardware):
 # HTTP endpoint tests using httpx.AsyncClient
 # ---------------------------------------------------------------------------
 @pytest.mark.asyncio
+async def test_get_auth_status_returns_required_flag(test_app):
+    import httpx
+
+    t = httpx.ASGITransport(app=test_app)
+    async with httpx.AsyncClient(transport=t, base_url="http://test") as c:
+        r = await c.get("/api/auth/status")
+        assert r.status_code == 200
+        assert "required" in r.json()
+
+
+@pytest.mark.asyncio
 async def test_get_state_returns_200(test_app):
     import httpx
 

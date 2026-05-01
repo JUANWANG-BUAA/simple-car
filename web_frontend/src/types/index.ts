@@ -30,6 +30,8 @@ export interface SystemState {
   lift: LiftState
   chassis: ChassisState
   timestamp: number
+  sequence_running?: boolean
+  selected_sequence_file?: string | null
 }
 
 // ROS节点信息

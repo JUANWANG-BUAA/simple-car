@@ -2,6 +2,11 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { SystemState, GimbalState, LiftState, ChassisState } from '@/types'
 
+type HardwareStateUpdate = Partial<SystemState> & {
+  sequence_running?: boolean
+  selected_sequence_file?: string | null
+}
+
 export const useHardwareStore = defineStore('hardware', () => {
   // ==================== State ====================
   const connected = ref(false)
@@ -26,8 +31,22 @@ export const useHardwareStore = defineStore('hardware', () => {
   const chassis = computed<ChassisState>(() => state.value.chassis)
   
   // ==================== Actions ====================
-  function updateState(newState: Partial<SystemState>) {
-    state.value = { ...state.value, ...newState }
+  function updateState(newState: HardwareStateUpdate) {
+    const {
+      sequence_running,
+      selected_sequence_file,
+      ...stateUpdate
+    } = newState
+
+    state.value = { ...state.value, ...stateUpdate }
+
+    if (typeof sequence_running === 'boolean') {
+      sequenceRunning.value = sequence_running
+    }
+
+    if (selected_sequence_file !== undefined) {
+      selectedSequenceFile.value = selected_sequence_file ?? null
+    }
   }
   
   function setConnected(status: boolean) {

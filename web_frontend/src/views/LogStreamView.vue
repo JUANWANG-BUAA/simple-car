@@ -44,6 +44,7 @@
 import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useLogStreamStore } from '../stores/logStream'
 import { Button, Badge, Icon } from '../components/ui'
+import { getToken } from '../utils/auth'
 
 const logStore = useLogStreamStore()
 const logContainer = ref<HTMLElement | null>(null)
@@ -103,7 +104,9 @@ function connect() {
   intentionallyClosed = false
 
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-  const wsUrl = `${protocol}//${window.location.host}/ws/logs`
+  const token = getToken()
+  const qs = token ? `?token=${encodeURIComponent(token)}` : ''
+  const wsUrl = `${protocol}//${window.location.host}/ws/logs${qs}`
   ws = new WebSocket(wsUrl)
 
   ws.onopen = () => {

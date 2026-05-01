@@ -13,6 +13,7 @@ class SequenceService:
         self._orchestrator: Optional[Orchestrator] = None
         self._running = False
         self._task: Optional[asyncio.Task] = None
+        self._current_file: Optional[str] = None
         self._start_lock = asyncio.Lock()
         self._stop_timeout = 5.0
         self._logger = None
@@ -21,7 +22,26 @@ class SequenceService:
         self._logger = logger
 
     def is_running(self) -> bool:
-        return self._running
+        return self._running or (self._task is not None and not self._task.done())
+
+    def current_file(self) -> Optional[str]:
+        return self._current_file
+
+    async def _notify_status(
+        self,
+        status_callback: Optional[Callable],
+        payload: dict,
+    ) -> None:
+        if not status_callback:
+            return
+
+        if asyncio.iscoroutinefunction(status_callback):
+            await status_callback(payload)
+            return
+
+        result = status_callback(payload)
+        if asyncio.iscoroutine(result):
+            await result
 
     async def start_background(
         self,
@@ -35,6 +55,7 @@ class SequenceService:
 
             # Preflight validation so invalid sequences fail at command entry.
             Orchestrator(sequence_file)
+            self._current_file = sequence_file
 
             self._task = asyncio.create_task(
                 self.run(sequence_file, auto_enable, status_callback)
@@ -63,12 +84,22 @@ class SequenceService:
             raise RuntimeError("Sequence already running")
 
         self._running = True
+        self._current_file = sequence_file
 
         try:
             if self._orchestrator is None:
                 self._orchestrator = Orchestrator(sequence_file)
             else:
                 self._orchestrator.load(sequence_file)
+
+            await self._notify_status(
+                status_callback,
+                {
+                    "status": "running",
+                    "running": True,
+                    "file": sequence_file,
+                },
+            )
 
             if auto_enable:
                 hardware_ready = self._orchestrator.start()
@@ -80,27 +111,31 @@ class SequenceService:
             loop = asyncio.get_running_loop()
             result = await loop.run_in_executor(None, self._orchestrator.run)
 
-            if status_callback:
-                final_status = result.get("status", "completed")
-                payload = {
+            final_status = result.get("status", "completed")
+            await self._notify_status(
+                status_callback,
+                {
                     "status": final_status,
                     "message": result.get("message", ""),
-                }
-                if asyncio.iscoroutinefunction(status_callback):
-                    await status_callback(payload)
-                else:
-                    status_callback(payload)
+                    "running": False,
+                    "file": sequence_file,
+                },
+            )
 
         except Exception as e:
-            if status_callback:
-                payload = {"status": "error", "error": str(e)}
-                if asyncio.iscoroutinefunction(status_callback):
-                    await status_callback(payload)
-                else:
-                    status_callback(payload)
+            await self._notify_status(
+                status_callback,
+                {
+                    "status": "error",
+                    "error": str(e),
+                    "running": False,
+                    "file": sequence_file,
+                },
+            )
             raise
         finally:
             self._running = False
+            self._current_file = None
 
     async def stop(self) -> None:
         loop = asyncio.get_running_loop()

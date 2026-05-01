@@ -6,6 +6,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from ..core.auth import get_auth_status_payload
 from ..core.hardware import get_hardware_manager
 from ..services.sequence_validation import (
     normalize_sequence_filename,
@@ -23,6 +24,12 @@ class SequenceData(BaseModel):
 def get_hw():
     """获取硬件管理器实例"""
     return get_hardware_manager()
+
+
+@router.get("/api/auth/status")
+async def get_auth_status():
+    """Expose whether API/WebSocket token auth is enabled."""
+    return get_auth_status_payload()
 
 
 @router.get("/api/state")

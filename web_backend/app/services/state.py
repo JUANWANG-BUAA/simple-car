@@ -48,6 +48,8 @@ class SystemState:
     lift: LiftState
     chassis: ChassisState
     timestamp: float
+    sequence_running: bool = False
+    selected_sequence_file: str | None = None
 
     def to_dict(self):
         return {
@@ -55,13 +57,23 @@ class SystemState:
             "lift": self.lift.to_dict(),
             "chassis": self.chassis.to_dict(),
             "timestamp": self.timestamp,
+            "sequence_running": self.sequence_running,
+            "selected_sequence_file": self.selected_sequence_file,
         }
 
 
 class SystemStateService:
     """Build a normalized system snapshot from subsystem singletons."""
 
-    def build_state(self, motors, lift, chassis) -> SystemState:
+    def build_state(
+        self,
+        motors,
+        lift,
+        chassis,
+        *,
+        sequence_running: bool = False,
+        selected_sequence_file: str | None = None,
+    ) -> SystemState:
         gimbal_pos = motors.get_all_pos()
         gimbal = GimbalState(
             yaw=gimbal_pos.get("yaw", 0.0) or 0.0,
@@ -95,4 +107,6 @@ class SystemStateService:
             lift=lift_state,
             chassis=chassis_state,
             timestamp=time.time(),
+            sequence_running=sequence_running,
+            selected_sequence_file=selected_sequence_file,
         )

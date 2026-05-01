@@ -355,8 +355,9 @@ async function saveSequence() {
 }
 
 function runSequence(file: string) {
-  hardware.setSelectedSequenceFile(file)
-  wsClient.send('sequence.run', { file })
+  if (wsClient.send('sequence.run', { file })) {
+    hardware.setSelectedSequenceFile(file)
+  }
 }
 
 function stopSequence() { wsClient.send('sequence.stop') }

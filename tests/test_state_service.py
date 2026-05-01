@@ -78,12 +78,21 @@ class TestSystemState:
         gs = GimbalState(yaw=1.0, pitch=2.0, roll=3.0, enabled=True)
         ls = LiftState(position_mm=500.0, target_mm=600.0, enabled=True)
         cs = ChassisState(speed=0.5, gear="D", battery_voltage=12.0)
-        ss = SystemState(gimbal=gs, lift=ls, chassis=cs, timestamp=1234567890.0)
+        ss = SystemState(
+            gimbal=gs,
+            lift=ls,
+            chassis=cs,
+            timestamp=1234567890.0,
+            sequence_running=True,
+            selected_sequence_file="seq_demo.json",
+        )
         d = ss.to_dict()
         assert d["timestamp"] == 1234567890.0
         assert d["gimbal"]["yaw"] == 1.0
         assert d["lift"]["position_mm"] == 500.0
         assert d["chassis"]["gear"] == "D"
+        assert d["sequence_running"] is True
+        assert d["selected_sequence_file"] == "seq_demo.json"
 
 
 class TestSystemStateService:
@@ -112,7 +121,13 @@ class TestSystemStateService:
 
     def test_build_state(self, mock_motors, mock_lift, mock_chassis):
         svc = SystemStateService()
-        state = svc.build_state(mock_motors, mock_lift, mock_chassis)
+        state = svc.build_state(
+            mock_motors,
+            mock_lift,
+            mock_chassis,
+            sequence_running=True,
+            selected_sequence_file="seq_demo.json",
+        )
 
         assert state.gimbal.yaw == 15.0
         assert state.gimbal.pitch == -5.0
@@ -128,6 +143,8 @@ class TestSystemStateService:
         assert state.chassis.odom_x == 10.0
         assert state.chassis.odom_y == 5.0
         assert state.chassis.odom_theta == 90.0
+        assert state.sequence_running is True
+        assert state.selected_sequence_file == "seq_demo.json"
 
         assert state.timestamp > 0
 

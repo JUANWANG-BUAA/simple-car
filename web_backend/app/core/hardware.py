@@ -515,13 +515,22 @@ class HardwareManager:
     def is_sequence_running(self) -> bool:
         return self._sequence_service.is_running()
 
+    def get_current_sequence_file(self) -> Optional[str]:
+        return self._sequence_service.current_file()
+
     # ==================== 状态查询 ====================
     async def get_state(self) -> SystemState:
         loop = asyncio.get_running_loop()
         return await loop.run_in_executor(None, self._do_get_state)
 
     def _do_get_state(self) -> SystemState:
-        return self._state_service.build_state(self._motors, self._lift, self._chassis)
+        return self._state_service.build_state(
+            self._motors,
+            self._lift,
+            self._chassis,
+            sequence_running=self._sequence_service.is_running(),
+            selected_sequence_file=self._sequence_service.current_file(),
+        )
 
     def get_hardware_runtime(self) -> dict:
         return {

@@ -8,9 +8,10 @@ import time
 import sys
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
+from .core.auth import require_http_auth
 from .core.hardware import get_hardware_manager
 from .core.log_stream import get_log_broadcaster
 from .core.cleanup import register_cleanup
@@ -115,6 +116,27 @@ app.add_middleware(
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
     start_time = time.time()
+
+    if request.url.path.startswith("/api/") and request.url.path != "/api/auth/status":
+        try:
+            require_http_auth(request)
+        except HTTPException as exc:
+            response = JSONResponse(
+                status_code=exc.status_code,
+                content={"detail": exc.detail},
+                headers=exc.headers,
+            )
+            process_time = (time.time() - start_time) * 1000
+
+            logger = get_backend_logger()
+            if logger:
+                client_host = request.client.host if request.client else "unknown"
+                logger.info(
+                    f"HTTP {request.method} {request.url.path} - "
+                    f"{response.status_code} - {process_time:.2f}ms - {client_host}"
+                )
+            return response
+
     response = await call_next(request)
     process_time = (time.time() - start_time) * 1000
 
