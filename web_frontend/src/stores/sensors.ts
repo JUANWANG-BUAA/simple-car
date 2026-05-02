@@ -24,7 +24,7 @@ export const useSensorStore = defineStore('sensors', () => {
   // ==================== State ====================
   const mode = ref<'real' | 'simulation'>('simulation')
   const available = ref(true)
-  
+
   const roscore = ref<ProcessInfo>({
     pid: null,
     pgid: null,
@@ -32,7 +32,7 @@ export const useSensorStore = defineStore('sensors', () => {
     alive: false,
     start_time: null
   })
-  
+
   const nodes = ref<Record<string, SensorNodeInfo>>({
     sensorgps: {
       name: 'sensorgps',
@@ -75,12 +75,12 @@ export const useSensorStore = defineStore('sensors', () => {
       topics: []
     }
   })
-  
+
   const recordStatus = ref<'idle' | 'recording' | 'replaying'>('idle')
   const recordProcess = ref<ProcessInfo>(createStoppedProcess('kitti_recorder'))
   const replayProcess = ref<ProcessInfo>(createStoppedProcess('rosbag_play'))
   const bagFiles = ref<string[]>([])
-  const recordingFolders = ref<Array<{name: string, created: number, created_str: string}>>([])
+  const recordingFolders = ref<Array<{ name: string; created: number; created_str: string }>>([])
   const selectedFolder = ref<string | null>(null)
   const folderContents = ref<{
     folder_name: string
@@ -91,20 +91,20 @@ export const useSensorStore = defineStore('sensors', () => {
       size: number
       size_str: string
       type: string
-      bag_files: Array<{name: string, size: number, size_str: string, is_active: boolean}> | null
+      bag_files: Array<{ name: string; size: number; size_str: string; is_active: boolean }> | null
     }>
   } | null>(null)
   const errorMessage = ref<string | null>(null)
   const loading = ref(false)
   const pendingCommand = ref<string | null>(null)
   const lastUpdate = ref(Date.now())
-  
+
   // 录制计时
   const recordingStartTime = ref<number | null>(null)
-  const recordingDuration = ref(0)  // 秒
+  const recordingDuration = ref(0) // 秒
   const recordingTimer = ref<ReturnType<typeof setInterval> | null>(null)
-  const lastRecordingDuration = ref(0)  // 上次录制时长，用于停止后显示
-  
+  const lastRecordingDuration = ref(0) // 上次录制时长，用于停止后显示
+
   // 系统资源信息
   const systemResources = ref<{
     cpu_percent: number
@@ -115,7 +115,7 @@ export const useSensorStore = defineStore('sensors', () => {
     disk_used_gb: number
     disk_total_gb: number
   } | null>(null)
-  
+
   // ROS图信息
   const rosNodes = ref<RosNodeInfo[]>([])
   const rosTopics = ref<RosTopicInfo[]>([])
@@ -128,18 +128,18 @@ export const useSensorStore = defineStore('sensors', () => {
   const isRecording = computed(() => recordStatus.value === 'recording')
   const isReplaying = computed(() => recordStatus.value === 'replaying')
   const runningNodesCount = computed(() => {
-    return Object.values(nodes.value).filter(n => n.status === 'running').length
+    return Object.values(nodes.value).filter((n) => n.status === 'running').length
   })
   const totalNodesCount = computed(() => Object.keys(nodes.value).length)
   const hasAnyRunning = computed(() => {
     return roscore.value.alive || runningNodesCount.value > 0
   })
   const isCommandPending = computed(() => pendingCommand.value !== null)
-  
+
   // 按包名分组的节点
   const groupedNodes = computed(() => {
     const groups: Record<string, SensorNodeInfo[]> = {}
-    Object.values(nodes.value).forEach(node => {
+    Object.values(nodes.value).forEach((node) => {
       const pkg = node.package
       if (!groups[pkg]) {
         groups[pkg] = []
@@ -148,10 +148,10 @@ export const useSensorStore = defineStore('sensors', () => {
     })
     return groups
   })
-  
+
   // 运行中的ROS节点数
-  const runningRosNodesCount = computed(() => rosNodes.value.filter(n => n.alive).length)
-  
+  const runningRosNodesCount = computed(() => rosNodes.value.filter((n) => n.alive).length)
+
   // 活跃的Topic数
   const activeTopicsCount = computed(() => rosTopics.value.length)
   const statusText = computed(() => {
@@ -167,7 +167,7 @@ export const useSensorStore = defineStore('sensors', () => {
     if (hasAnyRunning.value) return 'status-running'
     return 'status-stopped'
   })
-  
+
   // 录制时长显示文本
   const recordingDurationText = computed(() => {
     if (isRecording.value && recordingStartTime.value) {
@@ -183,23 +183,23 @@ export const useSensorStore = defineStore('sensors', () => {
   // ==================== Actions ====================
   function updateStatus(status: Partial<SensorManagerState>) {
     if (!status) return
-    
+
     if (status.mode) mode.value = status.mode
     if (status.available !== undefined) available.value = status.available
     if (status.error_message !== undefined) errorMessage.value = status.error_message
-    
+
     if (status.roscore) {
       roscore.value = { ...roscore.value, ...status.roscore }
     }
-    
+
     if (status.nodes) {
       for (const [name, nodeData] of Object.entries(status.nodes)) {
         if (nodes.value[name]) {
-          nodes.value[name] = { ...nodes.value[name], ...nodeData as SensorNodeInfo }
+          nodes.value[name] = { ...nodes.value[name], ...(nodeData as SensorNodeInfo) }
         }
       }
     }
-    
+
     if (status.record_status) {
       // 使用 setRecordStatus 来触发自制计时器
       setRecordStatus(status.record_status as 'idle' | 'recording' | 'replaying')
@@ -213,7 +213,7 @@ export const useSensorStore = defineStore('sensors', () => {
     if (status.bag_files) {
       bagFiles.value = status.bag_files
     }
-    
+
     // 更新ROS图信息
     if (status.ros_nodes) {
       rosNodes.value = status.ros_nodes
@@ -221,15 +221,15 @@ export const useSensorStore = defineStore('sensors', () => {
     if (status.ros_topics) {
       rosTopics.value = status.ros_topics
     }
-    
+
     // 更新系统资源信息
     if (status.system_resources) {
       systemResources.value = status.system_resources
     }
-    
+
     lastUpdate.value = Date.now()
   }
-  
+
   function setLoading(value: boolean) {
     loading.value = value
   }
@@ -238,17 +238,17 @@ export const useSensorStore = defineStore('sensors', () => {
     pendingCommand.value = command
     loading.value = command !== null
   }
-  
+
   function setNodeStatus(nodeName: string, status: string) {
     if (nodes.value[nodeName]) {
       nodes.value[nodeName].status = status as 'stopped' | 'starting' | 'running' | 'error' | 'simulation'
     }
   }
-  
+
   function setRecordStatus(status: 'idle' | 'recording' | 'replaying') {
     const prevStatus = recordStatus.value
     recordStatus.value = status
-    
+
     // 开始录制 - 启动计时（如果已经在录制但计时器没启动，也重新启动）
     if (status === 'recording') {
       if (prevStatus !== 'recording' || !recordingTimer.value) {
@@ -260,14 +260,14 @@ export const useSensorStore = defineStore('sensors', () => {
       stopRecordingTimer()
     }
   }
-  
+
   // 启动录制计时
   function startRecordingTimer() {
     // 清除之前的时长记录
     lastRecordingDuration.value = 0
     recordingStartTime.value = Date.now()
     recordingDuration.value = 0
-    
+
     // 每秒更新一次
     recordingTimer.value = setInterval(() => {
       if (recordingStartTime.value) {
@@ -275,7 +275,7 @@ export const useSensorStore = defineStore('sensors', () => {
       }
     }, 1000)
   }
-  
+
   // 停止录制计时
   function stopRecordingTimer() {
     if (recordingTimer.value) {
@@ -289,7 +289,7 @@ export const useSensorStore = defineStore('sensors', () => {
     recordingStartTime.value = null
     recordingDuration.value = 0
   }
-  
+
   // 清除录制时长记录（关闭传感器、强制停止或重新录制时调用）
   function clearRecordingDuration() {
     lastRecordingDuration.value = 0
@@ -300,11 +300,11 @@ export const useSensorStore = defineStore('sensors', () => {
       recordingTimer.value = null
     }
   }
-  
+
   function clearError() {
     errorMessage.value = null
   }
-  
+
   function reset() {
     mode.value = 'simulation'
     available.value = true
@@ -332,7 +332,7 @@ export const useSensorStore = defineStore('sensors', () => {
     // 清除录制计时
     clearRecordingDuration()
   }
-  
+
   // ROS节点展开/折叠
   function toggleNodeExpand(nodeName: string) {
     if (expandedNodes.value.has(nodeName)) {
@@ -341,11 +341,11 @@ export const useSensorStore = defineStore('sensors', () => {
       expandedNodes.value.add(nodeName)
     }
   }
-  
+
   function isNodeExpanded(nodeName: string): boolean {
     return expandedNodes.value.has(nodeName)
   }
-  
+
   // ROS Topic展开/折叠
   function toggleTopicExpand(topicName: string) {
     if (expandedTopics.value.has(topicName)) {
@@ -354,16 +354,16 @@ export const useSensorStore = defineStore('sensors', () => {
       expandedTopics.value.add(topicName)
     }
   }
-  
+
   function isTopicExpanded(topicName: string): boolean {
     return expandedTopics.value.has(topicName)
   }
-  
+
   // 录制文件夹相关
-  function setRecordingFolders(folders: Array<{name: string, created: number, created_str: string}>) {
+  function setRecordingFolders(folders: Array<{ name: string; created: number; created_str: string }>) {
     recordingFolders.value = folders
   }
-  
+
   function selectFolder(folderName: string | null) {
     selectedFolder.value = folderName
     if (folderName) {
@@ -372,11 +372,11 @@ export const useSensorStore = defineStore('sensors', () => {
       folderContents.value = null
     }
   }
-  
+
   function setFolderContents(contents: typeof folderContents.value) {
     folderContents.value = contents
   }
-  
+
   async function fetchRecordingFolders() {
     try {
       const response = await apiFetch('/api/recordings/folders')
@@ -388,7 +388,7 @@ export const useSensorStore = defineStore('sensors', () => {
       console.error('Failed to fetch recording folders:', e)
     }
   }
-  
+
   async function fetchFolderContents(folderName: string) {
     try {
       const response = await apiFetch(`/api/recordings/folder/${encodeURIComponent(folderName)}`)

@@ -2,12 +2,7 @@
   <Teleport to="body">
     <div class="toast-container">
       <TransitionGroup name="toast">
-        <div
-          v-for="toast in toastStore.activeToasts"
-          :key="toast.id"
-          class="toast"
-          :class="toast.type"
-        >
+        <div v-for="toast in toastStore.activeToasts" :key="toast.id" class="toast" :class="toast.type">
           <div class="toast-icon">{{ iconMap[toast.type] }}</div>
           <div class="toast-content">
             <div class="toast-title">{{ toast.title }}</div>
@@ -15,8 +10,8 @@
           </div>
           <button class="toast-close" @click="toastStore.remove(toast.id)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="18" y1="6" x2="6" y2="18"/>
-              <line x1="6" y1="6" x2="18" y2="18"/>
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
             </svg>
           </button>
         </div>
@@ -48,7 +43,7 @@ const iconMap = {
   flex-direction: column;
   gap: 12px;
   pointer-events: none;
-  
+
   @media (max-width: 768px) {
     top: 70px;
     right: 12px;
@@ -61,22 +56,21 @@ const iconMap = {
   align-items: flex-start;
   gap: 12px;
   padding: 14px 18px;
-  background: white;
-  border-radius: 12px;
-  box-shadow: 
-    0 4px 20px rgba(0, 0, 0, 0.12),
-    0 2px 8px rgba(0, 0, 0, 0.08);
+  background: var(--bg-primary);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card-hover);
   min-width: 280px;
   max-width: 400px;
   pointer-events: auto;
   border-left: 4px solid;
-  
+
   @media (max-width: 768px) {
     min-width: auto;
     max-width: none;
     width: 100%;
   }
-  
+
   &.success {
     border-left-color: var(--success);
     .toast-icon {
@@ -84,7 +78,7 @@ const iconMap = {
       color: var(--success);
     }
   }
-  
+
   &.error {
     border-left-color: var(--danger);
     .toast-icon {
@@ -92,7 +86,7 @@ const iconMap = {
       color: var(--danger);
     }
   }
-  
+
   &.warning {
     border-left-color: var(--warning);
     .toast-icon {
@@ -100,7 +94,7 @@ const iconMap = {
       color: var(--warning);
     }
   }
-  
+
   &.info {
     border-left-color: var(--accent-blue);
     .toast-icon {
@@ -152,34 +146,37 @@ const iconMap = {
   border: none;
   color: var(--text-quaternary);
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    background var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
   flex-shrink: 0;
-  
+
   svg {
     width: 16px;
     height: 16px;
   }
-  
+
   &:hover {
     background: var(--bg-tertiary);
     color: var(--text-secondary);
   }
 }
 
-// Toast animations
 .toast-enter-active,
 .toast-leave-active {
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    opacity var(--duration-normal) var(--ease-out),
+    transform var(--duration-normal) var(--ease-out);
 }
 
 .toast-enter-from {
   opacity: 0;
-  transform: translateX(100%) scale(0.9);
+  transform: translateX(100%);
 }
 
 .toast-leave-to {
   opacity: 0;
-  transform: translateX(100%) scale(0.9);
+  transform: translateX(100%);
 }
 
 .toast-leave-active {

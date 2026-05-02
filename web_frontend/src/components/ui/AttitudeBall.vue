@@ -79,13 +79,13 @@ const initThree = () => {
   renderer.setSize(width, height)
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
 
-  // Sphere (vehicle body)
-  const sphereGeometry = new SphereGeometry(1, 32, 32)
+  // Low-noise attitude reference body.
+  const sphereGeometry = new SphereGeometry(1, 40, 28)
   const sphereMaterial = new MeshPhongMaterial({
     color: 0xc56a4a,
-    shininess: 30,
+    shininess: 18,
     transparent: true,
-    opacity: 0.8
+    opacity: 0.72
   })
   sphere = new Mesh(sphereGeometry, sphereMaterial)
   scene.add(sphere)
@@ -96,7 +96,7 @@ const initThree = () => {
     color: 0x8a8880,
     wireframe: true,
     transparent: true,
-    opacity: 0.3
+    opacity: 0.18
   })
   const wireframe = new Mesh(wireframeGeometry, wireframeMaterial)
   sphere.add(wireframe)
@@ -105,9 +105,9 @@ const initThree = () => {
   axesGroup = new Group()
   sphere.add(axesGroup)
 
-  // Roll axis (X) - Red, horizontal left-right
+  // Roll axis (X) - warning amber, horizontal left-right
   const rollAxisGeometry = new CylinderGeometry(0.02, 0.02, 2.5, 8)
-  const rollAxisMaterial = new MeshBasicMaterial({ color: 0xe74c3c })
+  const rollAxisMaterial = new MeshBasicMaterial({ color: 0xc27a2d })
   const rollAxis = new Mesh(rollAxisGeometry, rollAxisMaterial)
   rollAxis.rotation.z = Math.PI / 2
   axesGroup.add(rollAxis)
@@ -118,9 +118,9 @@ const initThree = () => {
   rollArrow.rotation.z = -Math.PI / 2
   axesGroup.add(rollArrow)
 
-  // Yaw axis (Y) - Blue, vertical up-down
+  // Yaw axis (Y) - muted blue, vertical up-down
   const yawAxisGeometry = new CylinderGeometry(0.02, 0.02, 2.5, 8)
-  const yawAxisMaterial = new MeshBasicMaterial({ color: 0x3498db })
+  const yawAxisMaterial = new MeshBasicMaterial({ color: 0x5a8fb5 })
   const yawAxis = new Mesh(yawAxisGeometry, yawAxisMaterial)
   axesGroup.add(yawAxis)
 
@@ -129,9 +129,9 @@ const initThree = () => {
   yawArrow.position.y = 1.35
   axesGroup.add(yawArrow)
 
-  // Pitch axis (Z) - Green, pointing into screen (away from viewer)
+  // Pitch axis (Z) - muted green, pointing into screen (away from viewer)
   const pitchAxisGeometry = new CylinderGeometry(0.02, 0.02, 2.5, 8)
-  const pitchAxisMaterial = new MeshBasicMaterial({ color: 0x27ae60 })
+  const pitchAxisMaterial = new MeshBasicMaterial({ color: 0x5c8a4a })
   const pitchAxis = new Mesh(pitchAxisGeometry, pitchAxisMaterial)
   pitchAxis.rotation.x = Math.PI / 2
   axesGroup.add(pitchAxis)
@@ -232,8 +232,8 @@ watch([() => props.yaw, () => props.pitch, () => props.roll], updateAttitude)
   position: absolute;
   top: var(--space-3);
   right: var(--space-3);
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 1fr;
   gap: var(--space-2);
   pointer-events: none;
 }
@@ -245,14 +245,13 @@ watch([() => props.yaw, () => props.pitch, () => props.roll], updateAttitude)
   gap: var(--space-3);
   min-width: 140px;
   padding: var(--space-2) var(--space-3);
-  background: rgba(250, 249, 245, 0.95);
+  background: var(--bg-primary);
   border: 1px solid var(--separator);
   border-radius: var(--radius-md);
-  backdrop-filter: blur(8px);
 
   .label {
     color: var(--text-tertiary);
-    font-family: var(--font-sans);
+    font-family: var(--font-family);
     font-size: var(--text-xs);
     font-weight: var(--weight-semibold);
     text-transform: uppercase;
@@ -267,15 +266,36 @@ watch([() => props.yaw, () => props.pitch, () => props.roll], updateAttitude)
   }
 
   &.yaw {
-    border-left: 3px solid #3498db;
+    border-left: 3px solid var(--accent-blue);
   }
 
   &.pitch {
-    border-left: 3px solid #27ae60;
+    border-left: 3px solid var(--success);
   }
 
   &.roll {
-    border-left: 3px solid #e74c3c;
+    border-left: 3px solid var(--warning);
+  }
+}
+
+@media (max-width: 768px) {
+  .attitude-overlay {
+    left: var(--space-3);
+    right: var(--space-3);
+    top: var(--space-3);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .attitude-label {
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+    padding: var(--space-2);
+
+    strong {
+      font-size: var(--text-sm);
+    }
   }
 }
 </style>

@@ -35,7 +35,10 @@
       </div>
       <div class="strip-item wide">
         <span class="strip-label">里程</span>
-        <strong>X {{ hardware.chassis.odom_x.toFixed(2) }} Y {{ hardware.chassis.odom_y.toFixed(2) }} θ {{ hardware.chassis.odom_theta.toFixed(1) }}°</strong>
+        <strong
+          >X {{ hardware.chassis.odom_x.toFixed(2) }} Y {{ hardware.chassis.odom_y.toFixed(2) }} θ
+          {{ hardware.chassis.odom_theta.toFixed(1) }}°</strong
+        >
       </div>
     </section>
 
@@ -47,15 +50,47 @@
         <div class="motion-area">
           <div class="dpad">
             <div class="dpad-row">
-              <button class="dpad-btn" :class="{ active: activeDirection === 'forward' }" @mousedown="startMove('forward')" @mouseup="stopMove" @mouseleave="stopMove">▲</button>
+              <button
+                class="dpad-btn"
+                :class="{ active: activeDirection === 'forward' }"
+                @mousedown="startMove('forward')"
+                @mouseup="stopMove"
+                @mouseleave="stopMove"
+              >
+                ▲
+              </button>
             </div>
             <div class="dpad-row">
-              <button class="dpad-btn" :class="{ active: activeDirection === 'left' }" @mousedown="startMove('left')" @mouseup="stopMove" @mouseleave="stopMove">◀</button>
+              <button
+                class="dpad-btn"
+                :class="{ active: activeDirection === 'left' }"
+                @mousedown="startMove('left')"
+                @mouseup="stopMove"
+                @mouseleave="stopMove"
+              >
+                ◀
+              </button>
               <button class="dpad-btn stop" @click="stopMove">■</button>
-              <button class="dpad-btn" :class="{ active: activeDirection === 'right' }" @mousedown="startMove('right')" @mouseup="stopMove" @mouseleave="stopMove">▶</button>
+              <button
+                class="dpad-btn"
+                :class="{ active: activeDirection === 'right' }"
+                @mousedown="startMove('right')"
+                @mouseup="stopMove"
+                @mouseleave="stopMove"
+              >
+                ▶
+              </button>
             </div>
             <div class="dpad-row">
-              <button class="dpad-btn" :class="{ active: activeDirection === 'backward' }" @mousedown="startMove('backward')" @mouseup="stopMove" @mouseleave="stopMove">▼</button>
+              <button
+                class="dpad-btn"
+                :class="{ active: activeDirection === 'backward' }"
+                @mousedown="startMove('backward')"
+                @mouseup="stopMove"
+                @mouseleave="stopMove"
+              >
+                ▼
+              </button>
             </div>
           </div>
 
@@ -119,12 +154,18 @@ function loadCachedValues() {
       const values = JSON.parse(cached)
       return { speed: values.speed ?? 0.5, steering: values.steering ?? 0 }
     }
-  } catch (e) { /* ignore */ }
+  } catch (e) {
+    /* ignore */
+  }
   return { speed: 0.5, steering: 0 }
 }
 
 function saveCachedValues(values: { speed: number; steering: number }) {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(values)) } catch (e) { /* ignore */ }
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(values))
+  } catch (e) {
+    /* ignore */
+  }
 }
 
 const cached = loadCachedValues()
@@ -154,9 +195,15 @@ function stopMove() {
   wsClient.send('chassis.stop')
 }
 
-function setSpeed(val: number) { speed.value = val }
-function setSteering(val: number) { steering.value = val }
-function resetOdometry() { wsClient.send('chassis.reset_odometry') }
+function setSpeed(val: number) {
+  speed.value = val
+}
+function setSteering(val: number) {
+  steering.value = val
+}
+function resetOdometry() {
+  wsClient.send('chassis.reset_odometry')
+}
 </script>
 
 <style scoped lang="scss">
@@ -239,7 +286,9 @@ h1 {
     font-weight: var(--weight-bold);
   }
 
-  &.wide { grid-column: auto; }
+  &.wide {
+    grid-column: auto;
+  }
 }
 
 .strip-label,
@@ -394,7 +443,9 @@ h1 {
     gap: var(--space-3);
   }
 
-  h1 { font-size: var(--text-2xl); }
+  h1 {
+    font-size: var(--text-2xl);
+  }
 
   .heading-actions {
     width: 100%;
@@ -436,7 +487,9 @@ h1 {
     .panel-header {
       padding: var(--space-2) var(--space-3);
 
-      h2 { font-size: var(--text-base); }
+      h2 {
+        font-size: var(--text-base);
+      }
     }
 
     .panel-footer {

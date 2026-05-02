@@ -77,7 +77,7 @@ const ansiToCss: Record<string, string> = {
   '\x1b[96m': '<span class="ansi-bright-cyan">',
   '\x1b[97m': '<span class="ansi-bright-white">',
   '\x1b[1m': '<span class="ansi-bold">',
-  '\x1b[2m': '<span class="ansi-dim">',
+  '\x1b[2m': '<span class="ansi-dim">'
 }
 
 function renderAnsi(text: string) {
@@ -88,7 +88,9 @@ function renderAnsi(text: string) {
   }
   const openTags = (html.match(/<span class="ansi-/g) || []).length
   const closeTags = (html.match(/<\/span>/g) || []).length
-  for (let i = 0; i < openTags - closeTags; i++) { html += '</span>' }
+  for (let i = 0; i < openTags - closeTags; i++) {
+    html += '</span>'
+  }
   return html
 }
 
@@ -100,7 +102,10 @@ function scrollToTop() {
 
 function connect() {
   if (ws?.readyState === WebSocket.OPEN || ws?.readyState === WebSocket.CONNECTING) return
-  if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null }
+  if (heartbeatTimer) {
+    clearInterval(heartbeatTimer)
+    heartbeatTimer = null
+  }
   intentionallyClosed = false
 
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
@@ -126,12 +131,17 @@ function connect() {
 
   ws.onclose = () => {
     logStore.setConnected(false)
-    if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null }
+    if (heartbeatTimer) {
+      clearInterval(heartbeatTimer)
+      heartbeatTimer = null
+    }
     if (intentionallyClosed) return
     const delay = Math.min(RECONNECT_BASE_MS * 2 ** reconnectAttempts, RECONNECT_MAX_MS)
     reconnectAttempts += 1
     if (reconnectTimer) clearTimeout(reconnectTimer)
-    reconnectTimer = setTimeout(() => { if (!logStore.isConnected) connect() }, delay)
+    reconnectTimer = setTimeout(() => {
+      if (!logStore.isConnected) connect()
+    }, delay)
   }
 
   ws.onerror = () => {}
@@ -139,29 +149,51 @@ function connect() {
 
 function disconnect() {
   intentionallyClosed = true
-  if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null }
-  if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null }
+  if (heartbeatTimer) {
+    clearInterval(heartbeatTimer)
+    heartbeatTimer = null
+  }
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer)
+    reconnectTimer = null
+  }
   reconnectAttempts = 0
-  if (ws) { ws.close(); ws = null }
+  if (ws) {
+    ws.close()
+    ws = null
+  }
 }
 
-function reconnect() { disconnect(); logStore.clearLogs(); connect() }
-function clearLogs() { logStore.clearLogs() }
-function togglePause() { logStore.togglePause() }
+function reconnect() {
+  disconnect()
+  logStore.clearLogs()
+  connect()
+}
+function clearLogs() {
+  logStore.clearLogs()
+}
+function togglePause() {
+  logStore.togglePause()
+}
 
-watch(() => logStore.isPaused, (paused) => {
-  if (!paused && logStore.pendingCount > 0) {
-    logStore.setPendingCount(0)
-    nextTick(() => scrollToTop())
+watch(
+  () => logStore.isPaused,
+  (paused) => {
+    if (!paused && logStore.pendingCount > 0) {
+      logStore.setPendingCount(0)
+      nextTick(() => scrollToTop())
+    }
   }
-})
+)
 
 onMounted(() => {
   logStore.updateLastVisitTime()
   connect()
 })
 
-onUnmounted(() => { disconnect() })
+onUnmounted(() => {
+  disconnect()
+})
 </script>
 
 <style scoped lang="scss">
@@ -218,10 +250,14 @@ h1 {
   font-size: var(--text-sm);
   cursor: pointer;
 
-  input { accent-color: var(--accent); }
+  input {
+    accent-color: var(--accent);
+  }
 }
 
-.spacer { flex: 1; }
+.spacer {
+  flex: 1;
+}
 
 .log-container {
   flex: 1;
@@ -273,27 +309,65 @@ h1 {
   font-weight: var(--weight-semibold);
 }
 
-:deep(.ansi-black) { color: #333; }
-:deep(.ansi-red) { color: var(--danger); }
-:deep(.ansi-green) { color: var(--success); }
-:deep(.ansi-yellow) { color: var(--warning); }
-:deep(.ansi-blue) { color: var(--accent-blue); }
-:deep(.ansi-magenta) { color: #bc3fbc; }
-:deep(.ansi-cyan) { color: #11a8cd; }
-:deep(.ansi-white) { color: var(--text-primary); }
-:deep(.ansi-bright-black) { color: var(--text-tertiary); }
-:deep(.ansi-bright-red) { color: var(--danger-hover); }
-:deep(.ansi-bright-green) { color: var(--success); }
-:deep(.ansi-bright-yellow) { color: var(--warning); }
-:deep(.ansi-bright-blue) { color: var(--accent-blue); }
-:deep(.ansi-bright-magenta) { color: #d670d6; }
-:deep(.ansi-bright-cyan) { color: #29b8db; }
-:deep(.ansi-bright-white) { color: #fff; }
-:deep(.ansi-bold) { font-weight: var(--weight-bold); }
-:deep(.ansi-dim) { opacity: 0.6; }
+:deep(.ansi-black) {
+  color: #333;
+}
+:deep(.ansi-red) {
+  color: var(--danger);
+}
+:deep(.ansi-green) {
+  color: var(--success);
+}
+:deep(.ansi-yellow) {
+  color: var(--warning);
+}
+:deep(.ansi-blue) {
+  color: var(--accent-blue);
+}
+:deep(.ansi-magenta) {
+  color: #bc3fbc;
+}
+:deep(.ansi-cyan) {
+  color: #11a8cd;
+}
+:deep(.ansi-white) {
+  color: var(--text-primary);
+}
+:deep(.ansi-bright-black) {
+  color: var(--text-tertiary);
+}
+:deep(.ansi-bright-red) {
+  color: var(--danger-hover);
+}
+:deep(.ansi-bright-green) {
+  color: var(--success);
+}
+:deep(.ansi-bright-yellow) {
+  color: var(--warning);
+}
+:deep(.ansi-bright-blue) {
+  color: var(--accent-blue);
+}
+:deep(.ansi-bright-magenta) {
+  color: #d670d6;
+}
+:deep(.ansi-bright-cyan) {
+  color: #29b8db;
+}
+:deep(.ansi-bright-white) {
+  color: #fff;
+}
+:deep(.ansi-bold) {
+  font-weight: var(--weight-bold);
+}
+:deep(.ansi-dim) {
+  opacity: 0.6;
+}
 
 @include mobile {
-  h1 { font-size: var(--text-2xl); }
+  h1 {
+    font-size: var(--text-2xl);
+  }
 
   .heading-actions {
     flex-wrap: wrap;

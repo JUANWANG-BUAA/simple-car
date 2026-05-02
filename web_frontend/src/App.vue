@@ -104,9 +104,15 @@
           <span class="expand-hint">{{ statusExpanded ? '收起' : '详情' }}</span>
         </div>
         <div v-if="statusExpanded" class="status-expanded">
-          <div class="status-row"><span>电压</span><span>{{ formatNumber(hardware.chassis.battery_voltage, 1) }}V</span></div>
-          <div class="status-row"><span>IP</span><span class="font-mono">{{ localIP }}</span></div>
-          <div class="status-row"><span>时间</span><span>{{ currentTime }}</span></div>
+          <div class="status-row">
+            <span>电压</span><span>{{ formatNumber(hardware.chassis.battery_voltage, 1) }}V</span>
+          </div>
+          <div class="status-row">
+            <span>IP</span><span class="font-mono">{{ localIP }}</span>
+          </div>
+          <div class="status-row">
+            <span>时间</span><span>{{ currentTime }}</span>
+          </div>
         </div>
       </div>
     </footer>
@@ -254,7 +260,9 @@ async function fetchNetworkInfo() {
       localIP.value = data.tailscale_ip || data.primary_ip || window.location.hostname
       return
     }
-  } catch (e) { /* fall through */ }
+  } catch (e) {
+    /* fall through */
+  }
   localIP.value = window.location.hostname
 }
 
@@ -270,8 +278,11 @@ async function initializeAuth() {
 function updateTime() {
   const now = new Date()
   currentTime.value = now.toLocaleString('zh-CN', {
-    month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', second: '2-digit'
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
   })
 }
 
@@ -288,14 +299,18 @@ onMounted(async () => {
   fetchNetworkInfo()
   updateTime()
   timeTimer = setInterval(updateTime, 1000)
-  Object.entries(handlers).forEach(([type, handler]) => { wsClient.on(type, handler) })
+  Object.entries(handlers).forEach(([type, handler]) => {
+    wsClient.on(type, handler)
+  })
   wsClient.connect()
 })
 
 onUnmounted(() => {
   window.removeEventListener('resize', checkMobile)
   if (timeTimer) clearInterval(timeTimer)
-  Object.entries(handlers).forEach(([type, handler]) => { wsClient.off(type, handler) })
+  Object.entries(handlers).forEach(([type, handler]) => {
+    wsClient.off(type, handler)
+  })
   wsClient.disconnect()
 })
 </script>
@@ -303,7 +318,7 @@ onUnmounted(() => {
 <style lang="scss">
 @use './styles/design-system.scss' as *;
 @use './styles/mixins-v2.scss' as *;
-@use './styles/global.scss';
+@use './styles/global';
 
 .app {
   display: flex;
@@ -315,7 +330,9 @@ onUnmounted(() => {
 /* ---- Top bar ---- */
 .top-bar {
   position: fixed;
-  top: 0; left: 0; right: 0;
+  top: 0;
+  left: 0;
+  right: 0;
   z-index: var(--z-fixed);
   height: var(--nav-height);
   background: var(--bg-primary);
@@ -352,7 +369,6 @@ onUnmounted(() => {
   font-family: var(--font-heading);
   font-size: 17px;
   font-weight: var(--weight-bold);
-  letter-spacing: -0.01em;
 }
 
 /* ---- Nav ---- */
@@ -377,7 +393,9 @@ onUnmounted(() => {
   font-size: var(--text-base);
   font-weight: var(--weight-medium);
   white-space: nowrap;
-  transition: background var(--duration-fast), color var(--duration-fast);
+  transition:
+    background var(--duration-fast),
+    color var(--duration-fast);
 
   &:hover {
     background: var(--bg-hover);
@@ -419,7 +437,8 @@ onUnmounted(() => {
   background: transparent;
   cursor: pointer;
 
-  &:hover, &.active {
+  &:hover,
+  &.active {
     color: var(--accent);
     background: var(--accent-subtle);
   }
@@ -434,7 +453,9 @@ onUnmounted(() => {
   @include mobile {
     width: 36px;
     padding: 0;
-    .btn-text { display: none; }
+    .btn-text {
+      display: none;
+    }
   }
 }
 
@@ -454,7 +475,9 @@ onUnmounted(() => {
 /* ---- Status bar (desktop) ---- */
 .status-bar {
   position: fixed;
-  left: 0; right: 0; bottom: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: var(--z-fixed);
   height: var(--status-bar-height);
   background: var(--bg-primary);
@@ -562,11 +585,13 @@ onUnmounted(() => {
 /* ---- Mobile status ---- */
 .status-bar-mobile {
   position: fixed;
-  left: 0; right: 0; bottom: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: var(--z-fixed);
   background: var(--bg-primary);
   box-shadow: 0 -0.5px 0 0 rgba(0, 0, 0, 0.08);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0);
 }
 
 .status-bar-mobile-inner {
@@ -603,12 +628,13 @@ onUnmounted(() => {
   inset: 0;
   z-index: var(--z-overlay);
   background: rgba(0, 0, 0, 0.2);
-  backdrop-filter: blur(4px);
 }
 
 .mobile-drawer {
   position: fixed;
-  top: 0; right: 0; bottom: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
   z-index: var(--z-modal);
   display: flex;
   flex-direction: column;
@@ -680,12 +706,15 @@ onUnmounted(() => {
 
 .page-enter-active,
 .page-leave-active {
-  transition: opacity var(--duration-slow) var(--ease-out),
-              transform var(--duration-slow) var(--ease-out);
+  transition:
+    opacity var(--duration-normal) var(--ease-out),
+    transform var(--duration-normal) var(--ease-out);
 }
-.page-enter-from,
-.page-leave-to {
+.page-enter-from {
   opacity: 0;
   transform: translateY(4px);
+}
+.page-leave-to {
+  opacity: 0;
 }
 </style>

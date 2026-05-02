@@ -7,7 +7,7 @@
   >
     <span v-if="loading" class="btn-spinner">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <circle cx="12" cy="12" r="10" stroke-dasharray="60" stroke-dashoffset="20"/>
+        <circle cx="12" cy="12" r="10" stroke-dasharray="60" stroke-dashoffset="20" />
       </svg>
     </span>
     <span class="btn-text"><slot /></span>
@@ -45,7 +45,7 @@ defineEmits(['click'])
   height: 40px;
   padding: 0 var(--space-5);
   border: none;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   font-family: var(--font-family);
   font-size: var(--text-base);
   font-weight: var(--weight-semibold);
@@ -54,22 +54,39 @@ defineEmits(['click'])
   white-space: nowrap;
   transition: background var(--duration-fast) var(--ease-out);
 
-  &.sm { height: 34px; padding: 0 var(--space-3); font-size: var(--text-sm); border-radius: var(--radius-md); }
-  &.lg { height: 48px; padding: 0 var(--space-6); font-size: var(--text-lg); }
-  &.block { width: 100%; }
+  &.sm {
+    height: 34px;
+    padding: 0 var(--space-3);
+    font-size: var(--text-sm);
+    border-radius: var(--radius-md);
+  }
+  &.lg {
+    height: 48px;
+    padding: 0 var(--space-6);
+    font-size: var(--text-lg);
+  }
+  &.block {
+    width: 100%;
+  }
 
   &.primary {
     background: var(--accent);
     color: var(--text-inverse);
-    &:hover { background: var(--accent-hover); }
-    &:active { background: var(--accent-active); }
+    &:hover {
+      background: var(--accent-hover);
+    }
+    &:active {
+      background: var(--accent-active);
+    }
   }
 
   &.secondary {
     background: var(--bg-primary);
     color: var(--text-primary);
     border: 0.5px solid var(--separator);
-    &:hover { background: var(--bg-secondary); }
+    &:hover {
+      background: var(--bg-secondary);
+    }
   }
 
   &.ghost {
@@ -84,10 +101,14 @@ defineEmits(['click'])
   &.danger {
     background: var(--danger);
     color: var(--text-inverse);
-    &:hover { background: var(--danger); }
+    &:hover {
+      background: var(--danger-hover);
+    }
   }
 
-  &.loading .btn-text { opacity: 0.7; }
+  &.loading .btn-text {
+    opacity: 0.7;
+  }
 
   &:disabled {
     opacity: 0.4;
@@ -100,11 +121,18 @@ defineEmits(['click'])
   width: 18px;
   height: 18px;
   animation: spin 1s linear infinite;
-  svg { width: 100%; height: 100%; }
+  svg {
+    width: 100%;
+    height: 100%;
+  }
 }
 
 @keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 </style>

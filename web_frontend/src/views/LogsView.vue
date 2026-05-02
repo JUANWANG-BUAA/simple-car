@@ -34,15 +34,17 @@
         <option value="sensor">传感器</option>
         <option value="can">CAN</option>
       </select>
-      <input v-model="searchKeyword" type="text" placeholder="搜索日志..." class="search-input" @keyup.enter="searchInFile" />
+      <input
+        v-model="searchKeyword"
+        type="text"
+        placeholder="搜索日志..."
+        class="search-input"
+        @keyup.enter="searchInFile"
+      />
       <button class="btn-search" @click="searchInFile">搜索</button>
       <div class="spacer"></div>
-      <label class="checkbox-option">
-        <input type="checkbox" v-model="autoScroll" /> 自动滚动
-      </label>
-      <label class="checkbox-option">
-        <input type="checkbox" v-model="showTimestamp" /> 时间戳
-      </label>
+      <label class="checkbox-option"> <input type="checkbox" v-model="autoScroll" /> 自动滚动 </label>
+      <label class="checkbox-option"> <input type="checkbox" v-model="showTimestamp" /> 时间戳 </label>
     </div>
 
     <div class="logs-layout">
@@ -58,7 +60,8 @@
               </div>
               <div v-show="expandedDates[group.date]" class="date-files">
                 <div
-                  v-for="file in group.files" :key="file.path"
+                  v-for="file in group.files"
+                  :key="file.path"
                   class="file-item"
                   :class="{ active: selectedFile?.path === file.path }"
                   @click="selectFile(file)"
@@ -93,7 +96,8 @@
           </div>
           <div v-else class="log-content">
             <div
-              v-for="(line, index) in displayedLines" :key="index"
+              v-for="(line, index) in displayedLines"
+              :key="index"
               class="log-line"
               :class="[getLineLevel(line), { highlight: isHighlighted(line) }]"
             >
@@ -103,7 +107,9 @@
               <span class="line-text" v-html="formatColoredText(line.text)"></span>
             </div>
             <div v-if="hasMoreLines" class="load-more">
-              <button class="btn-load-more" @click="loadMoreLines">加载更多 ({{ logLines.length - displayedLines.length }} 行)</button>
+              <button class="btn-load-more" @click="loadMoreLines">
+                加载更多 ({{ logLines.length - displayedLines.length }} 行)
+              </button>
             </div>
           </div>
         </div>
@@ -125,7 +131,11 @@
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { apiFetch } from '../utils/api'
 import { Button, Icon } from '../components/ui'
-const STORAGE_KEYS = { filters: 'logs_view_filters', expandedDates: 'logs_view_expanded', lastFile: 'logs_view_last_file' }
+const STORAGE_KEYS = {
+  filters: 'logs_view_filters',
+  expandedDates: 'logs_view_expanded',
+  lastFile: 'logs_view_last_file'
+}
 
 function loadCachedState() {
   try {
@@ -133,15 +143,22 @@ function loadCachedState() {
     const expanded = JSON.parse(localStorage.getItem(STORAGE_KEYS.expandedDates) || '{}')
     const lastFile = localStorage.getItem(STORAGE_KEYS.lastFile)
     return { filters, expanded, lastFile }
-  } catch (e) { return { filters: {}, expanded: {}, lastFile: null } }
+  } catch (e) {
+    return { filters: {}, expanded: {}, lastFile: null }
+  }
 }
 
 function saveCachedState() {
   try {
-    localStorage.setItem(STORAGE_KEYS.filters, JSON.stringify({ date: selectedDate.value, module: selectedModule.value, type: selectedType.value }))
+    localStorage.setItem(
+      STORAGE_KEYS.filters,
+      JSON.stringify({ date: selectedDate.value, module: selectedModule.value, type: selectedType.value })
+    )
     localStorage.setItem(STORAGE_KEYS.expandedDates, JSON.stringify(expandedDates.value))
     if (selectedFile.value) localStorage.setItem(STORAGE_KEYS.lastFile, selectedFile.value.path)
-  } catch (e) { /* ignore */ }
+  } catch (e) {
+    /* ignore */
+  }
 }
 
 const cached = loadCachedState()
@@ -161,12 +178,12 @@ const loading = ref(false)
 const logViewer = ref<HTMLElement | null>(null)
 
 const availableDates = computed(() => {
-  const dates = new Set(logFiles.value.map(f => f.date))
+  const dates = new Set(logFiles.value.map((f) => f.date))
   return Array.from(dates).sort().reverse()
 })
 
 const filteredFiles = computed(() => {
-  return logFiles.value.filter(file => {
+  return logFiles.value.filter((file) => {
     if (selectedDate.value && file.date !== selectedDate.value) return false
     if (selectedModule.value && file.module !== selectedModule.value) return false
     if (selectedType.value && file.type !== selectedType.value) return false
@@ -176,24 +193,28 @@ const filteredFiles = computed(() => {
 
 const groupedFiles = computed(() => {
   const groups: Record<string, any[]> = {}
-  filteredFiles.value.forEach(file => {
+  filteredFiles.value.forEach((file) => {
     if (!groups[file.date]) groups[file.date] = []
     groups[file.date].push(file)
   })
-  return Object.entries(groups).sort(([a], [b]) => b.localeCompare(a)).map(([date, files]) => ({
-    date,
-    files: files.sort((a: any, b: any) => b.mtime - a.mtime)
-  }))
+  return Object.entries(groups)
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([date, files]) => ({
+      date,
+      files: files.sort((a: any, b: any) => b.mtime - a.mtime)
+    }))
 })
 
 const displayedLines = computed(() => {
-  const reversed = [...logLines.value].reverse().map((line, idx) => ({ ...line, displayNumber: logLines.value.length - idx }))
+  const reversed = [...logLines.value]
+    .reverse()
+    .map((line, idx) => ({ ...line, displayNumber: logLines.value.length - idx }))
   return reversed.slice(0, displayedCount.value)
 })
 
 const hasMoreLines = computed(() => displayedCount.value < logLines.value.length)
-const errorCount = computed(() => logLines.value.filter(l => l.level === 'ERROR').length)
-const warnCount = computed(() => logLines.value.filter(l => l.level === 'WARN').length)
+const errorCount = computed(() => logLines.value.filter((l) => l.level === 'ERROR').length)
+const warnCount = computed(() => logLines.value.filter((l) => l.level === 'WARN').length)
 
 async function fetchLogFiles() {
   try {
@@ -212,13 +233,15 @@ async function fetchLogFiles() {
       }
     })
     if (cached.lastFile) {
-      const last = logFiles.value.find(f => f.path === cached.lastFile)
+      const last = logFiles.value.find((f) => f.path === cached.lastFile)
       if (last) expandedDates.value[last.date] = true
     }
     if (Object.keys(expandedDates.value).length === 0 && groupedFiles.value.length > 0) {
       expandedDates.value[groupedFiles.value[0].date] = true
     }
-  } catch (e) { /* ignore */ }
+  } catch (e) {
+    /* ignore */
+  }
 }
 
 function getFileType(filename: string) {
@@ -230,7 +253,13 @@ function getFileType(filename: string) {
 }
 
 function getFileIcon(type: string) {
-  const icons: Record<string, string> = { app: 'terminal', state: 'dashboard', sensor: 'sensors', can: 'settings', other: 'folder' }
+  const icons: Record<string, string> = {
+    app: 'terminal',
+    state: 'dashboard',
+    sensor: 'sensors',
+    can: 'settings',
+    other: 'folder'
+  }
   return icons[type] || 'folder'
 }
 
@@ -257,7 +286,9 @@ async function selectFile(file: any) {
     })
   } catch (e) {
     logLines.value = [{ number: 1, text: 'Error: Failed to load log file', level: 'ERROR' }]
-  } finally { loading.value = false }
+  } finally {
+    loading.value = false
+  }
 }
 
 async function flushLogFile() {
@@ -271,11 +302,17 @@ function parseLogLine(text: string, number: number) {
   if (timeMatch) line.timestamp = timeMatch[1]
   const levelMatch = text.match(/\b(ERROR|WARN|INFO|DEBUG)\b/)
   if (levelMatch) line.level = levelMatch[1]
-  line.text = text.replace(/^\d{2}:\d{2}:\d{2}\s*/, '').replace(/\[\d{8}_\d+\.\w+\]\s*/, '').replace(/\b(ERROR|WARN|INFO|DEBUG)\b\s*/, '').trim()
+  line.text = text
+    .replace(/^\d{2}:\d{2}:\d{2}\s*/, '')
+    .replace(/\[\d{8}_\d+\.\w+\]\s*/, '')
+    .replace(/\b(ERROR|WARN|INFO|DEBUG)\b\s*/, '')
+    .trim()
   return line
 }
 
-function getLineLevel(line: any) { return line.level?.toLowerCase() || '' }
+function getLineLevel(line: any) {
+  return line.level?.toLowerCase() || ''
+}
 
 function formatColoredText(text: string) {
   if (!text) return ''
@@ -283,9 +320,16 @@ function formatColoredText(text: string) {
   html = html.replace(/\[([A-Z_]+)\]/g, '<span class="log-module">[$1]</span>')
   html = html.replace(/(-?\d+\.?\d*)/g, '<span class="log-number">$1</span>')
   const statusWords: Record<string, string> = {
-    ARRIVED: 'log-status-arrived', MOVING: 'log-status-moving', IDLE: 'log-status-idle',
-    UP: 'log-status-up', DOWN: 'log-status-down', STOP: 'log-status-stop',
-    FWD: 'log-status-fwd', REV: 'log-status-rev', ON: 'log-status-on', OFF: 'log-status-off'
+    ARRIVED: 'log-status-arrived',
+    MOVING: 'log-status-moving',
+    IDLE: 'log-status-idle',
+    UP: 'log-status-up',
+    DOWN: 'log-status-down',
+    STOP: 'log-status-stop',
+    FWD: 'log-status-fwd',
+    REV: 'log-status-rev',
+    ON: 'log-status-on',
+    OFF: 'log-status-off'
   }
   for (const [word, cls] of Object.entries(statusWords)) {
     html = html.replace(new RegExp(`\\b${word}\\b`, 'g'), `<span class="${cls}">${word}</span>`)
@@ -306,7 +350,9 @@ function isHighlighted(line: any) {
 
 function searchInFile() {
   if (!searchKeyword.value || !logLines.value.length) return
-  const matchIndex = logLines.value.findIndex(l => l.original.toLowerCase().includes(searchKeyword.value.toLowerCase()))
+  const matchIndex = logLines.value.findIndex((l) =>
+    l.original.toLowerCase().includes(searchKeyword.value.toLowerCase())
+  )
   if (matchIndex >= 0) {
     if (matchIndex >= displayedCount.value) displayedCount.value = matchIndex + 50
     nextTick(() => {
@@ -316,31 +362,48 @@ function searchInFile() {
   }
 }
 
-function loadMoreLines() { displayedCount.value += 200 }
+function loadMoreLines() {
+  displayedCount.value += 200
+}
 function downloadLog() {
   if (!selectedFile.value || !logLines.value.length) return
   const content = logLines.value.map((l: any) => l.original).join('\n')
   const blob = new Blob([content], { type: 'text/plain' })
   const url = URL.createObjectURL(blob)
-  const a = document.createElement('a'); a.href = url; a.download = selectedFile.value.name; a.click()
+  const a = document.createElement('a')
+  a.href = url
+  a.download = selectedFile.value.name
+  a.click()
   URL.revokeObjectURL(url)
 }
 
-function clearFilters() { selectedDate.value = ''; selectedModule.value = ''; selectedType.value = ''; searchKeyword.value = ''; saveCachedState() }
+function clearFilters() {
+  selectedDate.value = ''
+  selectedModule.value = ''
+  selectedType.value = ''
+  searchKeyword.value = ''
+  saveCachedState()
+}
 function formatDate(dateStr: string) {
   if (!dateStr || dateStr === 'unknown') return '未知日期'
   const str = dateStr.replace(/-/g, '')
   if (str.length === 8) return `${str.slice(0, 4)}-${str.slice(4, 6)}-${str.slice(6, 8)}`
   return dateStr
 }
-function formatSize(bytes: number) { if (bytes < 1024) return bytes + ' B'; if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB'; return (bytes / (1024 * 1024)).toFixed(1) + ' MB' }
+function formatSize(bytes: number) {
+  if (bytes < 1024) return bytes + ' B'
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB'
+  return (bytes / (1024 * 1024)).toFixed(1) + ' MB'
+}
 
 watch([selectedDate, selectedModule, selectedType], () => {
   if (selectedDate.value) expandedDates.value[selectedDate.value] = true
   saveCachedState()
 })
 
-onMounted(() => { fetchLogFiles() })
+onMounted(() => {
+  fetchLogFiles()
+})
 </script>
 
 <style scoped lang="scss">
@@ -399,7 +462,9 @@ h1 {
   font-size: var(--text-xs);
   outline: none;
 
-  &:focus { border-color: var(--accent); }
+  &:focus {
+    border-color: var(--accent);
+  }
 }
 
 .search-input {
@@ -412,7 +477,9 @@ h1 {
   outline: none;
   width: 160px;
 
-  &:focus { border-color: var(--accent); }
+  &:focus {
+    border-color: var(--accent);
+  }
 }
 
 .btn-search {
@@ -425,7 +492,9 @@ h1 {
   font-weight: var(--weight-semibold);
   cursor: pointer;
 
-  &:hover { background: var(--accent-hover); }
+  &:hover {
+    background: var(--accent-hover);
+  }
 }
 
 .checkbox-option {
@@ -437,10 +506,14 @@ h1 {
   cursor: pointer;
   white-space: nowrap;
 
-  input { accent-color: var(--accent); }
+  input {
+    accent-color: var(--accent);
+  }
 }
 
-.spacer { flex: 1; }
+.spacer {
+  flex: 1;
+}
 
 .logs-layout {
   display: grid;
@@ -472,9 +545,14 @@ h1 {
   font-size: var(--text-sm);
 }
 
-.file-tree { display: flex; flex-direction: column; }
+.file-tree {
+  display: flex;
+  flex-direction: column;
+}
 
-.date-group { margin-bottom: 2px; }
+.date-group {
+  margin-bottom: 2px;
+}
 
 .date-header {
   display: flex;
@@ -486,12 +564,22 @@ h1 {
   color: var(--text-secondary);
   border-radius: var(--radius-sm);
 
-  &:hover { background: var(--bg-tertiary); }
+  &:hover {
+    background: var(--bg-tertiary);
+  }
 }
 
-.toggle-icon { font-size: 10px; color: var(--text-tertiary); }
-.date-label { font-weight: var(--weight-semibold); }
-.date-count { color: var(--text-quaternary); font-size: 11px; }
+.toggle-icon {
+  font-size: 10px;
+  color: var(--text-tertiary);
+}
+.date-label {
+  font-weight: var(--weight-semibold);
+}
+.date-count {
+  color: var(--text-quaternary);
+  font-size: 11px;
+}
 
 .file-item {
   display: flex;
@@ -501,7 +589,9 @@ h1 {
   cursor: pointer;
   border-radius: var(--radius-sm);
 
-  &:hover { background: var(--bg-tertiary); }
+  &:hover {
+    background: var(--bg-tertiary);
+  }
 
   &.active {
     background: var(--accent-subtle);
@@ -521,10 +611,22 @@ h1 {
   flex-shrink: 0;
 }
 
-.icon-app { background: var(--accent-blue-subtle); border-color: var(--accent-blue); }
-.icon-state { background: var(--success-subtle); border-color: var(--success); }
-.icon-sensor { background: var(--warning-subtle); border-color: var(--warning); }
-.icon-can { background: var(--accent-subtle); border-color: var(--accent); }
+.icon-app {
+  background: var(--accent-blue-subtle);
+  border-color: var(--accent-blue);
+}
+.icon-state {
+  background: var(--success-subtle);
+  border-color: var(--success);
+}
+.icon-sensor {
+  background: var(--warning-subtle);
+  border-color: var(--warning);
+}
+.icon-can {
+  background: var(--accent-subtle);
+  border-color: var(--accent);
+}
 
 .file-info {
   flex: 1;
@@ -554,8 +656,12 @@ h1 {
   border-radius: 50%;
   flex-shrink: 0;
 
-  &.error { background: var(--danger); }
-  &.warn { background: var(--warning); }
+  &.error {
+    background: var(--danger);
+  }
+  &.warn {
+    background: var(--warning);
+  }
 }
 
 .content-area {
@@ -588,7 +694,9 @@ h1 {
   font-size: var(--text-sm);
 }
 
-.log-content { padding: var(--space-2) 0; }
+.log-content {
+  padding: var(--space-2) 0;
+}
 
 .log-line {
   display: flex;
@@ -597,9 +705,13 @@ h1 {
   word-break: break-all;
   cursor: default;
 
-  &:hover { background: var(--bg-hover); }
+  &:hover {
+    background: var(--bg-hover);
+  }
 
-  &.highlight { background: var(--warning-subtle); }
+  &.highlight {
+    background: var(--warning-subtle);
+  }
 }
 
 .line-num {
@@ -624,30 +736,61 @@ h1 {
   font-weight: var(--weight-bold);
 }
 
-.line-text { color: var(--text-primary); flex: 1; }
+.line-text {
+  color: var(--text-primary);
+  flex: 1;
+}
 
-.log-line.error .line-level { color: var(--danger); }
-.log-line.warn .line-level { color: var(--warning); }
-.log-line.info .line-level { color: var(--accent-blue); }
-.log-line.debug .line-level { color: var(--text-tertiary); }
+.log-line.error .line-level {
+  color: var(--danger);
+}
+.log-line.warn .line-level {
+  color: var(--warning);
+}
+.log-line.info .line-level {
+  color: var(--accent-blue);
+}
+.log-line.debug .line-level {
+  color: var(--text-tertiary);
+}
 
-:deep(.log-module) { color: var(--accent-blue); font-weight: var(--weight-semibold); }
-:deep(.log-number) { color: var(--accent-green); font-weight: var(--weight-semibold); }
+:deep(.log-module) {
+  color: var(--accent-blue);
+  font-weight: var(--weight-semibold);
+}
+:deep(.log-number) {
+  color: var(--accent-green);
+  font-weight: var(--weight-semibold);
+}
 
 :deep(.log-status-arrived),
 :deep(.log-status-up),
 :deep(.log-status-fwd),
-:deep(.log-status-on) { color: var(--success); font-weight: var(--weight-semibold); }
+:deep(.log-status-on) {
+  color: var(--success);
+  font-weight: var(--weight-semibold);
+}
 
-:deep(.log-status-moving) { color: var(--warning); font-weight: var(--weight-semibold); }
-:deep(.log-status-idle) { color: var(--text-tertiary); }
+:deep(.log-status-moving) {
+  color: var(--warning);
+  font-weight: var(--weight-semibold);
+}
+:deep(.log-status-idle) {
+  color: var(--text-tertiary);
+}
 
 :deep(.log-status-down),
 :deep(.log-status-rev),
 :deep(.log-status-stop),
-:deep(.log-status-off) { color: var(--danger); font-weight: var(--weight-semibold); }
+:deep(.log-status-off) {
+  color: var(--danger);
+  font-weight: var(--weight-semibold);
+}
 
-.load-more { padding: var(--space-4); text-align: center; }
+.load-more {
+  padding: var(--space-4);
+  text-align: center;
+}
 
 .btn-load-more {
   padding: var(--space-2) var(--space-4);
@@ -658,7 +801,11 @@ h1 {
   font-size: var(--text-xs);
   cursor: pointer;
 
-  &:hover { background: var(--accent); border-color: var(--accent); color: white; }
+  &:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: white;
+  }
 }
 
 .content-footer {
@@ -676,8 +823,14 @@ h1 {
   color: var(--text-secondary);
 }
 
-.stat-error { color: var(--danger); font-weight: var(--weight-semibold); }
-.stat-warn { color: var(--warning); font-weight: var(--weight-semibold); }
+.stat-error {
+  color: var(--danger);
+  font-weight: var(--weight-semibold);
+}
+.stat-warn {
+  color: var(--warning);
+  font-weight: var(--weight-semibold);
+}
 
 .btn-clear-filters {
   padding: 4px 12px;
@@ -688,11 +841,16 @@ h1 {
   font-size: var(--text-xs);
   cursor: pointer;
 
-  &:hover { border-color: var(--accent); color: var(--accent); }
+  &:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
 }
 
 @include mobile {
-  h1 { font-size: var(--text-2xl); }
+  h1 {
+    font-size: var(--text-2xl);
+  }
 
   .filter-toolbar {
     display: grid;
@@ -718,7 +876,9 @@ h1 {
     grid-column: 3;
   }
 
-  .spacer { display: none; }
+  .spacer {
+    display: none;
+  }
 
   .checkbox-option {
     justify-self: start;
@@ -730,16 +890,32 @@ h1 {
     gap: var(--space-2);
   }
 
-  .file-sidebar { max-height: 240px; }
+  .file-sidebar {
+    max-height: 240px;
+  }
 
   .log-line {
     padding: 4px var(--space-3);
     flex-wrap: wrap;
   }
 
-  .line-num { width: 40px; margin-right: var(--space-2); font-size: 10px; }
-  .line-time { margin-right: var(--space-2); font-size: 10px; }
-  .line-level { width: 40px; margin-right: var(--space-2); font-size: 10px; }
-  .line-text { flex-basis: 100%; padding-left: 48px; }
+  .line-num {
+    width: 40px;
+    margin-right: var(--space-2);
+    font-size: 10px;
+  }
+  .line-time {
+    margin-right: var(--space-2);
+    font-size: 10px;
+  }
+  .line-level {
+    width: 40px;
+    margin-right: var(--space-2);
+    font-size: 10px;
+  }
+  .line-text {
+    flex-basis: 100%;
+    padding-left: 48px;
+  }
 }
 </style>

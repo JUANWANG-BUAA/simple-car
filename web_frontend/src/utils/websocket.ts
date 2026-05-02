@@ -22,10 +22,7 @@ class WebSocketClient {
   connect() {
     // Avoid stacking connections: a re-entrant connect() call before the
     // previous socket finished its handshake would create two parallel sockets.
-    if (
-      this.ws?.readyState === WebSocket.OPEN ||
-      this.ws?.readyState === WebSocket.CONNECTING
-    ) {
+    if (this.ws?.readyState === WebSocket.OPEN || this.ws?.readyState === WebSocket.CONNECTING) {
       return
     }
 
@@ -75,10 +72,7 @@ class WebSocketClient {
 
   private scheduleReconnect() {
     // Exponential backoff: 1s, 2s, 4s, 8s, 16s, 30s (capped)
-    const delay = Math.min(
-      RECONNECT_BASE_MS * 2 ** this.reconnectAttempts,
-      RECONNECT_MAX_MS,
-    )
+    const delay = Math.min(RECONNECT_BASE_MS * 2 ** this.reconnectAttempts, RECONNECT_MAX_MS)
     this.reconnectAttempts += 1
 
     if (this.reconnectTimer) {
@@ -122,7 +116,7 @@ class WebSocketClient {
   private emit(event: string, data: any) {
     const handlers = this.messageHandlers.get(event)
     if (handlers) {
-      handlers.forEach(h => h(data))
+      handlers.forEach((h) => h(data))
     }
   }
 
@@ -140,8 +134,7 @@ class WebSocketClient {
       this.ws.onerror = null
       this.ws.onmessage = null
 
-      if (this.ws.readyState === WebSocket.OPEN ||
-          this.ws.readyState === WebSocket.CONNECTING) {
+      if (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING) {
         this.ws.close()
       }
       this.ws = null

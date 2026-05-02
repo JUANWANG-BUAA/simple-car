@@ -10,19 +10,19 @@ export const useSettingsStore = defineStore('settings', () => {
     roll: 0,
     velocity: 10
   })
-  
+
   // ==================== Lift Settings (mm, 0-1200) ====================
   const lift = ref<LiftSettings>({
     position_mm: 500,
     speed: 600
   })
-  
+
   // ==================== Chassis Settings ====================
   const chassis = ref<ChassisSettings>({
     speed: 0.5,
     steering: 15
   })
-  
+
   // ==================== Load from localStorage ====================
   function loadSettings() {
     const saved = localStorage.getItem('simplecar_settings')
@@ -37,7 +37,7 @@ export const useSettingsStore = defineStore('settings', () => {
       }
     }
   }
-  
+
   // ==================== Save to localStorage ====================
   function saveSettings() {
     const data: UserSettings = {
@@ -47,13 +47,13 @@ export const useSettingsStore = defineStore('settings', () => {
     }
     localStorage.setItem('simplecar_settings', JSON.stringify(data))
   }
-  
+
   // Auto-save on change
   watch([gimbal, lift, chassis], saveSettings, { deep: true })
-  
+
   // Load on init
   loadSettings()
-  
+
   return {
     gimbal,
     lift,
