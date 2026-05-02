@@ -10,9 +10,7 @@
         <Badge :variant="hardware.gimbal.enabled ? 'success' : 'danger'" dot>
           {{ hardware.gimbal.enabled ? '已使能' : '未使能' }}
         </Badge>
-        <Button variant="secondary" size="sm" @click="enableMotors" :disabled="hardware.gimbal.enabled">
-          使能
-        </Button>
+        <Button variant="secondary" size="sm" @click="enableMotors" :disabled="hardware.gimbal.enabled"> 使能 </Button>
         <Button variant="secondary" size="sm" @click="disableMotors" :disabled="!hardware.gimbal.enabled">
           失能
         </Button>
@@ -33,11 +31,7 @@
         </template>
 
         <div class="attitude-3d">
-          <AttitudeBall
-            :yaw="hardware.gimbal.yaw"
-            :pitch="hardware.gimbal.pitch"
-            :roll="hardware.gimbal.roll"
-          />
+          <AttitudeBall :yaw="hardware.gimbal.yaw" :pitch="hardware.gimbal.pitch" :roll="hardware.gimbal.roll" />
         </div>
 
         <div class="attitude-stack">
@@ -54,86 +48,65 @@
         </div>
       </Card>
 
-      <div class="control-column">
-        <Card class="control-card">
-          <template #header>
-            <div class="section-title">
-              <h3>目标位置</h3>
-              <p>设置云台三轴目标角度</p>
-            </div>
-          </template>
+      <Card class="control-card">
+        <template #header>
+          <div class="section-title">
+            <h3>目标位置</h3>
+            <p>设置云台三轴目标角度</p>
+          </div>
+        </template>
 
-          <div class="control-stack">
-            <div v-for="axis in axisControls" :key="axis.key" class="control-group">
-              <div class="control-header">
-                <span class="axis-indicator" :class="axis.key"></span>
-                <span class="axis-name">{{ axis.label }}</span>
-                <input
-                  type="number"
-                  min="-30"
-                  max="30"
-                  step="0.1"
-                  v-model.number="axis.model.value"
-                  class="axis-input"
-                />
-              </div>
-              <input
-                type="range"
-                min="-30"
-                max="30"
-                step="0.1"
-                v-model.number="axis.model.value"
-                class="axis-slider"
-                :class="axis.key"
-              />
+        <div class="control-stack">
+          <div v-for="axis in axisControls" :key="axis.key" class="control-group">
+            <div class="control-header">
+              <span class="axis-indicator" :class="axis.key"></span>
+              <span class="axis-name">{{ axis.label }}</span>
+              <input type="number" min="-30" max="30" step="0.1" v-model.number="axis.model.value" class="axis-input" />
             </div>
-
-            <div class="control-group velocity-group">
-              <div class="control-header">
-                <span class="velocity-label">运动速度</span>
-                <span class="velocity-value">{{ velocity.toFixed(1) }}°/s</span>
-              </div>
-              <input
-                type="range"
-                min="0.1"
-                max="20"
-                step="0.1"
-                v-model.number="velocity"
-                class="velocity-slider"
-              />
-            </div>
+            <input
+              type="range"
+              min="-30"
+              max="30"
+              step="0.1"
+              v-model.number="axis.model.value"
+              class="axis-slider"
+              :class="axis.key"
+            />
           </div>
 
-          <template #footer>
-            <div class="footer-actions">
-              <Button variant="ghost" size="sm" @click="goHome">归零</Button>
-              <Button variant="primary" @click="sendBatch">执行位置设置</Button>
+          <div class="control-group velocity-group">
+            <div class="control-header">
+              <span class="velocity-label">运动速度</span>
+              <span class="velocity-value">{{ velocity.toFixed(1) }}°/s</span>
             </div>
-          </template>
-        </Card>
-
-        <Card class="preset-card">
-          <template #header>
-            <div class="section-title">
-              <h3>预设位置</h3>
-              <p>快速切换常用姿态</p>
-            </div>
-          </template>
-
-          <div class="preset-grid">
-            <button
-              v-for="preset in presets"
-              :key="preset.key"
-              class="preset-button"
-              @click="setPreset(preset.key)"
-            >
-              <span class="preset-name">{{ preset.label }}</span>
-              <span class="preset-desc">{{ preset.description }}</span>
-            </button>
+            <input type="range" min="0.1" max="20" step="0.1" v-model.number="velocity" class="velocity-slider" />
           </div>
-        </Card>
-      </div>
+        </div>
+
+        <template #footer>
+          <div class="footer-actions">
+            <Button variant="ghost" size="sm" @click="goHome">归零</Button>
+            <Button variant="primary" @click="sendBatch">执行位置设置</Button>
+          </div>
+        </template>
+      </Card>
     </section>
+
+    <Card class="preset-card">
+      <template #header>
+        <div class="section-title">
+          <h3>预设位置</h3>
+          <p>快速切换常用姿态</p>
+        </div>
+      </template>
+
+      <div class="preset-grid">
+        <button v-for="preset in presets" :key="preset.key" class="preset-button" @click="setPreset(preset.key)">
+          <span class="preset-name">{{ preset.label }}</span>
+          <span class="preset-desc">{{ preset.description }}</span>
+        </button>
+      </div>
+    </Card>
   </div>
 </template>
 
@@ -327,15 +300,21 @@ h1 {
 
 .console-grid {
   display: grid;
-  grid-template-columns: minmax(280px, 0.9fr) minmax(360px, 1.4fr);
+  grid-template-columns: repeat(2, minmax(360px, 1fr));
   gap: var(--space-4);
-  align-items: start;
+  align-items: stretch;
+
+  > * {
+    min-width: 0;
+  }
 }
 
-.control-column {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
+.readout-card {
+  min-height: 100%;
+}
+
+.control-card {
+  min-height: 100%;
 }
 
 .section-title {
@@ -355,16 +334,20 @@ h1 {
 }
 
 .attitude-3d {
-  margin-bottom: var(--space-4);
-  height: 320px;
+  margin-bottom: var(--space-3);
+  height: 220px;
   border-radius: var(--radius-lg);
   overflow: hidden;
+}
+
+.attitude-3d :deep(.attitude-ball) {
+  min-height: 0;
 }
 
 .attitude-stack {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
 .attitude-row {
@@ -372,8 +355,8 @@ h1 {
   grid-template-columns: 84px 92px 1fr;
   align-items: center;
   gap: var(--space-3);
-  min-height: 48px;
-  padding: var(--space-3);
+  min-height: 38px;
+  padding: var(--space-2) var(--space-3);
   background: var(--bg-tertiary);
   border-radius: var(--radius-md);
 }
@@ -405,7 +388,7 @@ h1 {
 .axis-value {
   color: var(--text-primary);
   font-family: var(--font-mono);
-  font-size: var(--text-lg);
+  font-size: var(--text-base);
   font-weight: var(--weight-bold);
   text-align: right;
 }
@@ -419,15 +402,26 @@ h1 {
   span {
     display: block;
     height: 100%;
-    background: var(--accent);
     border-radius: inherit;
   }
+}
+
+.attitude-row:nth-child(1) .axis-track span {
+  background: var(--accent-blue);
+}
+
+.attitude-row:nth-child(2) .axis-track span {
+  background: var(--success);
+}
+
+.attitude-row:nth-child(3) .axis-track span {
+  background: var(--warning);
 }
 
 .control-stack {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 
 .control-group {
@@ -450,22 +444,22 @@ h1 {
   flex-shrink: 0;
 
   &.yaw {
-    background: #3498db;
+    background: var(--accent-blue);
   }
 
   &.pitch {
-    background: #27ae60;
+    background: var(--success);
   }
 
   &.roll {
-    background: #e74c3c;
+    background: var(--warning);
   }
 }
 
 .axis-name {
   flex: 1;
   color: var(--text-secondary);
-  font-family: var(--font-sans);
+  font-family: var(--font-family);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
 }
@@ -482,7 +476,9 @@ h1 {
   font-size: var(--text-sm);
   font-weight: var(--weight-bold);
   text-align: right;
-  transition: all 0.15s ease;
+  transition:
+    background var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
 
   &:focus {
     outline: none;
@@ -508,11 +504,7 @@ h1 {
     border-radius: 50%;
     background: var(--accent);
     cursor: pointer;
-    transition: all 0.15s ease;
-
-    &:hover {
-      transform: scale(1.1);
-    }
+    transition: background var(--duration-fast) var(--ease-out);
   }
 
   &::-moz-range-thumb {
@@ -522,35 +514,31 @@ h1 {
     border-radius: 50%;
     background: var(--accent);
     cursor: pointer;
-    transition: all 0.15s ease;
-
-    &:hover {
-      transform: scale(1.1);
-    }
+    transition: background var(--duration-fast) var(--ease-out);
   }
 
   &.yaw::-webkit-slider-thumb {
-    background: #3498db;
+    background: var(--accent-blue);
   }
 
   &.yaw::-moz-range-thumb {
-    background: #3498db;
+    background: var(--accent-blue);
   }
 
   &.pitch::-webkit-slider-thumb {
-    background: #27ae60;
+    background: var(--success);
   }
 
   &.pitch::-moz-range-thumb {
-    background: #27ae60;
+    background: var(--success);
   }
 
   &.roll::-webkit-slider-thumb {
-    background: #e74c3c;
+    background: var(--warning);
   }
 
   &.roll::-moz-range-thumb {
-    background: #e74c3c;
+    background: var(--warning);
   }
 }
 
@@ -561,7 +549,7 @@ h1 {
 
 .velocity-label {
   color: var(--text-secondary);
-  font-family: var(--font-sans);
+  font-family: var(--font-family);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
 }
@@ -590,11 +578,7 @@ h1 {
     border-radius: 50%;
     background: var(--accent);
     cursor: pointer;
-    transition: all 0.15s ease;
-
-    &:hover {
-      transform: scale(1.1);
-    }
+    transition: background var(--duration-fast) var(--ease-out);
   }
 
   &::-moz-range-thumb {
@@ -604,11 +588,7 @@ h1 {
     border-radius: 50%;
     background: var(--accent);
     cursor: pointer;
-    transition: all 0.15s ease;
-
-    &:hover {
-      transform: scale(1.1);
-    }
+    transition: background var(--duration-fast) var(--ease-out);
   }
 }
 
@@ -620,8 +600,8 @@ h1 {
 
 .preset-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-3);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-2);
 }
 
 .preset-button {
@@ -636,22 +616,19 @@ h1 {
   background: var(--bg-tertiary);
   color: var(--text-primary);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition:
+    background var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
 
   &:hover {
     background: var(--accent-subtle);
     border-color: var(--accent);
-    transform: translateY(-1px);
-  }
-
-  &:active {
-    transform: translateY(0);
   }
 }
 
 .preset-name {
   color: var(--text-primary);
-  font-family: var(--font-sans);
+  font-family: var(--font-family);
   font-size: var(--text-sm);
   font-weight: var(--weight-bold);
 }
@@ -669,7 +646,7 @@ h1 {
   }
 
   .preset-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(3, 1fr);
   }
 }
 

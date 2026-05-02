@@ -39,6 +39,7 @@ defineProps({
   box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
+  min-width: 0;
   transition:
     box-shadow var(--duration-normal) var(--ease-out),
     transform var(--duration-normal) var(--ease-out);
@@ -48,8 +49,12 @@ defineProps({
   }
 
   &.no-padding {
-    .card-header { padding: var(--space-4); }
-    .card-footer { padding: var(--space-3) var(--space-4); }
+    .card-header {
+      padding: var(--space-4);
+    }
+    .card-footer {
+      padding: var(--space-3) var(--space-4);
+    }
   }
 }
 

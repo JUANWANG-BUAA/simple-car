@@ -115,7 +115,10 @@
           </div>
           <div class="data-cell wide">
             <span>里程</span>
-            <strong>X {{ formatNumber(hardware.chassis.odom_x, 2) }} / Y {{ formatNumber(hardware.chassis.odom_y, 2) }}</strong>
+            <strong
+              >X {{ formatNumber(hardware.chassis.odom_x, 2) }} / Y
+              {{ formatNumber(hardware.chassis.odom_y, 2) }}</strong
+            >
           </div>
         </div>
       </article>
@@ -154,12 +157,7 @@
           <span>暂无日志</span>
         </div>
         <div v-else class="log-list">
-          <div
-            v-for="(log, index) in recentLogs"
-            :key="index"
-            class="log-item"
-            :class="'log-' + log.level"
-          >
+          <div v-for="(log, index) in recentLogs" :key="index" class="log-item" :class="'log-' + log.level">
             <span class="log-time">{{ log.time }}</span>
             <span class="log-message">{{ log.message }}</span>
           </div>
@@ -560,13 +558,23 @@ h1 {
   color: var(--text-secondary);
 }
 
-.log-warn .log-message { color: var(--warning); }
-.log-error .log-message { color: var(--danger); }
+.log-warn .log-message {
+  color: var(--warning);
+}
+.log-error .log-message {
+  color: var(--danger);
+}
 
 @keyframes indeterminate {
-  0% { transform: translateX(-110%); }
-  55% { transform: translateX(230%); }
-  100% { transform: translateX(230%); }
+  0% {
+    transform: translateX(-110%);
+  }
+  55% {
+    transform: translateX(230%);
+  }
+  100% {
+    transform: translateX(230%);
+  }
 }
 
 @include tablet {

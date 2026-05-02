@@ -173,7 +173,16 @@ defineProps({
   display: inline-block;
   flex: 0 0 auto;
 }
-.sm { width: 16px; height: 16px; }
-.md { width: 20px; height: 20px; }
-.lg { width: 24px; height: 24px; }
+.sm {
+  width: 16px;
+  height: 16px;
+}
+.md {
+  width: 20px;
+  height: 20px;
+}
+.lg {
+  width: 24px;
+  height: 24px;
+}
 </style>

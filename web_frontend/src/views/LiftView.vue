@@ -28,36 +28,50 @@
           </div>
         </div>
 
-        <div class="height-readouts">
-          <div class="height-main">
-            <span class="readout-label">当前高度</span>
-            <strong class="readout-value" :class="{ negative: hardware.lift.position_mm < 0 }">
-              {{ hardware.lift.position_mm.toFixed(1) }} mm
-            </strong>
-          </div>
-          <div class="height-target">
-            <span class="readout-label">目标高度</span>
-            <span class="readout-value-sub" :class="{ negative: hardware.lift.target_mm < 0 }">
-              {{ hardware.lift.target_mm.toFixed(1) }} mm
-            </span>
-          </div>
-        </div>
+        <div class="height-feedback-layout">
+          <div class="height-summary">
+            <div class="height-readouts">
+              <div class="height-main">
+                <span class="readout-label">当前高度</span>
+                <strong class="readout-value" :class="{ negative: hardware.lift.position_mm < 0 }">
+                  {{ hardware.lift.position_mm.toFixed(1) }} mm
+                </strong>
+              </div>
+              <div class="height-target">
+                <span class="readout-label">目标高度</span>
+                <span class="readout-value-sub" :class="{ negative: targetPosition < 0 }">
+                  {{ Number(targetPosition).toFixed(1) }} mm
+                </span>
+              </div>
+            </div>
 
-        <div class="height-scale">
-          <div class="progress-track">
-            <div class="progress-fill" :style="{ width: positionPercent + '%' }"></div>
+            <div class="limit-badges">
+              <span class="limit-badge">范围 -500 – 1000 mm</span>
+              <span class="limit-badge">0mm 基准</span>
+              <span class="limit-badge" v-if="hardware.lift.position_mm < 0">负位置</span>
+            </div>
           </div>
-          <div class="scale-row">
-            <span>-500</span>
-            <span>0</span>
-            <span>500</span>
-            <span>1000</span>
-          </div>
-        </div>
 
-        <div class="limit-badges">
-          <span class="limit-badge">范围 -500 – 1000 mm</span>
-          <span class="limit-badge" v-if="hardware.lift.position_mm < 0">负位置</span>
+          <div class="height-thermometer" aria-label="升降高度仪表">
+            <div class="thermo-shell">
+              <div class="thermo-negative" :style="{ height: zeroPercent + '%' }"></div>
+              <div class="thermo-fill" :style="{ height: currentPercent + '%' }"></div>
+              <div class="thermo-zero" :style="{ bottom: zeroPercent + '%' }"></div>
+              <div class="thermo-target" :style="{ bottom: targetPercent + '%' }"></div>
+            </div>
+            <div class="thermo-scale">
+              <div
+                v-for="tick in gaugeTicks"
+                :key="tick.value"
+                class="thermo-tick"
+                :class="{ zero: tick.value === 0, major: tick.major }"
+                :style="{ bottom: tick.percent + '%' }"
+              >
+                <span class="tick-line"></span>
+                <span class="tick-label">{{ tick.label }}</span>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -74,7 +88,12 @@
             <label>目标位置 (mm)</label>
             <div class="input-row">
               <input type="range" min="-500" max="1000" step="1" v-model.number="targetPosition" />
-              <input type="number" v-model.number="targetPosition" class="num-input" :class="{ negative: targetPosition < 0 }" />
+              <input
+                type="number"
+                v-model.number="targetPosition"
+                class="num-input"
+                :class="{ negative: targetPosition < 0 }"
+              />
             </div>
           </div>
 
@@ -88,8 +107,17 @@
 
           <div class="action-row">
             <div class="manual-controls">
-              <button class="btn-manual btn-up" @mousedown="startMove('up')" @mouseup="stopMove" @mouseleave="stopMove">▲ 上升</button>
-              <button class="btn-manual btn-down" @mousedown="startMove('down')" @mouseup="stopMove" @mouseleave="stopMove">▼ 下降</button>
+              <button class="btn-manual btn-up" @mousedown="startMove('up')" @mouseup="stopMove" @mouseleave="stopMove">
+                ▲ 上升
+              </button>
+              <button
+                class="btn-manual btn-down"
+                @mousedown="startMove('down')"
+                @mouseup="stopMove"
+                @mouseleave="stopMove"
+              >
+                ▼ 下降
+              </button>
             </div>
             <Button variant="primary" @click="moveToPosition">移动到目标</Button>
             <Button variant="ghost" @click="goHome">
@@ -116,7 +144,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onUnmounted, watch } from 'vue'
+import { computed, ref, onUnmounted, watch } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
 import wsClient from '../utils/websocket'
 import { Button, Badge, Icon } from '../components/ui'
@@ -132,33 +160,57 @@ function loadCachedValues() {
       const values = JSON.parse(cached)
       return { position: Number(values.position ?? 0), speed: Number(values.speed ?? 500) }
     }
-  } catch (e) { /* ignore */ }
+  } catch (e) {
+    /* ignore */
+  }
   return { position: 0, speed: 500 }
 }
 
 function saveCachedValues(values: { position: number; speed: number }) {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(values)) } catch (e) { /* ignore */ }
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(values))
+  } catch (e) {
+    /* ignore */
+  }
 }
 
 const cached = loadCachedValues()
 const targetPosition = ref(cached.position)
 const speed = ref(cached.speed)
 
+const MIN_HEIGHT = -500
+const MAX_HEIGHT = 1000
+
+function clampHeight(value: number) {
+  return Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, Number.isFinite(value) ? value : 0))
+}
+
+function heightPercent(value: number) {
+  return ((clampHeight(value) - MIN_HEIGHT) / (MAX_HEIGHT - MIN_HEIGHT)) * 100
+}
+
 watch([targetPosition, speed], ([pos, spd]) => {
   saveCachedValues({ position: pos, speed: spd })
 })
 
-const positionPercent = () => {
-  const clamped = Math.max(-500, Math.min(1000, hardware.lift.position_mm))
-  return ((clamped + 500) / 1500) * 100
-}
+const currentPercent = computed(() => heightPercent(hardware.lift.position_mm))
+const targetPercent = computed(() => heightPercent(targetPosition.value))
+const zeroPercent = computed(() => heightPercent(0))
+const gaugeTicks = computed(() =>
+  [-500, -250, 0, 250, 500, 750, 1000].map((value) => ({
+    value,
+    label: `${value}`,
+    percent: heightPercent(value),
+    major: value % 500 === 0
+  }))
+)
 
 const presets = [
   { name: '最低位', value: 0 },
   { name: '低位', value: 250 },
   { name: '中位', value: 500 },
   { name: '高位', value: 750 },
-  { name: '最高位', value: 1000 },
+  { name: '最高位', value: 1000 }
 ]
 
 function moveToPosition() {
@@ -187,15 +239,25 @@ function startMove(direction: string) {
 }
 
 function stopMove() {
-  if (moveInterval) { clearInterval(moveInterval); moveInterval = null }
+  if (moveInterval) {
+    clearInterval(moveInterval)
+    moveInterval = null
+  }
   wsClient.send('lift.stop')
 }
 
-function enableLift() { wsClient.send('lift.enable') }
-function disableLift() { wsClient.send('lift.disable') }
+function enableLift() {
+  wsClient.send('lift.enable')
+}
+function disableLift() {
+  wsClient.send('lift.disable')
+}
 
 onUnmounted(() => {
-  if (moveInterval) { clearInterval(moveInterval); moveInterval = null }
+  if (moveInterval) {
+    clearInterval(moveInterval)
+    moveInterval = null
+  }
 })
 </script>
 
@@ -248,6 +310,7 @@ h1 {
 .control-grid {
   display: grid;
   grid-template-columns: minmax(280px, 0.9fr) minmax(360px, 1.2fr);
+  align-items: stretch;
   gap: var(--space-4);
 }
 
@@ -256,6 +319,8 @@ h1 {
   border: 1px solid var(--separator);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
   padding: var(--space-4);
 
   .panel-header {
@@ -290,18 +355,33 @@ h1 {
   }
 }
 
+.height-feedback-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 122px;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+.height-summary {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
 .height-readouts {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  margin-bottom: var(--space-4);
 }
 
 .height-main {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  padding: var(--space-4);
+  min-height: 72px;
+  padding: var(--space-3) var(--space-4);
   background: var(--bg-tertiary);
   border-radius: var(--radius-md);
   border: 1px solid var(--separator);
@@ -311,7 +391,11 @@ h1 {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0 var(--space-1);
+  min-height: 46px;
+  padding: 0 var(--space-3);
+  background: var(--bg-primary);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
 }
 
 .readout-label {
@@ -326,7 +410,9 @@ h1 {
   font-size: var(--text-xl);
   font-weight: var(--weight-bold);
 
-  &.negative { color: var(--accent-blue); }
+  &.negative {
+    color: var(--accent-blue);
+  }
 }
 
 .readout-value-sub {
@@ -335,39 +421,119 @@ h1 {
   font-size: var(--text-lg);
   font-weight: var(--weight-semibold);
 
-  &.negative { color: var(--accent-blue); }
+  &.negative {
+    color: var(--accent-blue);
+  }
 }
 
-.height-scale {
-  margin-bottom: var(--space-3);
+.height-thermometer {
+  display: grid;
+  grid-template-columns: 38px 72px;
+  gap: var(--space-2);
+  height: 256px;
 }
 
-.progress-track {
-  height: 8px;
-  overflow: hidden;
+.thermo-shell {
+  position: relative;
+  align-self: stretch;
+  width: 38px;
+  border: 1px solid var(--separator-strong);
   border-radius: var(--radius-full);
   background: var(--bg-tertiary);
-  border: 1px solid var(--separator);
-  margin-bottom: var(--space-1);
+  overflow: hidden;
 }
 
-.progress-fill {
-  height: 100%;
+.thermo-negative {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--accent-blue-subtle);
+  border-top: 1px solid var(--separator);
+}
+
+.thermo-fill {
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  bottom: 5px;
+  min-height: 6px;
   border-radius: var(--radius-full);
-  background: var(--accent);
+  background: linear-gradient(180deg, var(--accent-hover), var(--accent));
+  transition: height var(--duration-normal) var(--ease-out);
 }
 
-.scale-row {
-  display: flex;
-  justify-content: space-between;
+.thermo-zero,
+.thermo-target {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  transform: translateY(50%);
+}
+
+.thermo-zero {
+  height: 2px;
+  background: var(--text-tertiary);
+}
+
+.thermo-target {
+  height: 3px;
+  background: var(--warning);
+  transition: bottom var(--duration-normal) var(--ease-out);
+}
+
+.thermo-scale {
+  position: relative;
+  align-self: stretch;
+  min-width: 0;
+}
+
+.thermo-tick {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: grid;
+  grid-template-columns: 16px 46px;
+  align-items: center;
+  gap: var(--space-2);
+  transform: translateY(50%);
   color: var(--text-tertiary);
-  font-size: var(--text-xs);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1;
+
+  &.major {
+    color: var(--text-secondary);
+    font-weight: var(--weight-semibold);
+
+    .tick-line {
+      background: var(--text-tertiary);
+    }
+  }
+
+  &.zero {
+    color: var(--accent);
+  }
+}
+
+.tick-line {
+  width: 16px;
+  height: 1px;
+  background: var(--separator-strong);
+}
+
+.tick-label {
+  width: 46px;
+  text-align: left;
+  white-space: nowrap;
 }
 
 .limit-badges {
   display: flex;
   gap: var(--space-2);
   flex-wrap: wrap;
+  margin-top: var(--space-1);
 }
 
 .limit-badge {
@@ -382,6 +548,7 @@ h1 {
 .control-body {
   display: flex;
   flex-direction: column;
+  flex: 1;
   gap: var(--space-4);
 }
 
@@ -421,13 +588,16 @@ h1 {
   font-weight: var(--weight-bold);
   text-align: right;
 
-  &.negative { color: var(--accent-blue); }
+  &.negative {
+    color: var(--accent-blue);
+  }
 }
 
 .action-row {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  margin-top: auto;
   padding-top: var(--space-2);
   border-top: 1px solid var(--separator);
 }
@@ -447,8 +617,12 @@ h1 {
   cursor: pointer;
 }
 
-.btn-up { background: var(--success); }
-.btn-down { background: var(--accent-blue); }
+.btn-up {
+  background: var(--success);
+}
+.btn-down {
+  background: var(--accent-blue);
+}
 
 .preset-row {
   display: grid;
@@ -497,11 +671,19 @@ h1 {
     flex-direction: column;
   }
 
-  h1 { font-size: var(--text-2xl); }
+  h1 {
+    font-size: var(--text-2xl);
+  }
 
-  .heading-actions { width: 100%; justify-content: flex-start; }
+  .heading-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
 
-  .input-row { flex-direction: column; align-items: stretch; }
+  .input-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
 
   .num-input {
     width: 100%;
@@ -537,7 +719,9 @@ h1 {
     .panel-header {
       padding: var(--space-2) var(--space-3);
 
-      h2 { font-size: var(--text-base); }
+      h2 {
+        font-size: var(--text-base);
+      }
     }
   }
 
@@ -545,7 +729,38 @@ h1 {
     padding: var(--space-3);
   }
 
-  .readout-value { font-size: var(--text-lg); }
+  .readout-value {
+    font-size: var(--text-lg);
+  }
+
+  .height-feedback-layout {
+    grid-template-columns: minmax(0, 1fr) 100px;
+    gap: var(--space-3);
+  }
+
+  .height-thermometer {
+    grid-template-columns: 30px 62px;
+    gap: var(--space-2);
+    height: 226px;
+  }
+
+  .thermo-shell {
+    width: 30px;
+  }
+
+  .thermo-tick {
+    grid-template-columns: 14px 44px;
+    gap: var(--space-1);
+    font-size: 10px;
+  }
+
+  .tick-line {
+    width: 14px;
+  }
+
+  .tick-label {
+    width: 44px;
+  }
 
   .preset-row {
     display: grid;
@@ -557,8 +772,12 @@ h1 {
     min-height: 52px;
     justify-content: center;
 
-    span { font-size: var(--text-sm); }
-    small { font-size: 11px; }
+    span {
+      font-size: var(--text-sm);
+    }
+    small {
+      font-size: 11px;
+    }
   }
 }
 </style>

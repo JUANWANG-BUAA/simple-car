@@ -5,19 +5,19 @@ export const useLogsStore = defineStore('logs', () => {
   const lastSession = ref('')
   const lastModule = ref('')
   const lastFilePath = ref('')
-  
+
   function saveSelection(session: string, module: string, filePath: string) {
     lastSession.value = session
     lastModule.value = module
     lastFilePath.value = filePath
   }
-  
+
   function clearSelection() {
     lastSession.value = ''
     lastModule.value = ''
     lastFilePath.value = ''
   }
-  
+
   function getSelection() {
     return {
       session: lastSession.value,
@@ -25,7 +25,7 @@ export const useLogsStore = defineStore('logs', () => {
       filePath: lastFilePath.value
     }
   }
-  
+
   return {
     lastSession,
     lastModule,

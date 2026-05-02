@@ -7,7 +7,15 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "type-check": "vue-tsc --noEmit --skipLibCheck"
+    "type-check": "vue-tsc --noEmit --skipLibCheck",
+    "lint": "eslint \"src/**/*.{ts,vue,js}\" \"vite.config.ts\"",
+    "lint:fix": "eslint \"src/**/*.{ts,vue,js}\" \"vite.config.ts\" --fix",
+    "stylelint": "stylelint \"src/**/*.{vue,scss}\"",
+    "stylelint:fix": "stylelint \"src/**/*.{vue,scss}\" --fix",
+    "format": "prettier --write \"src/**/*.{ts,vue,js,scss}\" \"index.html\" \"vite.config.ts\"",
+    "format:check": "prettier --check \"src/**/*.{ts,vue,js,scss}\" \"index.html\" \"vite.config.ts\"",
+    "quality:report": "node scripts/frontend_quality_report.mjs --verify",
+    "quality": "node scripts/frontend_quality_report.mjs --verify"
   },
   "dependencies": {
     "@types/three": "^0.184.0",
@@ -18,14 +26,23 @@
     "vue-router": "^4.6.4"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/node": "^20.11.0",
     "@vitejs/plugin-vue": "^4.6.2",
+    "eslint": "^10.3.0",
+    "eslint-plugin-vue": "^10.9.0",
+    "postcss-html": "^1.8.1",
+    "prettier": "^3.8.3",
     "sass": "^1.71.0",
+    "stylelint": "^17.9.1",
+    "stylelint-config-standard-scss": "^17.0.0",
     "typescript": "~5.3.0",
+    "typescript-eslint": "^8.59.1",
     "vite": "^4.5.2",
+    "vue-eslint-parser": "^10.4.0",
     "vue-tsc": "^1.8.0"
   },
   "engines": {
-    "node": ">=16.0.0"
+    "node": ">=20.19.0"
   }
 }

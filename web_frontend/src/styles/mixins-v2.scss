@@ -13,9 +13,9 @@
 @mixin card {
   background: var(--bg-primary);
   border: 1px solid var(--separator);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
-  padding: var(--space-6);
+  padding: var(--space-4);
   transition:
     border-color var(--duration-normal) var(--ease-out),
     box-shadow var(--duration-normal) var(--ease-out),
@@ -39,15 +39,14 @@
   height: 40px;
   padding: 0 var(--space-5);
   border: none;
-  border-radius: 12px;
-  font-family: var(--font-heading);
+  border-radius: var(--radius-md);
+  font-family: var(--font-family);
   font-size: var(--text-base);
   font-weight: var(--weight-semibold);
   cursor: pointer;
   user-select: none;
   white-space: nowrap;
-  transition:
-    background var(--duration-fast) var(--ease-out);
+  transition: background var(--duration-fast) var(--ease-out);
 }
 
 @mixin btn-primary {
@@ -55,8 +54,12 @@
   background: var(--accent);
   color: var(--text-inverse);
 
-  &:hover { background: var(--accent-hover); }
-  &:active { background: var(--accent-active); }
+  &:hover {
+    background: var(--accent-hover);
+  }
+  &:active {
+    background: var(--accent-active);
+  }
 }
 
 @mixin btn-secondary {
@@ -65,7 +68,9 @@
   color: var(--text-primary);
   border: 1px solid var(--separator);
 
-  &:hover { background: var(--bg-secondary); }
+  &:hover {
+    background: var(--bg-secondary);
+  }
 }
 
 @mixin btn-danger {
@@ -73,7 +78,9 @@
   background: var(--danger);
   color: var(--text-inverse);
 
-  &:hover { background: var(--danger-hover); }
+  &:hover {
+    background: var(--danger-hover);
+  }
 }
 
 /* ============================================
@@ -99,32 +106,76 @@
 /* ============================================
    Typography
    ============================================ */
-@mixin text-title   { font-family: var(--font-heading); font-size: var(--text-3xl); font-weight: var(--weight-bold);   line-height: var(--leading-tight); letter-spacing: -0.01em; }
-@mixin text-section { font-family: var(--font-heading); font-size: var(--text-xl);  font-weight: var(--weight-semibold); line-height: var(--leading-normal); }
-@mixin text-body    { font-family: var(--font-family);  font-size: var(--text-base); font-weight: var(--weight-normal);  line-height: var(--leading-relaxed); }
-@mixin text-caption { font-family: var(--font-family);  font-size: var(--text-xs);  font-weight: var(--weight-medium);  line-height: var(--leading-normal); color: var(--text-tertiary); }
-@mixin text-mono    { font-family: var(--font-mono); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+@mixin text-title {
+  font-family: var(--font-heading);
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+  letter-spacing: -0.01em;
+}
+@mixin text-section {
+  font-family: var(--font-heading);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-normal);
+}
+@mixin text-body {
+  font-family: var(--font-family);
+  font-size: var(--text-base);
+  font-weight: var(--weight-normal);
+  line-height: var(--leading-relaxed);
+}
+@mixin text-caption {
+  font-family: var(--font-family);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-normal);
+  color: var(--text-tertiary);
+}
+@mixin text-mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
 
 /* ============================================
    Page transition
    ============================================ */
 @mixin page-transition-enter {
-  .page-enter-active { transition: opacity var(--duration-slow) var(--ease-out), transform var(--duration-slow) var(--ease-out); }
-  .page-enter-from   { opacity: 0; transform: translateY(4px); }
-  .page-leave-active { transition: opacity var(--duration-fast) var(--ease-out); }
-  .page-leave-to     { opacity: 0; }
+  .page-enter-active {
+    transition:
+      opacity var(--duration-normal) var(--ease-out),
+      transform var(--duration-normal) var(--ease-out);
+  }
+  .page-enter-from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  .page-leave-active {
+    transition: opacity var(--duration-fast) var(--ease-out);
+  }
+  .page-leave-to {
+    opacity: 0;
+  }
 }
 
 /* ============================================
    Utility: scrollbar
    ============================================ */
 @mixin scrollbar {
-  ::-webkit-scrollbar { width: 6px; height: 6px; }
-  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
   ::-webkit-scrollbar-thumb {
     background: rgba(0, 0, 0, 0.12);
     border-radius: 3px;
-    &:hover { background: rgba(0, 0, 0, 0.2); }
+    &:hover {
+      background: rgba(0, 0, 0, 0.2);
+    }
   }
 }
 
@@ -164,7 +215,10 @@
   @include btn-base;
   background: transparent;
   color: var(--text-tertiary);
-  &:hover { background: var(--bg-hover); color: var(--text-primary); }
+  &:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
 }
 
 /* ============================================
@@ -195,8 +249,12 @@
   color: var(--text-primary);
   outline: none;
   transition: border-color var(--duration-fast) var(--ease-out);
-  &:focus { border-color: var(--accent); }
-  &::placeholder { color: var(--text-placeholder); }
+  &:focus {
+    border-color: var(--accent);
+  }
+  &::placeholder {
+    color: var(--text-placeholder);
+  }
 }
 
 /* ============================================
@@ -216,17 +274,17 @@
 }
 
 /* ============================================
-   Utility: glass-card → solid card with border
+   Utility: legacy glass-card alias → solid card with border
    ============================================ */
 @mixin glass-card {
   background: var(--bg-primary);
   border: 1px solid var(--separator);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
 }
 
 /* ============================================
-   Utility: liquid-glass → clean white
+   Utility: legacy liquid-glass alias → clean white
    ============================================ */
 @mixin liquid-glass {
   background: var(--bg-primary);
@@ -248,13 +306,19 @@
    Responsive
    ============================================ */
 @mixin mobile {
-  @media (max-width: 768px) { @content; }
+  @media (max-width: 768px) {
+    @content;
+  }
 }
 
 @mixin tablet {
-  @media (max-width: 1024px) { @content; }
+  @media (max-width: 1024px) {
+    @content;
+  }
 }
 
 @mixin desktop {
-  @media (min-width: 769px) { @content; }
+  @media (min-width: 769px) {
+    @content;
+  }
 }

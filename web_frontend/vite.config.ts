@@ -22,7 +22,7 @@ export default defineConfig({
   },
   build: {
     outDir: '../web_backend/app/static',
-    emptyOutDir: true,
+    emptyOutDir: false,
     modulePreload: {
       resolveDependencies(_filename, deps, context) {
         if (context.hostType === 'html') {
@@ -50,7 +50,11 @@ export default defineConfig({
           if (id.includes('node_modules/three') || id.includes('node_modules/@types/three')) {
             return 'vendor-three'
           }
-          if (id.includes('node_modules/vue') || id.includes('node_modules/pinia') || id.includes('node_modules/vue-router')) {
+          if (
+            id.includes('node_modules/vue') ||
+            id.includes('node_modules/pinia') ||
+            id.includes('node_modules/vue-router')
+          ) {
             return 'vendor-vue'
           }
 
