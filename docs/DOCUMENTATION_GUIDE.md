@@ -15,6 +15,7 @@
 |------|------|----------|
 | `README.md` | 项目入口、启动方式、当前状态判断 | 第一次接触仓库时 |
 | `AGENTS.md` | 代码结构、模块职责、约定 | 需要进入代码前 |
+| `SIMPLECAR_DEVELOPMENT_SKILL.md` | 接手开发必读的方法与项目实际边界 | 希望真正学会这套系统时 |
 | `docs/RUNTIME_CONFIGURATION.md` | 运行模式、认证、环境变量 | 部署或实车联调前 |
 | `docs/API_REFERENCE.md` | HTTP / WebSocket / 序列规则 | 对接前后端或调试命令时 |
 | `docs/DEPLOYMENT_VERIFICATION.md` | Jetson / Ubuntu 部署与验证步骤 | 上机部署、现场演示前 |
@@ -51,10 +52,11 @@
 ### 3.1 新接手项目
 
 1. `README.md`
-2. `docs/DOCUMENTATION_GUIDE.md`
-3. `AGENTS.md`
-4. `docs/RUNTIME_CONFIGURATION.md`
-5. `docs/API_REFERENCE.md`
+2. `SIMPLECAR_DEVELOPMENT_SKILL.md`
+3. `docs/DOCUMENTATION_GUIDE.md`
+4. `AGENTS.md`
+5. `docs/RUNTIME_CONFIGURATION.md`
+6. `docs/API_REFERENCE.md`
 
 ### 3.2 准备部署
 
@@ -65,8 +67,9 @@
 ### 3.3 准备继续开发
 
 1. `docs/PROJECT_OPTIMIZATION_TODOLIST.md`
-2. `docs/API_REFERENCE.md`
-3. `AGENTS.md`
+2. `SIMPLECAR_DEVELOPMENT_SKILL.md`
+3. `docs/API_REFERENCE.md`
+4. `AGENTS.md`
 
 ### 3.4 准备答辩
 

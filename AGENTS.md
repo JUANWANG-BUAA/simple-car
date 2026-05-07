@@ -5,6 +5,8 @@
 **Language:** Chinese (zh-CN) / English  
 **Platform:** NVIDIA Jetson (ARM64 Linux) / Ubuntu 18.04+ / Windows (Simulation Mode)
 
+> Mandatory handoff reading: `SIMPLECAR_DEVELOPMENT_SKILL.md`
+
 ---
 
 ## 1. Project Overview
