@@ -146,10 +146,12 @@
 <script setup lang="ts">
 import { computed, ref, onUnmounted, watch } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
+import { useToastStore } from '../stores/toast'
 import wsClient from '../utils/websocket'
 import { Button, Badge, Icon } from '../components/ui'
 
 const hardware = useHardwareStore()
+const toastStore = useToastStore()
 
 const STORAGE_KEY = 'lift_settings'
 
@@ -213,44 +215,66 @@ const presets = [
   { name: '最高位', value: 1000 }
 ]
 
+function sendCommand(
+  commandType: string,
+  payload: Record<string, unknown> = {},
+  title = '命令发送失败',
+  notifyOnFailure = true
+) {
+  if (wsClient.send(commandType, payload)) {
+    return true
+  }
+  if (notifyOnFailure) {
+    toastStore.error(title, 'WebSocket 未连接，命令未发送')
+  }
+  return false
+}
+
 function moveToPosition() {
-  wsClient.send('lift.move_to', { position_mm: Number(targetPosition.value), speed: Math.round(speed.value) })
+  sendCommand(
+    'lift.move_to',
+    { position_mm: Number(targetPosition.value), speed: Math.round(speed.value) },
+    '升降移动失败'
+  )
 }
 
 function moveToPreset(position: number) {
   targetPosition.value = position
-  wsClient.send('lift.move_to', { position_mm: position, speed: Math.round(speed.value) })
+  sendCommand('lift.move_to', { position_mm: position, speed: Math.round(speed.value) }, '升降移动失败')
 }
 
 function goHome() {
   targetPosition.value = 0
-  wsClient.send('lift.move_to', { position_mm: 0, speed: Math.round(speed.value) })
+  sendCommand('lift.move_to', { position_mm: 0, speed: Math.round(speed.value) }, '升降归零失败')
 }
 
 let moveInterval: ReturnType<typeof setInterval> | null = null
 
 function startMove(direction: string) {
-  stopMove()
+  stopMove(false)
   const step = direction === 'up' ? 10 : -10
   moveInterval = setInterval(() => {
     const newPos = Math.max(-500, Math.min(1000, hardware.lift.position_mm + step))
-    wsClient.send('lift.move_to', { position_mm: newPos, speed: Math.round(speed.value) })
+    if (!sendCommand('lift.move_to', { position_mm: newPos, speed: Math.round(speed.value) }, '点动升降失败')) {
+      stopMove(false)
+    }
   }, 100)
 }
 
-function stopMove() {
+function stopMove(notifyOnFailure: boolean | MouseEvent = true) {
+  const shouldNotify = typeof notifyOnFailure === 'boolean' ? notifyOnFailure : true
   if (moveInterval) {
     clearInterval(moveInterval)
     moveInterval = null
   }
-  wsClient.send('lift.stop')
+  sendCommand('lift.stop', {}, '停止升降失败', shouldNotify)
 }
 
 function enableLift() {
-  wsClient.send('lift.enable')
+  sendCommand('lift.enable', {}, '升降使能失败')
 }
 function disableLift() {
-  wsClient.send('lift.disable')
+  sendCommand('lift.disable', {}, '升降失能失败')
 }
 
 onUnmounted(() => {

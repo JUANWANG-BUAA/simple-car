@@ -155,6 +155,7 @@
 import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useHardwareStore } from './stores/hardware'
 import { useSensorStore } from './stores/sensors'
+import { useToastStore } from './stores/toast'
 import wsClient from './utils/websocket'
 import { apiFetch } from './utils/api'
 import { fetchAuthStatus, getToken, promptForToken } from './utils/auth'
@@ -164,6 +165,7 @@ import { Icon } from './components/ui'
 
 const hardware = useHardwareStore()
 const sensorStore = useSensorStore()
+const toastStore = useToastStore()
 const routes = router.getRoutes().filter((r) => r.meta?.title)
 
 const isMobile = ref(false)
@@ -180,11 +182,21 @@ const handlers: Record<string, (data?: unknown) => void> = {
   emergency_stop: () => hardware.addLog('急停已触发', 'warn'),
   'sequence.update': (data) => syncSequenceState(data),
   'sequence.run.result': (data) => {
-    const payload = (data || {}) as { success?: boolean }
+    const payload = (data || {}) as { success?: boolean; error?: string }
     if (payload.success === false) {
+      hardware.setSequenceRunning(false)
+      toastStore.error('序列未启动', payload.error || '请检查当前序列状态')
+    }
+  },
+  'sequence.stop.result': (data) => {
+    const payload = (data || {}) as { success?: boolean }
+    if (payload.success) {
       hardware.setSequenceRunning(false)
     }
   },
+  error: (data) => handleBackendError(data),
+  'send-failed': (data) => handleSendFailed(data),
+  message: (data) => handleGenericCommandResult(data),
   'auth.required': () => retryWebSocketAuth('请输入访问 token'),
   'auth.result': (data) => {
     const payload = (data || {}) as { success?: boolean; error?: string }
@@ -226,6 +238,48 @@ function retryWebSocketAuth(message: string) {
   if (token) {
     wsClient.send('auth', { token })
   }
+}
+
+function handleBackendError(data?: unknown) {
+  const payload = (data || {}) as { message?: string }
+  const message = payload.message || '后端未返回详细错误信息'
+  hardware.addLog(message, 'error')
+  toastStore.error('命令执行失败', message)
+}
+
+function handleSendFailed(data?: unknown) {
+  const payload = (data || {}) as { commandType?: string; reason?: string }
+  const commandType = payload.commandType || 'unknown'
+  const reason = payload.reason || 'WebSocket not connected'
+  hardware.addLog(`${commandType} 发送失败：${reason}`, 'error')
+}
+
+function handleGenericCommandResult(data?: unknown) {
+  const payload = (data || {}) as {
+    type?: string
+    data?: { success?: boolean; error?: string; message?: string }
+  }
+  const messageType = payload.type || ''
+  if (!messageType.endsWith('.result')) {
+    return
+  }
+
+  if (
+    messageType === 'auth.result' ||
+    messageType === 'sequence.run.result' ||
+    messageType === 'sequence.stop.result' ||
+    messageType.startsWith('sensor.')
+  ) {
+    return
+  }
+
+  if (payload.data?.success !== false) {
+    return
+  }
+
+  const message = payload.data.error || payload.data.message || '命令执行失败'
+  hardware.addLog(`${messageType} 失败：${message}`, 'error')
+  toastStore.error('命令执行失败', message)
 }
 
 function checkMobile() {

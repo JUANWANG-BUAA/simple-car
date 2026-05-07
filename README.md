@@ -1,147 +1,152 @@
 # SimpleCar 数据采集车控制系统
 
-[English](./README_en.md) | 中文
+SimpleCar 是一个面向数据采集车平台的 Python 控制系统，核心目标是把底盘、云台、升降和传感器管理统一到一个可观测、可测试、可远程操作的 Web 控制台里。
 
-## 项目简介
+当前仓库已经具备以下主线能力：
 
-SimpleCar 是一款基于 Python 的数据采集车控制系统，运行于 NVIDIA Jetson (ARM64 Linux)。通过 CAN 总线控制云台、升降和底盘三个子系统，提供 Web 端控制界面。
+- 底盘控制：前进、后退、转向、急停、电池状态、里程计
+- 云台控制：Yaw / Pitch / Roll 三轴姿态控制
+- 升降控制：位置控制、点动控制、预设高度
+- 传感器管理：ROS 节点启动/停止、录制、回放、状态监控
+- 序列编排：基于 JSON timeline 的自动动作执行
+- 仿真回退：Windows 默认走 simulation，Linux 可按配置切换
+- Web 控制面：FastAPI 后端 + Vue 3 前端 + WebSocket 实时状态广播
 
-## 功能特性
+## 目录结构
 
-- **底盘控制**: 前进/后退/转向/刹车，里程计追踪，电池状态监控
-- **云台控制**: 3轴电机 (Yaw/Pitch/Roll)，DM10010L 伺服电机
-- **升降控制**: 绝对/相对位置模式，0-1000mm 行程
-- **序列执行**: JSON 时序文件自动控制，支持轨迹跟踪
-- **Web 控制**: Vue.js + FastAPI 实时控制界面，支持日志彩色显示
-- **仿真模式**: Windows 下自动启用（无需硬件）
-- **日志系统**: 彩色控制台输出，统一文件记录，支持 HTTP/WebSocket 日志汇总
+```text
+SimpleCar/
+├── chassis/                # 底盘控制
+├── damiao/                 # 云台控制
+├── lift/                   # 升降控制
+├── sensor/                 # 传感器管理
+├── orchestrator/           # 序列编排
+├── log/                    # 日志系统
+├── web_backend/            # FastAPI 后端
+├── web_frontend/           # Vue 3 前端
+├── tests/                  # 自动化测试
+└── docs/                   # 项目文档
+```
 
-## 快速开始
+## 环境准备
 
-### 1. 环境配置
+### Python
+
+项目当前使用 `requirements.txt` 管理后端运行依赖：
 
 ```bash
-# 创建 conda 环境
-conda env create -f integrate/environment.yml
-conda activate car
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+```
 
-# 安装前端依赖
+### 前端
+
+```bash
 cd web_frontend
 npm install
 ```
 
-### 2. 启动服务
+## 启动方式
+
+### 方式 1：前后端分离开发
+
+终端 1：
 
 ```bash
-# 启动后端 (终端1)
 cd web_backend
 python run.py
+```
 
-# 启动前端 (终端2)
+终端 2：
+
+```bash
 cd web_frontend
 npm run dev
-
-# 访问 http://localhost:8000
 ```
 
-### 3. 控制界面
+浏览器访问：
 
-- **总览**: 系统状态监控，实时显示所有子系统状态
-- **云台控制**: Yaw/Pitch/Roll 角度设置，顶部快捷操作栏
-- **升降控制**: 位置/速度控制，归零，顶部快捷操作栏
-- **底盘控制**: 速度/转向控制，里程计显示
-- **序列执行**: 加载并执行 JSON 时序文件，支持序列编辑器
-- **日志查看**: 彩色日志显示，支持模块筛选、倒序显示、Flush 刷新
-
-## 系统架构
-
-```
-SimpleCar/
-├── chassis/           # 底盘控制 (CAN2, 500kbps)
-├── damiao/           # 云台控制 (CAN3, 250kbps)
-├── lift/             # 升降控制 (CAN1, 250kbps)
-├── log/              # 日志系统 (彩色输出，统一记录)
-├── orchestrator/     # 序列执行器 (轨迹跟踪)
-├── web_backend/      # FastAPI 后端
-├── web_frontend/     # Vue.js 前端
-└── tests/            # 测试文件
+```text
+http://localhost:8000
 ```
 
-## 更新日志
+### 方式 2：前端构建后只跑后端
 
-### 2026-03-18
-- **日志系统增强**: 后端日志统一记录，支持 HTTP/WebSocket 日志汇总到 backend 模块
-- **前端日志优化**: 彩色日志显示（模块名紫色、数字青色、状态词彩色），倒序显示（最新在上）
-- **页面布局优化**: 云台/升降控制页面顶部添加快捷操作栏，无需滚动即可操作
-- **代码清理**: 移除废弃代码约 300 行，优化模块结构
+```bash
+cd web_frontend
+npm run build
 
-### 2026-03-17
-- **Web 界面**: 新增序列编辑器，支持可视化编辑序列文件
-- **Bug 修复**: 修复量纲错误、使能失能控制问题
+cd ../web_backend
+python run.py
+```
 
-### 2026-03-16
-- **日志系统**: 新增彩色日志输出，支持 ANSI 颜色
-- **仿真模式**: Windows 下自动启用仿真模式
+## 验证命令
 
-## API 参考
+后端测试：
 
-详见 [docs/API_REFERENCE.md](./docs/API_REFERENCE.md)
+```bash
+python -m pytest tests -q
+```
 
-### HTTP API
+前端类型检查：
 
-| 方法 | 路径 | 描述 |
-|------|------|------|
-| GET | `/api/state` | 获取系统状态 |
-| POST | `/api/emergency_stop` | 紧急停止 |
-| GET | `/api/logs` | 获取日志文件列表 |
-| GET | `/api/logs/{path}` | 读取指定日志文件 |
-| GET | `/api/sequences` | 获取可用序列文件列表 |
+```bash
+cd web_frontend
+npm.cmd run type-check
+```
+
+前端构建：
+
+```bash
+cd web_frontend
+npm.cmd run build
+```
+
+## 运行模式与认证
+
+项目当前通过环境变量控制运行模式与鉴权边界，最关键的是：
+
+- `SIMPLECAR_HARDWARE_MODE`
+- `SIMPLECAR_AUTH_TOKEN`
+- `SIMPLECAR_ALLOWED_ORIGINS`
+
+详细说明见：
+
+- [运行配置说明](./docs/RUNTIME_CONFIGURATION.md)
+
+如果使用 `real-strict`，必须配置 `SIMPLECAR_AUTH_TOKEN`。
+
+## 关键接口
+
+### HTTP
+
+- `GET /api/auth/status`
+- `GET /api/state`
+- `POST /api/emergency_stop`
+- `GET /api/sequences`
+- `GET /api/sequence?file=...`
+- `POST /api/sequences/save`
+- `GET /api/sensors/status`
 
 ### WebSocket
 
-```javascript
-// 连接
-const ws = new WebSocket('ws://localhost:8000/ws');
+- `/ws`：主控制通道
+- `/ws/logs`：实时日志流
 
-// 发送命令
-ws.send(JSON.stringify({
-  type: 'gimbal.set_multi',
-  data: { positions: { yaw: 10, pitch: -5, roll: 0 }, velocity: 5 }
-}));
+## 推荐阅读顺序
 
-// 接收状态 (20Hz)
-ws.onmessage = (event) => {
-  const state = JSON.parse(event.data);
-  console.log(state.data.gimbal);
-};
-```
+1. [AGENTS.md](./AGENTS.md)
+2. [运行配置说明](./docs/RUNTIME_CONFIGURATION.md)
+3. [API 参考](./docs/API_REFERENCE.md)
+4. [项目优化路线图](./docs/PROJECT_OPTIMIZATION_TODOLIST.md)
 
-## CAN 总线配置
+## 当前状态判断
 
-| 接口 | 子系统 | 波特率 |
-|------|--------|--------|
-| can1 | 升降系统 | 250,000 |
-| can2 | 底盘控制 | 500,000 |
-| can3 | 云台电机 | 250,000 |
+截至 `2026-05-07`，仓库主线验证状态为：
 
-## 文档
+- `python -m pytest tests -q`：通过
+- `npm.cmd run type-check`：通过
+- `npm.cmd run build`：通过
 
-- [API 参考](./docs/API_REFERENCE.md) - 完整 API 文档
-- [代码质量报告](./docs/CODE_QUALITY_REPORT.md) - 代码评估与改进建议
-- [CLAUDE.md](./CLAUDE.md) - Claude Code 开发指南
-- [AGENTS.md](./AGENTS.md) - AI Agent 知识库- [API 参考](./docs/API_REFERENCE.md) - 完整 API 文档
-- [CLAUDE.md](./CLAUDE.md) - Claude Code 开发指南
-- [AGENTS.md](./AGENTS.md) - AI Agent 知识库
-
-## 技术栈
-
-| 组件 | 技术 |
-|------|------|
-| 后端 | Python 3.10+, FastAPI, python-can |
-| 前端 | Vue.js 3, Pinia, Vite |
-| 硬件 | CAN Bus, DM10010L 伺服电机 |
-| 平台 | NVIDIA Jetson, Ubuntu 18.04+ / Windows (仿真) |
-
-## 许可证
-
-MIT License
+这意味着项目已经处于“可演示、可答辩、可继续小步收口”的状态，后续重点应放在高 ROI 收口，而不是大规模重写。

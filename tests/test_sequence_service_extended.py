@@ -88,8 +88,9 @@ async def test_start_background_with_sync_callback(monkeypatch, service):
     started = await service.start_background("seq_test.json", auto_enable=False, status_callback=sync_cb)
     assert started is True
     await asyncio.sleep(0.15)
-    assert len(results) == 1
-    assert results[0]["status"] == "completed"
+    assert [item["status"] for item in results] == ["running", "completed"]
+    assert results[0]["running"] is True
+    assert results[1]["running"] is False
 
 
 @pytest.mark.asyncio
@@ -106,8 +107,9 @@ async def test_start_background_with_async_callback(monkeypatch, service):
     started = await service.start_background("seq_test.json", auto_enable=False, status_callback=async_cb)
     assert started is True
     await asyncio.sleep(0.15)
-    assert len(results) == 1
-    assert results[0]["status"] == "completed"
+    assert [item["status"] for item in results] == ["running", "completed"]
+    assert results[0]["running"] is True
+    assert results[1]["running"] is False
 
 
 @pytest.mark.asyncio

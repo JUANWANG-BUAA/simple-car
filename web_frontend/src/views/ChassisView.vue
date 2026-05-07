@@ -141,10 +141,12 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
+import { useToastStore } from '../stores/toast'
 import wsClient from '../utils/websocket'
 import { Button, Icon } from '../components/ui'
 
 const hardware = useHardwareStore()
+const toastStore = useToastStore()
 const STORAGE_KEY = 'chassis_settings'
 
 function loadCachedValues() {
@@ -177,22 +179,43 @@ watch([speed, steering], ([spd, str]) => {
   saveCachedValues({ speed: spd, steering: str })
 })
 
+function sendCommand(commandType: string, payload: Record<string, unknown> = {}, title = '命令发送失败') {
+  if (wsClient.send(commandType, payload)) {
+    return true
+  }
+  toastStore.error(title, 'WebSocket 未连接，命令未发送')
+  return false
+}
+
 function startMove(direction: string) {
   activeDirection.value = direction
   let moveSteering = 0
   if (direction === 'left') moveSteering = -steering.value
   else if (direction === 'right') moveSteering = steering.value
 
-  wsClient.send('chassis.move', {
-    direction: direction === 'forward' ? 'forward' : direction === 'backward' ? 'backward' : 'forward',
-    speed: speed.value,
-    steering: moveSteering
-  })
+  if (
+    !sendCommand(
+      'chassis.move',
+      {
+        direction: direction === 'forward' ? 'forward' : direction === 'backward' ? 'backward' : 'forward',
+        speed: speed.value,
+        steering: moveSteering
+      },
+      '底盘运动命令发送失败'
+    )
+  ) {
+    activeDirection.value = null
+  }
 }
 
 function stopMove() {
+  const wasMoving = activeDirection.value !== null
   activeDirection.value = null
-  wsClient.send('chassis.stop')
+  if (!wasMoving) {
+    wsClient.send('chassis.stop')
+    return
+  }
+  sendCommand('chassis.stop', {}, '停止底盘失败')
 }
 
 function setSpeed(val: number) {
@@ -202,7 +225,7 @@ function setSteering(val: number) {
   steering.value = val
 }
 function resetOdometry() {
-  wsClient.send('chassis.reset_odometry')
+  sendCommand('chassis.reset_odometry', {}, '重置里程计失败')
 }
 </script>
 

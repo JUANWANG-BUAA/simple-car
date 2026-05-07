@@ -802,9 +802,11 @@ sudo systemctl start simplecar-backend
 
 - Default binds to all interfaces (`0.0.0.0`)
 - Use firewall rules to restrict access in production
-- No authentication by default - add reverse proxy (nginx) with auth if needed
-- CORS is configured to allow all origins (`["*"]`) with `allow_credentials=True` - restrict in production
-- WebSocket has no authentication - any client can connect and send control commands
+- Token auth is controlled by `SIMPLECAR_AUTH_TOKEN`
+- In `real-strict` mode, `SIMPLECAR_AUTH_TOKEN` is mandatory and startup fails fast when it is missing
+- When token auth is enabled, `/api/*`, `/ws`, and `/ws/logs` all require Bearer authentication
+- CORS allowlist is configured via `SIMPLECAR_ALLOWED_ORIGINS` and defaults to local development origins instead of `["*"]`
+- See `docs/RUNTIME_CONFIGURATION.md` for the current deployment boundary and environment-variable contract
 
 ### Log File Access
 
@@ -813,37 +815,36 @@ sudo systemctl start simplecar-backend
 - Web backend validates log paths to prevent directory traversal
 - Sequence file API validates paths against project root directory
 
-### Known Security Findings
+### Current Security Notes
 
-From `analysis/bandit_simplecar.json` (2026-04-15, 5204 LOC):
-- **Medium (1)**: B104 - hardcoded bind to all interfaces (`0.0.0.0`) in `main.py`
-- **Low (27)**: Subprocess usage warnings (B404/B603/B607) in ROS/CAN management scripts, and bare `try-except-pass` blocks (B110) in log, sensor, and web backend modules
+- `0.0.0.0` binding is still intentional and should be paired with firewall or reverse-proxy restrictions in production
+- ROS/CAN management still includes subprocess-heavy code paths; keep deployment review focused on command inputs and environment ownership
+- The historical Bandit snapshot in `analysis/bandit_simplecar.json` remains useful as a baseline, but the current auth/CORS boundary should be judged against `web_backend/app/core/auth.py`, `web_backend/app/main.py`, and `docs/RUNTIME_CONFIGURATION.md`
 
 ---
 
 ## 11. Code Quality Status
 
-From `docs/CODE_QUALITY_REPORT.md` (2026-03-23, Overall Score: 5.9/10):
+`docs/CODE_QUALITY_REPORT.md` is a historical baseline, not the authoritative current-state verdict.
 
-| Module | Quality | Tests | Security |
-|--------|---------|-------|----------|
-| Core Python (chassis/damiao/lift) | 7/10 | 3/10 | 6/10 |
-| Log | 7/10 | 0/10 | 7/10 |
-| Orchestrator | 7/10 | 6/10 | 7/10 |
-| Sensor Manager | 5/10 | 0/10 | 5/10 |
-| Web Backend | 6/10 | 0/10 | 4/10 |
-| Web Frontend | 7/10 | 0/10 | 6/10 |
+Current verification snapshot (`2026-05-07`):
 
-**Issue tally:** 8 High, 18 Medium, 15 Low (41 total)
+- `python -m pytest tests -q` -> `265 passed`
+- `npm.cmd run type-check` -> passed
+- `npm.cmd run build` -> passed
 
-**Critical findings to be aware of:**
-1. Sensor manager singleton not thread-safe in `sensor/__init__.py` - missing double-checked locking
-2. Unsafe CORS (`allow_origins=["*"]` + `allow_credentials=True`)
-3. WebSocket has no authentication
-4. Gear enum mismatch: `chassis/enums.py` uses `1,2,3,4` but controller maps `0,1,2,3`
-5. Missing explicit `pydantic` in `requirements.txt` (available transitively via FastAPI)
-6. Frontend silent failures when WebSocket disconnected
-7. Boolean "locks" in some sensor code instead of `threading.Lock`
+Items already closed relative to the older report:
+
+1. HTTP / WebSocket token auth is implemented
+2. CORS is allowlist-based instead of `["*"]`
+3. Frontend key control flows now surface WebSocket send failures to the operator
+4. Sequence-service tests now match the current `running -> completed` callback contract
+
+High-ROI follow-up items still worth tracking:
+
+1. Gear debug-log mapping drift between `chassis/enums.py` and `chassis/controller.py`
+2. `requirements.txt` still does not make all effectively required runtime/test dependencies explicit
+3. Frontend command lifecycle feedback is better, but not yet fully unified across every `*.result/error/timeout/busy` path
 
 ### Analysis Scripts
 

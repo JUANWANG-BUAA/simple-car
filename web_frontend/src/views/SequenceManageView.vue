@@ -255,11 +255,13 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
+import { useToastStore } from '../stores/toast'
 import wsClient from '../utils/websocket'
 import { apiFetch } from '../utils/api'
 import { Button, Icon } from '../components/ui'
 
 const hardware = useHardwareStore()
+const toastStore = useToastStore()
 const API_BASE = '/api'
 
 const sequences = ref<Array<{ file: string; name: string; duration: number; steps: number; size: number }>>([])
@@ -434,26 +436,38 @@ async function saveSequence() {
       body: JSON.stringify({ file: fileName.value, data: sequenceData.value })
     })
     const result = await res.json()
-    if (result.success) {
-      loadSequences()
-      if (isCreating.value) {
-        isCreating.value = false
-        selectedFile.value = fileName.value
-      }
+    if (!res.ok || !result.success) {
+      toastStore.error('保存失败', result.detail || result.message || '序列文件未保存')
+      return
+    }
+
+    toastStore.success('保存成功', fileName.value)
+    loadSequences()
+    if (isCreating.value) {
+      isCreating.value = false
+      selectedFile.value = fileName.value
     }
   } catch (e: any) {
-    /* ignore */
+    toastStore.error('保存失败', e?.message || '请求未完成')
   }
 }
 
+function sendCommand(commandType: string, payload: Record<string, unknown> = {}, title = '命令发送失败') {
+  if (wsClient.send(commandType, payload)) {
+    return true
+  }
+  toastStore.error(title, 'WebSocket 未连接，命令未发送')
+  return false
+}
+
 function runSequence(file: string) {
-  if (wsClient.send('sequence.run', { file })) {
+  if (sendCommand('sequence.run', { file }, '启动序列失败')) {
     hardware.setSelectedSequenceFile(file)
   }
 }
 
 function stopSequence() {
-  wsClient.send('sequence.stop')
+  sendCommand('sequence.stop', {}, '停止序列失败')
 }
 
 onMounted(() => {
