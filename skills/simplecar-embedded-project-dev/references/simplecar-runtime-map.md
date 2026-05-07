@@ -68,7 +68,22 @@ As of the current reviewed state:
 
 In this repo, do not rely on old reports for the latest numbers; check current docs or rerun the commands.
 
-## 8. Repo-Specific Sharp Edges
+## 8. Thesis and Evidence Companion Artifacts
+
+When work crosses into `F:\\graduate`, the most useful companion files are:
+
+- thesis entrypoint: `F:\\graduate\\main.tex`
+- design chapter: `F:\\graduate\\data\\chapter3.tex`
+- implementation chapter: `F:\\graduate\\data\\chapter4.tex`
+- quality and validation chapter: `F:\\graduate\\data\\chapter5.tex`
+- source mapping: `F:\\graduate\\thesis_code_mapping.md`
+- living review notes: `F:\\graduate\\文字稿建议\\GPT5.5的建议.md`
+- figure review notes: `F:\\graduate\\插图建议\\figure_review_source_verification.md`
+- source-derived figure generator: `F:\\graduate\\tools\\generate_source_diagrams.py`
+
+These are companion evidence artifacts, not replacements for checking the current source in `F:\\SimpleCar`.
+
+## 9. Repo-Specific Sharp Edges
 
 - Preserve monkeypatch-friendly access patterns used by WebSocket tests around `ws_api.manager` and `ws_api.hardware`.
 - Treat `sequence_validation.py` as the shared truth for sequence payload rules.

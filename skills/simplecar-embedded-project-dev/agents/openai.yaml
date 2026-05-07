@@ -1,4 +1,4 @@
 interface:
   display_name: "SimpleCar Embedded Dev"
-  short_description: "Guide embedded control platform development and handoff"
-  default_prompt: "Use $simplecar-embedded-project-dev to continue an embedded control platform with hardware abstraction, simulation fallback, service boundaries, and deployment verification."
+  short_description: "Guide embedded control development, evidence, and handoff"
+  default_prompt: "Use $simplecar-embedded-project-dev to continue an embedded control platform with hardware abstraction, simulation fallback, source-aware evidence, and deployment verification."

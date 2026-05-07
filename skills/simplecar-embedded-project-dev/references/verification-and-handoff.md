@@ -55,7 +55,37 @@ For UI-facing control work, verify that the operator can tell the difference bet
 
 Silent failure is unacceptable in this class of system.
 
-## 5. Handoff Checklist
+## 5. Source-Aware Claim Checks
+
+Before calling docs, reports, or reviews "done," confirm that claims about the system still match the source or current docs.
+
+Check at least:
+
+- route and command counts,
+- runtime modes,
+- hardware ranges and constraints,
+- test totals and validation status,
+- architecture boundaries,
+- auth and deployment behavior.
+
+If a claim comes from an older snapshot, label it as historical instead of current.
+
+## 6. Figure and Metric Discipline
+
+Prefer:
+
+- source-derived diagrams,
+- regenerated charts,
+- real screenshots,
+- real hardware photos.
+
+Avoid:
+
+- stale metric charts,
+- diagrams for the wrong stack,
+- decorative system art presented as engineering evidence.
+
+## 7. Handoff Checklist
 
 A good handoff leaves behind:
 
@@ -66,6 +96,16 @@ A good handoff leaves behind:
 - current high-ROI follow-up items,
 - known repo-specific sharp edges.
 
-## 6. Documentation Rule
+## 8. Thesis or Defense Closeout
+
+If the deliverable is thesis-facing, also leave behind:
+
+- a clear `problem -> requirement -> design -> verification` chain,
+- explicit verified versus pending claims,
+- figure provenance,
+- synchronized counts or metrics,
+- and any remaining evidence gaps.
+
+## 9. Documentation Rule
 
 If you changed runtime boundaries, verification steps, or operator-visible behavior, update current-state docs in the same round. Do not leave current docs behind and expect historical reports to cover for them.
