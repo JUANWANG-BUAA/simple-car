@@ -1,6 +1,7 @@
 # 代码重构对比说明 - integrate vs SimpleCar
 
 > 本文档对比老工程 `F:\integrate` 和新工程 `F:\SimpleCar` 的代码差异，说明当前代码上的工作内容。
+> 状态说明：这是早期迁移阶段的总结文档，主要用于说明架构演进背景；当前运行边界与当前验证结果请改看 `README.md`、`docs/DOCUMENTATION_GUIDE.md` 与 `docs/RUNTIME_CONFIGURATION.md`。
 
 ---
 

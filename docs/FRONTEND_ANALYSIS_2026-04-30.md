@@ -1,4 +1,8 @@
 # SimpleCar 前端分析报告
+
+> 状态说明：本文档是 `2026-04-30` 的前端阶段分析。  
+> 其中关于测试数量、未提交文件、当时待办项的描述不代表 `2026-05-07` 当前主线状态；当前口径请优先看 `README.md`、`docs/DOCUMENTATION_GUIDE.md` 与 `docs/PROJECT_OPTIMIZATION_TODOLIST.md`。
+
 **日期**: 2026-04-30  
 **分析范围**: 项目问题、Bug、前端设计改进建议
 

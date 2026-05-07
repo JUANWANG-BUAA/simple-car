@@ -1,5 +1,8 @@
 # Sensor Refactor Stage 1 Summary
 
+> Status note: this document captures the `2026-04-20` stage-1 sensor refactor boundary.  
+> It is still useful for understanding what was intentionally removed or preserved, but it is not the canonical current-state overview for the whole project.
+
 Date: 2026-04-20
 
 ## Outcome

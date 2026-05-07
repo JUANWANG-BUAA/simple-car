@@ -4,6 +4,8 @@
 > 日期：2026-04-28
 > 评估对象：SimpleCar 数据采集车控制系统
 > 评估场景：本科毕业设计
+> 状态说明：本文档是 `2026-04-28` 的外部评审意见快照。  
+> 其中测试数、覆盖率和少数待办项已经随着后续迭代变化；如果和当前代码/当前文档冲突，以 `README.md`、`docs/DOCUMENTATION_GUIDE.md`、`docs/PROJECT_OPTIMIZATION_TODOLIST.md` 为准。
 
 ---
 

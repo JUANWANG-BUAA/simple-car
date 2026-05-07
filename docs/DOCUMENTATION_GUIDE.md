@@ -38,6 +38,9 @@
 | `docs/IMPLEMENTATION_REPORT_2026-04-30.md` | 实施阶段报告 | 仅代表当时改动阶段 |
 | `docs/MIGRATION_COMPARISON_REPORT.md` / `docs/MIGRATION_SUMMARY.md` | 迁移过程记录 | 用于了解演进过程 |
 | `docs/FIRST_WEEK_CAR_REPORT.md` / `docs/MIDTERM_REPORT.md` | 周报/阶段汇报 | 用于留档，不用于当前部署判断 |
+| `docs/Opus4.7的建议.md` | 外部评审意见快照 | 用于回看当时的优先级建议，不作为当前指标 |
+| `docs/SENSOR_REFACTOR_STAGE1_SUMMARY.md` | 传感器阶段总结 | 用于了解 `2026-04-20` 传感器重构边界 |
+| `docs/AI_MULTI_MODEL_WORKFLOW.md` | 通用协作流程笔记 | 与 SimpleCar 当前运行状态无直接绑定 |
 
 如果历史文档和当前代码/当前核心文档冲突，以当前代码、`README.md`、`AGENTS.md`、`RUNTIME_CONFIGURATION.md`、`API_REFERENCE.md` 为准。
 
