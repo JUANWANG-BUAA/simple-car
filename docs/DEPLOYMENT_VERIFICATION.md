@@ -1,147 +1,181 @@
 # 工控机部署验证指南
 
-> 运行模式、认证和环境变量请先看 [RUNTIME_CONFIGURATION.md](/abs/path/F:/SimpleCar/docs/RUNTIME_CONFIGURATION.md:1)。
-
-## 架构说明
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                        用户浏览器                            │
-│                   (Chrome/Firefox/Edge)                     │
-└──────────────────────┬──────────────────────────────────────┘
-                       │ HTTP/WebSocket
-                       ▼
-┌─────────────────────────────────────────────────────────────┐
-│                    工控机 (Ubuntu 18.04)                     │
-│  ┌─────────────────────────────────────────────────────┐   │
-│  │              Web 前端 (Vue.js + Vite)               │   │
-│  │                  Port: 5173                         │   │
-│  └──────────────────────┬──────────────────────────────┘   │
-│                         │ API/WebSocket                    │
-│                         ▼                                    │
-│  ┌─────────────────────────────────────────────────────┐   │
-│  │              Web 后端 (FastAPI)                     │   │
-│  │                  Port: 8000                         │   │
-│  │  ┌─────────────────────────────────────────────┐   │   │
-│  │  │         HardwareManager (单例)              │   │   │
-│  │  │  ┌─────────┐ ┌─────────┐ ┌─────────────┐   │   │   │
-│  │  │  │ 云台控制 │ │ 升降控制 │ │   底盘控制   │   │   │   │
-│  │  │  │ damiao  │ │  lift   │ │   chassis   │   │   │   │
-│  │  │  └────┬────┘ └────┬────┘ └──────┬──────┘   │   │   │
-│  │  └───────┼───────────┼─────────────┼──────────┘   │   │
-│  └──────────┼───────────┼─────────────┼──────────────┘   │
-│             │           │             │                    │
-│             ▼           ▼             ▼                    │
-│  ┌─────────────────────────────────────────────────────┐   │
-│  │              CAN 总线接口 (can0/can1/can2)           │   │
-│  │         can1: 升降  can2: 底盘  can3: 云台          │   │
-│  └─────────────────────────────────────────────────────┘   │
-└─────────────────────────────────────────────────────────────┘
-```
-
-**关键设计：**
-- Web 后端通过 `HardwareManager` 单例访问硬件
-- 硬件模块（damiao/lift/chassis）使用相同的单例模式
-- 所有硬件操作都是线程安全的
+> 先阅读 [RUNTIME_CONFIGURATION.md](/abs/path/F:/SimpleCar/docs/RUNTIME_CONFIGURATION.md:1)。本文只回答“如何把当前版本真正跑起来并验证可用”。
 
 ---
 
-## 验证清单
+## 1. 当前部署边界
 
-### 1. 硬件层验证（你已测试通过 ✓）
+当前主线推荐的部署方式是：
+
+1. 在 `web_frontend/` 执行 `npm run build`
+2. 构建产物输出到 `web_backend/app/static/`
+3. 生产环境只启动 FastAPI 后端
+4. 浏览器统一访问后端 `8000` 端口
+
+也就是说，`5173` 端口的 Vite dev server 只用于前端开发，不是默认生产部署方案。
+
+---
+
+## 2. 部署前检查
+
+### 2.1 运行环境
+
+- Ubuntu 18.04+ / Jetson
+- Python 3.10+
+- Node.js + npm
+- CAN 接口权限已就绪
+- 如果使用真实传感器：ROS 环境路径可用
+
+### 2.2 环境变量
+
+至少确认下面三个变量：
+
+- `SIMPLECAR_HARDWARE_MODE`
+- `SIMPLECAR_AUTH_TOKEN`
+- `SIMPLECAR_ALLOWED_ORIGINS`
+
+推荐策略：
+
+- 本地演示：`simulation`
+- Linux 联调：`auto`
+- 实车或正式现场：`real-strict`
+
+如果使用 `real-strict`，必须配置 `SIMPLECAR_AUTH_TOKEN`。
+
+---
+
+## 3. 一次性部署流程
+
+### 3.1 安装依赖
 
 ```bash
-# 验证 CAN 接口
-ip link show can1  # 升降
-ip link show can2  # 底盘
-ip link show can3  # 云台
+cd /home/nvidia/SimpleCar
+python3.10 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
 
-# 验证硬件模块可导入
-python3 -c "from damiao import motors; from lift import lift; from chassis import chassis; print('OK')"
+cd web_frontend
+npm install
 ```
 
-### 2. Web 后端验证
+### 3.2 构建前端
 
 ```bash
-cd web_backend
+cd /home/nvidia/SimpleCar/web_frontend
+npm run build
+```
+
+验证点：
+
+- [ ] 命令无报错
+- [ ] `web_backend/app/static/index.html` 已刷新
+- [ ] `web_backend/app/static/assets/` 有新的构建产物
+
+### 3.3 启动后端
+
+```bash
+cd /home/nvidia/SimpleCar/web_backend
 source ../venv/bin/activate
 python run.py
 ```
 
-检查点：
-- [ ] 启动无报错
-- [ ] 显示 "HardwareManager: All singletons initialized"
-- [ ] 端口 8000 监听正常
+验证点：
 
-### 3. Web 前端验证
-
-```bash
-cd web_frontend
-npm run dev -- --host 0.0.0.0
-```
-
-检查点：
-- [ ] 启动无报错
-- [ ] 浏览器能访问 http://工控机IP:5173
-- [ ] WebSocket 连接成功（看浏览器控制台）
-
-### 4. 端到端功能验证
-
-| 功能 | 测试方法 | 预期结果 |
-|------|----------|----------|
-| 云台控制 | 前端滑动 Yaw 滑块 | 云台实际转动 |
-| 升降控制 | 点击预设高度按钮 | 升降台移动到位置 |
-| 底盘控制 | 点击方向键 | 车辆移动 |
-| 状态反馈 | 观察前端数值 | 与实际位置一致 |
-| 日志记录 | 查看日志页面 | 有 CAN 帧记录 |
+- [ ] 后端成功启动
+- [ ] `8000` 端口监听正常
+- [ ] 没有因为 `real-strict` 缺 token 而启动失败
 
 ---
 
-## 常见问题
+## 4. 联调验证流程
 
-### Q1: Web 正常但无法控制硬件
+### 4.1 HTTP 验证
 
-**排查步骤：**
+#### 认证状态
+
 ```bash
-# 1. 检查 CAN 接口是否启动
+curl http://127.0.0.1:8000/api/auth/status
+```
+
+预期：
+
+- 返回 `{"required": false}` 或 `{"required": true}`
+
+#### 系统状态
+
+未启用 token：
+
+```bash
+curl http://127.0.0.1:8000/api/state
+```
+
+启用 token：
+
+```bash
+curl -H "Authorization: Bearer <token>" http://127.0.0.1:8000/api/state
+```
+
+预期：
+
+- 返回 `gimbal` / `lift` / `chassis` / `hardware_mode`
+
+### 4.2 浏览器验证
+
+浏览器访问：
+
+```text
+http://工控机IP:8000
+```
+
+验证点：
+
+- [ ] 页面能打开
+- [ ] 首页状态栏可见
+- [ ] 如果启用 token，前端能完成鉴权
+- [ ] WebSocket 能建立连接
+
+### 4.3 日志流验证
+
+如果启用 token，日志流也要带 token。
+
+验证点：
+
+- [ ] “实时日志”页面可收到后端日志
+- [ ] 未授权连接不能访问 `/ws/logs`
+
+---
+
+## 5. 实车控制验证
+
+### 5.1 CAN 接口
+
+```bash
 ip link show can1
-
-# 2. 检查是否有权限
-sudo usermod -aG can $USER  # 添加用户到 can 组
-
-# 3. 检查后端日志
-tail -f log_file/*/web_backend/app.log
+ip link show can2
+ip link show can3
 ```
 
-### Q2: 硬件测试正常但 Web 不行
+用途：
 
-**可能原因：**
-- 后端使用了不同的 Python 环境
-- 后端启动时硬件初始化失败
+- `can1`：升降
+- `can2`：底盘
+- `can3`：云台
 
-**排查：**
-```bash
-# 确保在虚拟环境中测试
-source venv/bin/activate
-python -c "from damiao import motors; motors.set_pos('yaw', 10)"
-```
+### 5.2 真实链路最小验证
 
-### Q3: 控制延迟高
-
-**优化：**
-```python
-# 检查状态广播频率 (web_backend/app/core/hardware.py:341)
-# 默认 20Hz (0.05s)，可根据需要调整
-await asyncio.sleep(0.05)  # 改为 0.02s 即 50Hz
-```
+| 模块 | 操作 | 预期 |
+|------|------|------|
+| 云台 | 首页/云台页发送姿态命令 | 实际转动，状态回流 |
+| 升降 | 预设高度 / 点动 | 位置变化，状态回流 |
+| 底盘 | 前进/后退/停止 | 车辆动作正确 |
+| 传感器 | 启动、录制、停止 | 状态页显示 PID/PGID 与状态变化 |
+| 序列 | 执行 `seq_*.json` | 前端收到 `sequence.update` |
 
 ---
 
-## 部署建议
+## 6. 推荐的 systemd 配置
 
-### 1. 使用 systemd 管理服务
-
-创建 `/etc/systemd/system/simplecar-backend.service`：
 ```ini
 [Unit]
 Description=SimpleCar Backend
@@ -149,43 +183,62 @@ After=network.target
 
 [Service]
 Type=simple
-User=youruser
-WorkingDirectory=/home/youruser/SimpleCar/web_backend
-Environment=PYTHONPATH=/home/youruser/SimpleCar
-ExecStart=/home/youruser/SimpleCar/venv/bin/python run.py
+User=nvidia
+WorkingDirectory=/home/nvidia/SimpleCar/web_backend
+Environment=PYTHONPATH=/home/nvidia/SimpleCar
+Environment=SIMPLECAR_HARDWARE_MODE=real-strict
+Environment=SIMPLECAR_AUTH_TOKEN=replace-with-a-long-random-token
+Environment=SIMPLECAR_ALLOWED_ORIGINS=http://127.0.0.1:8000,http://192.168.1.10:8000
+ExecStart=/home/nvidia/SimpleCar/venv/bin/python run.py
 Restart=always
 
 [Install]
 WantedBy=multi-user.target
 ```
 
-### 2. 前端使用 PM2 管理
+启用：
 
 ```bash
-npm install -g pm2
-cd web_frontend
-pm2 start "npm run dev -- --host 0.0.0.0" --name simplecar-web
-pm2 save
-pm2 startup
-```
-
-### 3. 防火墙配置
-
-```bash
-# 开放端口
-sudo ufw allow 5173/tcp  # 前端
-sudo ufw allow 8000/tcp  # 后端
+sudo systemctl daemon-reload
+sudo systemctl enable simplecar-backend
+sudo systemctl start simplecar-backend
+sudo systemctl status simplecar-backend
 ```
 
 ---
 
-## 结论
+## 7. 常见误区
 
-**是的，如果满足以下条件，可以保证正常工作：**
+### 误区 1：生产环境还跑 `npm run dev`
 
-1. ✅ 硬件模块在工控机上测试通过
-2. ✅ CAN 接口配置正确
-3. ✅ Web 后端能正常启动（看到硬件初始化成功日志）
-4. ✅ Web 前端能连接后端（WebSocket 连接成功）
+不推荐。当前仓库已经支持把前端构建进后端静态目录，生产环境默认只跑后端即可。
 
-**Web 和硬件的耦合点只有一处：** `HardwareManager` 单例。只要后端启动时硬件初始化成功，Web 控制就能正常工作。
+### 误区 2：只给 HTTP 配 token，不给 WebSocket 配 token
+
+不够。启用 token 后，`/ws` 和 `/ws/logs` 都要一起受保护。
+
+### 误区 3：`real-strict` 没配 token 也能先启动再说
+
+不行。当前版本会直接拒绝启动。
+
+### 误区 4：只看页面能打开，就认为部署成功
+
+不够。至少要再验证：
+
+- `GET /api/state`
+- 主 WebSocket `/ws`
+- 日志流 `/ws/logs`
+- 一条真实控制命令
+
+---
+
+## 8. 结论
+
+当前版本的可用部署判断标准很简单：
+
+1. 后端能在目标模式下正常启动
+2. 浏览器通过 `8000` 端口能打开控制台
+3. HTTP / `/ws` / `/ws/logs` 的认证边界符合预期
+4. 至少一条真实控制链路和一条状态回流链路验证通过
+
+满足这四条，就说明工控机部署已经真正成立。

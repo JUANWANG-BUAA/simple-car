@@ -113,6 +113,7 @@ npm.cmd run build
 
 详细说明见：
 
+- [文档导航与时效说明](./docs/DOCUMENTATION_GUIDE.md)
 - [运行配置说明](./docs/RUNTIME_CONFIGURATION.md)
 
 如果使用 `real-strict`，必须配置 `SIMPLECAR_AUTH_TOKEN`。
@@ -137,9 +138,10 @@ npm.cmd run build
 ## 推荐阅读顺序
 
 1. [AGENTS.md](./AGENTS.md)
-2. [运行配置说明](./docs/RUNTIME_CONFIGURATION.md)
-3. [API 参考](./docs/API_REFERENCE.md)
-4. [项目优化路线图](./docs/PROJECT_OPTIMIZATION_TODOLIST.md)
+2. [文档导航与时效说明](./docs/DOCUMENTATION_GUIDE.md)
+3. [运行配置说明](./docs/RUNTIME_CONFIGURATION.md)
+4. [API 参考](./docs/API_REFERENCE.md)
+5. [项目优化路线图](./docs/PROJECT_OPTIMIZATION_TODOLIST.md)
 
 ## 当前状态判断
 

@@ -1,180 +1,203 @@
 # SimpleCar 迁移检查清单
 
-## 前提条件
-- [ ] 目标机器已安装 NVM
-- [ ] NVM 已安装 Node.js 16: `nvm install 16`
-- [ ] Node.js 16 已设为默认: `nvm alias default 16`
-- [ ] Python 3.10+ 已安装
-- [ ] pip 可用
+本文档面向“把当前仓库迁到一台新机器，并尽快恢复可运行状态”这一件事。  
+如果你要做正式部署，配合 [DEPLOYMENT_VERIFICATION.md](/abs/path/F:/SimpleCar/docs/DEPLOYMENT_VERIFICATION.md:1) 一起看。
 
 ---
 
-## 快速迁移步骤
+## 1. 迁移目标
 
-### 1. 复制项目文件
+迁移成功的定义不是“文件拷过去了”，而是下面四条都成立：
+
+1. Python 依赖可安装
+2. 前端可以构建
+3. 后端可以启动
+4. `GET /api/state` 与 `/ws` 可以正常工作
+
+---
+
+## 2. 前提条件
+
+- [ ] 目标机器已安装 Python 3.10+
+- [ ] 目标机器已安装 Node.js + npm
+- [ ] `git` / `scp` / `rsync` 至少有一种可用
+- [ ] 如果要上真实硬件，已确认 CAN 与 ROS 环境可配置
+
+---
+
+## 3. 快速迁移步骤
+
+### 3.1 复制仓库
+
 ```bash
-# 将项目复制到目标机器
-scp -r SimpleCar user@ubuntu-server:/home/user/
-# 或
-rsync -avz --exclude 'node_modules' --exclude '__pycache__' --exclude 'venv' \
-  SimpleCar/ user@ubuntu-server:/home/user/SimpleCar/
+scp -r SimpleCar user@target:/home/user/
 ```
 
-### 2. 验证 Node.js 版本
+或：
+
 ```bash
-node -v  # 应显示 v16.x.x
-npm -v   # 应显示 8.x.x
+rsync -avz --exclude node_modules --exclude __pycache__ --exclude venv \
+  SimpleCar/ user@target:/home/user/SimpleCar/
 ```
 
-### 3. 安装前端依赖
-```bash
-cd SimpleCar/web_frontend
-npm install
-```
+### 3.2 安装后端依赖
 
-### 4. 安装后端依赖
 ```bash
-cd SimpleCar
+cd /home/user/SimpleCar
 python3.10 -m venv venv
 source venv/bin/activate
-pip install -r web_backend/requirements.txt
+pip install -r requirements.txt
 ```
 
-### 5. 配置 CAN 接口（如需要硬件）
+注意：
+
+- 当前仓库使用根目录 `requirements.txt`
+- 不存在可直接使用的 `web_backend/requirements.txt`
+
+### 3.3 安装前端依赖
+
 ```bash
-sudo bash integrate/setup_can.sh
-```
-
-### 6. 启动服务
-```bash
-# 终端 1 - 后端
-cd SimpleCar
-source venv/bin/activate
-cd web_backend
-python run.py
-
-# 终端 2 - 前端
-cd SimpleCar/web_frontend
-npm run dev -- --host 0.0.0.0
-```
-
----
-
-## 常见问题排查
-
-### 问题 1: `npm install` 报错
-```bash
-# 清除缓存重试
-rm -rf node_modules package-lock.json
-npm cache clean --force
+cd /home/user/SimpleCar/web_frontend
 npm install
 ```
 
-### 问题 2: 端口被占用
-```bash
-# 查找占用 5173 (前端) 或 8000 (后端) 的进程
-sudo lsof -i :5173
-sudo lsof -i :8000
+### 3.4 构建前端
 
-# 杀掉进程
-kill -9 <PID>
+```bash
+cd /home/user/SimpleCar/web_frontend
+npm run build
 ```
 
-### 问题 3: 无法访问前端页面
+验证点：
+
+- [ ] `web_backend/app/static/index.html` 已生成/刷新
+- [ ] `web_backend/app/static/assets/` 存在构建产物
+
+### 3.5 配置运行环境
+
+至少准备这些变量：
+
 ```bash
-# Vite 默认只监听 localhost，需要指定 --host
-cd web_frontend
-npm run dev -- --host 0.0.0.0
+export SIMPLECAR_HARDWARE_MODE=simulation
+# export SIMPLECAR_AUTH_TOKEN='replace-with-a-long-random-token'
+export SIMPLECAR_ALLOWED_ORIGINS='http://127.0.0.1:8000'
 ```
 
-### 问题 4: WebSocket 连接失败
-检查 `web_frontend/vite.config.js` 中的代理配置：
-```javascript
-server: {
-  port: 5173,
-  proxy: {
-    '/api': 'http://localhost:8000',
-    '/ws': {
-      target: 'ws://localhost:8000',
-      ws: true
-    }
-  }
-}
+说明：
+
+- `simulation`：最容易在新机器先跑通
+- `auto`：Linux 上优先真实硬件，必要时可回退
+- `real-strict`：必须配置 token，且要求真实硬件链路可用
+- `SIMPLECAR_AUTH_TOKEN` 只有在你确实要启用鉴权，或准备进入 `real-strict` 时才需要设置
+
+### 3.6 启动后端
+
+```bash
+cd /home/user/SimpleCar/web_backend
+source ../venv/bin/activate
+python run.py
 ```
 
-### 问题 5: Python 模块找不到
+### 3.7 最小联调
+
 ```bash
-# 确保在项目根目录运行
-source venv/bin/activate
-export PYTHONPATH="${PYTHONPATH}:$(pwd)"
+curl http://127.0.0.1:8000/api/auth/status
+curl http://127.0.0.1:8000/api/state
+```
+
+如果启用了 token，请改成：
+
+```bash
+curl -H "Authorization: Bearer <token>" http://127.0.0.1:8000/api/state
+```
+
+浏览器访问：
+
+```text
+http://127.0.0.1:8000
 ```
 
 ---
 
-## 文件权限检查
+## 4. 如果要迁到真实工控机
+
+### 4.1 CAN 接口
+
+需要手动保证：
+
+- `can1`：升降
+- `can2`：底盘
+- `can3`：云台
+
+示例：
 
 ```bash
-# 确保脚本可执行
-chmod +x scripts/*.sh
-chmod +x integrate/*.sh
-
-# 确保日志目录可写
-mkdir -p log_file
-chmod 755 log_file
+sudo ip link set can1 type can bitrate 250000
+sudo ip link set can1 up
+sudo ip link set can2 type can bitrate 500000
+sudo ip link set can2 up
+sudo ip link set can3 type can bitrate 250000
+sudo ip link set can3 up
 ```
+
+### 4.2 ROS 与传感器
+
+如果使用真实传感器，还要确认：
+
+- `SIMPLECAR_SENSOR_PROFILE`
+- `SIMPLECAR_SENSOR_WORKSPACE`
+- `SIMPLECAR_SENSOR_BAG_PATH`
+- `SIMPLECAR_SENSOR_ROS_PATH`
+
+这些变量的含义见 `docs/RUNTIME_CONFIGURATION.md`。
 
 ---
 
-## 验证清单
+## 5. 常见迁移错误
 
-- [ ] 前端页面能正常打开 (http://server-ip:5173)
-- [ ] WebSocket 连接成功（看浏览器控制台无报错）
-- [ ] 后端 API 响应正常（看 Network 面板）
-- [ ] 日志文件能正常查看
-- [ ] 控制命令能正常发送（如云台移动）
+### 错误 1：还按旧习惯安装 `web_backend/requirements.txt`
+
+当前主线依赖入口是根目录 `requirements.txt`。
+
+### 错误 2：还假定存在 `integrate/setup_can.sh`
+
+当前仓库不应再依赖老工程 `integrate/` 的脚本作为迁移前提。CAN 接口需要按目标机器环境手动配置或由外部运维脚本提供。
+
+### 错误 3：生产环境继续跑 `npm run dev`
+
+不推荐。默认应先 `npm run build`，再只启动后端。
+
+### 错误 4：浏览器能打开首页，就认为迁移完成
+
+还不够，至少还要验证：
+
+- `/api/state`
+- `/ws`
+- `/ws/logs`
+- 一条真实控制命令或一条传感器命令
 
 ---
 
-## 生产环境部署（可选）
+## 6. 迁移完成检查表
 
-### 使用 Gunicorn 运行后端
-```bash
-pip install gunicorn
-cd web_backend
-gunicorn -w 4 -k uvicorn.workers.UvicornWorker app.main:app -b 0.0.0.0:8000
-```
+- [ ] `pip install -r requirements.txt` 成功
+- [ ] `npm install` 成功
+- [ ] `npm run build` 成功
+- [ ] `python run.py` 成功
+- [ ] `GET /api/auth/status` 正常
+- [ ] `GET /api/state` 正常
+- [ ] 浏览器可访问 `http://host:8000`
+- [ ] WebSocket 可连接
+- [ ] 如果启用 token，HTTP / `/ws` / `/ws/logs` 都已验证
 
-### 使用 PM2 管理前端
-```bash
-npm install -g pm2
-cd web_frontend
-pm2 start "npm run dev -- --host 0.0.0.0" --name simplecar-frontend
-```
+---
 
-### 使用 Nginx 反向代理
-```nginx
-server {
-    listen 80;
-    server_name your-domain.com;
-    
-    location / {
-        proxy_pass http://localhost:5173;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection 'upgrade';
-        proxy_set_header Host $host;
-        proxy_cache_bypass $http_upgrade;
-    }
-    
-    location /api {
-        proxy_pass http://localhost:8000;
-    }
-    
-    location /ws {
-        proxy_pass http://localhost:8000;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
-    }
-}
-```
+## 7. 建议的迁移顺序
+
+推荐总是按下面顺序推进：
+
+1. 先在 `simulation` 模式跑通
+2. 再切到 `auto`
+3. 最后在准备好的真实环境里切到 `real-strict`
+
+这样最容易区分“代码问题”和“环境问题”。

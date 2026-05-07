@@ -1,5 +1,8 @@
 # SimpleCar 工程质量与代码质量评估报告
 
+> 状态说明：本文档是 `2026-03-25` 的历史工程评估报告。  
+> 其中关于 CORS、WebSocket 鉴权、文档缺失等结论不能直接视为当前状态；当前版本请改看 `README.md`、`docs/DOCUMENTATION_GUIDE.md` 与 `docs/PROJECT_OPTIMIZATION_TODOLIST.md`。
+
 **评估日期:** 2026-03-25  
 **评估范围:** 全部代码 (除 integrate/ 外)  
 **对比版本:** integrate (legacy) vs SimpleCar (current)  

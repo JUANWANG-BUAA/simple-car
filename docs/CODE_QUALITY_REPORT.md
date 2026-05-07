@@ -1,5 +1,8 @@
 # SimpleCar 代码质量分析报告
 
+> 状态说明：本文档是 `2026-04-30` 的质量分析快照，主要用于论文与阶段性质量留档。  
+> 当前运行状态、当前测试结论与当前安全边界请以 `README.md`、`docs/DOCUMENTATION_GUIDE.md`、`docs/PROJECT_OPTIMIZATION_TODOLIST.md` 为准。
+
 > **生成日期**：2026-04-30  
 > **用途**：毕业论文章节「系统测试与质量分析」参考数据  
 > **工具链**：Pytest 8.3 + Coverage 7.1 · Flake8 7.1 · Pylint 3.3 · Radon 6.0 · vue-tsc 2.1
