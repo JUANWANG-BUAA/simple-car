@@ -65,7 +65,7 @@ defineProps({
   gap: var(--space-3);
   padding-bottom: var(--space-4);
   margin-bottom: var(--space-4);
-  border-bottom: 0.5px solid var(--separator);
+  border-bottom: 1px solid var(--separator);
 }
 
 .card-header-left {
@@ -107,6 +107,6 @@ defineProps({
 .card-footer {
   margin-top: var(--space-4);
   padding-top: var(--space-4);
-  border-top: 0.5px solid var(--separator);
+  border-top: 1px solid var(--separator);
 }
 </style>

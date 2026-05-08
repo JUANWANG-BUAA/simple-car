@@ -24,6 +24,9 @@
         </div>
 
         <div class="top-actions">
+          <button class="theme-toggle-btn" @click="toggleTheme" :aria-pressed="isDark" :title="isDark ? '切换亮色' : '切换暗色'">
+            <span class="theme-label">{{ isDark ? '暗' : '亮' }}</span>
+          </button>
           <button v-if="isMobile" class="icon-button" :class="{ active: menuOpen }" @click="toggleMenu">
             <Icon name="menu" />
           </button>
@@ -162,6 +165,7 @@ import { fetchAuthStatus, getToken, promptForToken } from './utils/auth'
 import router from './router'
 import ToastContainer from './components/ui/ToastContainer.vue'
 import { Icon } from './components/ui'
+import { getCurrentTheme, toggleTheme as toggleAppTheme } from './utils/theme'
 
 const hardware = useHardwareStore()
 const sensorStore = useSensorStore()
@@ -169,6 +173,7 @@ const toastStore = useToastStore()
 const routes = router.getRoutes().filter((r) => r.meta?.title)
 
 const isMobile = ref(false)
+const isDark = ref(getCurrentTheme() === 'dark')
 const statusExpanded = ref(false)
 const menuOpen = ref(false)
 const localIP = ref('-')
@@ -340,6 +345,11 @@ function updateTime() {
   })
 }
 
+function toggleTheme() {
+  toggleAppTheme()
+  isDark.value = getCurrentTheme() === 'dark'
+}
+
 function emergencyStop() {
   if (!wsClient.send('emergency_stop')) {
     hardware.addLog('急停命令发送失败：WebSocket 未连接', 'error')
@@ -378,7 +388,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  background: var(--bg-secondary);
+  background: transparent;
 }
 
 /* ---- Top bar ---- */
@@ -389,8 +399,9 @@ onUnmounted(() => {
   right: 0;
   z-index: var(--z-fixed);
   height: var(--nav-height);
-  background: var(--bg-primary);
-  box-shadow: var(--shadow-nav);
+  background: var(--surface-card);
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(12px);
 
   @include mobile {
     height: var(--mobile-header-height);
@@ -416,13 +427,15 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   min-width: 120px;
-  color: var(--text-primary);
+  color: var(--text);
+  text-decoration: none;
 }
 
 .brand-text {
-  font-family: var(--font-heading);
-  font-size: 17px;
-  font-weight: var(--weight-bold);
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.06em;
 }
 
 /* ---- Nav ---- */
@@ -498,6 +511,38 @@ onUnmounted(() => {
   }
 }
 
+.theme-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-full);
+  background: var(--surface-soft);
+  color: var(--text);
+  cursor: pointer;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+
+  &:hover {
+    transform: translateY(-1px);
+    border-color: var(--line-strong);
+  }
+
+  .theme-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+}
+
 .btn-emergency {
   @include btn-danger;
   min-height: 36px;
@@ -518,7 +563,6 @@ onUnmounted(() => {
   flex: 1;
   margin-top: var(--nav-height);
   padding-bottom: var(--status-bar-height);
-  background: var(--bg-secondary);
 
   @include mobile {
     margin-top: var(--mobile-header-height);
@@ -534,8 +578,9 @@ onUnmounted(() => {
   bottom: 0;
   z-index: var(--z-fixed);
   height: var(--status-bar-height);
-  background: var(--bg-primary);
-  box-shadow: 0 -0.5px 0 0 rgba(0, 0, 0, 0.08);
+  background: var(--surface-card);
+  border-top: 1px solid var(--line);
+  backdrop-filter: blur(12px);
 }
 
 .status-bar-inner {
@@ -643,8 +688,9 @@ onUnmounted(() => {
   right: 0;
   bottom: 0;
   z-index: var(--z-fixed);
-  background: var(--bg-primary);
-  box-shadow: 0 -0.5px 0 0 rgba(0, 0, 0, 0.08);
+  background: var(--surface-card);
+  border-top: 1px solid var(--line);
+  backdrop-filter: blur(12px);
   padding-bottom: env(safe-area-inset-bottom, 0);
 }
 
@@ -665,7 +711,7 @@ onUnmounted(() => {
   gap: var(--space-1);
   margin-top: var(--space-2);
   padding-top: var(--space-2);
-  border-top: 0.5px solid var(--separator);
+  border-top: 1px solid var(--separator);
 }
 
 .status-row {
@@ -695,7 +741,7 @@ onUnmounted(() => {
   width: 280px;
   max-width: 82vw;
   background: var(--bg-primary);
-  border-left: 0.5px solid var(--separator);
+  border-left: 1px solid var(--separator);
   box-shadow: -8px 0 24px rgba(0, 0, 0, 0.06);
 }
 
@@ -704,7 +750,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: space-between;
   padding: var(--space-4) var(--space-5);
-  border-bottom: 0.5px solid var(--separator);
+  border-bottom: 1px solid var(--separator);
 }
 
 .drawer-title {

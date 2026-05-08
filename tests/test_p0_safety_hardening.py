@@ -99,16 +99,20 @@ def test_request_shutdown_is_single_owner():
 
 
 def test_signal_handler_only_requests_shutdown(monkeypatch):
-    """信号处理器设置 event + 调用回调 + sys.exit(0)。"""
+    """SIGBREAK handler: sets event + calls callback + os._exit (mocked)."""
+    import os as _os
+
     called = []
+    exit_codes = []
     monkeypatch.setattr(cleanup, "_cleanup_func", lambda: called.append("requested"))
+    monkeypatch.setattr(_os, "_exit", lambda code: exit_codes.append(code))
     cleanup._shutdown_requested.clear()
 
-    with pytest.raises(SystemExit):
-        cleanup._signal_handler(cleanup.signal.SIGINT, None)
+    cleanup._sigbreak_handler(cleanup.signal.SIGBREAK, None)
 
     assert cleanup.shutdown_requested() is True
     assert called == ["requested"]
+    assert exit_codes == [0]
     cleanup._shutdown_requested.clear()
 
 

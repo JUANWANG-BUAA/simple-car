@@ -424,20 +424,17 @@ onMounted(() => {
 }
 
 .eyebrow {
-  margin: 0 0 var(--space-1);
+  @include section-label;
   color: var(--accent);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: var(--weight-semibold);
+  margin-bottom: var(--space-1);
 }
 
 h1 {
   margin: 0;
-  color: var(--text-primary);
-  font-family: var(--font-heading);
-  font-size: var(--text-3xl);
+  font-size: clamp(28px, 4vw, var(--text-3xl));
   font-weight: var(--weight-bold);
-  line-height: var(--leading-tight);
+  line-height: 0.96;
+  letter-spacing: -0.04em;
 }
 
 .heading-actions {

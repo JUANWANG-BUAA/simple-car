@@ -50,20 +50,61 @@ let scene: Scene
 let camera: PerspectiveCamera
 let renderer: WebGLRenderer
 let sphere: Mesh
+let sphereMaterial: MeshPhongMaterial
+let wireframeMaterial: MeshBasicMaterial
 let axesGroup: Group
+let ambientLight: AmbientLight
+let directionalLight: DirectionalLight
 let animationId: number
 
+const lightBg = 0xf4efe6
+const darkBg = 0x1a1d1f
+const lightSphere = 0xa96849
+const darkSphere = 0xbf8151
+const lightWire = 0x8d8578
+const darkWire = 0x8a938e
+
 const formatAngle = (angle: number) => angle.toFixed(1)
+
+const isDarkTheme = () => document.documentElement.dataset.theme === 'dark'
+
+const applyThemeColors = () => {
+  if (!scene) return
+  const dark = isDarkTheme()
+
+  scene.background = new Color(dark ? darkBg : lightBg)
+
+  if (sphereMaterial) {
+    sphereMaterial.color.set(dark ? darkSphere : lightSphere)
+    sphereMaterial.opacity = dark ? 0.78 : 0.72
+  }
+
+  if (wireframeMaterial) {
+    wireframeMaterial.color.set(dark ? darkWire : lightWire)
+    wireframeMaterial.opacity = dark ? 0.22 : 0.18
+  }
+
+  if (ambientLight) {
+    ambientLight.intensity = dark ? 0.35 : 0.6
+  }
+
+  if (directionalLight) {
+    directionalLight.intensity = dark ? 0.5 : 0.8
+  }
+}
+
+let themeObserver: MutationObserver | null = null
 
 const initThree = () => {
   if (!canvasRef.value || !containerRef.value) return
 
   const width = containerRef.value.clientWidth
   const height = containerRef.value.clientHeight
+  const dark = isDarkTheme()
 
   // Scene
   scene = new Scene()
-  scene.background = new Color(0xfaf9f5)
+  scene.background = new Color(dark ? darkBg : lightBg)
 
   // Camera - viewer looking at the sphere from front
   camera = new PerspectiveCamera(45, width / height, 0.1, 1000)
@@ -81,22 +122,22 @@ const initThree = () => {
 
   // Low-noise attitude reference body.
   const sphereGeometry = new SphereGeometry(1, 40, 28)
-  const sphereMaterial = new MeshPhongMaterial({
-    color: 0xc56a4a,
+  sphereMaterial = new MeshPhongMaterial({
+    color: dark ? darkSphere : lightSphere,
     shininess: 18,
     transparent: true,
-    opacity: 0.72
+    opacity: dark ? 0.78 : 0.72
   })
   sphere = new Mesh(sphereGeometry, sphereMaterial)
   scene.add(sphere)
 
   // Wireframe overlay
   const wireframeGeometry = new SphereGeometry(1.01, 16, 16)
-  const wireframeMaterial = new MeshBasicMaterial({
-    color: 0x8a8880,
+  wireframeMaterial = new MeshBasicMaterial({
+    color: dark ? darkWire : lightWire,
     wireframe: true,
     transparent: true,
-    opacity: 0.18
+    opacity: dark ? 0.22 : 0.18
   })
   const wireframe = new Mesh(wireframeGeometry, wireframeMaterial)
   sphere.add(wireframe)
@@ -107,7 +148,7 @@ const initThree = () => {
 
   // Roll axis (X) - warning amber, horizontal left-right
   const rollAxisGeometry = new CylinderGeometry(0.02, 0.02, 2.5, 8)
-  const rollAxisMaterial = new MeshBasicMaterial({ color: 0xc27a2d })
+  const rollAxisMaterial = new MeshBasicMaterial({ color: 0xb98543 })
   const rollAxis = new Mesh(rollAxisGeometry, rollAxisMaterial)
   rollAxis.rotation.z = Math.PI / 2
   axesGroup.add(rollAxis)
@@ -118,9 +159,9 @@ const initThree = () => {
   rollArrow.rotation.z = -Math.PI / 2
   axesGroup.add(rollArrow)
 
-  // Yaw axis (Y) - muted blue, vertical up-down
+  // Yaw axis (Y) - signal blue, vertical up-down
   const yawAxisGeometry = new CylinderGeometry(0.02, 0.02, 2.5, 8)
-  const yawAxisMaterial = new MeshBasicMaterial({ color: 0x5a8fb5 })
+  const yawAxisMaterial = new MeshBasicMaterial({ color: 0x657f9d })
   const yawAxis = new Mesh(yawAxisGeometry, yawAxisMaterial)
   axesGroup.add(yawAxis)
 
@@ -129,9 +170,9 @@ const initThree = () => {
   yawArrow.position.y = 1.35
   axesGroup.add(yawArrow)
 
-  // Pitch axis (Z) - muted green, pointing into screen (away from viewer)
+  // Pitch axis (Z) - signal green, pointing into screen
   const pitchAxisGeometry = new CylinderGeometry(0.02, 0.02, 2.5, 8)
-  const pitchAxisMaterial = new MeshBasicMaterial({ color: 0x5c8a4a })
+  const pitchAxisMaterial = new MeshBasicMaterial({ color: 0x6f7d59 })
   const pitchAxis = new Mesh(pitchAxisGeometry, pitchAxisMaterial)
   pitchAxis.rotation.x = Math.PI / 2
   axesGroup.add(pitchAxis)
@@ -143,12 +184,16 @@ const initThree = () => {
   axesGroup.add(pitchArrow)
 
   // Lights
-  const ambientLight = new AmbientLight(0xffffff, 0.6)
+  ambientLight = new AmbientLight(0xffffff, dark ? 0.35 : 0.6)
   scene.add(ambientLight)
 
-  const directionalLight = new DirectionalLight(0xffffff, 0.8)
+  directionalLight = new DirectionalLight(0xffffff, dark ? 0.5 : 0.8)
   directionalLight.position.set(5, 5, 5)
   scene.add(directionalLight)
+
+  // Watch theme changes
+  themeObserver = new MutationObserver(() => applyThemeColors())
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
 
   // Start animation
   animate()
@@ -199,6 +244,10 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener('resize', handleResize)
+  if (themeObserver) {
+    themeObserver.disconnect()
+    themeObserver = null
+  }
   if (animationId) {
     cancelAnimationFrame(animationId)
   }
@@ -218,7 +267,7 @@ watch([() => props.yaw, () => props.pitch, () => props.roll], updateAttitude)
   width: 100%;
   height: 100%;
   min-height: 300px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius);
   overflow: hidden;
 
   canvas {
@@ -245,36 +294,37 @@ watch([() => props.yaw, () => props.pitch, () => props.roll], updateAttitude)
   gap: var(--space-3);
   min-width: 140px;
   padding: var(--space-2) var(--space-3);
-  background: var(--bg-primary);
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  backdrop-filter: blur(8px);
 
   .label {
-    color: var(--text-tertiary);
-    font-family: var(--font-family);
-    font-size: var(--text-xs);
-    font-weight: var(--weight-semibold);
+    color: var(--text-faint);
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: var(--weight-medium);
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.08em;
   }
 
   strong {
-    color: var(--text-primary);
-    font-family: var(--font-mono);
+    color: var(--text);
+    font-family: var(--mono);
     font-size: var(--text-base);
-    font-weight: var(--weight-bold);
+    font-weight: var(--weight-semibold);
   }
 
   &.yaw {
-    border-left: 3px solid var(--accent-blue);
+    border-left: 3px solid var(--signal-blue);
   }
 
   &.pitch {
-    border-left: 3px solid var(--success);
+    border-left: 3px solid var(--signal-green);
   }
 
   &.roll {
-    border-left: 3px solid var(--warning);
+    border-left: 3px solid var(--signal-amber);
   }
 }
 

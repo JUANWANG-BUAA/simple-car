@@ -495,7 +495,7 @@ class ColoredConsoleHandler(logging.Handler):
             # 构建输出
             colored_ts = colorize(ts, Colors.DIM)
             colored_module = colorize(
-                f"[{self.module_name.upper()}]", self.module_color
+                f"[{self.module_name.upper()}]", Colors.BOLD + self.module_color
             )
             colored_level = colorize(record.levelname, level_color)
 

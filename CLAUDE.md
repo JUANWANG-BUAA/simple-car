@@ -46,7 +46,7 @@ npm run type-check    # TypeScript validation (vue-tsc --noEmit)
 
 ### Testing
 ```bash
-# Run all tests (156 tests, 70% coverage)
+# Run all tests (265 tests)
 pytest tests/ -q
 
 # Run a single test file
@@ -81,8 +81,9 @@ python -m pylint log/ --disable=C0114,C0115,C0116
 # Full code quality comparison (new vs old architecture)
 python analysis/code_quality_compare.py
 
-# Generate thesis charts
+# Generate thesis charts (experiment data visualization)
 python analysis/generate_charts.py
+python analysis/generate_thesis_charts.py
 ```
 
 ---
@@ -110,14 +111,15 @@ SimpleCar/
 ├── web_backend/
 │   ├── run.py        # Entry point (uvicorn)
 │   └── app/
-│       ├── api/      # HTTP routes (http.py) + WebSocket commands (websocket.py)
-│       ├── core/     # HardwareManager, cleanup, hardware_mode policy
+│       ├── api/      # HTTP routes (http.py) + WebSocket (websocket.py, websocket_commands.py,
+│       │             #   websocket_payloads.py, websocket_runtime.py)
+│       ├── core/     # HardwareManager, auth, cleanup, hardware_mode, log_stream
 │       └── services/ # _broadcast_base (CallbackBroadcastService[T]), broadcast, sensor_broadcast,
 │                     # sensor_control, sequence, sequence_validation, state, logs, websocket
 ├── web_frontend/     # Vue.js 3 + Pinia console (8 views, 6 stores)
-├── analysis/         # Code quality comparison, auto-fix, chart generation
+├── analysis/         # Pylint/radon/quality analyzers, auto-fix, chart generation (7 scripts)
 ├── tools/            # CLI utilities (query_sensor_graph, shutdown_sensor_node)
-├── tests/            # 156 pytest tests (21 chassis, 6 orchestrator, 11 sensor close, etc.)
+├── tests/            # 265 pytest tests (21 chassis, 6 orchestrator, 11 sensor close, etc.)
 ├── ros_dummy/        # Dummy ROS packages for sensor simulation
 ├── docs/             # Reports and documentation
 ├── main.py           # Top-level launcher for the web backend
@@ -134,6 +136,10 @@ SimpleCar/
 6. **Sequence orchestration**: Open-loop velocity preset strategy — velocity = distance / duration, with time0 closed-loop positioning and per-point timeout protection.
 7. **Sequence validation**: Centralized schema/range validation in `sequence_validation.py` — shared by HTTP and WebSocket entry points.
 8. **Cleanup**: Signal handlers set an event and call registered cleanup callbacks, but do NOT raise exceptions or perform blocking work inside the signal context.
+9. **Token-based auth**: Optional bearer-token protection (`web_backend/app/core/auth.py`) gated by `SIMPLECAR_AUTH_TOKEN` env var. Auth is required when `real-strict` mode or token is configured. HTTP middleware rejects unauthenticated `/api/*` requests; WebSocket `/ws` waits for `auth` command before processing other commands; `/ws/logs` validates token at connect.
+10. **Command registry with DI**: Command handlers are in `websocket_commands.py` via `register_default_commands()`, which receives `hardware_getter`, `manager_getter`, `send_message` callables — no direct imports of hardware or connection manager. The registry (`COMMAND_REGISTRY` dict) maps command type strings to async handlers.
+11. **Payload validation**: All WebSocket command payloads are validated at the boundary via shared helpers in `websocket_payloads.py` (`require_string`, `require_number`, etc.) raising `PayloadValidationError`. Each command has a typed `validate_*` function that returns normalized data.
+12. **Frontend bundle splitting**: Vite rollup config produces `vendor-vue` (vue/pinia/vue-router), `vendor-three` (three.js), and per-view chunks (`view-sensors`, `view-sequence`, `view-logs`). Module preload resolution filters view chunks from HTML preload hints.
 
 ---
 
@@ -190,6 +196,22 @@ Desktop-first. Mobile uses view-switching (library↔editor) for complex pages l
 
 ---
 
+## Environment Variables
+
+| Variable | Purpose | Default |
+|----------|---------|---------|
+| `SIMPLECAR_HARDWARE_MODE` | Hardware strategy: `simulation`, `auto`, or `real-strict` | `auto` |
+| `SIMPLECAR_AUTH_TOKEN` | Bearer token for HTTP/WS auth. Required in `real-strict` mode | (auth disabled) |
+| `SIMPLECAR_ALLOWED_ORIGINS` | Comma-separated CORS origins | local dev addresses |
+| `SIMPLECAR_SENSOR_PROFILE` | Sensor configuration profile | `real` |
+| `SIMPLECAR_SENSOR_WORKSPACE` | Sensor workspace directory | Jetson camera path |
+| `SIMPLECAR_SENSOR_BAG_PATH` | rosbag/kitti data directory | Jetson data path |
+| `SIMPLECAR_SENSOR_ROS_PATH` | ROS setup script path | `/opt/ros/melodic/setup.bash` |
+
+See `.env.example` for a copy-paste template and `docs/RUNTIME_CONFIGURATION.md` for detailed guidance.
+
+---
+
 ## Important Notes
 
 - **Windows = Simulation**: All hardware modules auto-detect Windows and run in simulation mode. Override via `SIMPLECAR_HARDWARE_MODE` env var (`auto` | `simulation` | `real-strict`)
@@ -197,13 +219,19 @@ Desktop-first. Mobile uses view-switching (library↔editor) for complex pages l
 - **PYTHONPATH**: Run commands from project root or ensure `PYTHONPATH` includes the project directory
 - **Flake8**: Maintained at 0 violations across all modules. Run before committing.
 - **Frontend dev proxy**: Vite dev server proxies `/api` and `/ws` to `http://localhost:8000`
+- **Auth**: When `SIMPLECAR_AUTH_TOKEN` or `real-strict` mode is active, all HTTP `/api/*` requests need `Authorization: Bearer <token>`, and WebSocket `/ws` clients must send `{type: "auth", data: {token: "..."}}` before other commands
+- **pytest**: Configured via `pytest.ini` — `pythonpath = .` so tests import from project root; `asyncio_default_fixture_loop_scope = function`
 
 ---
 
 ## Related Documentation
 
+- `SIMPLECAR_DEVELOPMENT_SKILL.md` — Onboarding handoff: architecture philosophy, guardrails, and development patterns
 - `AGENTS.md` — Exhaustive knowledge base: API usage, testing strategy, deployment, full change history
 - `docs/API_REFERENCE.md` — Complete API documentation
+- `docs/RUNTIME_CONFIGURATION.md` — Runtime modes, auth strategy, environment setup
+- `docs/DEFENSE_PREP_GUIDE.md` — Defense preparation guide with architecture diagrams
 - `web_frontend/DESIGN_SPEC.md` — Visual design specification (v4.0 industrial control panel)
 - `docs/superpowers/plans/` — Implementation plans for major redesigns
 - `analysis/` — Code quality tooling (comparison script, auto-fix, chart generation)
+- `.env.example` — Template for all environment variables

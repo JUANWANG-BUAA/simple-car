@@ -2,6 +2,7 @@
 FastAPI主应用
 """
 from contextlib import asynccontextmanager
+import asyncio
 import os
 from pathlib import Path
 import time
@@ -92,7 +93,11 @@ async def lifespan(app: FastAPI):
         _backend_logger.info("Backend shutting down...")
 
     broadcaster.disable()
-    await hardware.shutdown()
+    try:
+        await asyncio.wait_for(hardware.shutdown(), timeout=5.0)
+    except asyncio.TimeoutError:
+        if _backend_logger:
+            _backend_logger.warning("Hardware shutdown timed out, forcing exit")
 
     if _backend_logger:
         _backend_logger.info("Backend closed")

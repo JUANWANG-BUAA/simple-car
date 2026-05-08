@@ -83,7 +83,7 @@ defineEmits(['click'])
   &.secondary {
     background: var(--bg-primary);
     color: var(--text-primary);
-    border: 0.5px solid var(--separator);
+    border: 1px solid var(--separator);
     &:hover {
       background: var(--bg-secondary);
     }

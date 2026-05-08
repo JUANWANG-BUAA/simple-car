@@ -7,9 +7,34 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500;600&family=Poppins:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
+    <script>
+      // Theme initialization — runs before paint to prevent FOUC
+      (function () {
+        var STORAGE_KEY = "simplecar-theme";
+        var root = document.documentElement;
+        var valid = { light: true, dark: true };
+
+        function readStored() {
+          try {
+            var s = window.localStorage.getItem(STORAGE_KEY);
+            return valid[s] ? s : null;
+          } catch (_) { return null; }
+        }
+
+        function readSystem() {
+          try {
+            return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+          } catch (_) { return "light"; }
+        }
+
+        var theme = readStored() || readSystem();
+        root.dataset.theme = theme;
+        root.style.colorScheme = theme;
+      })();
+    </script>
     <style>
       * {
         margin: 0;
@@ -17,18 +42,22 @@
         box-sizing: border-box;
       }
       body {
-        font-family: 'Lora', Georgia, serif;
-        background: #faf9f5;
-        color: #141413;
+        background: #f4efe6;
+        color: #181513;
         min-height: 100vh;
+        font-family: 'IBM Plex Sans', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      }
+      html[data-theme="dark"] body {
+        background: #121415;
+        color: #e8ece8;
       }
     </style>
-    <script type="module" crossorigin src="./assets/index-5fb95b78.js"></script>
+    <script type="module" crossorigin src="./assets/index-89ca37a8.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/vendor-vue-707356ea.js">
-    <link rel="stylesheet" href="./assets/view-logs-f75eaef7.css">
+    <link rel="stylesheet" href="./assets/view-logs-61c35d51.css">
     <link rel="stylesheet" href="./assets/view-sensors-8e5abbd5.css">
-    <link rel="stylesheet" href="./assets/view-sequence-c47c37bb.css">
-    <link rel="stylesheet" href="./assets/index-442c4257.css">
+    <link rel="stylesheet" href="./assets/view-sequence-02656646.css">
+    <link rel="stylesheet" href="./assets/index-e3d02b4a.css">
   </head>
   <body>
     <div id="app"></div>
