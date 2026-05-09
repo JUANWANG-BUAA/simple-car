@@ -401,7 +401,6 @@ onUnmounted(() => {
   height: var(--nav-height);
   background: var(--surface-card);
   border-bottom: 1px solid var(--line);
-  backdrop-filter: blur(12px);
 
   @include mobile {
     height: var(--mobile-header-height);
@@ -580,7 +579,6 @@ onUnmounted(() => {
   height: var(--status-bar-height);
   background: var(--surface-card);
   border-top: 1px solid var(--line);
-  backdrop-filter: blur(12px);
 }
 
 .status-bar-inner {
@@ -643,7 +641,7 @@ onUnmounted(() => {
   position: relative;
   width: 42px;
   height: 6px;
-  background: rgba(0, 0, 0, 0.06);
+  background: var(--track);
   border-radius: 3px;
   overflow: hidden;
 }
@@ -658,7 +656,7 @@ onUnmounted(() => {
 .mini-bar {
   width: 32px;
   height: 4px;
-  background: rgba(0, 0, 0, 0.06);
+  background: var(--track);
   border-radius: 2px;
   overflow: hidden;
 }
@@ -690,7 +688,6 @@ onUnmounted(() => {
   z-index: var(--z-fixed);
   background: var(--surface-card);
   border-top: 1px solid var(--line);
-  backdrop-filter: blur(12px);
   padding-bottom: env(safe-area-inset-bottom, 0);
 }
 
@@ -742,7 +739,7 @@ onUnmounted(() => {
   max-width: 82vw;
   background: var(--bg-primary);
   border-left: 1px solid var(--separator);
-  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.06);
+  box-shadow: -8px 0 24px rgba(50, 40, 29, 0.08);
 }
 
 .drawer-header {

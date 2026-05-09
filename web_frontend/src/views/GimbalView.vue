@@ -285,7 +285,7 @@ h1 {
 .page-subtitle {
   margin: var(--space-2) 0 0;
   color: var(--text-soft);
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-size: var(--text-base);
 }
 

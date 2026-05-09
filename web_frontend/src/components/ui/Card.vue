@@ -21,7 +21,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 defineProps({
   title: String,
   subtitle: String,
@@ -33,28 +33,24 @@ defineProps({
 @use '../../styles/design-system.scss' as *;
 
 .card {
-  background: var(--bg-primary);
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-card);
+  background: var(--surface-card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
   display: flex;
   flex-direction: column;
   min-width: 0;
   transition:
-    box-shadow var(--duration-normal) var(--ease-out),
-    transform var(--duration-normal) var(--ease-out);
+    border-color var(--duration-slow) ease,
+    box-shadow var(--duration-shadow) ease;
 
   &:not(.no-padding) {
-    padding: var(--space-4);
+    padding: var(--card-padding);
   }
 
   &.no-padding {
-    .card-header {
-      padding: var(--space-4);
-    }
-    .card-footer {
-      padding: var(--space-3) var(--space-4);
-    }
+    .card-header { padding: var(--card-padding); }
+    .card-footer { padding: var(--space-3) var(--card-padding); }
   }
 }
 
@@ -63,9 +59,9 @@ defineProps({
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
-  padding-bottom: var(--space-4);
-  margin-bottom: var(--space-4);
-  border-bottom: 1px solid var(--separator);
+  padding-bottom: var(--space-3);
+  margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--line);
 }
 
 .card-header-left {
@@ -76,16 +72,18 @@ defineProps({
 
 .card-title-section {
   h3 {
-    font-family: var(--font-heading);
+    font-family: var(--sans);
     font-size: var(--text-lg);
     font-weight: var(--weight-bold);
-    color: var(--text-primary);
+    color: var(--text);
     margin: 0;
     line-height: var(--leading-tight);
   }
   .subtitle {
-    font-size: var(--text-sm);
-    color: var(--text-tertiary);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    color: var(--text-faint);
     margin: var(--space-1) 0 0;
   }
 }
@@ -99,14 +97,14 @@ defineProps({
 
 .card-body {
   flex: 1;
-  color: var(--text-secondary);
-  font-family: var(--font-family);
+  color: var(--text-soft);
+  font-family: var(--sans);
   font-size: var(--text-base);
 }
 
 .card-footer {
-  margin-top: var(--space-4);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--separator);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
 }
 </style>

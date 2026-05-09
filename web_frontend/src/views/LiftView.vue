@@ -318,7 +318,7 @@ h1 {
 .subtitle {
   margin: var(--space-2) 0 0;
   color: var(--text-soft);
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-size: var(--text-base);
 }
 
@@ -481,7 +481,7 @@ h1 {
   bottom: 5px;
   min-height: 6px;
   border-radius: var(--radius-full);
-  background: linear-gradient(180deg, var(--accent-hover), var(--accent));
+  background: var(--accent);
   transition: height var(--duration-normal) var(--ease-out);
 }
 

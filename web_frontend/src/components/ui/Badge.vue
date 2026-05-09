@@ -23,30 +23,32 @@ defineProps({
 
 <style scoped lang="scss">
 @use '../../styles/design-system.scss' as *;
-@use '../../styles/mixins-v2.scss' as *;
 
 .badge {
-  font-family: var(--font-heading);
+  font-family: var(--mono-compact);
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  border-radius: var(--radius-sm);
-  font-weight: 500;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-weight: var(--weight-medium);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   white-space: nowrap;
 
   &.sm {
-    padding: 2px 8px;
-    font-size: 12px;
+    padding: 2px 6px;
+    font-size: 10px;
   }
 
   &.md {
-    padding: var(--space-1) var(--space-2);
-    font-size: 13px;
+    padding: 2px 8px;
+    font-size: 11px;
   }
 
   &.lg {
-    padding: var(--space-1) var(--space-3);
-    font-size: 14px;
+    padding: var(--space-1) var(--space-2);
+    font-size: 12px;
   }
 
   &.default {
@@ -76,9 +78,10 @@ defineProps({
 }
 
 .badge-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: currentColor;
+  flex-shrink: 0;
 }
 </style>

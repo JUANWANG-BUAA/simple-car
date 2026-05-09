@@ -1124,7 +1124,7 @@ onUnmounted(() => {
 }
 
 .tab-btn:hover {
-  background: rgba(0, 0, 0, 0.05);
+  background: var(--bg-hover);
 }
 
 .tab-btn.active {
@@ -1283,7 +1283,7 @@ onUnmounted(() => {
 }
 
 .tree-leaf:hover {
-  background: rgba(0, 0, 0, 0.03);
+  background: var(--bg-hover);
 }
 
 .leaf-icon {
@@ -1616,7 +1616,7 @@ onUnmounted(() => {
 }
 
 .btn-refresh:hover:not(:disabled) {
-  background: rgba(0, 0, 0, 0.1);
+  background: var(--bg-hover);
 }
 
 .btn-refresh:disabled {
@@ -1687,11 +1687,11 @@ onUnmounted(() => {
 }
 
 .content-main:hover {
-  background: rgba(0, 0, 0, 0.05);
+  background: var(--bg-hover);
 }
 
 .content-main:active {
-  background: rgba(0, 0, 0, 0.1);
+  background: var(--bg-hover);
 }
 
 .content-icon {
@@ -1742,7 +1742,7 @@ onUnmounted(() => {
 }
 
 .bag-files {
-  border-top: 1px solid rgba(0, 0, 0, 0.1);
+  border-top: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.5);
 }
 
@@ -1753,7 +1753,7 @@ onUnmounted(() => {
   padding: 10px 12px 10px 40px;
   cursor: pointer;
   transition: all 0.2s;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+  border-bottom: 1px solid var(--line);
   -webkit-tap-highlight-color: transparent;
   user-select: none;
 }
@@ -1763,11 +1763,11 @@ onUnmounted(() => {
 }
 
 .bag-file-item:hover {
-  background: rgba(0, 0, 0, 0.05);
+  background: var(--bg-hover);
 }
 
 .bag-file-item:active {
-  background: rgba(0, 0, 0, 0.1);
+  background: var(--bg-hover);
 }
 
 .bag-file-item.selected {
@@ -1860,7 +1860,7 @@ onUnmounted(() => {
 }
 
 .btn-close:hover {
-  background: rgba(0, 0, 0, 0.1);
+  background: var(--bg-hover);
 }
 
 /* 帮助面板 */

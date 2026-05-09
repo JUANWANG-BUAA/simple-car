@@ -57,12 +57,12 @@ let ambientLight: AmbientLight
 let directionalLight: DirectionalLight
 let animationId: number
 
-const lightBg = 0xf4efe6
-const darkBg = 0x1a1d1f
-const lightSphere = 0xa96849
-const darkSphere = 0xbf8151
-const lightWire = 0x8d8578
-const darkWire = 0x8a938e
+const lightBg = 0xfafafa
+const darkBg = 0x111827
+const lightSphere = 0x374151
+const darkSphere = 0xe5e7eb
+const lightWire = 0x9ca3af
+const darkWire = 0x4b5563
 
 const formatAngle = (angle: number) => angle.toFixed(1)
 
@@ -256,7 +256,7 @@ onUnmounted(() => {
   }
 })
 
-watch([() => props.yaw, () => props.pitch, () => props.roll], updateAttitude)
+watch([() => props.yaw, () => props.pitch, () => props.roll], updateAttitude, { immediate: true })
 </script>
 
 <style scoped lang="scss">
@@ -297,7 +297,6 @@ watch([() => props.yaw, () => props.pitch, () => props.roll], updateAttitude)
   background: var(--surface-card);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  backdrop-filter: blur(8px);
 
   .label {
     color: var(--text-faint);

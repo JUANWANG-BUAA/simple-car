@@ -18,7 +18,7 @@
       </div>
     </header>
 
-    <section class="command-strip">
+    <section class="summary-strip">
       <div class="strip-item">
         <span class="status-dot" :class="{ online: hardware.connected }"></span>
         <span class="strip-label">连接</span>
@@ -27,7 +27,7 @@
       <div class="strip-item">
         <span class="strip-label">电池</span>
         <strong>{{ formatNumber(hardware.chassis.battery_soc, 0) }}%</strong>
-        <span class="muted">{{ formatNumber(hardware.chassis.battery_voltage, 1) }}V</span>
+        <span class="strip-meta">{{ formatNumber(hardware.chassis.battery_voltage, 1) }}V</span>
       </div>
       <div class="strip-item">
         <span class="strip-label">档位</span>
@@ -40,7 +40,7 @@
     </section>
 
     <section class="summary-grid">
-      <article v-for="stat in stats" :key="stat.label" class="summary-tile" :class="stat.color">
+      <article v-for="stat in stats" :key="stat.label" class="summary-tile">
         <div class="tile-icon">
           <Icon :name="stat.icon" size="md" />
         </div>
@@ -62,7 +62,7 @@
             <h2>云台姿态</h2>
             <span>Yaw / Pitch / Roll</span>
           </div>
-          <router-link to="/gimbal">控制</router-link>
+          <router-link to="/gimbal" class="panel-link">控制</router-link>
         </div>
         <div class="axis-grid">
           <div v-for="axis in axes" :key="axis.key" class="axis-cell">
@@ -78,7 +78,7 @@
             <h2>升降位置</h2>
             <span>0 - 1000 mm</span>
           </div>
-          <router-link to="/lift">控制</router-link>
+          <router-link to="/lift" class="panel-link">控制</router-link>
         </div>
         <div class="progress-block">
           <div class="progress-row">
@@ -102,7 +102,7 @@
             <h2>底盘状态</h2>
             <span>速度 / 转向 / 里程</span>
           </div>
-          <router-link to="/chassis">控制</router-link>
+          <router-link to="/chassis" class="panel-link">控制</router-link>
         </div>
         <div class="data-grid">
           <div class="data-cell">
@@ -129,7 +129,7 @@
             <h2>序列执行</h2>
             <span>自动化任务状态</span>
           </div>
-          <router-link to="/sequence">管理</router-link>
+          <router-link to="/sequence" class="panel-link">管理</router-link>
         </div>
         <div class="sequence-state">
           <Badge :variant="hardware.sequenceRunning ? 'success' : 'default'" dot>
@@ -240,37 +240,38 @@ function clearLogs() {
 
 .dashboard {
   @include page-container;
-  gap: var(--space-6);
+  gap: var(--section-gap);
 }
 
-// ---- Hero header ----
+// ---- Page header ----
 .dashboard-header {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) auto;
-  gap: var(--space-5);
+  gap: var(--space-4);
   align-items: end;
 }
 
 .eyebrow {
   @include section-label;
-  color: var(--accent);
+  color: var(--text-faint);
   margin-bottom: var(--space-1);
 }
 
 h1 {
   margin: 0;
-  font-size: clamp(36px, 5vw, var(--text-3xl));
+  font-family: var(--sans);
+  font-size: clamp(32px, 5vw, var(--text-3xl));
   font-weight: var(--weight-bold);
   line-height: 0.96;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
 }
 
 .subtitle {
   margin: var(--space-2) 0 0;
   color: var(--text-soft);
-  font-family: var(--serif);
-  font-size: 18px;
-  line-height: 1.5;
+  font-family: var(--sans);
+  font-size: var(--text-base);
+  line-height: 1.45;
   max-width: 580px;
 }
 
@@ -282,20 +283,24 @@ h1 {
 
 .quick-link,
 .text-button,
-.panel-header a {
+.panel-link {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  min-height: 36px;
-  padding: 0 var(--space-4);
+  min-height: 34px;
+  padding: 0 var(--space-3);
   border: 1px solid var(--line);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-sm);
   background: var(--surface-soft);
   color: var(--text);
+  font-family: var(--sans);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
   text-decoration: none;
-  transition: transform var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
+  cursor: pointer;
+  transition:
+    transform var(--duration-fast) ease,
+    border-color var(--duration-fast) ease;
 
   &:hover {
     border-color: var(--line-strong);
@@ -303,8 +308,8 @@ h1 {
   }
 }
 
-// ---- Summary strip ----
-.command-strip {
+// ---- Summary strip (control-room: active line) ----
+.summary-strip {
   display: grid;
   grid-template-columns: 1.3fr repeat(3, 1fr);
   gap: var(--space-3);
@@ -321,17 +326,27 @@ h1 {
   border-radius: var(--radius);
   background: var(--surface-card);
   box-shadow: var(--shadow);
-  padding: var(--space-4) var(--space-5);
+  padding: var(--card-padding);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  transition:
+    transform var(--duration-slow) ease,
+    border-color var(--duration-normal) ease,
+    box-shadow var(--duration-shadow) ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    border-color: var(--line-strong);
+    box-shadow: var(--shadow-hover);
+  }
 
   .tile-icon {
-    display: none; // icon-less per skill pattern
+    display: none;
   }
 
   .tile-main {
-    display: contents; // flatten into summary card layout
+    display: contents;
   }
 
   .tile-main span {
@@ -345,10 +360,12 @@ h1 {
 
   .tile-main strong {
     display: block;
-    font-size: 30px;
+    font-family: var(--mono);
+    font-size: 28px;
     line-height: 1;
-    letter-spacing: -0.05em;
+    letter-spacing: -0.04em;
     color: var(--text);
+    font-weight: var(--weight-semibold);
   }
 
   :deep(.badge),
@@ -357,22 +374,34 @@ h1 {
   }
 
   .tile-meta {
+    font-family: var(--mono-compact);
     color: var(--text-soft);
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
   }
 }
 
-.command-strip .strip-item {
+.summary-strip .strip-item {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--card-padding);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface-card);
   box-shadow: var(--shadow);
   min-width: 0;
   font-size: var(--text-sm);
+  font-family: var(--sans);
+  transition:
+    transform var(--duration-slow) ease,
+    border-color var(--duration-normal) ease,
+    box-shadow var(--duration-shadow) ease;
+
+  &:hover {
+    transform: translateY(-1px);
+    border-color: var(--line-strong);
+    box-shadow: var(--shadow-hover);
+  }
 }
 
 .strip-label,
@@ -387,11 +416,17 @@ h1 {
   font-weight: var(--weight-semibold);
 }
 
+.strip-meta {
+  font-family: var(--mono-compact);
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+}
+
 .status-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--danger);
+  background: var(--signal-danger);
   flex: 0 0 auto;
 
   &.online {
@@ -403,7 +438,7 @@ h1 {
 .console-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
+  gap: var(--grid-gap);
 }
 
 .panel,
@@ -412,7 +447,17 @@ h1 {
   border-radius: var(--radius);
   background: var(--surface-card);
   box-shadow: var(--shadow);
-  padding: var(--space-5);
+  padding: var(--card-padding);
+  transition:
+    transform var(--duration-slow) ease,
+    border-color var(--duration-normal) ease,
+    box-shadow var(--duration-shadow) ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    border-color: var(--line-strong);
+    box-shadow: var(--shadow-hover);
+  }
 }
 
 .panel-header {
@@ -420,29 +465,32 @@ h1 {
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
-  padding-bottom: var(--space-4);
-  margin-bottom: var(--space-4);
+  padding-bottom: var(--space-3);
+  margin-bottom: var(--space-3);
   border-bottom: 1px solid var(--line);
 
   h2 {
     margin: 0;
-    font-size: 22px;
+    font-family: var(--sans);
+    font-size: 20px;
     font-weight: var(--weight-bold);
-    line-height: 1;
-    letter-spacing: -0.03em;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
   }
 
   span {
     display: block;
-    margin-top: 4px;
+    margin-top: 3px;
     font-family: var(--mono);
     font-size: 11px;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.04em;
     color: var(--text-faint);
   }
 
-  a {
+  a,
+  button {
     white-space: nowrap;
+    font-family: var(--sans);
   }
 }
 
@@ -464,16 +512,16 @@ h1 {
   background: var(--surface-soft);
 
   span {
-    font-family: var(--mono);
+    font-family: var(--mono-compact);
     font-size: 11px;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.04em;
     color: var(--text-faint);
     text-transform: uppercase;
   }
 
   strong {
-    font-size: var(--text-lg);
     font-family: var(--mono);
+    font-size: var(--text-lg);
     color: var(--text);
     font-weight: var(--weight-semibold);
   }
@@ -498,8 +546,9 @@ h1 {
   justify-content: space-between;
 
   span {
+    font-family: var(--mono-compact);
     color: var(--text-faint);
-    font-size: var(--text-xs);
+    font-size: 11px;
   }
 
   strong {
@@ -510,7 +559,7 @@ h1 {
 }
 
 .progress-track {
-  height: 8px;
+  height: 6px;
   border-radius: var(--radius-full);
   background: var(--track);
   overflow: hidden;
@@ -519,7 +568,7 @@ h1 {
 .progress-fill {
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, var(--accent), var(--signal-amber));
+  background: var(--accent);
 
   &.indeterminate {
     width: 38%;
@@ -529,8 +578,8 @@ h1 {
 
 // ---- Log ----
 .log-container {
-  min-height: 180px;
-  max-height: 260px;
+  min-height: 160px;
+  max-height: 240px;
   overflow-y: auto;
   @include scrollbar-thin;
 }
@@ -541,7 +590,7 @@ h1 {
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  min-height: 180px;
+  min-height: 160px;
   color: var(--text-faint);
 }
 
@@ -572,7 +621,7 @@ h1 {
 }
 
 .log-warn .log-message { color: var(--signal-amber); }
-.log-error .log-message { color: var(--danger); }
+.log-error .log-message { color: var(--signal-danger); }
 
 @keyframes indeterminate {
   0%   { transform: translateX(-110%); }
@@ -583,7 +632,7 @@ h1 {
 // ---- Responsive ----
 @include tablet {
   .dashboard-header,
-  .command-strip,
+  .summary-strip,
   .summary-grid,
   .console-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -596,12 +645,12 @@ h1 {
     align-items: start;
   }
 
-  h1 { font-size: 28px; }
+  h1 { font-size: 26px; }
 
   .header-links { width: 100%; }
   .quick-link { flex: 1; justify-content: center; }
 
-  .command-strip,
+  .summary-strip,
   .summary-grid,
   .console-grid,
   .axis-grid,
