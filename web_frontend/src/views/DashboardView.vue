@@ -240,7 +240,7 @@ function clearLogs() {
 
 .dashboard {
   @include page-container;
-  gap: var(--section-gap);
+  gap: var(--space-5);
 }
 
 // ---- Page header ----
@@ -312,13 +312,13 @@ h1 {
 .summary-strip {
   display: grid;
   grid-template-columns: 1.3fr repeat(3, 1fr);
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
 .summary-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
 .summary-tile {
@@ -350,18 +350,18 @@ h1 {
   }
 
   .tile-main span {
-    font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--text-faint);
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: var(--weight-semibold);
+    letter-spacing: 0.02em;
+    color: var(--text-soft);
     order: -1;
   }
 
   .tile-main strong {
     display: block;
     font-family: var(--mono);
-    font-size: 28px;
+    font-size: 26px;
     line-height: 1;
     letter-spacing: -0.04em;
     color: var(--text);
@@ -438,7 +438,7 @@ h1 {
 .console-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--grid-gap);
+  gap: var(--space-3);
 }
 
 .panel,
