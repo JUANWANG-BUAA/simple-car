@@ -262,17 +262,10 @@ class Orchestrator:
         )
 
     def run(self) -> Dict[str, Any]:
-        """执行序列（开环控制）
-
-        核心逻辑：
-        1. 首先运动到第一个点 (time=0) 的状态作为初始位置
-        2. 到达后，正式开始按照时间线执行
-        3. 对于每个后续 Point，计算速度 = 距离 / duration
-        4. 发送命令后立即返回，不等待到位
-        5. 在 target_time 检查是否到位（仅用于日志记录）
+        """Execute the loaded sequence with open-loop velocity preset strategy.
 
         Returns:
-            dict: 执行结果 {"status": "completed"/"stopped"/"error", "message": str}
+            dict: ``{"status": "completed"/"stopped"/"error", "message": str}``
         """
         if not self.timeline:
             msg = "No sequence loaded"
@@ -293,159 +286,12 @@ class Orchestrator:
             self.log.info(f"Starting sequence: {len(self.timeline)} points")
 
         try:
-            # ========== 阶段1：运动到初始位置 (time=0) ==========
-            first_point = self.timeline[0]
-            if self.log:
-                self.log.info("Moving to initial position (t=0)...")
-
-            # 获取当前实际位置
-            current_gimbal = motors.get_all_pos()
-            current_lift = lift.get_position()
-
-            # 并行运动到初始位置
-            with ThreadPoolExecutor(3) as executor:
-                futures = {
-                    executor.submit(self._move_car_to_target, first_point, 2.0): "car",
-                    executor.submit(
-                        self._move_gimbal_to_target, first_point, current_gimbal, 10.0
-                    ): "gimbal",
-                    executor.submit(
-                        self._move_lift_to_target, first_point, current_lift, 10.0
-                    ): "lift",
-                }
-
-                for future in futures:
-                    name = futures[future]
-                    try:
-                        result = future.result()
-                        if result is False:
-                            if self.log:
-                                self.log.error(
-                                    f"{name} failed to reach initial position within timeout"
-                                )
-                            self._running = False
-                            return {
-                                "status": "error",
-                                "message": f"{name} initial positioning timeout",
-                            }
-                    except Exception as e:
-                        if self.log:
-                            self.log.error(
-                                f"{name} error during initial positioning: {e}"
-                            )
-                        self._running = False
-                        return {"status": "error", "message": str(e)}
-
-            if self._stopped.is_set():
-                if self.log:
-                    self.log.info("Sequence stopped during initial positioning")
+            result = self._position_to_first_point()
+            if result is not None:
                 self._running = False
-                return {"status": "stopped", "message": "Sequence stopped"}
+                return result
 
-            if self.log:
-                self.log.info(
-                    "Initial position reached. Starting timeline execution..."
-                )
-
-            # ========== 阶段2：按时间线执行（开环控制）==========
-            start_time = time.time()
-
-            # 记录上一位置（用于计算距离）
-            prev_gimbal_pos = {
-                "yaw": first_point.yaw,
-                "pitch": first_point.pitch,
-                "roll": first_point.roll,
-            }
-            prev_lift_pos = mm_to_pulse(first_point.height)
-
-            for i, point in enumerate(self.timeline):
-                if self._stopped.is_set():
-                    if self.log:
-                        self.log.info("Sequence stopped by user")
-                    break
-
-                if i == 0:
-                    # 第一个点已经在初始位置，跳过
-                    if self.log:
-                        self.log.info(
-                            f"Point 1/{len(self.timeline)}: t=0s (initial position)"
-                        )
-                    continue
-
-                prev_point = self.timeline[i - 1]
-                prev_time = prev_point.time
-                target_time = point.time
-                duration = target_time - prev_time
-
-                # 计算等待时间（确保在正确的时间点开始运动）
-                elapsed = time.time() - start_time
-                expected_start_time = target_time - duration
-                wait_time = expected_start_time - elapsed
-
-                if wait_time > 0:
-                    if self.log:
-                        self.log.info(
-                            f"Wait {wait_time:.1f}s before moving to t={point.time}s"
-                        )
-                    self._wait(wait_time)
-
-                if self._stopped.is_set():
-                    break
-
-                if self.log:
-                    self.log.info(
-                        f"Point {i + 1}/{len(self.timeline)}: t={point.time}s, duration={duration:.1f}s"
-                    )
-
-                # ========== 开环控制：计算速度并发送命令 ==========
-
-                # 1. 计算云台各轴的速度 (deg/s)
-                gimbal_speeds = self._calc_gimbal_speeds(
-                    prev_gimbal_pos, point, duration
-                )
-
-                # 2. 计算升降速度参数
-                lift_speed_param = self._calc_lift_speed(prev_lift_pos, point, duration)
-
-                # 3. 并行发送命令
-                # 注意：_send_car_command 会在 duration 期间持续发送命令
-                # 云台和升降是位置控制，只需发送一次命令
-                # 车辆使用 prev_point 的速度（在当前时间段内保持该速度）
-                with ThreadPoolExecutor(3) as executor:
-                    # 车辆控制在单独的线程中持续发送命令（使用前一个点的速度）
-                    car_future = executor.submit(
-                        self._send_car_command, prev_point, duration
-                    )
-                    # 云台和升降只需发送一次命令（运动到当前点的目标位置）
-                    gimbal_future = executor.submit(
-                        self._send_gimbal_command, point, gimbal_speeds
-                    )
-                    lift_future = executor.submit(
-                        self._send_lift_command, point, lift_speed_param
-                    )
-                    # 等待所有任务完成（超时保护，防止 CAN 线程永久挂起）
-                    done, not_done = wait(
-                        [car_future, gimbal_future, lift_future],
-                        timeout=max(duration * 2, 10.0),
-                    )
-                    if not_done:
-                        if self.log:
-                            self.log.warning(
-                                f"Timeout waiting for futures at t={point.time}s"
-                            )
-                        for f in not_done:
-                            f.cancel()
-
-                # 5. 更新上一位置
-                prev_gimbal_pos = {
-                    "yaw": point.yaw,
-                    "pitch": point.pitch,
-                    "roll": point.roll,
-                }
-                prev_lift_pos = mm_to_pulse(point.height)
-
-                if self.log:
-                    self.log.info(f"Completed point {i + 1} at t={point.time}s")
+            self._execute_timeline_loop()
 
         except Exception as e:
             if self.log:
@@ -454,7 +300,6 @@ class Orchestrator:
             return {"status": "error", "message": str(e)}
 
         finally:
-            # 确保车辆停止
             try:
                 chassis.stop()
             except Exception as e:
@@ -465,8 +310,145 @@ class Orchestrator:
         status = "stopped" if self._stopped.is_set() else "completed"
         if self.log:
             self.log.info(f"Sequence {status}")
-
         return {"status": status, "message": f"Sequence {status}"}
+
+    def _position_to_first_point(self) -> Optional[Dict[str, Any]]:
+        """Move all subsystems to the first timeline point (t=0).
+
+        Returns ``None`` on success, or an error dict on failure (to be
+        returned directly by the caller).
+        """
+        first_point = self.timeline[0]
+        if self.log:
+            self.log.info("Moving to initial position (t=0)...")
+
+        current_gimbal = motors.get_all_pos()
+        current_lift = lift.get_position()
+
+        with ThreadPoolExecutor(3) as executor:
+            futures = {
+                executor.submit(self._move_car_to_target, first_point, 2.0): "car",
+                executor.submit(
+                    self._move_gimbal_to_target, first_point, current_gimbal, 10.0
+                ): "gimbal",
+                executor.submit(
+                    self._move_lift_to_target, first_point, current_lift, 10.0
+                ): "lift",
+            }
+
+            for future, name in futures.items():
+                try:
+                    if future.result() is False:
+                        if self.log:
+                            self.log.error(
+                                f"{name} failed to reach initial position within timeout"
+                            )
+                        return {
+                            "status": "error",
+                            "message": f"{name} initial positioning timeout",
+                        }
+                except Exception as e:
+                    if self.log:
+                        self.log.error(
+                            f"{name} error during initial positioning: {e}"
+                        )
+                    return {"status": "error", "message": str(e)}
+
+        if self._stopped.is_set():
+            if self.log:
+                self.log.info("Sequence stopped during initial positioning")
+            return {"status": "stopped", "message": "Sequence stopped"}
+
+        if self.log:
+            self.log.info(
+                "Initial position reached. Starting timeline execution..."
+            )
+        return None
+
+    def _execute_timeline_loop(self) -> None:
+        """Execute open-loop timeline from point 1 onwards."""
+        start_time = time.time()
+        first_point = self.timeline[0]
+
+        prev_gimbal_pos = {
+            "yaw": first_point.yaw,
+            "pitch": first_point.pitch,
+            "roll": first_point.roll,
+        }
+        prev_lift_pos = mm_to_pulse(first_point.height)
+
+        for i, point in enumerate(self.timeline):
+            if self._stopped.is_set():
+                if self.log:
+                    self.log.info("Sequence stopped by user")
+                break
+
+            if i == 0:
+                if self.log:
+                    self.log.info(
+                        f"Point 1/{len(self.timeline)}: t=0s (initial position)"
+                    )
+                continue
+
+            prev_point = self.timeline[i - 1]
+            target_time = point.time
+            duration = target_time - prev_point.time
+
+            elapsed = time.time() - start_time
+            wait_time = target_time - duration - elapsed
+            if wait_time > 0:
+                if self.log:
+                    self.log.info(
+                        f"Wait {wait_time:.1f}s before moving to t={point.time}s"
+                    )
+                self._wait(wait_time)
+
+            if self._stopped.is_set():
+                break
+
+            if self.log:
+                self.log.info(
+                    f"Point {i + 1}/{len(self.timeline)}: t={point.time}s, duration={duration:.1f}s"
+                )
+
+            gimbal_speeds = self._calc_gimbal_speeds(
+                prev_gimbal_pos, point, duration
+            )
+            lift_speed_param = self._calc_lift_speed(prev_lift_pos, point, duration)
+
+            with ThreadPoolExecutor(3) as executor:
+                car_future = executor.submit(
+                    self._send_car_command, prev_point, duration
+                )
+                gimbal_future = executor.submit(
+                    self._send_gimbal_command, point, gimbal_speeds
+                )
+                lift_future = executor.submit(
+                    self._send_lift_command, point, lift_speed_param
+                )
+                _done, not_done = wait(
+                    [car_future, gimbal_future, lift_future],
+                    timeout=max(duration * 2, 10.0),
+                )
+                if not_done:
+                    if self.log:
+                        self.log.warning(
+                            f"Timeout waiting for futures at t={point.time}s"
+                        )
+                    for f in not_done:
+                        f.cancel()
+
+            prev_gimbal_pos = {
+                "yaw": point.yaw,
+                "pitch": point.pitch,
+                "roll": point.roll,
+            }
+            prev_lift_pos = mm_to_pulse(point.height)
+
+            if self.log:
+                self.log.info(f"Completed point {i + 1} at t={point.time}s")
+
+        return None
 
     # ========== 速度计算（开环控制核心）==========
 
@@ -486,8 +468,8 @@ class Orchestrator:
         targets = {"yaw": point.yaw, "pitch": point.pitch, "roll": point.roll}
         speeds = {}
 
-        for axis in targets:
-            distance = targets[axis] - start_pos[axis]
+        for axis, target_val in targets.items():
+            distance = target_val - start_pos[axis]
             if duration > 0:
                 speed = abs(distance) / duration
             else:
@@ -571,8 +553,8 @@ class Orchestrator:
             self.log.info(f"[Gimbal] Command: targets={targets}, speeds={speeds}")
 
         # 发送命令（速度单位是 deg/s，set_pos 内部会转换为 rad/s）
-        for axis in targets:
-            motors.set_pos(axis, targets[axis], velocity=speeds[axis])
+        for axis, target_val in targets.items():
+            motors.set_pos(axis, target_val, velocity=speeds[axis])
 
     def _send_lift_command(self, point: Point, speed_param: int):
         """发送升降命令（开环）
