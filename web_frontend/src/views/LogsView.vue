@@ -1,16 +1,12 @@
 <template>
   <div class="logs-view">
-    <header class="page-heading">
-      <div>
-        <p class="eyebrow">LOGS</p>
-        <h1>日志浏览器</h1>
-      </div>
-      <div class="heading-actions">
+    <PageHeader eyebrow="LOGS" title="日志浏览器">
+      <template #actions>
         <Button variant="secondary" size="sm" @click="fetchLogFiles">刷新</Button>
         <Button variant="secondary" size="sm" @click="flushLogFile" :disabled="!selectedFile">Flush</Button>
         <Button variant="secondary" size="sm" @click="downloadLog" :disabled="!selectedFile">下载</Button>
-      </div>
-    </header>
+      </template>
+    </PageHeader>
 
     <div class="filter-toolbar">
       <select v-model="selectedDate" class="filter-select">
@@ -130,7 +126,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { apiFetch } from '../utils/api'
-import { Button, Icon } from '../components/ui'
+import { Button, Icon, PageHeader } from '../components/ui'
 const STORAGE_KEYS = {
   filters: 'logs_view_filters',
   expandedDates: 'logs_view_expanded',
@@ -495,21 +491,14 @@ h1 {
 }
 
 .checkbox-option {
-  display: flex;
-  align-items: center;
+  @include checkbox-option-row;
   gap: var(--space-1);
-  color: var(--text-secondary);
   font-size: var(--text-xs);
-  cursor: pointer;
   white-space: nowrap;
-
-  input {
-    accent-color: var(--accent);
-  }
 }
 
 .spacer {
-  flex: 1;
+  @include flex-spacer;
 }
 
 .logs-layout {
@@ -648,10 +637,10 @@ h1 {
 }
 
 .status-dot {
+  @include status-dot-indicator;
   width: 6px;
   height: 6px;
-  border-radius: 50%;
-  flex-shrink: 0;
+  background: transparent;
 
   &.error {
     background: var(--danger);

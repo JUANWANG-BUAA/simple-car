@@ -1,12 +1,7 @@
 <template>
   <div class="gimbal-view">
-    <section class="page-heading">
-      <div>
-        <p class="eyebrow">GIMBAL</p>
-        <h1>云台控制</h1>
-        <p class="page-subtitle">三轴姿态控制与预设位置</p>
-      </div>
-      <div class="heading-actions">
+    <PageHeader eyebrow="GIMBAL" title="云台控制" subtitle="三轴姿态控制与预设位置">
+      <template #actions>
         <Badge :variant="hardware.gimbal.enabled ? 'success' : 'danger'" dot>
           {{ hardware.gimbal.enabled ? '已使能' : '未使能' }}
         </Badge>
@@ -18,8 +13,8 @@
           <Icon name="stop" size="sm" />
           停止
         </Button>
-      </div>
-    </section>
+      </template>
+    </PageHeader>
 
     <section class="console-grid">
       <Card class="readout-card">
@@ -111,49 +106,27 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
 import wsClient from '../utils/websocket'
-import { Badge, Button, Card, Icon } from '../components/ui'
+import { Badge, Button, Card, Icon, PageHeader } from '../components/ui'
+import { useLocalStorage } from '../composables/useLocalStorage'
+import { clampAngle } from '../utils/helpers'
 
 const AttitudeBall = defineAsyncComponent(() => import('../components/ui/AttitudeBall.vue'))
 
 type PresetKey = 'level' | 'look_up' | 'look_down' | 'look_left' | 'look_right'
 
 const hardware = useHardwareStore()
-const STORAGE_KEY = 'gimbal_settings'
 
-function loadCachedValues() {
-  try {
-    const cached = localStorage.getItem(STORAGE_KEY)
-    if (cached) {
-      const values = JSON.parse(cached)
-      return {
-        yaw: Number(values.yaw ?? 0),
-        pitch: Number(values.pitch ?? 0),
-        roll: Number(values.roll ?? 0),
-        velocity: Number(values.velocity ?? 5)
-      }
-    }
-  } catch (e) {
-    console.error('Failed to load gimbal settings:', e)
-  }
-  return { yaw: 0, pitch: 0, roll: 0, velocity: 5 }
-}
-
-function saveCachedValues(values: { yaw: number; pitch: number; roll: number; velocity: number }) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(values))
-  } catch (e) {
-    console.error('Failed to save gimbal settings:', e)
-  }
-}
-
-const cached = loadCachedValues()
-const yawValue = ref(cached.yaw)
-const pitchValue = ref(cached.pitch)
-const rollValue = ref(cached.roll)
-const velocity = ref(cached.velocity)
+const yawValue = ref(0)
+const pitchValue = ref(0)
+const rollValue = ref(0)
+const velocity = ref(5)
+useLocalStorage('gimbal_settings',
+  { yaw: yawValue, pitch: pitchValue, roll: rollValue, velocity },
+  { yaw: 0, pitch: 0, roll: 0, velocity: 5 },
+)
 
 const presets: Array<{ key: PresetKey | 'home'; label: string; description: string }> = [
   { key: 'home', label: '归零', description: '0 / 0 / 0' },
@@ -175,14 +148,6 @@ const axisControls = computed(() => [
   { key: 'pitch', label: 'Pitch', model: pitchValue },
   { key: 'roll', label: 'Roll', model: rollValue }
 ])
-
-watch([yawValue, pitchValue, rollValue, velocity], ([yaw, pitch, roll, vel]) => {
-  saveCachedValues({ yaw, pitch, roll, velocity: vel })
-})
-
-function clampAngle(value: number) {
-  return Math.max(-30, Math.min(30, Number.isFinite(value) ? value : 0))
-}
 
 function axisPercent(value: number) {
   return ((clampAngle(value) + 30) / 60) * 100

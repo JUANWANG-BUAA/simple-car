@@ -19,10 +19,10 @@ Usage:
     with MotorController(configs, logger=log.module('damiao')) as ctrl:
         ctrl.set_pos_vel(0x001, 0.5, 0.2)
 """
-import platform
 import math
 import threading
 from typing import Dict, Optional, Any
+from base import HardwareSingleton
 from .enums import DM_Motor_Type, Control_Mode
 from .config import CanId, Commands, Defaults, LIMIT_PARAMS, CAN_CHANNEL, BITRATE, DmActData, GimbalLimits
 from .controller import MotorController
@@ -34,60 +34,29 @@ __all__ = ['DM_Motor_Type', 'Control_Mode', 'CanId', 'Commands', 'Defaults',
 
 # ==================== 全局单例 ====================
 
-class _MotorsSingleton:
+class _MotorsSingleton(HardwareSingleton):
     """电机控制单例包装器（线程安全）"""
     _instance: Optional[MotorController] = None
-    _lock = threading.Lock()  # 单例创建锁
+    _lock = threading.Lock()
     _axis_map = {'yaw': 0x001, 'pitch': 0x002, 'roll': 0x003}
     _vel_default = 0.5  # rad/s
-    _logger: Optional[Any] = None  # 外部日志接口
+    _logger: Optional[Any] = None
     _force_simulation: Optional[bool] = None
     _auto_sim_fallback: bool = True
 
     @classmethod
-    def set_logger(cls, logger):
-        """设置日志接口"""
-        cls._logger = logger
-        # 如果实例已存在，更新其日志
-        if cls._instance:
-            cls._instance.log = logger
-
-    @classmethod
-    def _get_instance(cls):
-        if cls._instance is None:
-            with cls._lock:
-                # 双重检查锁定
-                if cls._instance is None:
-                    configs = [
-                        DmActData(DM_Motor_Type.DM10010L, Control_Mode.POS_VEL_MODE, 0x001, 0x701),
-                        DmActData(DM_Motor_Type.DM10010L, Control_Mode.POS_VEL_MODE, 0x002, 0x702),
-                        DmActData(DM_Motor_Type.DM10010L, Control_Mode.POS_VEL_MODE, 0x003, 0x703),
-                    ]
-                    sim = (
-                        cls._force_simulation
-                        if cls._force_simulation is not None
-                        else platform.system() == 'Windows'
-                    )
-                    cls._instance = MotorController(
-                        configs,
-                        simulation=sim,
-                        auto_sim_fallback=cls._auto_sim_fallback,
-                        logger=cls._logger,
-                    )
-        return cls._instance
-
-    @classmethod
-    def configure_runtime(
-        cls,
-        *,
-        force_simulation: Optional[bool],
-        auto_sim_fallback: bool,
-    ):
-        with cls._lock:
-            if cls._instance is not None:
-                raise RuntimeError("Cannot configure damiao runtime after initialization")
-            cls._force_simulation = force_simulation
-            cls._auto_sim_fallback = auto_sim_fallback
+    def _create_controller(cls, simulation: bool):
+        configs = [
+            DmActData(DM_Motor_Type.DM10010L, Control_Mode.POS_VEL_MODE, 0x001, 0x701),
+            DmActData(DM_Motor_Type.DM10010L, Control_Mode.POS_VEL_MODE, 0x002, 0x702),
+            DmActData(DM_Motor_Type.DM10010L, Control_Mode.POS_VEL_MODE, 0x003, 0x703),
+        ]
+        return MotorController(
+            configs,
+            simulation=simulation,
+            auto_sim_fallback=cls._auto_sim_fallback,
+            logger=cls._logger,
+        )
 
     @classmethod
     def _get_motor_id(cls, axis: str):
@@ -183,14 +152,6 @@ class _MotorsSingleton:
     def is_enabled(cls):
         """获取电机使能状态"""
         return cls._get_instance().is_enabled()
-
-    @classmethod
-    def close(cls):
-        """关闭控制器（线程安全）"""
-        with cls._lock:
-            if cls._instance:
-                cls._instance.close()
-                cls._instance = None
 
 
 # 导出全局单例

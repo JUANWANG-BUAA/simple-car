@@ -1,19 +1,14 @@
 <template>
   <div class="chassis-view">
-    <header class="page-heading">
-      <div>
-        <p class="eyebrow">CHASSIS</p>
-        <h1>底盘控制</h1>
-        <p class="subtitle">速度、转向、档位与里程控制</p>
-      </div>
-      <div class="heading-actions">
+    <PageHeader eyebrow="CHASSIS" title="底盘控制" subtitle="速度、转向、档位与里程控制">
+      <template #actions>
         <span class="gear-badge">{{ hardware.chassis.gear }}</span>
         <Button variant="danger" size="sm" @click="stopMove">
           <Icon name="stop" size="sm" />
           停止
         </Button>
-      </div>
-    </header>
+      </template>
+    </PageHeader>
 
     <section class="state-strip">
       <div class="strip-item">
@@ -139,45 +134,21 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ref } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
 import { useToastStore } from '../stores/toast'
 import wsClient from '../utils/websocket'
-import { Button, Icon } from '../components/ui'
+import { Button, Icon, PageHeader } from '../components/ui'
+import { useLocalStorage } from '../composables/useLocalStorage'
 
 const hardware = useHardwareStore()
 const toastStore = useToastStore()
-const STORAGE_KEY = 'chassis_settings'
 
-function loadCachedValues() {
-  try {
-    const cached = localStorage.getItem(STORAGE_KEY)
-    if (cached) {
-      const values = JSON.parse(cached)
-      return { speed: values.speed ?? 0.5, steering: values.steering ?? 0 }
-    }
-  } catch (e) {
-    /* ignore */
-  }
-  return { speed: 0.5, steering: 0 }
-}
-
-function saveCachedValues(values: { speed: number; steering: number }) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(values))
-  } catch (e) {
-    /* ignore */
-  }
-}
-
-const cached = loadCachedValues()
-const speed = ref(cached.speed)
-const steering = ref(cached.steering)
+const speed = ref(0.5)
+const steering = ref(0)
 const activeDirection = ref<string | null>(null)
 
-watch([speed, steering], ([spd, str]) => {
-  saveCachedValues({ speed: spd, steering: str })
-})
+useLocalStorage('chassis_settings', { speed, steering }, { speed: 0.5, steering: 0 })
 
 function sendCommand(commandType: string, payload: Record<string, unknown> = {}, title = '命令发送失败') {
   if (wsClient.send(commandType, payload)) {
@@ -236,40 +207,6 @@ function resetOdometry() {
 .chassis-view {
   @include page-container;
   gap: var(--space-4);
-}
-
-.page-heading {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-
-.eyebrow {
-  @include section-label;
-  color: var(--accent);
-  margin-bottom: var(--space-1);
-}
-
-h1 {
-  margin: 0;
-  font-size: clamp(28px, 4vw, var(--text-3xl));
-  font-weight: var(--weight-bold);
-  line-height: 0.96;
-  letter-spacing: -0.04em;
-}
-
-.subtitle {
-  margin: var(--space-2) 0 0;
-  color: var(--text-soft);
-  font-family: var(--sans);
-  font-size: var(--text-base);
-}
-
-.heading-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
 }
 
 .gear-badge {

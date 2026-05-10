@@ -389,3 +389,98 @@ html[data-theme="dark"] {
     @content;
   }
 }
+
+/* ============================================
+   Shared panel card
+   ============================================ */
+@mixin panel-card {
+  background: var(--bg-primary);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+}
+
+/* ============================================
+   Shared empty state
+   ============================================ */
+@mixin empty-state-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  color: var(--text-tertiary);
+}
+
+/* ============================================
+   Form control group row
+   ============================================ */
+@mixin control-group-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+
+  label {
+    font-family: var(--sans);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+    color: var(--text-secondary);
+  }
+}
+
+/* ============================================
+   Connection status dot
+   ============================================ */
+@mixin status-dot-indicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--signal-danger);
+  flex: 0 0 auto;
+
+  &.online,
+  &.connected {
+    background: var(--signal-success);
+  }
+}
+
+/* ============================================
+   Checkbox option row
+   ============================================ */
+@mixin checkbox-option-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  cursor: pointer;
+
+  input {
+    accent-color: var(--accent);
+  }
+}
+
+/* ============================================
+   Filter / search input
+   ============================================ */
+@mixin filter-input-field {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-sm);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--sans);
+  font-size: var(--text-sm);
+
+  &:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+}
+
+/* ============================================
+   Flex spacer
+   ============================================ */
+@mixin flex-spacer {
+  flex: 1;
+}

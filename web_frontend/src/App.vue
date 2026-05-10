@@ -165,6 +165,7 @@ import { fetchAuthStatus, getToken, promptForToken } from './utils/auth'
 import router from './router'
 import ToastContainer from './components/ui/ToastContainer.vue'
 import { Icon } from './components/ui'
+import { formatNumber, clampPercent } from './utils/helpers'
 import { getCurrentTheme, toggleTheme as toggleAppTheme } from './utils/theme'
 
 const hardware = useHardwareStore()
@@ -301,14 +302,6 @@ function toggleMenu() {
 
 function closeMenu() {
   menuOpen.value = false
-}
-
-function clampPercent(value: number) {
-  return Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0))
-}
-
-function formatNumber(value: number, digits = 0) {
-  return (Number.isFinite(value) ? value : 0).toFixed(digits)
 }
 
 async function fetchNetworkInfo() {
@@ -625,11 +618,10 @@ onUnmounted(() => {
 }
 
 .status-dot {
+  @include status-dot-indicator;
   width: 7px;
   height: 7px;
-  border-radius: 50%;
   background: var(--danger);
-  flex-shrink: 0;
 
   &.connected {
     background: var(--success);

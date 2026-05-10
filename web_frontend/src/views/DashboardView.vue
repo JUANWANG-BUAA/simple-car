@@ -171,6 +171,7 @@
 import { computed } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
 import { Badge, Icon } from '../components/ui'
+import { formatNumber, clampPercent } from '../utils/helpers'
 
 const hardware = useHardwareStore()
 
@@ -221,13 +222,6 @@ const stats = computed(() => [
   }
 ])
 
-function clampPercent(value) {
-  return Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0))
-}
-
-function formatNumber(value, digits = 0) {
-  return (Number.isFinite(value) ? value : 0).toFixed(digits)
-}
 
 function clearLogs() {
   hardware.clearLogs()
@@ -423,11 +417,7 @@ h1 {
 }
 
 .status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--signal-danger);
-  flex: 0 0 auto;
+  @include status-dot-indicator;
 
   &.online {
     background: var(--signal-green);

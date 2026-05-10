@@ -8,7 +8,9 @@ import time
 import math
 import threading
 from typing import Optional, Dict, List, Any
-from can import Bus, Message
+from can import Message
+from base import BaseDummyLog
+from can_utils import init_can_with_fallback, send_can_frame, throttle_error_log
 
 from .enums import DM_Motor_Type, Control_Mode
 from .config import (
@@ -21,52 +23,24 @@ from .config import (
 )
 
 
-class _DummyLog:
-    """虚拟日志 - 无日志时使用彩色print"""
+class _DummyLog(BaseDummyLog):
+    """Damiao-specific fallback logger."""
 
-    # ANSI 颜色代码
-    CYAN = "\033[96m"
-    GREEN = "\033[92m"
-    YELLOW = "\033[93m"
-    RED = "\033[91m"
-    MAGENTA = "\033[95m"
-    DIM = "\033[2m"
-    RESET = "\033[0m"
-
-    def info(self, msg):
-        print(f"{self.CYAN}[Damiao] {self.RESET}{msg}")
-
-    def debug(self, msg):
-        print(f"{self.DIM}[Damiao] {msg}{self.RESET}")
-
-    def warning(self, msg):
-        print(f"{self.YELLOW}[Damiao WARN] {self.RESET}{msg}")
-
-    def error(self, msg):
-        print(f"{self.RED}[Damiao ERR] {self.RESET}{msg}")
+    def __init__(self):
+        super().__init__("[Damiao]")
 
     def state(self, **kwargs):
-        # 模拟模式下打印到达信息
         if "target_pos" in kwargs:
             print(
-                f"{self.GREEN}[Damiao] Motor {kwargs.get('motor_id', '?')} "  # noqa: E501
+                f"{self.GREEN}{self._prefix} Motor {kwargs.get('motor_id', '?')} "
                 f"reached target {kwargs['target_pos']:.2f} deg{self.RESET}"
             )
         elif "position" in kwargs:
             print(
-                f"{self.MAGENTA}[Damiao] {kwargs.get('motor_id', '?')}: "  # noqa: E501
+                f"{self.MAGENTA}{self._prefix} {kwargs.get('motor_id', '?')}: "
                 f"pos={kwargs['position']:.2f} deg "
                 f"vel={kwargs.get('velocity', 0):.2f} deg/s{self.RESET}"
             )
-
-    def sensor(self, **kwargs):
-        pass
-
-    def can_tx(self, can_id, data):
-        print(f"{self.DIM}[Damiao] TX 0x{can_id:03X} {data.hex().upper()}{self.RESET}")
-
-    def can_rx(self, can_id, data):
-        print(f"{self.DIM}[Damiao] RX 0x{can_id:03X} {data.hex().upper()}{self.RESET}")
 
 
 class Motor:
@@ -148,65 +122,22 @@ class MotorController:
             self._running.set()
             self._sim_thread = threading.Thread(target=self._sim_loop, daemon=True)
             self._sim_thread.start()
-
         else:
-            try:
-                import subprocess
-
-                # 检查CAN接口是否存在
-                result = subprocess.run(
-                    ["ip", "link", "show", channel], capture_output=True, text=True
-                )
-                if result.returncode != 0:
-                    raise RuntimeError(f"CAN interface {channel} not found")
-
-                # 配置CAN接口
-                subprocess.run(
-                    ["sudo", "ip", "link", "set", channel, "down"],
-                    capture_output=True,
-                    timeout=5,
-                    check=True,
-                )
-                time.sleep(0.1)
-                subprocess.run(
-                    ["sudo", "ip", "link", "set", channel, "type", "can", "bitrate", str(bitrate)],
-                    capture_output=True,
-                    timeout=5,
-                    check=True,
-                )
-                time.sleep(0.1)
-                subprocess.run(
-                    ["sudo", "ip", "link", "set", channel, "up"],
-                    capture_output=True,
-                    timeout=5,
-                    check=True,
-                )
-                time.sleep(0.3)
-
-                # 尝试创建CAN总线连接
-                self.bus = Bus(channel=channel, bitrate=bitrate, bustype="socketcan")
-                self.log.info(f"CAN {channel} @ {bitrate}bps")
-
-                self._running.set()
+            self.bus, fallback = init_can_with_fallback(
+                channel, bitrate, self.auto_sim_fallback, self.log, check=True,
+            )
+            if fallback:
+                self.simulation = True
+            self._running.set()
+            if self.simulation:
+                self._sim_thread = threading.Thread(target=self._sim_loop, daemon=True)
+                self._sim_thread.start()
+            else:
                 self._recv_thread = threading.Thread(
                     target=self._recv_loop, daemon=True
                 )
                 self._recv_thread.start()
-
-                # 等待接收线程启动并收到第一个反馈帧
-                time.sleep(0.5)
-
-            except Exception as e:
-                if not self.auto_sim_fallback:
-                    raise RuntimeError(f"CAN initialization failed: {e}") from e
-                # CAN初始化失败，自动切换到仿真模式
-                self.log.warning(f"CAN initialization failed: {e}")
-                self.log.info("Auto-switching to simulation mode")
-                self.simulation = True
-                self.bus = None
-                self._running.set()
-                self._sim_thread = threading.Thread(target=self._sim_loop, daemon=True)
-                self._sim_thread.start()
+                time.sleep(0.5)  # Wait for first feedback frame
 
         self._enable_all()
 
@@ -221,17 +152,7 @@ class MotorController:
         return (x / ((1 << bits) - 1)) * span + xmin
 
     def _send_frame(self, can_id, data, extended=False):
-        """发送CAN帧"""
-        self.log.can_tx(can_id, bytes(data))
-        if self.simulation:
-            return True
-        try:
-            msg = Message(arbitration_id=can_id, data=data, is_extended_id=extended)
-            self.bus.send(msg)
-            return True
-        except Exception as e:
-            self.log.error(f"Send failed: {e}")
-            return False
+        return send_can_frame(self.bus, self.log, can_id, data, extended)
 
     def _recv_loop(self):
         """CAN接收线程 - 同时处理定时状态查询"""
@@ -263,10 +184,10 @@ class MotorController:
                     self.log.can_rx(msg.arbitration_id, bytes(msg.data))
                     self._process_frame(msg)
             except Exception as e:
-                now = time.time()
-                if now - self._last_recv_error_log >= 1.0:
-                    self.log.warning(f"CAN receive loop error: {e}")
-                    self._last_recv_error_log = now
+                self._last_recv_error_log = throttle_error_log(
+                    self.log, self._last_recv_error_log,
+                    f"CAN receive loop error: {e}",
+                )
                 time.sleep(0.05)
 
     def _process_frame(self, msg: Message):

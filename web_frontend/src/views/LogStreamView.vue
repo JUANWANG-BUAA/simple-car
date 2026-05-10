@@ -1,11 +1,7 @@
 <template>
   <div class="log-stream-view">
-    <header class="page-heading">
-      <div>
-        <p class="eyebrow">STREAM</p>
-        <h1>实时日志</h1>
-      </div>
-      <div class="heading-actions">
+    <PageHeader eyebrow="STREAM" title="实时日志">
+      <template #actions>
         <Badge :variant="logStore.isConnected ? 'success' : 'danger'" dot>
           {{ logStore.isConnected ? '已连接' : '断开' }}
         </Badge>
@@ -14,8 +10,8 @@
           {{ logStore.isPaused ? '继续' : '暂停' }}
         </Button>
         <Button variant="primary" size="sm" @click="reconnect" :disabled="logStore.isConnected">重连</Button>
-      </div>
-    </header>
+      </template>
+    </PageHeader>
 
     <div class="toolbar">
       <label class="checkbox-option">
@@ -43,7 +39,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useLogStreamStore } from '../stores/logStream'
-import { Button, Badge, Icon } from '../components/ui'
+import { Button, Badge, Icon, PageHeader } from '../components/ui'
 import { getToken } from '../utils/auth'
 
 const logStore = useLogStreamStore()
@@ -240,20 +236,11 @@ h1 {
 }
 
 .checkbox-option {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--text-secondary);
-  font-size: var(--text-sm);
-  cursor: pointer;
-
-  input {
-    accent-color: var(--accent);
-  }
+  @include checkbox-option-row;
 }
 
 .spacer {
-  flex: 1;
+  @include flex-spacer;
 }
 
 .log-container {

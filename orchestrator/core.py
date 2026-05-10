@@ -20,62 +20,41 @@ from chassis import chassis, Gear
 from damiao import motors
 from lift import lift, mm_to_pulse
 from log import ModuleInterface
+from base import BaseDummyLog
 from web_backend.app.services.sequence_validation import (
     normalize_sequence_filename,
     validate_and_normalize_sequence_data,
 )
 
 
-class _DummyLog:
-    """虚拟日志 - 无日志时使用彩色print"""
+class _DummyLog(BaseDummyLog):
+    """Orchestrator-specific fallback logger."""
 
-    # ANSI 颜色代码
-    CYAN = "\033[96m"
-    GREEN = "\033[92m"
-    YELLOW = "\033[93m"
-    RED = "\033[91m"
-    MAGENTA = "\033[95m"
-    BLUE = "\033[94m"
-    DIM = "\033[2m"
-    RESET = "\033[0m"
-
-    def info(self, msg):
-        print(f"{self.CYAN}[Orchestrator] {self.RESET}{msg}")
-
-    def debug(self, msg):
-        print(f"{self.DIM}[Orchestrator] {msg}{self.RESET}")
-
-    def warning(self, msg):
-        print(f"{self.YELLOW}[Orchestrator WARN] {self.RESET}{msg}")
-
-    def error(self, msg):
-        print(f"{self.RED}[Orchestrator ERR] {self.RESET}{msg}")
+    def __init__(self):
+        super().__init__("[Orchestrator]")
 
     def state(self, **kwargs):
         status = kwargs.get("status", "")
         if status == "started":
             print(
-                f"{self.GREEN}[Orchestrator] Sequence started: {kwargs.get('points', 0)} points{self.RESET}"
+                f"{self.GREEN}{self._prefix} Sequence started: {kwargs.get('points', 0)} points{self.RESET}"
             )
         elif status == "completed":
-            print(f"{self.GREEN}[Orchestrator] Sequence completed{self.RESET}")
+            print(f"{self.GREEN}{self._prefix} Sequence completed{self.RESET}")
         elif status == "stopped":
             print(
-                f"{self.YELLOW}[Orchestrator] Sequence stopped{self.RESET}"
+                f"{self.YELLOW}{self._prefix} Sequence stopped{self.RESET}"
             )
         elif status == "point_start":
             print(
-                f"{self.BLUE}[Orchestrator] Point "
+                f"{self.BLUE}{self._prefix} Point "
                 f"{kwargs.get('current', 0)}/{kwargs.get('total', 0)}: "
                 f"t={kwargs.get('time', 0)}s{self.RESET}"
             )
         elif status == "point_done":
             print(
-                f"{self.GREEN}[Orchestrator] Point {kwargs.get('current', 0)} completed{self.RESET}"
+                f"{self.GREEN}{self._prefix} Point {kwargs.get('current', 0)} completed{self.RESET}"
             )
-
-    def sensor(self, **kwargs):
-        pass
 
     def can_tx(self, can_id, data):
         pass

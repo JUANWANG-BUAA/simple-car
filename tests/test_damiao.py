@@ -51,8 +51,8 @@ class TestQueryConstants:
 
 
 class TestPeriodicQuery:
-    @patch('damiao.controller.Bus')
-    @patch('subprocess.run')
+    @patch('can_utils.Bus')
+    @patch('can_utils.subprocess.run')
     @patch('os.system')
     def test_recv_loop_sends_query_frames_periodically(
         self, mock_os_system, mock_subprocess_run, mock_bus_class, mock_can_bus, sample_motor_config
@@ -93,8 +93,8 @@ class TestPeriodicQuery:
             assert msg.data[2] == Commands.QUERY
             assert list(msg.data[3:]) == [0, 0, 0, 0, 0]
 
-    @patch('damiao.controller.Bus')
-    @patch('subprocess.run')
+    @patch('can_utils.Bus')
+    @patch('can_utils.subprocess.run')
     @patch('os.system')
     def test_query_frame_contains_correct_slave_id(
         self, mock_os_system, mock_subprocess_run, mock_bus_class, mock_can_bus, sample_motor_config
@@ -129,8 +129,8 @@ class TestPeriodicQuery:
             f"Missing slave IDs in query frames. Found: {slave_ids_found}"
         )
 
-    @patch('damiao.controller.Bus')
-    @patch('subprocess.run')
+    @patch('can_utils.Bus')
+    @patch('can_utils.subprocess.run')
     @patch('os.system')
     def test_simulation_mode_does_not_send_query_frames(
         self, mock_os_system, mock_subprocess_run, mock_bus_class, mock_can_bus, sample_motor_config
@@ -157,8 +157,8 @@ class TestPeriodicQuery:
 
 
 class TestStopDeadlock:
-    @patch('damiao.controller.Bus')
-    @patch('subprocess.run')
+    @patch('can_utils.Bus')
+    @patch('can_utils.subprocess.run')
     @patch('os.system')
     def test_stop_does_not_deadlock(
         self, mock_os_system, mock_subprocess_run, mock_bus_class, mock_can_bus, sample_motor_config

@@ -1,12 +1,7 @@
 <template>
   <div class="lift-view">
-    <header class="page-heading">
-      <div>
-        <p class="eyebrow">LIFT</p>
-        <h1>升降控制</h1>
-        <p class="subtitle">高度 0–1000 mm，支持负位</p>
-      </div>
-      <div class="heading-actions">
+    <PageHeader eyebrow="LIFT" title="升降控制" subtitle="高度 0–1000 mm，支持负位">
+      <template #actions>
         <Badge :variant="hardware.lift.enabled ? 'success' : 'danger'" dot>
           {{ hardware.lift.enabled ? '已使能' : '已失能' }}
         </Badge>
@@ -16,8 +11,8 @@
           <Icon name="stop" size="sm" />
           停止
         </Button>
-      </div>
-    </header>
+      </template>
+    </PageHeader>
 
     <div class="control-grid">
       <section class="panel">
@@ -144,56 +139,27 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onUnmounted, watch } from 'vue'
+import { computed, ref, onUnmounted } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
 import { useToastStore } from '../stores/toast'
 import wsClient from '../utils/websocket'
-import { Button, Badge, Icon } from '../components/ui'
+import { Button, Badge, Icon, PageHeader } from '../components/ui'
+import { useLocalStorage } from '../composables/useLocalStorage'
+import { clampHeight } from '../utils/helpers'
 
 const hardware = useHardwareStore()
 const toastStore = useToastStore()
 
-const STORAGE_KEY = 'lift_settings'
-
-function loadCachedValues() {
-  try {
-    const cached = localStorage.getItem(STORAGE_KEY)
-    if (cached) {
-      const values = JSON.parse(cached)
-      return { position: Number(values.position ?? 0), speed: Number(values.speed ?? 500) }
-    }
-  } catch (e) {
-    /* ignore */
-  }
-  return { position: 0, speed: 500 }
-}
-
-function saveCachedValues(values: { position: number; speed: number }) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(values))
-  } catch (e) {
-    /* ignore */
-  }
-}
-
-const cached = loadCachedValues()
-const targetPosition = ref(cached.position)
-const speed = ref(cached.speed)
+const targetPosition = ref(0)
+const speed = ref(500)
+useLocalStorage('lift_settings', { position: targetPosition, speed }, { position: 0, speed: 500 })
 
 const MIN_HEIGHT = -500
 const MAX_HEIGHT = 1000
 
-function clampHeight(value: number) {
-  return Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, Number.isFinite(value) ? value : 0))
-}
-
 function heightPercent(value: number) {
   return ((clampHeight(value) - MIN_HEIGHT) / (MAX_HEIGHT - MIN_HEIGHT)) * 100
 }
-
-watch([targetPosition, speed], ([pos, spd]) => {
-  saveCachedValues({ position: pos, speed: spd })
-})
 
 const currentPercent = computed(() => heightPercent(hardware.lift.position_mm))
 const targetPercent = computed(() => heightPercent(targetPosition.value))

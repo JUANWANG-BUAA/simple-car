@@ -8,7 +8,8 @@ import time
 import threading
 import platform
 from typing import Optional, Any
-from can import Bus, Message
+from base import BaseDummyLog
+from can_utils import init_can_with_fallback, send_can_frame, throttle_error_log
 
 from .enums import ControlMode
 from .config import (
@@ -21,51 +22,24 @@ from .config import (
 )
 
 
-class _DummyLog:
-    """虚拟日志 - 无日志时使用彩色print"""
+class _DummyLog(BaseDummyLog):
+    """Lift-specific fallback logger."""
 
-    # ANSI 颜色代码
-    CYAN = "\033[96m"
-    GREEN = "\033[92m"
-    YELLOW = "\033[93m"
-    RED = "\033[91m"
-    BLUE = "\033[94m"
-    DIM = "\033[2m"
-    RESET = "\033[0m"
-
-    def info(self, msg):
-        print(f"{self.CYAN}[Lift] {self.RESET}{msg}")
-
-    def debug(self, msg):
-        print(f"{self.DIM}[Lift] {msg}{self.RESET}")
-
-    def warning(self, msg):
-        print(f"{self.YELLOW}[Lift WARN] {self.RESET}{msg}")
-
-    def error(self, msg):
-        print(f"{self.RED}[Lift ERR] {self.RESET}{msg}")
+    def __init__(self):
+        super().__init__("[Lift]")
 
     def state(self, **kwargs):
         if "target_pos" in kwargs:
             print(
-                f"{self.GREEN}[Lift] Position reached: "  # noqa: E501
+                f"{self.GREEN}{self._prefix} Position reached: "
                 f"{kwargs['target_pos'] / 1000000:.3f}m "
                 f"({kwargs['target_pos']} pulses){self.RESET}"
             )
         elif "position" in kwargs:
             print(
-                f"{self.BLUE}[Lift] Pos: {kwargs['position'] / 1000000:.3f}m "  # noqa: E501
+                f"{self.BLUE}{self._prefix} Pos: {kwargs['position'] / 1000000:.3f}m "
                 f"Speed: {kwargs.get('speed', 0)} pps{self.RESET}"
             )
-
-    def sensor(self, **kwargs):
-        pass
-
-    def can_tx(self, can_id, data):
-        print(f"{self.DIM}[Lift] TX 0x{can_id:03X} {data.hex().upper()}{self.RESET}")
-
-    def can_rx(self, can_id, data):
-        print(f"{self.DIM}[Lift] RX 0x{can_id:03X} {data.hex().upper()}{self.RESET}")
 
 
 class LiftController:
@@ -121,62 +95,25 @@ class LiftController:
         )
 
         if self.simulation:
+            self.bus = None
             self._running.set()
             self._sim_thread = threading.Thread(target=self._sim_loop, daemon=True)
             self._sim_thread.start()
         else:
-            try:
-                # 初始化CAN
-                import subprocess
-
-                # 检查CAN接口是否存在
-                result = subprocess.run(
-                    ["ip", "link", "show", channel], capture_output=True, text=True
-                )
-                if result.returncode != 0:
-                    raise RuntimeError(f"CAN interface {channel} not found")
-
-                # 配置CAN接口
-                subprocess.run(
-                    ["sudo", "ip", "link", "set", channel, "down"],
-                    capture_output=True,
-                    timeout=5,
-                )
-                time.sleep(0.1)
-                subprocess.run(
-                    ["sudo", "ip", "link", "set", channel, "type", "can", "bitrate", str(bitrate)],
-                    capture_output=True,
-                    timeout=5,
-                )
-                time.sleep(0.1)
-                subprocess.run(
-                    ["sudo", "ip", "link", "set", channel, "up"],
-                    capture_output=True,
-                    timeout=5,
-                )
-                time.sleep(0.3)
-
-                # 尝试创建CAN总线连接
-                self.bus = Bus(channel=channel, bitrate=bitrate, bustype="socketcan")
-                self.log.info(f"CAN {channel} @ {bitrate}bps")
-
-                self._running.set()
+            self.bus, fallback = init_can_with_fallback(
+                channel, bitrate, self.auto_sim_fallback, self.log,
+            )
+            if fallback:
+                self.simulation = True
+            self._running.set()
+            if self.simulation:
+                self._sim_thread = threading.Thread(target=self._sim_loop, daemon=True)
+                self._sim_thread.start()
+            else:
                 self._recv_thread = threading.Thread(
                     target=self._recv_loop, daemon=True
                 )
                 self._recv_thread.start()
-
-            except Exception as e:
-                if not self.auto_sim_fallback:
-                    raise RuntimeError(f"CAN initialization failed: {e}") from e
-                # CAN初始化失败，自动切换到仿真模式
-                self.log.warning(f"CAN initialization failed: {e}")
-                self.log.info("Auto-switching to simulation mode")
-                self.simulation = True
-                self.bus = None
-                self._running.set()
-                self._sim_thread = threading.Thread(target=self._sim_loop, daemon=True)
-                self._sim_thread.start()
 
         self._init_driver()
 
@@ -224,17 +161,7 @@ class LiftController:
         return self._send_frame(CanId.TX_SDO_ID, frame)
 
     def _send_frame(self, can_id, data):
-        """发送CAN帧"""
-        self.log.can_tx(can_id, bytes(data))
-        if self.simulation:
-            return True
-        try:
-            msg = Message(arbitration_id=can_id, data=data, is_extended_id=False)
-            self.bus.send(msg)
-            return True
-        except Exception as e:
-            self.log.error(f"Send failed: {e}")
-            return False
+        return send_can_frame(self.bus, self.log, can_id, data, extended=False)
 
     def _recv_loop(self):
         """CAN接收线程 - 同时处理定时查询"""
@@ -256,10 +183,10 @@ class LiftController:
                     self.log.can_rx(msg.arbitration_id, bytes(msg.data))
                     self._process_frame(msg)
             except Exception as e:
-                now = time.time()
-                if now - self._last_recv_error_log >= 1.0:
-                    self.log.warning(f"CAN receive loop error: {e}")
-                    self._last_recv_error_log = now
+                self._last_recv_error_log = throttle_error_log(
+                    self.log, self._last_recv_error_log,
+                    f"CAN receive loop error: {e}",
+                )
                 time.sleep(0.05)
 
     def _sim_loop(self):

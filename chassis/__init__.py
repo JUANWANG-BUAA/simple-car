@@ -26,9 +26,9 @@ Usage:
     - 航向角：相对于初始化时的方向（弧度）
     - 更新频率：50Hz（真实模式）/ 50Hz（仿真模式）
 """
-import platform
 import threading
 from typing import Optional, Any
+from base import HardwareSingleton
 from .enums import Gear
 from .config import CanId, ControlParams, Defaults, CAN_CHANNEL, BITRATE
 from .controller import ChassisController
@@ -39,7 +39,7 @@ __all__ = ['Gear', 'CanId', 'ControlParams', 'Defaults', 'CAN_CHANNEL', 'BITRATE
 
 # ==================== 全局单例 ====================
 
-class _ChassisSingleton:
+class _ChassisSingleton(HardwareSingleton):
     """底盘控制单例包装器（线程安全）"""
     _instance: Optional[ChassisController] = None
     _lock = threading.Lock()
@@ -48,41 +48,12 @@ class _ChassisSingleton:
     _auto_sim_fallback: bool = True
 
     @classmethod
-    def set_logger(cls, logger):
-        """设置日志接口"""
-        cls._logger = logger
-        if cls._instance:
-            cls._instance.log = logger
-
-    @classmethod
-    def _get_instance(cls):
-        if cls._instance is None:
-            with cls._lock:
-                if cls._instance is None:
-                    sim = (
-                        cls._force_simulation
-                        if cls._force_simulation is not None
-                        else platform.system() == 'Windows'
-                    )
-                    cls._instance = ChassisController(
-                        simulation=sim,
-                        auto_sim_fallback=cls._auto_sim_fallback,
-                        logger=cls._logger,
-                    )
-        return cls._instance
-
-    @classmethod
-    def configure_runtime(
-        cls,
-        *,
-        force_simulation: Optional[bool],
-        auto_sim_fallback: bool,
-    ):
-        with cls._lock:
-            if cls._instance is not None:
-                raise RuntimeError("Cannot configure chassis runtime after initialization")
-            cls._force_simulation = force_simulation
-            cls._auto_sim_fallback = auto_sim_fallback
+    def _create_controller(cls, simulation: bool):
+        return ChassisController(
+            simulation=simulation,
+            auto_sim_fallback=cls._auto_sim_fallback,
+            logger=cls._logger,
+        )
 
     @classmethod
     def move(cls, gear, speed, steering_angle=0.0, brake=0):
@@ -121,31 +92,12 @@ class _ChassisSingleton:
 
     @classmethod
     def get_odometry(cls):
-        """
-        获取里程计数据
-
-        Returns:
-            dict: {
-                'x': X坐标 (m), 前进方向为正,
-                'y': Y坐标 (m), 左移方向为正,
-                'theta': 航向角 (rad), 相对于初始方向,
-                'distance': 总行驶距离 (m)
-            }
-        """
         return cls._get_instance().get_odometry()
 
     @classmethod
     def reset_odometry(cls):
         """重置里程计"""
         cls._get_instance().reset_odometry()
-
-    @classmethod
-    def close(cls):
-        """关闭控制器（线程安全）"""
-        with cls._lock:
-            if cls._instance:
-                cls._instance.close()
-                cls._instance = None
 
 
 # 导出全局单例

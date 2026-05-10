@@ -7,10 +7,10 @@ import time
 import threading
 import math
 from typing import Optional, Any, Dict
-from can import Bus, Message
-
 from .enums import Gear
 from .config import CanId, ControlParams, Defaults, CAN_CHANNEL, BITRATE
+from base import BaseDummyLog
+from can_utils import init_can_with_fallback, send_can_frame, throttle_error_log
 
 
 # 类型别名
@@ -20,29 +20,11 @@ OdomDict = Dict[str, float]
 ControlStateDict = Dict[str, Any]
 
 
-class _DummyLog:
-    """虚拟日志 - 无日志时使用彩色print"""
+class _DummyLog(BaseDummyLog):
+    """Chassis-specific fallback logger."""
 
-    # ANSI 颜色代码
-    CYAN: str = "\033[96m"
-    GREEN: str = "\033[92m"
-    YELLOW: str = "\033[93m"
-    RED: str = "\033[91m"
-    BRIGHT_CYAN: str = "\033[96m"
-    DIM: str = "\033[2m"
-    RESET: str = "\033[0m"
-
-    def info(self, msg: str) -> None:
-        print(f"{self.CYAN}[Chassis] {self.RESET}{msg}")
-
-    def debug(self, msg: str) -> None:
-        print(f"{self.DIM}[Chassis] {msg}{self.RESET}")
-
-    def warning(self, msg: str) -> None:
-        print(f"{self.YELLOW}[Chassis WARN] {self.RESET}{msg}")
-
-    def error(self, msg: str) -> None:
-        print(f"{self.RED}[Chassis ERR] {self.RESET}{msg}")
+    def __init__(self):
+        super().__init__("[Chassis]")
 
     def state(self, **kwargs: Any) -> None:
         if "gear" in kwargs:
@@ -50,26 +32,17 @@ class _DummyLog:
                 kwargs.get("gear", 0), "?"
             )
             print(
-                f"{self.BRIGHT_CYAN}[Chassis] Gear={gear_str} "
+                f"{self.BRIGHT_CYAN}{self._prefix} Gear={gear_str} "
                 f"Speed={kwargs.get('speed', 0):.2f}m/s "
                 f"Steering={kwargs.get('steering', 0):.1f}deg{self.RESET}"
             )
         elif "odom" in kwargs:
             print(
-                f"{self.GREEN}[Chassis] Odom: "
+                f"{self.GREEN}{self._prefix} Odom: "
                 f"x={kwargs.get('x', 0):.2f}m y={kwargs.get('y', 0):.2f}m "
                 f"theta={kwargs.get('theta', 0):.2f}rad "
                 f"dist={kwargs.get('distance', 0):.2f}m{self.RESET}"
             )
-
-    def sensor(self, **kwargs: Any) -> None:
-        pass
-
-    def can_tx(self, can_id: int, data: bytes) -> None:
-        print(f"{self.DIM}[Chassis] TX 0x{can_id:03X} {data.hex().upper()}{self.RESET}")
-
-    def can_rx(self, can_id: int, data: bytes) -> None:
-        print(f"{self.DIM}[Chassis] RX 0x{can_id:03X} {data.hex().upper()}{self.RESET}")
 
 
 class ChassisController:
@@ -150,57 +123,20 @@ class ChassisController:
             self._sim_thread = threading.Thread(target=self._sim_loop, daemon=True)
             self._sim_thread.start()
         else:
-            try:
-                import subprocess
-
-                # 检查CAN接口是否存在
-                result = subprocess.run(
-                    ["ip", "link", "show", channel], capture_output=True, text=True
-                )
-                if result.returncode != 0:
-                    raise RuntimeError(f"CAN interface {channel} not found")
-
-                # 配置CAN接口
-                subprocess.run(
-                    ["sudo", "ip", "link", "set", channel, "down"],
-                    capture_output=True,
-                    timeout=5,
-                )
-                time.sleep(0.1)
-                subprocess.run(
-                    ["sudo", "ip", "link", "set", channel, "type", "can", "bitrate", str(bitrate)],
-                    capture_output=True,
-                    timeout=5,
-                )
-                time.sleep(0.1)
-                subprocess.run(
-                    ["sudo", "ip", "link", "set", channel, "up"],
-                    capture_output=True,
-                    timeout=5,
-                )
-                time.sleep(0.3)
-
-                # 尝试创建CAN总线连接
-                self.bus = Bus(channel=channel, bitrate=bitrate, bustype="socketcan")
-                self.log.info(f"CAN {channel} @ {bitrate}bps")
-
-                self._running.set()
+            self.bus, fallback = init_can_with_fallback(
+                channel, bitrate, self.auto_sim_fallback, self.log,
+            )
+            if fallback:
+                self.simulation = True
+            self._running.set()
+            if self.simulation:
+                self._sim_thread = threading.Thread(target=self._sim_loop, daemon=True)
+                self._sim_thread.start()
+            else:
                 self._recv_thread = threading.Thread(
                     target=self._recv_loop, daemon=True
                 )
                 self._recv_thread.start()
-
-            except Exception as e:
-                if not self.auto_sim_fallback:
-                    raise RuntimeError(f"CAN initialization failed: {e}") from e
-                # CAN初始化失败，自动切换到仿真模式
-                self.log.warning(f"CAN initialization failed: {e}")
-                self.log.info("Auto-switching to simulation mode")
-                self.simulation = True
-                self.bus = None
-                self._running.set()
-                self._sim_thread = threading.Thread(target=self._sim_loop, daemon=True)
-                self._sim_thread.start()
 
     def send_control(
         self, gear: Gear, speed: float, steering_angle: float = 0.0, brake: int = 0
@@ -360,17 +296,7 @@ class ChassisController:
             time.sleep(dt)
 
     def _send_frame(self, can_id, data, extended=False):
-        """发送CAN帧"""
-        if self.simulation:
-            self.log.can_tx(can_id, bytes(data))
-            return True
-        try:
-            msg = Message(arbitration_id=can_id, data=data, is_extended_id=extended)
-            self.bus.send(msg)
-            return True
-        except Exception as e:
-            self.log.error(f"Send failed: {e}")
-            return False
+        return send_can_frame(self.bus, self.log, can_id, data, extended)
 
     def _recv_loop(self):
         """CAN接收线程"""
@@ -389,10 +315,10 @@ class ChassisController:
                     self._update_odometry_real(dt)
                     last_time = current_time
             except Exception as e:
-                now = time.time()
-                if now - self._last_recv_error_log >= 1.0:
-                    self.log.warning(f"CAN receive loop error: {e}")
-                    self._last_recv_error_log = now
+                self._last_recv_error_log = throttle_error_log(
+                    self.log, self._last_recv_error_log,
+                    f"CAN receive loop error: {e}",
+                )
                 time.sleep(0.05)
 
     def _process_frame(self, msg):

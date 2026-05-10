@@ -22,8 +22,8 @@ def mock_can_bus():
 
 class TestLiftStop:
     @patch('lift.controller.platform.system', return_value='Linux')
-    @patch('lift.controller.Bus')
-    @patch('subprocess.run')
+    @patch('can_utils.Bus')
+    @patch('can_utils.subprocess.run')
     @patch('os.system')
     def test_stop_in_absolute_mode_sends_hold_command(self, mock_os_system, mock_subprocess_run, mock_bus_class, mock_platform, mock_can_bus):
         """验证绝对模式下 stop() 发送保持当前位置的指令"""
@@ -91,8 +91,8 @@ class TestLiftStop:
         ctrl.close(disable_on_close=False)
 
     @patch('lift.controller.platform.system', return_value='Linux')
-    @patch('lift.controller.Bus')
-    @patch('subprocess.run')
+    @patch('can_utils.Bus')
+    @patch('can_utils.subprocess.run')
     @patch('os.system')
     def test_stop_in_relative_mode_sends_zero_distance(self, mock_os_system, mock_subprocess_run, mock_bus_class, mock_platform, mock_can_bus):
         """验证相对模式下 stop() 发送距离为 0 的指令"""

@@ -29,6 +29,7 @@ Usage:
 """
 import threading
 from typing import Optional, Any
+from base import HardwareSingleton
 from .enums import ControlMode
 from .config import CanId, SDOCommands, ControlParams, Units, CAN_CHANNEL, BITRATE
 from .controller import LiftController
@@ -61,7 +62,7 @@ def pulse_to_m(pulse: int) -> float:
 
 # ==================== 全局单例 ====================
 
-class _LiftSingleton:
+class _LiftSingleton(HardwareSingleton):
     """升降控制单例包装器（线程安全）"""
     _instance: Optional[LiftController] = None
     _lock = threading.Lock()
@@ -72,38 +73,14 @@ class _LiftSingleton:
     _auto_sim_fallback: bool = True
 
     @classmethod
-    def set_logger(cls, logger):
-        """设置日志接口"""
-        cls._logger = logger
-        if cls._instance:
-            cls._instance.log = logger
-
-    @classmethod
-    def _get_instance(cls):
-        if cls._instance is None:
-            with cls._lock:
-                if cls._instance is None:
-                    cls._instance = LiftController(
-                        mode=cls._mode,
-                        default_speed=cls._default_speed,
-                        simulation=cls._force_simulation,
-                        auto_sim_fallback=cls._auto_sim_fallback,
-                        logger=cls._logger
-                    )
-        return cls._instance
-
-    @classmethod
-    def configure_runtime(
-        cls,
-        *,
-        force_simulation: Optional[bool],
-        auto_sim_fallback: bool,
-    ):
-        with cls._lock:
-            if cls._instance is not None:
-                raise RuntimeError("Cannot configure lift runtime after initialization")
-            cls._force_simulation = force_simulation
-            cls._auto_sim_fallback = auto_sim_fallback
+    def _create_controller(cls, simulation: bool):
+        return LiftController(
+            mode=cls._mode,
+            default_speed=cls._default_speed,
+            simulation=simulation,
+            auto_sim_fallback=cls._auto_sim_fallback,
+            logger=cls._logger,
+        )
 
     @classmethod
     def set_mode(cls, mode: ControlMode):
