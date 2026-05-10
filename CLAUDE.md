@@ -8,6 +8,7 @@ SimpleCar is a **Data Collection Vehicle Control System** (数据采集车控制
 
 **Primary Language:** Python 3.10+ (core), TypeScript/Vue.js (frontend)
 **Platform:** NVIDIA Jetson (ARM64 Linux) / Ubuntu 18.04+ / Windows (Simulation Mode)
+**Code Quality:** flake8 0 violations | pylint 9.33 | radon avg A | 334 pytest tests
 
 ---
 
@@ -46,7 +47,7 @@ npm run type-check    # TypeScript validation (vue-tsc --noEmit)
 
 ### Testing
 ```bash
-# Run all tests (265 tests)
+# Run all tests (334 tests)
 pytest tests/ -q
 
 # Run a single test file
@@ -66,17 +67,11 @@ python tests/experiment_stability.py
 
 ### Static Analysis
 ```bash
-# Flake8 — currently 0 violations across all modules
-python -m flake8 chassis/ damiao/ lift/ log/ orchestrator/ sensor/ web_backend/ --max-line-length=120
+# Flake8 — 1 pre-existing E501 (websocket_commands.py:18); 0 new violations
+python -m flake8 chassis/ damiao/ lift/ log/ orchestrator/ sensor/ web_backend/ base.py can_utils.py --max-line-length=120
 
-# Pylint per module (target: 9.0+)
-python -m pylint chassis/ --disable=C0114,C0115,C0116
-python -m pylint damiao/ --disable=C0114,C0115,C0116
-python -m pylint lift/ --disable=C0114,C0115,C0116
-python -m pylint sensor/ --disable=C0114,C0115,C0116
-python -m pylint web_backend/ --disable=C0114,C0115,C0116
-python -m pylint orchestrator/ --disable=C0114,C0115,C0116
-python -m pylint log/ --disable=C0114,C0115,C0116
+# Pylint (target: 9.0+, current: 9.33)
+python -m pylint chassis/ damiao/ lift/ orchestrator/ web_backend/ base.py can_utils.py --disable=C0114,C0115,C0116
 
 # Full code quality comparison (new vs old architecture)
 python analysis/code_quality_compare.py
@@ -108,6 +103,9 @@ SimpleCar/
 ├── sensor/           # ROS sensor management + simulation — 15 files
 ├── orchestrator/     # Open-loop sequence execution — 2 files
 ├── log/              # ANSI-color logging system — 2 files
+├── base.py           # Shared base classes: BaseDummyLog + HardwareSingleton (DRY consolidation)
+├── can_utils.py      # Shared CAN utilities: bring_up_can_interface, init_can_with_fallback,
+│                     #   send_can_frame, throttle_error_log
 ├── web_backend/
 │   ├── run.py        # Entry point (uvicorn)
 │   └── app/
@@ -116,10 +114,17 @@ SimpleCar/
 │       ├── core/     # HardwareManager, auth, cleanup, hardware_mode, log_stream
 │       └── services/ # _broadcast_base (CallbackBroadcastService[T]), broadcast, sensor_broadcast,
 │                     # sensor_control, sequence, sequence_validation, state, logs, websocket
-├── web_frontend/     # Vue.js 3 + Pinia console (8 views, 6 stores)
+├── web_frontend/     # Vue.js 3 + Pinia console
+│       └── src/
+│           ├── components/ui/  # Badge, Button, Card, Icon, PageHeader, AttitudeBall
+│           ├── composables/    # useLocalStorage — localStorage-backed ref persistence
+│           ├── utils/          # websocket.ts, api.ts, auth.ts, helpers.ts (shared utilities)
+│           ├── stores/         # 6 Pinia stores (hardware, sensors, toast, logStream, etc.)
+│           └── views/          # 8 views (Dashboard, Chassis, Gimbal, Lift, Sensor, Logs,
+│                               #   LogStream, Sequence)
 ├── analysis/         # Pylint/radon/quality analyzers, auto-fix, chart generation (7 scripts)
 ├── tools/            # CLI utilities (query_sensor_graph, shutdown_sensor_node)
-├── tests/            # 265 pytest tests (21 chassis, 6 orchestrator, 11 sensor close, etc.)
+├── tests/            # 334 pytest tests (21 chassis, 8 orchestrator, 11 sensor close, 38 safety, etc.)
 ├── ros_dummy/        # Dummy ROS packages for sensor simulation
 ├── docs/             # Reports and documentation
 ├── main.py           # Top-level launcher for the web backend
@@ -128,18 +133,22 @@ SimpleCar/
 
 ### Key Architecture Patterns
 
-1. **Thread-safe singletons**: Each hardware module (`chassis/`, `damiao/`, `lift/`) exports a singleton via `__init__.py` using double-checked locking. `close()` holds the lock while clearing `_instance` to prevent races with `_get_instance()`.
-2. **Simulation mode**: Auto-detected on Windows; controlled by `SIMPLECAR_HARDWARE_MODE` env var (`auto`|`simulation`|`real-strict`). Resolved in `hardware_mode.py`.
-3. **HardwareManager**: Unified async facade in `web_backend/app/core/hardware.py` — wraps all hardware singletons, runs sync ops via `run_in_executor`, with a lock-free emergency stop path.
-4. **Service layer**: Extracted services in `web_backend/app/services/` use `CallbackBroadcastService[T]` generic base for lifecycle management (start/stop/callback registration with error isolation).
-5. **State broadcast**: 20Hz (0.05s interval) real-time system state push via WebSocket.
-6. **Sequence orchestration**: Open-loop velocity preset strategy — velocity = distance / duration, with time0 closed-loop positioning and per-point timeout protection.
-7. **Sequence validation**: Centralized schema/range validation in `sequence_validation.py` — shared by HTTP and WebSocket entry points.
-8. **Cleanup**: Signal handlers set an event and call registered cleanup callbacks, but do NOT raise exceptions or perform blocking work inside the signal context.
-9. **Token-based auth**: Optional bearer-token protection (`web_backend/app/core/auth.py`) gated by `SIMPLECAR_AUTH_TOKEN` env var. Auth is required when `real-strict` mode or token is configured. HTTP middleware rejects unauthenticated `/api/*` requests; WebSocket `/ws` waits for `auth` command before processing other commands; `/ws/logs` validates token at connect.
-10. **Command registry with DI**: Command handlers are in `websocket_commands.py` via `register_default_commands()`, which receives `hardware_getter`, `manager_getter`, `send_message` callables — no direct imports of hardware or connection manager. The registry (`COMMAND_REGISTRY` dict) maps command type strings to async handlers.
-11. **Payload validation**: All WebSocket command payloads are validated at the boundary via shared helpers in `websocket_payloads.py` (`require_string`, `require_number`, etc.) raising `PayloadValidationError`. Each command has a typed `validate_*` function that returns normalized data.
-12. **Frontend bundle splitting**: Vite rollup config produces `vendor-vue` (vue/pinia/vue-router), `vendor-three` (three.js), and per-view chunks (`view-sensors`, `view-sequence`, `view-logs`). Module preload resolution filters view chunks from HTML preload hints.
+1. **Shared infrastructure**: `base.py` provides `BaseDummyLog` (ANSI-color console fallback parameterized by module prefix) and `HardwareSingleton` (generic double-checked-locking singleton base). `can_utils.py` consolidates CAN bus initialization, frame sending, and error rate-limiting shared across all three hardware modules. Controllers inherit from these rather than duplicating ~440 lines of boilerplate.
+2. **Thread-safe singletons**: Each hardware module (`chassis/`, `damiao/`, `lift/`) exports a singleton via `__init__.py` inheriting from `HardwareSingleton` (in `base.py`). Double-checked locking with `_create_controller()` hook; `close()` holds the lock while clearing `_instance` to prevent races with `_get_instance()`. Module-level `set_*_logger` / `configure_*_runtime` convenience functions delegate to the singleton class.
+3. **Simulation mode**: Auto-detected on Windows; controlled by `SIMPLECAR_HARDWARE_MODE` env var (`auto`|`simulation`|`real-strict`). Resolved in `hardware_mode.py`.
+4. **HardwareManager**: Unified async facade in `web_backend/app/core/hardware.py` — wraps all hardware singletons, runs sync ops via `run_in_executor`, with a lock-free emergency stop path.
+5. **Service layer**: Extracted services in `web_backend/app/services/` use `CallbackBroadcastService[T]` generic base for lifecycle management (start/stop/callback registration with error isolation). `SensorControlService` uses a `_call(method_name, *args, default=…)` helper to eliminate repeated guard-and-delegate boilerplate.
+6. **State broadcast**: 20Hz (0.05s interval) real-time system state push via WebSocket.
+7. **Sequence orchestration**: Open-loop velocity preset strategy — velocity = distance / duration, with time0 closed-loop positioning and per-point timeout protection. `Orchestrator.run` delegates to `_position_to_first_point` and `_execute_timeline_loop` (complexity reduced from E(34) to C(14)).
+8. **Sequence validation**: Centralized schema/range validation in `sequence_validation.py` — shared by HTTP and WebSocket entry points.
+9. **Command logging**: All WebSocket command handlers log via `get_backend_logger()` with `[WS]` prefix for source tracing (distinguishes user commands from orchestrator/emergency-stop). Controller methods (`send_control`, `set_pos_vel`, `move_to`, `stop`) log at INFO level for full audit trail.
+10. **Cleanup**: Signal handlers set an event and call registered cleanup callbacks, but do NOT raise exceptions or perform blocking work inside the signal context.
+11. **Token-based auth**: Optional bearer-token protection (`web_backend/app/core/auth.py`) gated by `SIMPLECAR_AUTH_TOKEN` env var. Auth is required when `real-strict` mode or token is configured. HTTP middleware rejects unauthenticated `/api/*` requests; WebSocket `/ws` waits for `auth` command before processing other commands; `/ws/logs` validates token at connect.
+12. **Command registry with DI**: Command handlers are in `websocket_commands.py` via `register_default_commands()`, which receives `hardware_getter`, `manager_getter`, `send_message` callables — no direct imports of hardware or connection manager. The registry (`COMMAND_REGISTRY` dict) maps command type strings to async handlers.
+13. **Payload validation**: All WebSocket command payloads are validated at the boundary via shared helpers in `websocket_payloads.py` (`require_string`, `require_number`, etc.) raising `PayloadValidationError`. Each command has a typed `validate_*` function that returns normalized data.
+14. **Frontend shared UI**: `<PageHeader>` component (eyebrow + title + subtitle + actions slot) used by 5 views. `useLocalStorage` composable eliminates repeated localStorage load/save/watch patterns. `helpers.ts` provides shared `formatNumber`, `clampPercent`, `clampAngle`, `clampHeight`, `escapeHtml` utilities. CSS mixins in `mixins-v2.scss` cover `panel-card`, `empty-state-block`, `status-dot-indicator`, `checkbox-option-row`, `filter-input-field`, `flex-spacer`.
+15. **Frontend bundle splitting**: Vite rollup config produces `vendor-vue` (vue/pinia/vue-router), `vendor-three` (three.js), and per-view chunks (`view-sensors`, `view-sequence`, `view-logs`). Module preload resolution filters view chunks from HTML preload hints.
+16. **Sensor error throttling**: `system_monitor.py` wraps each psutil call individually and throttles repeated errors to once per 30 seconds, preventing log spam from transient Windows psutil failures.
 
 ---
 
@@ -152,35 +161,36 @@ SimpleCar/
 - **Private methods**: leading underscore (`_setup_can_interface`)
 
 ### Module Singleton Pattern
-Each hardware module exports a singleton with double-checked locking:
+Each hardware module inherits from `HardwareSingleton` (in `base.py`) and overrides `_create_controller()`:
 ```python
-class _ModuleSingleton:
-    _instance = None
+from base import HardwareSingleton
+
+class _ChassisSingleton(HardwareSingleton):
+    _instance: Optional[ChassisController] = None
     _lock = threading.Lock()
+    _logger: Optional[Any] = None
+    _force_simulation: Optional[bool] = None
+    _auto_sim_fallback: bool = True
 
     @classmethod
-    def _get_instance(cls, simulation=False):
-        if not cls._instance:
-            with cls._lock:
-                if not cls._instance:
-                    cls._instance = SomeController(simulation=simulation)
-        return cls._instance
-
-    @classmethod
-    def close(cls):
-        with cls._lock:           # lock held during teardown
-            if cls._instance:
-                cls._instance.close()
-                cls._instance = None
+    def _create_controller(cls, simulation: bool):
+        return ChassisController(
+            simulation=simulation,
+            auto_sim_fallback=cls._auto_sim_fallback,
+            logger=cls._logger,
+        )
 ```
+`HardwareSingleton` provides `set_logger`, `_get_instance` (double-checked locking), `configure_runtime`, and `close` — eliminating ~140 lines of duplicated boilerplate per module.
 
 ### Frontend Conventions
 - All Vue components use `<script setup lang="ts">`
 - Pinia stores use Composition API style (`defineStore` with refs/computed)
 - WebSocket client in `src/utils/websocket.ts`; HTTP helper in `src/utils/api.ts`
+- Shared utilities in `src/utils/helpers.ts` (`formatNumber`, `clampPercent`, `clampAngle`, `clampHeight`, `escapeHtml`, `formatDate`, `formatSize`)
+- Shared composables in `src/composables/` (`useLocalStorage` — localStorage-backed ref persistence with watch)
 - Types centralized in `src/types/index.ts`
-- UI components in `src/components/ui/` (Badge, Button, Card, Icon, ToastContainer)
-- Design tokens in `src/styles/design-system.scss`; mixins in `mixins-v2.scss`
+- UI components in `src/components/ui/` (Badge, Button, Card, Icon, PageHeader, AttitudeBall, ToastContainer)
+- Design tokens in `src/styles/design-system.scss`; mixins in `mixins-v2.scss` (panel-card, empty-state-block, status-dot-indicator, checkbox-option-row, filter-input-field, flex-spacer, plus typography/layout mixins)
 - Path alias `@/` maps to `src/`
 - Visual language: **Industrial Control Panel v4.0** — warm cream base (`#faf9f5`), terracotta accent (`#c56a4a`), desaturated subsystem colors, border-based separation, minimal shadows. Fonts: `var(--font-heading)` for titles, `var(--font-family)` for body, `var(--font-mono)` for telemetry/PID/timestamps.
 
@@ -217,10 +227,14 @@ See `.env.example` for a copy-paste template and `docs/RUNTIME_CONFIGURATION.md`
 - **Windows = Simulation**: All hardware modules auto-detect Windows and run in simulation mode. Override via `SIMPLECAR_HARDWARE_MODE` env var (`auto` | `simulation` | `real-strict`)
 - **CAN requires root**: Linux CAN interfaces need root or `can` group membership
 - **PYTHONPATH**: Run commands from project root or ensure `PYTHONPATH` includes the project directory
-- **Flake8**: Maintained at 0 violations across all modules. Run before committing.
+- **Flake8**: 1 pre-existing E501 (line length) in `websocket_commands.py:18`. All other modules clean. Run before committing.
+- **Pylint**: Current score 9.33/10 (target 9.0+). Include `base.py` and `can_utils.py` in lint commands.
+- **Radon**: Average cyclomatic complexity A (2.64). Highest single function: `_sim_loop` at C(13). `Orchestrator.run` reduced from E(34) to C(14).
 - **Frontend dev proxy**: Vite dev server proxies `/api` and `/ws` to `http://localhost:8000`
 - **Auth**: When `SIMPLECAR_AUTH_TOKEN` or `real-strict` mode is active, all HTTP `/api/*` requests need `Authorization: Bearer <token>`, and WebSocket `/ws` clients must send `{type: "auth", data: {token: "..."}}` before other commands
-- **pytest**: Configured via `pytest.ini` — `pythonpath = .` so tests import from project root; `asyncio_default_fixture_loop_scope = function`
+- **pytest**: Configured via `pytest.ini` — `pythonpath = .` so tests import from project root; `asyncio_default_fixture_loop_scope = function`. Current test count: 334.
+- **New shared modules**: `base.py` and `can_utils.py` are at project root — import directly (no package prefix). Tests are in `tests/test_dry_refactor_safety.py` (38 tests) and `tests/test_lift_stop_robustness.py` (9 tests).
+- **Sensor warning throttling**: `sensor/system_monitor.py` throttles repeated psutil errors to once per 30s. If you see `Failed to get system resources`, it will not spam — check the specific failing call in the log message.
 
 ---
 
