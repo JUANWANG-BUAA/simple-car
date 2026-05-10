@@ -167,6 +167,8 @@ class Orchestrator:
 
     def _stop_all_motion(self):
         """停止所有受编排器控制的运动子系统。"""
+        if self.log:
+            self.log.info("Stopping all motion subsystems (chassis, gimbal, lift)...")
         stop_actions = (
             ("chassis", chassis.stop),
             ("motors", motors.stop),

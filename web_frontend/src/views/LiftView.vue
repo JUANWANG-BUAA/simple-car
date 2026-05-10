@@ -215,10 +215,11 @@ function goHome() {
 }
 
 let moveInterval: ReturnType<typeof setInterval> | null = null
+let lastStopSent = 0
 
 function startMove(direction: string) {
-  // Clear any previous interval but don't send stop — move_to will
-  // set the new target position directly without needing a prior stop.
+  // Clear previous interval without sending stop — move_to overrides
+  // the target position directly.
   if (moveInterval) {
     clearInterval(moveInterval)
     moveInterval = null
@@ -237,10 +238,15 @@ function stopMove(notifyOnFailure: boolean | MouseEvent = true) {
   if (moveInterval) {
     clearInterval(moveInterval)
     moveInterval = null
-    // Only send stop when we actually had a running interval —
-    // avoids duplicate stops from paired mouseup+mouseleave events.
-    sendCommand('lift.stop', {}, '停止升降失败', shouldNotify)
   }
+  // Debounce: skip stops within 200ms to avoid paired mouseup+mouseleave
+  // double-firing, while still letting the explicit Stop button work.
+  const now = Date.now()
+  if (now - lastStopSent < 200) {
+    return
+  }
+  lastStopSent = now
+  sendCommand('lift.stop', {}, '停止升降失败', shouldNotify)
 }
 
 function enableLift() {

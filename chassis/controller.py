@@ -58,6 +58,8 @@ class ChassisController:
     - 仿真模式支持后台线程实时更新车辆动力学状态
     """
 
+    log: Any = _DummyLog()  # Class-level default; overwritten in __init__
+
     def __init__(
         self,
         channel: str = CAN_CHANNEL,
@@ -142,6 +144,11 @@ class ChassisController:
         self, gear: Gear, speed: float, steering_angle: float = 0.0, brake: int = 0
     ) -> bool:
         """发送底盘控制命令"""
+        gear_str = {Gear.N: "N", Gear.R: "R", Gear.D: "D", Gear.P: "P"}.get(gear, "?")
+        self.log.info(
+            f"Control: gear={gear_str} speed={speed:.2f}m/s"
+            f" steer={steering_angle:.1f}deg brake={brake}"
+        )
         if gear == Gear.D and speed < 0:
             gear = Gear.R
             speed = abs(speed)
@@ -409,16 +416,25 @@ class ChassisController:
         self, speed: float = Defaults.SPEED, duration: Optional[float] = None
     ) -> None:
         """前进"""
+        self.log.info(
+            f"Forward: speed={speed:.2f}m/s"
+            + (f" duration={duration:.1f}s" if duration else "")
+        )
         self._drive_with_duration(Gear.D, speed, 0, 0, duration)
 
     def backward(
         self, speed: float = Defaults.SPEED, duration: Optional[float] = None
     ) -> None:
         """后退"""
+        self.log.info(
+            f"Backward: speed={speed:.2f}m/s"
+            + (f" duration={duration:.1f}s" if duration else "")
+        )
         self._drive_with_duration(Gear.R, speed, 0, 0, duration)
 
     def stop(self, duration: Optional[float] = None) -> None:
         """停止"""
+        self.log.info("Stopped")
         self._drive_with_duration(Gear.N, 0, 0, 0, duration)
 
     def get_battery(self) -> BatteryDict:

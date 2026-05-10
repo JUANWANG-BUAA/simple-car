@@ -195,6 +195,9 @@ const initThree = () => {
   themeObserver = new MutationObserver(() => applyThemeColors())
   themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
 
+  // Apply initial rotation immediately so the sphere doesn't flash at (0,0,0)
+  updateAttitude()
+
   // Start animation
   animate()
 }

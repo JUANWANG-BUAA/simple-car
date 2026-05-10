@@ -59,18 +59,27 @@ def register_default_commands(
     @register_command("gimbal.stop")
     async def handle_gimbal_stop(websocket: WebSocket, _data: dict):
         hardware = hardware_getter()
+        log = get_backend_logger()
+        if log:
+            log.info("[WS] gimbal.stop")
         await hardware.gimbal_stop()
         await send_success_result(websocket, "gimbal.stop")
 
     @register_command("gimbal.enable")
     async def handle_gimbal_enable(websocket: WebSocket, _data: dict):
         hardware = hardware_getter()
+        log = get_backend_logger()
+        if log:
+            log.info("[WS] gimbal.enable")
         await hardware.gimbal_enable()
         await send_success_result(websocket, "gimbal.enable")
 
     @register_command("gimbal.disable")
     async def handle_gimbal_disable(websocket: WebSocket, _data: dict):
         hardware = hardware_getter()
+        log = get_backend_logger()
+        if log:
+            log.info("[WS] gimbal.disable")
         await hardware.gimbal_disable()
         await send_success_result(websocket, "gimbal.disable")
 
@@ -118,6 +127,12 @@ def register_default_commands(
     async def handle_chassis_move(websocket: WebSocket, data: dict):
         hardware = hardware_getter()
         data = validate_chassis_move(data)
+        log = get_backend_logger()
+        if log:
+            log.info(
+                f"[WS] chassis.move dir={data['direction']}"
+                f" speed={data['speed']} steer={data.get('steering', 0)}"
+            )
         await hardware.chassis_move(
             direction=data["direction"],
             speed=data["speed"],
@@ -128,6 +143,9 @@ def register_default_commands(
     @register_command("chassis.stop")
     async def handle_chassis_stop(websocket: WebSocket, _data: dict):
         hardware = hardware_getter()
+        log = get_backend_logger()
+        if log:
+            log.info("[WS] chassis.stop")
         await hardware.chassis_stop()
         await send_success_result(websocket, "chassis.stop")
 
@@ -141,6 +159,9 @@ def register_default_commands(
     async def handle_emergency_stop(_websocket: WebSocket, _data: dict):
         hardware = hardware_getter()
         manager = manager_getter()
+        log = get_backend_logger()
+        if log:
+            log.warning("[WS] EMERGENCY STOP triggered by user")
         await hardware.emergency_stop()
         await manager.broadcast(
             {"type": "emergency_stop", "data": {"triggered": True, "by": "user"}}

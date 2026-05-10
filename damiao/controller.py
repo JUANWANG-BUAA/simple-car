@@ -79,6 +79,8 @@ class MotorController:
     - 数值转换(uint<->float)
     """
 
+    log: Any = _DummyLog()  # Class-level default; overwritten in __init__
+
     SAFE_CLOSE_PITCH_THRESHOLD_DEG = -10.0
     SAFE_CLOSE_PITCH_TARGET_DEG = -30.0
     SAFE_CLOSE_PITCH_ATTEMPTS = 3
@@ -315,6 +317,10 @@ class MotorController:
         vel_bytes = struct.pack("<f", velocity)
         data = list(pos_bytes) + list(vel_bytes)
 
+        self.log.info(
+            f"Motor 0x{motor_id:03X}: pos={math.degrees(position):.1f}deg"
+            f" vel={math.degrees(velocity):.1f}deg/s"
+        )
         self._send_frame(can_id, data)
 
         return True
@@ -414,6 +420,7 @@ class MotorController:
                 "Gimbal stop requested while motors are disabled; no hold-stop command sent"
             )
             return False
+        self.log.info("Stopped")
         with self._lock:
             for can_id in self.motors:
                 motor: Motor = self.motors[can_id]
