@@ -234,7 +234,7 @@ function clearLogs() {
 
 .dashboard {
   @include page-container;
-  gap: var(--space-5);
+  gap: var(--space-3);
 }
 
 // ---- Page header ----
@@ -320,7 +320,7 @@ h1 {
   border-radius: var(--radius);
   background: var(--surface-card);
   box-shadow: var(--shadow);
-  padding: var(--card-padding);
+  padding: var(--space-3) var(--card-padding);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -378,7 +378,7 @@ h1 {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-3) var(--card-padding);
+  padding: var(--space-2) var(--card-padding);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface-card);
@@ -437,7 +437,7 @@ h1 {
   border-radius: var(--radius);
   background: var(--surface-card);
   box-shadow: var(--shadow);
-  padding: var(--card-padding);
+  padding: var(--space-3);
   transition:
     transform var(--duration-slow) ease,
     border-color var(--duration-normal) ease,
@@ -455,8 +455,8 @@ h1 {
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
-  padding-bottom: var(--space-3);
-  margin-bottom: var(--space-3);
+  padding-bottom: var(--space-2);
+  margin-bottom: var(--space-2);
   border-bottom: 1px solid var(--line);
 
   h2 {
