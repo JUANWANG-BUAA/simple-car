@@ -217,7 +217,12 @@ function goHome() {
 let moveInterval: ReturnType<typeof setInterval> | null = null
 
 function startMove(direction: string) {
-  stopMove(false)
+  // Clear any previous interval but don't send stop — move_to will
+  // set the new target position directly without needing a prior stop.
+  if (moveInterval) {
+    clearInterval(moveInterval)
+    moveInterval = null
+  }
   const step = direction === 'up' ? 10 : -10
   moveInterval = setInterval(() => {
     const newPos = Math.max(-500, Math.min(1000, hardware.lift.position_mm + step))
@@ -232,8 +237,10 @@ function stopMove(notifyOnFailure: boolean | MouseEvent = true) {
   if (moveInterval) {
     clearInterval(moveInterval)
     moveInterval = null
+    // Only send stop when we actually had a running interval —
+    // avoids duplicate stops from paired mouseup+mouseleave events.
+    sendCommand('lift.stop', {}, '停止升降失败', shouldNotify)
   }
-  sendCommand('lift.stop', {}, '停止升降失败', shouldNotify)
 }
 
 function enableLift() {

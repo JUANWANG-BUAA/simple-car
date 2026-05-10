@@ -267,6 +267,7 @@ class LiftController:
                 self._speed = 0
                 self._target_position = self._position
                 return False
+            prev_speed = self._speed
             self._target_position = target
             # 速度参数转实际速度：speed_param * 100 pps
             actual_speed = speed_param * 100
@@ -277,6 +278,12 @@ class LiftController:
                 self._speed = -actual_speed  # 下降
             else:
                 self._speed = 0
+
+            if prev_speed == 0 and self._speed != 0:
+                self.log.info(
+                    f"Starting motion to {target / 10000:.1f}mm "
+                    f"from {self._position / 10000:.1f}mm"
+                )
         return True
 
     def _ensure_motion_enabled(self, action: str) -> bool:
@@ -444,7 +451,9 @@ class LiftController:
             if not self._start_sim_motion(position, speed):
                 return False
 
-        self.log.debug(f"Move to: {position} (speed: {speed})")
+        self.log.info(
+            f"Move to: {position / 10000:.1f}mm (speed: {speed})"
+        )
         return True
 
     def stop(self):
@@ -452,6 +461,7 @@ class LiftController:
         with self._lock:
             enabled = self._enabled
             current_pos = self._position
+            was_moving = self._speed != 0
             self._speed = 0
             self._target_position = current_pos
 

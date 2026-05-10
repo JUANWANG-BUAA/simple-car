@@ -14,6 +14,7 @@ from .websocket_payloads import (
     validate_sensor_replay,
     validate_sequence_run,
 )
+from .websocket_runtime import get_backend_logger
 
 RegisterCommand = Callable[[str], Callable[[Callable[[WebSocket, dict], Awaitable[None]]], Callable[[WebSocket, dict], Awaitable[None]]]]
 SendMessage = Callable[[WebSocket, str, dict], Awaitable[None]]
@@ -77,6 +78,9 @@ def register_default_commands(
     async def handle_lift_move_to(websocket: WebSocket, data: dict):
         hardware = hardware_getter()
         data = validate_lift_move_to(data)
+        log = get_backend_logger()
+        if log:
+            log.info(f"[WS] lift.move_to pos={data['position_mm']}mm speed={data.get('speed')}")
         result = await hardware.lift_move_to(
             position_mm=data["position_mm"],
             speed=data.get("speed"),
@@ -92,6 +96,9 @@ def register_default_commands(
     @register_command("lift.stop")
     async def handle_lift_stop(websocket: WebSocket, _data: dict):
         hardware = hardware_getter()
+        log = get_backend_logger()
+        if log:
+            log.info(f"[WS] lift.stop")
         await hardware.lift_stop()
         await send_success_result(websocket, "lift.stop")
 
