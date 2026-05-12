@@ -1573,8 +1573,8 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 4px;
   padding: 10px 14px;
-  background: transparent;
-  border: 2px solid transparent;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--separator);
   border-radius: 10px;
   cursor: pointer;
   transition: all 0.2s;
@@ -1591,12 +1591,13 @@ onUnmounted(() => {
 }
 
 .folder-card:hover {
-  background: var(--bg-tertiary);
+  border-color: var(--accent);
+  background: var(--bg-hover);
 }
 
 .folder-card.active {
   border-color: var(--accent);
-  background: rgba(59, 130, 246, 0.1);
+  background: var(--accent-subtle);
 }
 
 .folder-card-date {
@@ -1624,7 +1625,8 @@ onUnmounted(() => {
 .folder-card-empty {
   flex-shrink: 0;
   padding: 12px 16px;
-  background: transparent;
+  background: var(--bg-tertiary);
+  border: 1px dashed var(--separator);
   border-radius: 10px;
   font-size: 13px;
   color: var(--text-secondary);

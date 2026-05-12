@@ -54,3 +54,16 @@ def test_sensor_view_mobile_folder_cards_use_grid_instead_of_horizontal_strip():
     assert "scrollbar-width: thin;" in source
     assert ".folder-select-cards::-webkit-scrollbar" in source
     assert "-webkit-line-clamp: 2;" in source
+    assert "background: var(--bg-tertiary);" in source
+    assert "border: 1px solid var(--separator);" in source
+
+
+def test_log_views_force_mobile_page_header_left_alignment():
+    logs_source = (ROOT / "web_frontend" / "src" / "views" / "LogsView.vue").read_text(encoding="utf-8")
+    stream_source = (ROOT / "web_frontend" / "src" / "views" / "LogStreamView.vue").read_text(encoding="utf-8")
+
+    for source in (logs_source, stream_source):
+        assert ":deep(.page-heading > div:first-child)" in source
+        assert "text-align: left;" in source
+        assert ":deep(.heading-actions)" in source
+        assert "justify-content: flex-start;" in source

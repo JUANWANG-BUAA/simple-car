@@ -408,11 +408,28 @@ h1 {
 }
 
 @include mobile {
-  h1 {
+  :deep(.page-heading) {
+    align-items: flex-start;
+  }
+
+  :deep(.page-heading > div:first-child) {
+    width: 100%;
+    text-align: left;
+  }
+
+  :deep(.page-heading .eyebrow),
+  :deep(.page-heading h1),
+  :deep(.page-heading .subtitle) {
+    text-align: left;
+  }
+
+  :deep(.page-heading h1) {
     font-size: var(--text-2xl);
   }
 
-  .heading-actions {
+  :deep(.heading-actions) {
+    width: 100%;
+    justify-content: flex-start;
     flex-wrap: wrap;
   }
 
