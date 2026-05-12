@@ -578,7 +578,8 @@ Sequence files are JSON with the following schema:
 - `GET /api/state` - Get full system state
 - `POST /api/emergency_stop` - Emergency stop
 - `GET /api/logs` - Get log file list
-- `GET /api/logs/{path}` - Read log file content
+- `GET /api/log-stream` - Get paged recent realtime log history from the in-memory stream buffer
+- `GET /api/logs/{path}` - Read log file content (supports tail pagination parameters)
 - `GET /api/sequences` - List available sequence files
 - `GET /api/sequence?file=...` - Get single sequence content
 - `POST /api/sequences/save` - Save sequence file
@@ -596,7 +597,7 @@ Sequence files are JSON with the following schema:
 
 **WebSocket Endpoints:**
 - `/ws` - Main command WebSocket
-- `/ws/logs` - Real-time log streaming
+- `/ws/logs` - Real-time log streaming (incremental by default; history should prefer `/api/log-stream`)
 
 **WebSocket Commands:**
 - `hardware.status` / `hardware.status.update` (broadcast)

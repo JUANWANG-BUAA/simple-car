@@ -9,7 +9,7 @@ import math
 from typing import Optional, Any, Dict
 from .enums import Gear
 from .config import CanId, ControlParams, Defaults, CAN_CHANNEL, BITRATE
-from base import BaseDummyLog
+from base import BaseDummyLog, RepeatedLogLimiter
 from can_utils import init_can_with_fallback, send_can_frame, throttle_error_log
 
 
@@ -79,6 +79,7 @@ class ChassisController:
 
         # 日志接口
         self.log: Any = logger if logger else _DummyLog()
+        self._control_log_limiter = RepeatedLogLimiter(interval=1.5)
 
         # 状态数据（受锁保护）
         self.battery: BatteryDict = {
@@ -145,10 +146,18 @@ class ChassisController:
     ) -> bool:
         """发送底盘控制命令"""
         gear_str = {Gear.N: "N", Gear.R: "R", Gear.D: "D", Gear.P: "P"}.get(gear, "?")
-        self.log.info(
-            f"Control: gear={gear_str} speed={speed:.2f}m/s"
-            f" steer={steering_angle:.1f}deg brake={brake}"
-        )
+        limiter = getattr(self, "_control_log_limiter", None)
+        if limiter is None:
+            limiter = RepeatedLogLimiter(interval=1.5)
+            self._control_log_limiter = limiter
+        log_key = (gear_str, round(speed, 2), round(steering_angle, 1), int(brake))
+        should_log, suppressed = limiter.check("send_control", log_key)
+        if should_log:
+            suffix = f" (suppressed {suppressed} repeats)" if suppressed else ""
+            self.log.info(
+                f"Control: gear={gear_str} speed={speed:.2f}m/s"
+                f" steer={steering_angle:.1f}deg brake={brake}{suffix}"
+            )
         if gear == Gear.D and speed < 0:
             gear = Gear.R
             speed = abs(speed)

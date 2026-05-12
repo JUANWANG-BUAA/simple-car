@@ -9,7 +9,7 @@ import math
 import threading
 from typing import Optional, Dict, List, Any
 from can import Message
-from base import BaseDummyLog
+from base import BaseDummyLog, RepeatedLogLimiter
 from can_utils import init_can_with_fallback, send_can_frame, throttle_error_log
 
 from .enums import DM_Motor_Type, Control_Mode
@@ -112,6 +112,7 @@ class MotorController:
 
         # 日志接口
         self.log = logger if logger else _DummyLog()
+        self._command_log_limiter = RepeatedLogLimiter(interval=1.5)
 
         for cfg in motor_configs:
             motor = Motor(cfg.motor_type, cfg.mode, cfg.can_id, cfg.mst_id)
@@ -317,10 +318,20 @@ class MotorController:
         vel_bytes = struct.pack("<f", velocity)
         data = list(pos_bytes) + list(vel_bytes)
 
-        self.log.info(
-            f"Motor 0x{motor_id:03X}: pos={math.degrees(position):.1f}deg"
-            f" vel={math.degrees(velocity):.1f}deg/s"
-        )
+        pos_deg = math.degrees(position)
+        vel_deg = math.degrees(velocity)
+        limiter = getattr(self, "_command_log_limiter", None)
+        if limiter is None:
+            limiter = RepeatedLogLimiter(interval=1.5)
+            self._command_log_limiter = limiter
+        log_key = (int(motor_id), round(pos_deg, 1), round(vel_deg, 1))
+        should_log, suppressed = limiter.check("set_pos", log_key)
+        if should_log:
+            suffix = f" (suppressed {suppressed} repeats)" if suppressed else ""
+            self.log.info(
+                f"Motor 0x{motor_id:03X}: pos={pos_deg:.1f}deg"
+                f" vel={vel_deg:.1f}deg/s{suffix}"
+            )
         self._send_frame(can_id, data)
 
         return True

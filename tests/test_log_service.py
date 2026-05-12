@@ -101,6 +101,18 @@ def test_read_log_file_default_line_limit(service):
     assert len(lines) == 3
 
 
+def test_read_log_file_supports_tail_offset(service):
+    (service.get_log_base() / "20260430_001" / "chassis" / "big.log").write_text(
+        "\n".join(f"line {i}" for i in range(200))
+    )
+    lines = service.read_log_file(
+        "20260430_001/chassis/big.log",
+        lines=3,
+        offset_from_tail=2,
+    )
+    assert lines == ["line 195", "line 196", "line 197"]
+
+
 def test_read_log_file_nonexistent_file(service):
     lines = service.read_log_file("nonexistent.log")
     assert len(lines) == 1

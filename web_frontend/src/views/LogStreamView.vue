@@ -18,7 +18,11 @@
         <input type="checkbox" v-model="logStore.autoScroll" />
         自动滚动
       </label>
+      <span class="history-hint">首屏仅加载最新日志，历史按需分页加载</span>
       <div class="spacer"></div>
+      <Button variant="secondary" size="sm" @click="loadOlderLogs" :disabled="loadingHistory || !hasOlderLogs">
+        {{ loadingHistory ? '加载中...' : hasOlderLogs ? '加载更早日志' : '无更多历史' }}
+      </Button>
     </div>
 
     <div class="log-container" ref="logContainer">
@@ -41,9 +45,13 @@ import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useLogStreamStore } from '../stores/logStream'
 import { Button, Badge, Icon, PageHeader } from '../components/ui'
 import { getToken } from '../utils/auth'
+import { apiFetch } from '../utils/api'
 
 const logStore = useLogStreamStore()
 const logContainer = ref<HTMLElement | null>(null)
+const loadingHistory = ref(false)
+const hasOlderLogs = ref(false)
+const historyOffset = ref(0)
 
 let ws: WebSocket | null = null
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null
@@ -52,6 +60,7 @@ let reconnectAttempts = 0
 let intentionallyClosed = false
 const RECONNECT_BASE_MS = 1000
 const RECONNECT_MAX_MS = 30000
+const HISTORY_PAGE_SIZE = 200
 
 const ansiToCss: Record<string, string> = {
   '\x1b[0m': '</span>',
@@ -96,6 +105,42 @@ function scrollToTop() {
   }
 }
 
+async function loadHistoryPage(reset = false) {
+  if (loadingHistory.value) return
+  loadingHistory.value = true
+
+  try {
+    const offset = reset ? 0 : historyOffset.value
+    const response = await apiFetch(`/api/log-stream?lines=${HISTORY_PAGE_SIZE}&offset=${offset}`)
+    const data = await response.json()
+    const content = Array.isArray(data.content) ? data.content : []
+
+    if (reset) {
+      logStore.replaceLogs(content)
+      historyOffset.value = content.length
+      nextTick(() => scrollToTop())
+    } else {
+      logStore.appendOlderLogs(content)
+      historyOffset.value += content.length
+    }
+
+    hasOlderLogs.value = Boolean(data.has_more)
+  } catch (error) {
+    if (reset) {
+      logStore.replaceLogs([])
+      historyOffset.value = 0
+      hasOlderLogs.value = false
+    }
+  } finally {
+    loadingHistory.value = false
+  }
+}
+
+async function loadOlderLogs() {
+  if (!hasOlderLogs.value) return
+  await loadHistoryPage(false)
+}
+
 function connect() {
   if (ws?.readyState === WebSocket.OPEN || ws?.readyState === WebSocket.CONNECTING) return
   if (heartbeatTimer) {
@@ -106,7 +151,12 @@ function connect() {
 
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
   const token = getToken()
-  const qs = token ? `?token=${encodeURIComponent(token)}` : ''
+  const params = new URLSearchParams()
+  params.set('history_limit', '0')
+  if (token) {
+    params.set('token', token)
+  }
+  const qs = `?${params.toString()}`
   const wsUrl = `${protocol}//${window.location.host}/ws/logs${qs}`
   ws = new WebSocket(wsUrl)
 
@@ -160,13 +210,15 @@ function disconnect() {
   }
 }
 
-function reconnect() {
+async function reconnect() {
   disconnect()
-  logStore.clearLogs()
+  await loadHistoryPage(true)
   connect()
 }
 function clearLogs() {
   logStore.clearLogs()
+  historyOffset.value = 0
+  hasOlderLogs.value = false
 }
 function togglePause() {
   logStore.togglePause()
@@ -182,8 +234,9 @@ watch(
   }
 )
 
-onMounted(() => {
+onMounted(async () => {
   logStore.updateLastVisitTime()
+  await loadHistoryPage(true)
   connect()
 })
 
@@ -232,7 +285,13 @@ h1 {
 .toolbar {
   display: flex;
   align-items: center;
+  gap: var(--space-3);
   padding: var(--space-2) 0;
+}
+
+.history-hint {
+  color: var(--text-tertiary);
+  font-size: var(--text-xs);
 }
 
 .checkbox-option {

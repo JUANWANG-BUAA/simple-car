@@ -6,8 +6,9 @@ Provides:
   - HardwareSingleton: Generic double-checked-locking singleton for CAN bus modules
 """
 
-import threading
 import platform
+import threading
+import time
 from typing import Optional, Any, ClassVar, TypeVar
 
 T = TypeVar('T')
@@ -146,3 +147,30 @@ class BaseDummyLog:
 
     def can_rx(self, can_id: int, data: bytes) -> None:
         print(f"{self.DIM}{self._prefix} RX 0x{can_id:03X} {data.hex().upper()}{self.RESET}")
+
+
+class RepeatedLogLimiter:
+    """Rate-limit repeated operational logs without hiding state changes."""
+
+    def __init__(self, interval: float = 1.0):
+        self.interval = interval
+        self._lock = threading.Lock()
+        self._slots: dict[str, dict[str, Any]] = {}
+
+    def check(self, name: str, key: Any) -> tuple[bool, int]:
+        """Return ``(should_log, suppressed_count)`` for a repeated log key."""
+        now = time.monotonic()
+        with self._lock:
+            slot = self._slots.get(name)
+            if slot is None or slot["key"] != key:
+                self._slots[name] = {"key": key, "last": now, "suppressed": 0}
+                return True, 0
+
+            if now - slot["last"] >= self.interval:
+                suppressed = int(slot["suppressed"])
+                slot["last"] = now
+                slot["suppressed"] = 0
+                return True, suppressed
+
+            slot["suppressed"] += 1
+            return False, 0

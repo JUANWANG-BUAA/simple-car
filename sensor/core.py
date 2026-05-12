@@ -228,6 +228,15 @@ class SensorManagerV2:
 
     # ==================== 核心控制方法 ====================
 
+    @staticmethod
+    def _process_alive(proc) -> bool:
+        if proc is None:
+            return False
+        try:
+            return proc.poll() is None
+        except Exception:
+            return False
+
     def _try_acquire_cmd_lock(self, name: str) -> bool:
         if self.is_closing_or_closed():
             return False
@@ -256,6 +265,13 @@ class SensorManagerV2:
 
     def _sim_start(self) -> bool:
         """模拟模式启动"""
+        if self._sim_state.get('roscore') or any(
+            node.get('alive') for node in self._sim_state.get('nodes', {}).values()
+        ):
+            _log_warning("[SIMULATION] Sensors already running; start request ignored")
+            self._start_auto_update()
+            return True
+
         _log_info("[SIMULATION] Starting sensors...")
         time.sleep(0.5)
         self._sim_state['roscore'] = True
@@ -278,16 +294,23 @@ class SensorManagerV2:
     def _real_start(self) -> bool:
         """真实模式启动"""
         try:
-            _log_info("Starting roscore...")
-            self._roscore = self._runtime.cmd(
-                ["bash", "-c", f"source {shlex.quote(self.ros_path)} && roscore"]
-            )
-            if self._roscore is None:
-                _log_error("Failed to launch roscore process")
-                return False
+            if self._process_alive(self._roscore):
+                _log_warning("roscore already running; reusing existing process")
+            else:
+                if self._roscore is not None:
+                    _log_warning("Dropping stale roscore process reference before restart")
+                    self._roscore = None
 
-            _log_info(f"roscore started (PID: {self._roscore.pid})")
-            time.sleep(2)
+                _log_info("Starting roscore...")
+                self._roscore = self._runtime.cmd(
+                    ["bash", "-c", f"source {shlex.quote(self.ros_path)} && roscore"]
+                )
+                if self._roscore is None:
+                    _log_error("Failed to launch roscore process")
+                    return False
+
+                _log_info(f"roscore started (PID: {self._roscore.pid})")
+                time.sleep(2)
             roscore_exit_code = self._roscore.poll()
             if roscore_exit_code is not None:
                 _log_error(f"roscore exited early with code {roscore_exit_code}")
@@ -297,10 +320,23 @@ class SensorManagerV2:
             active_nodes = self._active_sensor_nodes()
             _log_info(f"Starting {len(active_nodes)} sensor nodes for profile '{self.profile}'...")
             for name, pkg, launch in active_nodes:
+                existing = self._nodes.get(name)
+                if self._process_alive(existing):
+                    _log_warning(f"Node '{name}' already running; start request ignored")
+                    continue
+                if existing is not None:
+                    _log_warning(f"Dropping stale node process reference for '{name}'")
+                    self._nodes.pop(name, None)
+
                 _log_info(f"Starting node '{name}' ({pkg}/{launch})...")
                 self._nodes[name] = self._runtime.rosrun(pkg, launch)
                 if self._nodes[name]:
                     _log_info(f"Node '{name}' started (PID: {self._nodes[name].pid})")
+                else:
+                    _log_error(f"Failed to start node '{name}' ({pkg}/{launch})")
+                    self._nodes.pop(name, None)
+                    self._real_stop()
+                    return False
                 time.sleep(1)
 
             self._start_auto_update()
@@ -382,7 +418,11 @@ class SensorManagerV2:
                 if "kitti_recorder" in self._nodes:
                     return False
 
-                self._nodes["kitti_recorder"] = self._runtime.rosrun("kitti_recorder", "recorder.launch")
+                proc = self._runtime.rosrun("kitti_recorder", "recorder.launch")
+                if proc is None:
+                    _log_error("Failed to start kitti_recorder process")
+                    return False
+                self._nodes["kitti_recorder"] = proc
                 return True
         finally:
             self._release_cmd_lock('record')
@@ -425,7 +465,11 @@ class SensorManagerV2:
 
                 loop_flag = "-l" if loop else ""
                 cmd = f"source {shlex.quote(self.ros_path)} && rosbag play {loop_flag} {shlex.quote(bag_file)}"
-                self._replay_proc = self._runtime.cmd(["bash", "-c", cmd], pipe=True)
+                proc = self._runtime.cmd(["bash", "-c", cmd], pipe=True)
+                if proc is None:
+                    _log_error("Failed to start rosbag replay process")
+                    return False
+                self._replay_proc = proc
                 return True
         finally:
             self._release_cmd_lock('replay')
@@ -458,10 +502,12 @@ class SensorManagerV2:
             return False
 
         try:
-            self.stop()
-            self.stop_record()
-            self.stop_replay()
-            return True
+            results = [
+                self.stop(),
+                self.stop_record(),
+                self.stop_replay(),
+            ]
+            return all(results)
         finally:
             self._release_cmd_lock('kill_all')
 

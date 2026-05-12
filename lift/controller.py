@@ -8,7 +8,7 @@ import time
 import threading
 import platform
 from typing import Optional, Any
-from base import BaseDummyLog
+from base import BaseDummyLog, RepeatedLogLimiter
 from can_utils import init_can_with_fallback, send_can_frame, throttle_error_log
 
 from .enums import ControlMode
@@ -88,6 +88,7 @@ class LiftController:
 
         # 日志接口
         self.log = logger if logger else _DummyLog()
+        self._command_log_limiter = RepeatedLogLimiter(interval=1.5)
 
         # 模拟模式开关：未指定时，Windows下自动启用仿真
         self.simulation = (
@@ -451,9 +452,17 @@ class LiftController:
             if not self._start_sim_motion(position, speed):
                 return False
 
-        self.log.info(
-            f"Move to: {position / 10000:.1f}mm (speed: {speed})"
-        )
+        limiter = getattr(self, "_command_log_limiter", None)
+        if limiter is None:
+            limiter = RepeatedLogLimiter(interval=1.5)
+            self._command_log_limiter = limiter
+        log_key = (int(position), int(speed))
+        should_log, suppressed = limiter.check("move_to", log_key)
+        if should_log:
+            suffix = f" (suppressed {suppressed} repeats)" if suppressed else ""
+            self.log.info(
+                f"Move to: {position / 10000:.1f}mm (speed: {speed}){suffix}"
+            )
         return True
 
     def stop(self):

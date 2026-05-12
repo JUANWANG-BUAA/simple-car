@@ -1,6 +1,7 @@
 """FastAPI integration tests — HTTP endpoints, WebSocket lifecycle, auth."""
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -153,6 +154,37 @@ async def test_read_log_default_lines(test_app):
     async with httpx.AsyncClient(transport=t, base_url="http://test") as c:
         r = await c.get("/api/logs/test.log")
         assert r.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_get_log_stream_returns_recent_history(test_app):
+    import httpx
+    from web_backend.app.api import http as http_api
+
+    class FakeBroadcaster:
+        def get_recent_logs(self, lines, offset):
+            return {
+                "content": ["latest", "older"],
+                "limit": lines,
+                "offset": offset,
+                "total": 2,
+                "has_more": False,
+            }
+
+    old_get_broadcaster = http_api.get_log_broadcaster
+    try:
+        http_api.get_log_broadcaster = lambda: FakeBroadcaster()
+
+        t = httpx.ASGITransport(app=test_app)
+        async with httpx.AsyncClient(transport=t, base_url="http://test") as c:
+            r = await c.get("/api/log-stream?lines=2&offset=1")
+            assert r.status_code == 200
+            payload = r.json()
+            assert payload["content"] == ["latest", "older"]
+            assert payload["limit"] == 2
+            assert payload["offset"] == 1
+    finally:
+        http_api.get_log_broadcaster = old_get_broadcaster
 
 
 @pytest.mark.asyncio
@@ -314,6 +346,31 @@ async def test_unknown_route_returns_404(test_app):
     async with httpx.AsyncClient(transport=t, base_url="http://test") as c:
         r = await c.get("/api/nonexistent_route_xyz")
         assert r.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_http_middleware_logs_unhandled_request_exception(monkeypatch):
+    from web_backend.app import main as main_app
+
+    logger = MagicMock()
+    request = SimpleNamespace(
+        method="GET",
+        url=SimpleNamespace(path="/fault"),
+        client=SimpleNamespace(host="127.0.0.1"),
+    )
+
+    async def failing_call_next(_request):
+        raise RuntimeError("route boom")
+
+    monkeypatch.setattr(main_app, "get_backend_logger", lambda: logger)
+
+    with pytest.raises(RuntimeError, match="route boom"):
+        await main_app.log_requests(request, failing_call_next)
+
+    logger.error.assert_called_once()
+    message = logger.error.call_args.args[0]
+    assert "HTTP GET /fault - ERROR" in message
+    assert "RuntimeError: route boom" in message
 
 
 # ---------------------------------------------------------------------------

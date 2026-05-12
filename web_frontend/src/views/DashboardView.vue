@@ -143,27 +143,6 @@
       </article>
     </section>
 
-    <section class="log-panel">
-      <div class="panel-header">
-        <div>
-          <h2>系统日志</h2>
-          <span>最近 20 条运行信息</span>
-        </div>
-        <button class="text-button" @click="clearLogs">清空</button>
-      </div>
-      <div class="log-container">
-        <div v-if="hardware.logs.length === 0" class="log-empty">
-          <Icon name="terminal" size="lg" />
-          <span>暂无日志</span>
-        </div>
-        <div v-else class="log-list">
-          <div v-for="(log, index) in recentLogs" :key="index" class="log-item" :class="'log-' + log.level">
-            <span class="log-time">{{ log.time }}</span>
-            <span class="log-message">{{ log.message }}</span>
-          </div>
-        </div>
-      </div>
-    </section>
   </div>
 </template>
 
@@ -180,10 +159,6 @@ const axes = [
   { key: 'pitch', label: 'Pitch' },
   { key: 'roll', label: 'Roll' }
 ]
-
-const recentLogs = computed(() => {
-  return hardware.logs.slice(-20).reverse()
-})
 
 const liftPercent = computed(() => {
   return clampPercent((hardware.lift.position_mm / 1000) * 100)
@@ -221,11 +196,6 @@ const stats = computed(() => [
     color: 'accent'
   }
 ])
-
-
-function clearLogs() {
-  hardware.clearLogs()
-}
 </script>
 
 <style scoped lang="scss">
@@ -234,14 +204,14 @@ function clearLogs() {
 
 .dashboard {
   @include page-container;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
 // ---- Page header ----
 .dashboard-header {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) auto;
-  gap: var(--space-4);
+  gap: var(--space-3);
   align-items: end;
 }
 
@@ -254,9 +224,9 @@ function clearLogs() {
 h1 {
   margin: 0;
   font-family: var(--sans);
-  font-size: clamp(32px, 5vw, var(--text-3xl));
+  font-size: clamp(28px, 4vw, var(--text-2xl));
   font-weight: var(--weight-bold);
-  line-height: 0.96;
+  line-height: 1;
   letter-spacing: -0.03em;
 }
 
@@ -264,7 +234,7 @@ h1 {
   margin: var(--space-2) 0 0;
   color: var(--text-soft);
   font-family: var(--sans);
-  font-size: var(--text-base);
+  font-size: var(--text-sm);
   line-height: 1.45;
   max-width: 580px;
 }
@@ -281,8 +251,8 @@ h1 {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  min-height: 34px;
-  padding: 0 var(--space-3);
+  min-height: 30px;
+  padding: 0 var(--space-2);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface-soft);
@@ -306,13 +276,13 @@ h1 {
 .summary-strip {
   display: grid;
   grid-template-columns: 1.3fr repeat(3, 1fr);
-  gap: var(--space-2);
+  gap: var(--space-1);
 }
 
 .summary-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-2);
+  gap: var(--space-1);
 }
 
 .summary-tile {
@@ -320,10 +290,10 @@ h1 {
   border-radius: var(--radius);
   background: var(--surface-card);
   box-shadow: var(--shadow);
-  padding: var(--space-3) var(--card-padding);
+  padding: var(--space-2) var(--space-3);
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-1);
   transition:
     transform var(--duration-slow) ease,
     border-color var(--duration-normal) ease,
@@ -355,7 +325,7 @@ h1 {
   .tile-main strong {
     display: block;
     font-family: var(--mono);
-    font-size: 26px;
+    font-size: 22px;
     line-height: 1;
     letter-spacing: -0.04em;
     color: var(--text);
@@ -364,7 +334,7 @@ h1 {
 
   :deep(.badge),
   .tile-meta {
-    margin-top: var(--space-1);
+    margin-top: 0;
   }
 
   .tile-meta {
@@ -378,7 +348,7 @@ h1 {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--card-padding);
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface-card);
@@ -427,17 +397,16 @@ h1 {
 // ---- Console grid ----
 .console-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
 }
 
-.panel,
-.log-panel {
+.panel {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface-card);
   box-shadow: var(--shadow);
-  padding: var(--space-3);
+  padding: var(--space-2);
   transition:
     transform var(--duration-slow) ease,
     border-color var(--duration-normal) ease,
@@ -454,15 +423,15 @@ h1 {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-3);
-  padding-bottom: var(--space-2);
+  gap: var(--space-2);
+  padding-bottom: var(--space-1);
   margin-bottom: var(--space-2);
   border-bottom: 1px solid var(--line);
 
   h2 {
     margin: 0;
     font-family: var(--sans);
-    font-size: 20px;
+    font-size: 16px;
     font-weight: var(--weight-bold);
     line-height: 1.1;
     letter-spacing: -0.02em;
@@ -470,7 +439,7 @@ h1 {
 
   span {
     display: block;
-    margin-top: 3px;
+    margin-top: 2px;
     font-family: var(--mono);
     font-size: 11px;
     letter-spacing: 0.04em;
@@ -488,7 +457,7 @@ h1 {
 .data-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
+  gap: var(--space-1);
 }
 
 .axis-cell,
@@ -496,7 +465,7 @@ h1 {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-3);
+  padding: var(--space-2);
   border-radius: var(--radius-sm);
   border: 1px solid var(--line);
   background: var(--surface-soft);
@@ -511,7 +480,7 @@ h1 {
 
   strong {
     font-family: var(--mono);
-    font-size: var(--text-lg);
+    font-size: var(--text-base);
     color: var(--text);
     font-weight: var(--weight-semibold);
   }
@@ -526,7 +495,7 @@ h1 {
 .sequence-state {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
 .progress-row,
@@ -561,69 +530,25 @@ h1 {
   background: var(--accent);
 
   &.indeterminate {
-    width: 38%;
-    animation: indeterminate 1.6s ease-in-out infinite;
+    width: 100%;
+    background: repeating-linear-gradient(
+      90deg,
+      var(--accent) 0,
+      var(--accent) 12px,
+      var(--accent-soft) 12px,
+      var(--accent-soft) 18px
+    );
   }
-}
-
-// ---- Log ----
-.log-container {
-  min-height: 160px;
-  max-height: 240px;
-  overflow-y: auto;
-  @include scrollbar-thin;
-}
-
-.log-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  min-height: 160px;
-  color: var(--text-faint);
-}
-
-.log-list {
-  display: grid;
-  gap: 0;
-}
-
-.log-item {
-  display: grid;
-  grid-template-columns: 88px 1fr;
-  gap: var(--space-3);
-  align-items: start;
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--line);
-  font-size: var(--text-sm);
-
-  .log-time {
-    font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: 0.04em;
-    color: var(--text-faint);
-  }
-
-  .log-message {
-    color: var(--text-soft);
-  }
-}
-
-.log-warn .log-message { color: var(--signal-amber); }
-.log-error .log-message { color: var(--signal-danger); }
-
-@keyframes indeterminate {
-  0%   { transform: translateX(-110%); }
-  55%  { transform: translateX(230%); }
-  100% { transform: translateX(230%); }
 }
 
 // ---- Responsive ----
 @include tablet {
   .dashboard-header,
   .summary-strip,
-  .summary-grid,
+  .summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .console-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

@@ -82,6 +82,7 @@ class HardwareManager:
 
         self._operation_lock: Optional[asyncio.Lock] = None
         self._operation_lock_loop: Optional[asyncio.AbstractEventLoop] = None
+        self._blocking_serial_lock = threading.Lock()
         self._exec_timeout = 5.0
         self._emergency_timeout = 2.0
         self._running = False
@@ -116,6 +117,13 @@ class HardwareManager:
             self._operation_lock_loop = loop
         return self._operation_lock
 
+    def _get_blocking_serial_lock(self) -> threading.Lock:
+        lock = getattr(self, "_blocking_serial_lock", None)
+        if lock is None:
+            lock = threading.Lock()
+            self._blocking_serial_lock = lock
+        return lock
+
     # ==================== 通用异步包装器 ====================
     async def _run_blocking(
         self,
@@ -123,15 +131,27 @@ class HardwareManager:
         *args,
         timeout: Optional[float] = None,
         op_name: Optional[str] = None,
+        serialize: bool = True,
         **kwargs,
     ):
         """在线程池中执行阻塞操作，并施加统一超时保护。"""
         loop = asyncio.get_running_loop()
         op_name = op_name or getattr(func, "__name__", "blocking_operation")
         timeout = self._exec_timeout if timeout is None else timeout
+        if serialize:
+            serial_lock = self._get_blocking_serial_lock()
+
+            def _call():
+                with serial_lock:
+                    return func(*args, **kwargs)
+        else:
+            def _call():
+                return func(*args, **kwargs)
+
+        future = loop.run_in_executor(None, _call)
         try:
             return await asyncio.wait_for(
-                loop.run_in_executor(None, lambda: func(*args, **kwargs)),
+                asyncio.shield(future),
                 timeout=timeout,
             )
         except asyncio.TimeoutError as exc:
@@ -139,7 +159,33 @@ class HardwareManager:
                 self._logger.module("hardware").error(
                     f"{op_name} timed out after {timeout:.1f}s"
                 )
+
+            def _log_late_result(done_future):
+                if not self._logger:
+                    return
+                try:
+                    done_future.result()
+                    self._logger.module("hardware").warning(
+                        f"{op_name} completed after timeout"
+                    )
+                except asyncio.CancelledError:
+                    self._logger.module("hardware").warning(
+                        f"{op_name} was cancelled after timeout before it started"
+                    )
+                except Exception as late_exc:
+                    self._logger.module("hardware").error(
+                        f"{op_name} failed after timeout: "
+                        f"{type(late_exc).__name__}: {late_exc}"
+                    )
+
+            future.add_done_callback(_log_late_result)
             raise TimeoutError(f"{op_name} timed out after {timeout:.1f}s") from exc
+        except Exception as exc:
+            if self._logger:
+                self._logger.module("hardware").error(
+                    f"{op_name} failed: {type(exc).__name__}: {exc}"
+                )
+            raise
 
     async def _exec_async(
         self,
@@ -148,6 +194,7 @@ class HardwareManager:
         timeout: Optional[float] = None,
         use_lock: bool = True,
         op_name: Optional[str] = None,
+        serialize: bool = True,
         **kwargs,
     ):
         """通用异步执行器 - 默认串行化，必要时可绕过全局锁。"""
@@ -158,6 +205,7 @@ class HardwareManager:
                     *args,
                     timeout=timeout,
                     op_name=op_name,
+                    serialize=serialize,
                     **kwargs,
                 )
         return await self._run_blocking(
@@ -165,6 +213,7 @@ class HardwareManager:
             *args,
             timeout=timeout,
             op_name=op_name,
+            serialize=serialize,
             **kwargs,
         )
 
@@ -417,6 +466,7 @@ class HardwareManager:
             timeout=self._emergency_timeout,
             use_lock=False,
             op_name="emergency_stop",
+            serialize=False,
         )
 
     # ==================== 统一使能管理 ====================
@@ -550,9 +600,14 @@ class HardwareManager:
     def get_log_files(self) -> List[dict]:
         return self._log_service.get_log_files()
 
-    def read_log_file(self, path: str, lines: int = 100) -> List[str]:
+    def read_log_file(
+        self,
+        path: str,
+        lines: int = 100,
+        offset_from_tail: int = 0,
+    ) -> List[str]:
         """读取日志文件（安全版本）"""
-        return self._log_service.read_log_file(path, lines)
+        return self._log_service.read_log_file(path, lines, offset_from_tail)
 
     # ==================== 传感器管理 ====================
 

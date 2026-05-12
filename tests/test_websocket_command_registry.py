@@ -387,8 +387,8 @@ def test_log_stream_endpoint_accepts_query_token_and_replies_to_ping(monkeypatch
     handler_events = []
 
     class FakeLogHandler:
-        def __init__(self, _websocket):
-            pass
+        def __init__(self, _websocket, history_limit=0, history_offset=0):
+            handler_events.append(("init", history_limit, history_offset))
 
         async def start(self):
             handler_events.append("start")
@@ -409,7 +409,46 @@ def test_log_stream_endpoint_accepts_query_token_and_replies_to_ping(monkeypatch
 
         assert websocket.accepted is True
         assert websocket.sent_text == ["pong"]
-        assert handler_events == ["start", "stop"]
+        assert handler_events == [("init", 0, 0), "start", "stop"]
+    finally:
+        ws_api.get_backend_logger = old_logger
+        ws_api.broadcast_ws_log = old_broadcast
+        ws_api.WebSocketLogHandler = old_handler
+
+
+def test_log_stream_endpoint_passes_history_query_params(monkeypatch):
+    websocket = AuthEndpointWebSocket(
+        query_params={
+            "token": "secret-token",
+            "history_limit": "25",
+            "history_offset": "50",
+        },
+        text_messages=["close"],
+    )
+    handler_events = []
+
+    class FakeLogHandler:
+        def __init__(self, _websocket, history_limit=0, history_offset=0):
+            handler_events.append((history_limit, history_offset))
+
+        async def start(self):
+            pass
+
+        def stop(self):
+            pass
+
+    old_logger = ws_api.get_backend_logger
+    old_broadcast = ws_api.broadcast_ws_log
+    old_handler = ws_api.WebSocketLogHandler
+    try:
+        monkeypatch.setenv("SIMPLECAR_AUTH_TOKEN", "secret-token")
+        ws_api.get_backend_logger = lambda: None
+        ws_api.broadcast_ws_log = lambda *args, **kwargs: None
+        ws_api.WebSocketLogHandler = FakeLogHandler
+
+        run_async(ws_api.log_stream_endpoint(websocket))
+
+        assert handler_events == [(25, 50)]
     finally:
         ws_api.get_backend_logger = old_logger
         ws_api.broadcast_ws_log = old_broadcast

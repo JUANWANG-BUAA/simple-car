@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from ..core.auth import get_auth_status_payload
 from ..core.hardware import get_hardware_manager
+from ..core.log_stream import get_log_broadcaster
 from ..services.sequence_validation import (
     normalize_sequence_filename,
     validate_and_normalize_sequence_data,
@@ -57,11 +58,21 @@ async def get_logs():
     return get_hw().get_log_files()
 
 
+@router.get("/api/log-stream")
+async def get_log_stream(lines: int = 200, offset: int = 0):
+    """Return recent in-memory live logs for the realtime stream page."""
+    return get_log_broadcaster().get_recent_logs(lines, offset)
+
+
 @router.get("/api/logs/{path:path}")
-async def read_log(path: str, lines: int = 100):
+async def read_log(path: str, lines: int = 100, offset_from_tail: int = 0):
     """读取日志文件"""
-    content = get_hw().read_log_file(path, lines)
-    return {"content": content}
+    content = get_hw().read_log_file(path, lines, offset_from_tail)
+    return {
+        "content": content,
+        "lines": lines,
+        "offset_from_tail": offset_from_tail,
+    }
 
 
 def get_project_root():

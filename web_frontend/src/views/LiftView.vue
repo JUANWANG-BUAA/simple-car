@@ -102,14 +102,23 @@
 
           <div class="action-row">
             <div class="manual-controls">
-              <button class="btn-manual btn-up" @mousedown="startMove('up')" @mouseup="stopMove" @mouseleave="stopMove">
+              <button
+                class="btn-manual btn-up"
+                @pointerdown.prevent="startMove('up', $event)"
+                @pointerup.prevent="stopMove"
+                @pointercancel.prevent="stopMove"
+                @pointerleave.prevent="stopMove"
+                @contextmenu.prevent
+              >
                 ▲ 上升
               </button>
               <button
                 class="btn-manual btn-down"
-                @mousedown="startMove('down')"
-                @mouseup="stopMove"
-                @mouseleave="stopMove"
+                @pointerdown.prevent="startMove('down', $event)"
+                @pointerup.prevent="stopMove"
+                @pointercancel.prevent="stopMove"
+                @pointerleave.prevent="stopMove"
+                @contextmenu.prevent
               >
                 ▼ 下降
               </button>
@@ -217,7 +226,8 @@ function goHome() {
 let moveInterval: ReturnType<typeof setInterval> | null = null
 let lastStopSent = 0
 
-function startMove(direction: string) {
+function startMove(direction: string, event?: PointerEvent) {
+  event?.currentTarget instanceof HTMLElement && event.currentTarget.setPointerCapture(event.pointerId)
   // Clear previous interval without sending stop — move_to overrides
   // the target position directly.
   if (moveInterval) {
@@ -616,6 +626,11 @@ h1 {
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
   cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .btn-up {

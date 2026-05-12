@@ -49,6 +49,7 @@ Thumbs.db
 web_frontend/node_modules/
 web_frontend/dist/
 
-# Local analysis
-analysis/
+# Local analysis runtime outputs
+analysis/*
+!analysis/architecture_advantage_report.py
 .worktrees/

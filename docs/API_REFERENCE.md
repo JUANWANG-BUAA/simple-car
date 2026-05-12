@@ -11,7 +11,8 @@
 
 - HTTP: `http://localhost:8000`
 - WebSocket: `ws://localhost:8000/ws`
-- 实时日志: `ws://localhost:8000/ws/logs`
+- 实时日志增量流: `ws://localhost:8000/ws/logs`
+- 实时日志历史分页: `http://localhost:8000/api/log-stream`
 
 ### 1.2 认证规则
 
@@ -51,7 +52,8 @@
 | Method | Path | 说明 |
 |--------|------|------|
 | `GET` | `/api/logs` | 获取可读日志文件列表 |
-| `GET` | `/api/logs/{path}` | 读取指定日志文件，支持 `?lines=100` |
+| `GET` | `/api/log-stream` | 获取内存中的实时日志历史页，支持 `?lines=200&offset=0` |
+| `GET` | `/api/logs/{path}` | 读取指定日志文件，支持 `?lines=100&offset_from_tail=0` |
 
 ### 2.3 序列文件接口
 
@@ -338,6 +340,12 @@
 ### 4.2 数据格式
 
 日志流发送的是带 ANSI 颜色的文本，不是 JSON。
+
+### 4.2.1 历史与增量语义
+
+- 默认连接 `/ws/logs` 时，服务端只推送新的增量日志，不自动回放整段历史
+- 如需历史日志首屏或分页，应优先调用 `/api/log-stream`
+- 如果确实需要在握手阶段回放少量历史，可附加 `history_limit` 与 `history_offset` 查询参数
 
 ### 4.3 客户端控制
 

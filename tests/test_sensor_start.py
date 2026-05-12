@@ -12,6 +12,15 @@ from sensor.core import SensorManagerV2
 from sensor import core as sensor_core
 
 
+class FakeProcess:
+    def __init__(self, pid, alive=True):
+        self.pid = pid
+        self.alive = alive
+
+    def poll(self):
+        return None if self.alive else 1
+
+
 def _build_manager():
     manager = object.__new__(SensorManagerV2)
     manager._lock = threading.RLock()
@@ -66,3 +75,97 @@ def test_real_start_continues_when_roscore_is_alive(monkeypatch):
     assert manager._real_start() is True
     assert started == {"nodes": 1, "auto_update": 1}
     assert manager._nodes["sensorgps"].pid == 2001
+
+
+def test_real_start_returns_false_when_sensor_node_fails_to_launch(monkeypatch):
+    manager = _build_manager()
+    manager._active_sensor_nodes = lambda: [("sensorgps", "pkg", "launch")]
+    cleanup = {"stopped": 0, "auto_update": 0}
+
+    manager._runtime = SimpleNamespace(
+        cmd=lambda _cmd: SimpleNamespace(pid=1002, poll=lambda: None),
+        rosrun=lambda _pkg, _launch: None,
+    )
+    manager._real_stop = lambda: cleanup.__setitem__("stopped", cleanup["stopped"] + 1) or True
+    manager._start_auto_update = lambda: cleanup.__setitem__("auto_update", cleanup["auto_update"] + 1)
+    monkeypatch.setattr(sensor_core.time, "sleep", lambda _seconds: None)
+
+    assert manager._real_start() is False
+    assert cleanup == {"stopped": 1, "auto_update": 0}
+    assert manager._nodes == {}
+
+
+def test_real_start_is_idempotent_when_ros_processes_are_alive(monkeypatch):
+    manager = _build_manager()
+    manager._roscore = FakeProcess(1002)
+    manager._nodes = {"sensorgps": FakeProcess(2001)}
+    manager._active_sensor_nodes = lambda: [("sensorgps", "pkg", "launch")]
+    started = {"roscore": 0, "nodes": 0, "auto_update": 0}
+
+    manager._runtime = SimpleNamespace(
+        cmd=lambda _cmd: (_ for _ in ()).throw(AssertionError("roscore must not restart")),
+        rosrun=lambda _pkg, _launch: (_ for _ in ()).throw(AssertionError("node must not restart")),
+    )
+    manager._start_auto_update = lambda: started.__setitem__("auto_update", started["auto_update"] + 1)
+    monkeypatch.setattr(sensor_core.time, "sleep", lambda _seconds: None)
+
+    assert manager._real_start() is True
+    assert manager._roscore.pid == 1002
+    assert manager._nodes["sensorgps"].pid == 2001
+    assert started == {"roscore": 0, "nodes": 0, "auto_update": 1}
+
+
+def test_real_start_restarts_only_stale_node_references(monkeypatch):
+    manager = _build_manager()
+    manager._roscore = FakeProcess(1002)
+    manager._nodes = {
+        "sensorgps": FakeProcess(2001),
+        "camera_publisher": FakeProcess(2002, alive=False),
+    }
+    manager._active_sensor_nodes = lambda: [
+        ("sensorgps", "gps_pkg", "gps.launch"),
+        ("camera_publisher", "camera_pkg", "camera.launch"),
+    ]
+    started = {"nodes": []}
+
+    def rosrun(pkg, launch):
+        started["nodes"].append((pkg, launch))
+        return FakeProcess(3001)
+
+    manager._runtime = SimpleNamespace(
+        cmd=lambda _cmd: (_ for _ in ()).throw(AssertionError("roscore must not restart")),
+        rosrun=rosrun,
+    )
+    manager._start_auto_update = lambda: None
+    monkeypatch.setattr(sensor_core.time, "sleep", lambda _seconds: None)
+
+    assert manager._real_start() is True
+    assert started["nodes"] == [("camera_pkg", "camera.launch")]
+    assert manager._nodes["sensorgps"].pid == 2001
+    assert manager._nodes["camera_publisher"].pid == 3001
+
+
+def test_record_returns_false_when_recorder_process_fails():
+    manager = _build_manager()
+    manager._mode = "real"
+    manager._cmd_locks = {"record": threading.Lock()}
+    manager._closing = False
+    manager._closed = False
+    manager._runtime = SimpleNamespace(rosrun=lambda _pkg, _launch: None)
+
+    assert manager.record() is False
+    assert "kitti_recorder" not in manager._nodes
+
+
+def test_replay_returns_false_when_subprocess_spawn_fails():
+    manager = _build_manager()
+    manager._mode = "real"
+    manager._cmd_locks = {"replay": threading.Lock()}
+    manager._closing = False
+    manager._closed = False
+    manager._replay_proc = None
+    manager._file_browser = SimpleNamespace(get_bag_files=lambda: ["demo.bag"])
+    manager._runtime = SimpleNamespace(cmd=lambda _cmd, pipe=False: None)
+
+    assert manager.replay(None, loop=False) is False
+    assert manager._replay_proc is None

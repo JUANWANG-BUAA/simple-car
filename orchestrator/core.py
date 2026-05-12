@@ -9,6 +9,7 @@
 """
 
 import json
+import math
 import time
 import threading
 from concurrent.futures import ThreadPoolExecutor, wait
@@ -324,7 +325,7 @@ class Orchestrator:
         if self.log:
             self.log.info("Moving to initial position (t=0)...")
 
-        current_gimbal = motors.get_all_pos()
+        current_gimbal = self._normalize_gimbal_positions(motors.get_all_pos())
         current_lift = lift.get_position()
 
         with ThreadPoolExecutor(3) as executor:
@@ -366,6 +367,25 @@ class Orchestrator:
                 "Initial position reached. Starting timeline execution..."
             )
         return None
+
+    @staticmethod
+    def _coerce_gimbal_axis_value(value: Any) -> Optional[float]:
+        """Normalize gimbal feedback values to finite floats when possible."""
+        try:
+            numeric = float(value)
+        except (TypeError, ValueError):
+            return None
+        return numeric if math.isfinite(numeric) else None
+
+    def _normalize_gimbal_positions(
+        self, positions: Optional[Dict[str, Any]]
+    ) -> Dict[str, Optional[float]]:
+        """Normalize partial or invalid gimbal feedback to a fixed axis map."""
+        source = positions or {}
+        return {
+            axis: self._coerce_gimbal_axis_value(source.get(axis))
+            for axis in ("yaw", "pitch", "roll")
+        }
 
     def _execute_timeline_loop(self) -> None:
         """Execute open-loop timeline from point 1 onwards."""
@@ -600,6 +620,7 @@ class Orchestrator:
     ) -> bool:
         """云台运动到目标位置（初始定位，闭环）"""
         targets = {"yaw": point.yaw, "pitch": point.pitch, "roll": point.roll}
+        start_pos = self._normalize_gimbal_positions(start_pos)
         start = time.time()
 
         if self.log:
@@ -610,20 +631,26 @@ class Orchestrator:
                 return False
 
             elapsed = time.time() - start
-            currents = motors.get_all_pos()
+            currents = self._normalize_gimbal_positions(motors.get_all_pos())
 
             # 检查是否到位
-            errors = {axis: targets[axis] - currents[axis] for axis in targets}
-            done = all(abs(errors[axis]) < self.THRESHOLD_GIMBAL for axis in targets)
+            done = False
+            if all(currents[axis] is not None for axis in targets):
+                errors = {
+                    axis: targets[axis] - float(currents[axis]) for axis in targets
+                }
+                done = all(
+                    abs(errors[axis]) < self.THRESHOLD_GIMBAL for axis in targets
+                )
             if done:
                 if self.log:
-                    finals = motors.get_all_pos()
+                    finals = self._normalize_gimbal_positions(motors.get_all_pos())
                     self.log.info(f"[Gimbal] Initial position reached: {finals}")
                 return True
 
             # 检查超时
             if elapsed >= timeout:
-                finals = motors.get_all_pos()
+                finals = self._normalize_gimbal_positions(motors.get_all_pos())
                 self.log.warning(
                     f"[Gimbal] Initial position timeout! Current: {finals}, Target: {targets}"
                 )

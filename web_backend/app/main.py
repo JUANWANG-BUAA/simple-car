@@ -144,7 +144,20 @@ async def log_requests(request: Request, call_next):
                 )
             return response
 
-    response = await call_next(request)
+    try:
+        response = await call_next(request)
+    except Exception as exc:
+        process_time = (time.time() - start_time) * 1000
+        logger = get_backend_logger()
+        if logger:
+            client_host = request.client.host if request.client else "unknown"
+            logger.error(
+                f"HTTP {request.method} {request.url.path} - ERROR - "
+                f"{process_time:.2f}ms - {client_host} - "
+                f"{type(exc).__name__}: {exc}"
+            )
+        raise
+
     process_time = (time.time() - start_time) * 1000
 
     logger = get_backend_logger()

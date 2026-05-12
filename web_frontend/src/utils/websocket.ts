@@ -138,7 +138,13 @@ class WebSocketClient {
   private emit(event: string, data: any) {
     const handlers = this.messageHandlers.get(event)
     if (handlers) {
-      handlers.forEach((h) => h(data))
+      handlers.slice().forEach((handler) => {
+        try {
+          handler(data)
+        } catch (err) {
+          console.error(`WebSocket handler failed (${event}):`, err)
+        }
+      })
     }
   }
 

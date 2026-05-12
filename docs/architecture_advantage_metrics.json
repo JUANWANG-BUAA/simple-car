@@ -1,0 +1,185 @@
+{
+  "scope": {
+    "simplecar_runtime_paths": [
+      "chassis",
+      "damiao",
+      "lift",
+      "sensor",
+      "log",
+      "orchestrator",
+      "web_backend\\app"
+    ],
+    "integrate_core_files": [
+      "vehicleCtl.py",
+      "upDown.py",
+      "damiao.py",
+      "sequence_executor.py",
+      "remoteCtl.py",
+      "logging_system.py",
+      "motor_speed_coordinator.py"
+    ],
+    "note": "SimpleCar scope covers runtime/backend control code. Frontend and tests are counted separately as architecture boundary evidence."
+  },
+  "sources": {
+    "simplecar": {
+      "name": "SimpleCar current runtime",
+      "files": 55,
+      "loc": 9332,
+      "sloc": 7374,
+      "classes": 69,
+      "functions": 585,
+      "typed_functions": 401,
+      "doc_functions": 276,
+      "module_docstrings": 51,
+      "avg_file_lines": 169.7,
+      "median_file_lines": 106,
+      "max_file_lines": 687,
+      "max_file": "orchestrator\\core.py",
+      "avg_function_lines": 12.3,
+      "p90_function_lines": 30.0,
+      "max_function_lines": 278,
+      "max_function": "web_backend\\app\\api\\websocket_commands.py:24:register_default_commands",
+      "internal_imports": 95,
+      "external_imports": 178,
+      "subprocess_calls": 8,
+      "exception_handlers": 125,
+      "bare_except_handlers": 0,
+      "lock_calls": 32,
+      "timeout_markers": 38,
+      "files_by_top_dir": {
+        "chassis": 4,
+        "damiao": 4,
+        "lift": 4,
+        "log": 2,
+        "orchestrator": 2,
+        "sensor": 15,
+        "web_backend": 24
+      },
+      "type_hint_pct": 68.5,
+      "doc_function_pct": 47.2,
+      "module_doc_pct": 92.7,
+      "files_per_kloc": 5.89
+    },
+    "integrate": {
+      "name": "integrate core",
+      "files": 7,
+      "loc": 5653,
+      "sloc": 4271,
+      "classes": 25,
+      "functions": 195,
+      "typed_functions": 56,
+      "doc_functions": 157,
+      "module_docstrings": 4,
+      "avg_file_lines": 807.6,
+      "median_file_lines": 565,
+      "max_file_lines": 2352,
+      "max_file": "remoteCtl.py",
+      "avg_function_lines": 25.7,
+      "p90_function_lines": 54.0,
+      "max_function_lines": 943,
+      "max_function": "remoteCtl.py:941:init_ui",
+      "internal_imports": 2,
+      "external_imports": 77,
+      "subprocess_calls": 12,
+      "exception_handlers": 73,
+      "bare_except_handlers": 1,
+      "lock_calls": 3,
+      "timeout_markers": 8,
+      "files_by_top_dir": {
+        ".": 7
+      },
+      "type_hint_pct": 28.7,
+      "doc_function_pct": 80.5,
+      "module_doc_pct": 57.1,
+      "files_per_kloc": 1.24
+    }
+  },
+  "radon": {
+    "simplecar": {
+      "cc": {
+        "available": true,
+        "avg": 2.78,
+        "ranks": {
+          "A": 526,
+          "B": 63,
+          "C": 15,
+          "D": 1,
+          "E": 0,
+          "F": 0
+        },
+        "blocks": 605
+      },
+      "mi": {
+        "available": true,
+        "avg": 66.94,
+        "ranks": {
+          "A": 55,
+          "B": 0,
+          "C": 0
+        }
+      }
+    },
+    "integrate": {
+      "cc": {
+        "available": true,
+        "avg": 3.66,
+        "ranks": {
+          "A": 180,
+          "B": 23,
+          "C": 10,
+          "D": 3,
+          "E": 2,
+          "F": 0
+        },
+        "blocks": 218
+      },
+      "mi": {
+        "available": true,
+        "avg": 33.41,
+        "ranks": {
+          "A": 5,
+          "B": 1,
+          "C": 1
+        }
+      }
+    }
+  },
+  "boundaries": {
+    "simplecar": {
+      "http_routes": 19,
+      "websocket_commands": 31,
+      "backend_service_files": 10,
+      "frontend_views": 8,
+      "frontend_stores": 6,
+      "test_files": 37,
+      "test_functions": 341,
+      "auth_guards": 9,
+      "path_safety_markers": 14,
+      "resilience_markers": 504
+    },
+    "integrate": {
+      "http_routes": 0,
+      "websocket_commands": 0,
+      "backend_service_files": 0,
+      "frontend_views": 0,
+      "frontend_stores": 0,
+      "test_files": 9,
+      "test_functions": 19,
+      "auth_guards": 1,
+      "path_safety_markers": 0,
+      "resilience_markers": 26
+    }
+  },
+  "generated": {
+    "font": "Microsoft YaHei",
+    "report": "docs\\ARCHITECTURE_ADVANTAGE_METRICS.md",
+    "json": "docs\\architecture_advantage_metrics.json",
+    "charts": [
+      "docs\\thesis_charts\\architecture_advantage_01_scale_granularity.png",
+      "docs\\thesis_charts\\architecture_advantage_02_radar.png",
+      "docs\\thesis_charts\\architecture_advantage_03_complexity_distribution.png",
+      "docs\\thesis_charts\\architecture_advantage_04_boundaries.png",
+      "docs\\thesis_charts\\architecture_advantage_05_resilience_markers.png"
+    ]
+  }
+}

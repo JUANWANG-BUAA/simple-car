@@ -81,6 +81,35 @@ def test_record_family_returns_false_when_command_lock_busy():
             manager._cmd_locks[name].release()
 
 
+def test_kill_all_requires_each_stop_step_to_succeed(monkeypatch):
+    manager = _build_manager()
+    calls = []
+
+    manager.stop = lambda: calls.append("stop") or True
+    manager.stop_record = lambda: calls.append("stop_record") or False
+    manager.stop_replay = lambda: calls.append("stop_replay") or True
+
+    assert manager.kill_all() is False
+    assert calls == ["stop", "stop_record", "stop_replay"]
+
+
+def test_sim_start_is_idempotent_when_sensors_are_already_running(monkeypatch):
+    manager = _build_manager()
+    manager._mode = "simulation"
+    manager._sim_state = {
+        "roscore": True,
+        "nodes": {"sensorgps": {"alive": True, "pid": 1000, "pgid": 1000, "start_time": 1.0}},
+        "recording": False,
+        "replaying": False,
+    }
+    started = {"auto_update": 0}
+    manager._start_auto_update = lambda: started.__setitem__("auto_update", started["auto_update"] + 1)
+
+    assert manager._sim_start() is True
+    assert manager._sim_state["nodes"]["sensorgps"]["pid"] == 1000
+    assert started["auto_update"] == 1
+
+
 def test_sim_generate_pid_uses_monotonic_counter():
     manager = _build_manager()
 

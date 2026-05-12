@@ -48,9 +48,11 @@
               <button
                 class="dpad-btn"
                 :class="{ active: activeDirection === 'forward' }"
-                @mousedown="startMove('forward')"
-                @mouseup="stopMove"
-                @mouseleave="stopMove"
+                @pointerdown.prevent="startMove('forward', $event)"
+                @pointerup.prevent="stopMove"
+                @pointercancel.prevent="stopMove"
+                @pointerleave.prevent="stopMove"
+                @contextmenu.prevent
               >
                 ▲
               </button>
@@ -59,9 +61,11 @@
               <button
                 class="dpad-btn"
                 :class="{ active: activeDirection === 'left' }"
-                @mousedown="startMove('left')"
-                @mouseup="stopMove"
-                @mouseleave="stopMove"
+                @pointerdown.prevent="startMove('left', $event)"
+                @pointerup.prevent="stopMove"
+                @pointercancel.prevent="stopMove"
+                @pointerleave.prevent="stopMove"
+                @contextmenu.prevent
               >
                 ◀
               </button>
@@ -69,9 +73,11 @@
               <button
                 class="dpad-btn"
                 :class="{ active: activeDirection === 'right' }"
-                @mousedown="startMove('right')"
-                @mouseup="stopMove"
-                @mouseleave="stopMove"
+                @pointerdown.prevent="startMove('right', $event)"
+                @pointerup.prevent="stopMove"
+                @pointercancel.prevent="stopMove"
+                @pointerleave.prevent="stopMove"
+                @contextmenu.prevent
               >
                 ▶
               </button>
@@ -80,9 +86,11 @@
               <button
                 class="dpad-btn"
                 :class="{ active: activeDirection === 'backward' }"
-                @mousedown="startMove('backward')"
-                @mouseup="stopMove"
-                @mouseleave="stopMove"
+                @pointerdown.prevent="startMove('backward', $event)"
+                @pointerup.prevent="stopMove"
+                @pointercancel.prevent="stopMove"
+                @pointerleave.prevent="stopMove"
+                @contextmenu.prevent
               >
                 ▼
               </button>
@@ -158,7 +166,8 @@ function sendCommand(commandType: string, payload: Record<string, unknown> = {},
   return false
 }
 
-function startMove(direction: string) {
+function startMove(direction: string, event?: PointerEvent) {
+  event?.currentTarget instanceof HTMLElement && event.currentTarget.setPointerCapture(event.pointerId)
   activeDirection.value = direction
   let moveSteering = 0
   if (direction === 'left') moveSteering = -steering.value
@@ -318,6 +327,11 @@ function resetOdometry() {
   font-family: var(--font-heading);
   color: var(--text-secondary);
   cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 
   &:hover {
     border-color: var(--accent);

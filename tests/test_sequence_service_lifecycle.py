@@ -51,6 +51,31 @@ class _NonStoppingOrchestrator:
         return {"status": "completed", "message": "done"}
 
 
+class _FastOrchestrator:
+    def __init__(self, _sequence_file: str):
+        pass
+
+    def load(self, _sequence_file: str):
+        return None
+
+    def start(self):
+        return True
+
+    def stop(self):
+        pass
+
+    def run(self):
+        return {"status": "completed", "message": "done"}
+
+
+class _ListLogger:
+    def __init__(self):
+        self.errors = []
+
+    def error(self, message):
+        self.errors.append(message)
+
+
 @pytest.mark.asyncio
 async def test_sequence_service_stop_waits_until_task_done(monkeypatch):
     monkeypatch.setattr(
@@ -94,3 +119,42 @@ async def test_sequence_service_stop_raises_timeout_when_task_stuck(monkeypatch)
         service._task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await service._task
+
+
+@pytest.mark.asyncio
+async def test_sequence_status_callback_failure_is_logged_not_fatal(monkeypatch):
+    monkeypatch.setattr(
+        "web_backend.app.services.sequence.Orchestrator",
+        _FastOrchestrator,
+    )
+    service = SequenceService()
+    logger = _ListLogger()
+    service.set_logger(logger)
+
+    def failing_callback(_payload):
+        raise RuntimeError("callback boom")
+
+    await service.run("seq_demo.json", auto_enable=False, status_callback=failing_callback)
+
+    assert service.is_running() is False
+    assert logger.errors
+    assert "Sequence status callback failed: callback boom" in logger.errors[0]
+
+
+@pytest.mark.asyncio
+async def test_sequence_async_status_callback_failure_is_logged_not_fatal(monkeypatch):
+    monkeypatch.setattr(
+        "web_backend.app.services.sequence.Orchestrator",
+        _FastOrchestrator,
+    )
+    service = SequenceService()
+    logger = _ListLogger()
+    service.set_logger(logger)
+
+    async def failing_callback(_payload):
+        raise RuntimeError("async callback boom")
+
+    await service.run("seq_demo.json", auto_enable=False, status_callback=failing_callback)
+
+    assert service.is_running() is False
+    assert any("async callback boom" in message for message in logger.errors)

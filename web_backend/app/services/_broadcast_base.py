@@ -16,11 +16,13 @@ class CallbackBroadcastService(Generic[T]):
         callback_error_message: str,
         loop_error_message: str,
         error_backoff: float,
+        callback_timeout: float = 1.0,
     ) -> None:
         self._interval = interval
         self._callback_error_message = callback_error_message
         self._loop_error_message = loop_error_message
         self._error_backoff = error_backoff
+        self._callback_timeout = callback_timeout
         self._callbacks: List[Callable[[T], None]] = []
         self._task: Optional[asyncio.Task] = None
 
@@ -74,7 +76,11 @@ class CallbackBroadcastService(Generic[T]):
         for callback in list(self._callbacks):
             try:
                 if asyncio.iscoroutinefunction(callback):
-                    async_callbacks.append(asyncio.create_task(callback(payload)))
+                    async_callbacks.append(
+                        asyncio.create_task(
+                            asyncio.wait_for(callback(payload), timeout=self._callback_timeout)
+                        )
+                    )
                 else:
                     callback(payload)
             except Exception as exc:

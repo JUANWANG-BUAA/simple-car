@@ -105,6 +105,38 @@ async def test_broadcast_service_stop_clears_task_reference():
     assert svc._task is None
 
 
+@pytest.mark.asyncio
+async def test_broadcast_service_callback_timeout_does_not_block_loop():
+    svc = CallbackBroadcastService[int](
+        interval=0.01,
+        callback_error_message="cb_err",
+        loop_error_message="loop_err",
+        error_backoff=0.1,
+        callback_timeout=0.02,
+    )
+
+    class Logger:
+        def __init__(self):
+            self.errors = []
+
+        def error(self, message):
+            self.errors.append(message)
+
+    logger = Logger()
+
+    async def slow_callback(_payload):
+        await asyncio.sleep(0.2)
+
+    svc.register_callback(slow_callback)
+
+    started = time.monotonic()
+    await svc._notify_callbacks(1, logger)
+    elapsed = time.monotonic() - started
+
+    assert elapsed < 0.1
+    assert any("cb_err" in message for message in logger.errors)
+
+
 # ============================================================
 # HardwareManager shutdown tests
 # ============================================================
@@ -142,6 +174,24 @@ class _FakeLift:
 
 class _FakeSensorService:
     mode = "simulation"
+
+    def close(self):
+        pass
+
+
+class _ModuleLogger:
+    def __init__(self):
+        self.errors = []
+        self.warnings = []
+
+    def module(self, _name):
+        return self
+
+    def error(self, message):
+        self.errors.append(message)
+
+    def warning(self, message):
+        self.warnings.append(message)
 
     def close(self):
         pass
@@ -259,6 +309,24 @@ async def test_hardware_shutdown_stops_broadcast_services():
 
     assert mgr._broadcast_service._task is None
     assert mgr._sensor_broadcast_service._task is None
+
+
+@pytest.mark.asyncio
+async def test_run_blocking_logs_operation_exception():
+    """Blocking operation failures should include operation context in logs."""
+    mgr = _make_minimal_hardware_manager()
+    logger = _ModuleLogger()
+    mgr._logger = logger
+
+    def fail():
+        raise RuntimeError("hardware boom")
+
+    with pytest.raises(RuntimeError, match="hardware boom"):
+        await mgr._run_blocking(fail, timeout=1.0, op_name="gimbal_enable")
+
+    assert logger.errors == [
+        "gimbal_enable failed: RuntimeError: hardware boom"
+    ]
 
 
 # ============================================================

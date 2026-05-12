@@ -40,7 +40,12 @@ class LogService:
         files.sort(key=lambda x: x["session"], reverse=True)
         return files[:100]
 
-    def read_log_file(self, path: str, lines: int = 100) -> List[str]:
+    def read_log_file(
+        self,
+        path: str,
+        lines: int = 100,
+        offset_from_tail: int = 0,
+    ) -> List[str]:
         if ".." in path or path.startswith("/") or path.startswith("\\"):
             return ["Error: Invalid path - directory traversal detected"]
 
@@ -66,10 +71,18 @@ class LogService:
             return ["Error: Not a file"]
 
         try:
-            result = deque(maxlen=lines)
+            safe_lines = max(1, min(int(lines), 5000))
+            safe_offset = max(0, int(offset_from_tail))
+            window = safe_lines + safe_offset
+            result = deque(maxlen=window)
             with open(full_path, "r", encoding="utf-8") as f:
                 for line in f:
                     result.append(line.rstrip("\n"))
-            return list(result)
+            items = list(result)
+            if safe_offset:
+                end = max(0, len(items) - safe_offset)
+                start = max(0, end - safe_lines)
+                return items[start:end]
+            return items[-safe_lines:]
         except Exception as e:
             return [f"Error reading log: {e}"]

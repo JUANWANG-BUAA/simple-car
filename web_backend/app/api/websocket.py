@@ -131,7 +131,20 @@ async def log_stream_endpoint(websocket: WebSocket):
     if logger:
         logger.info("Log stream WebSocket connected")
 
-    log_handler = WebSocketLogHandler(websocket)
+    try:
+        history_limit = int(websocket.query_params.get("history_limit", "0"))
+    except (TypeError, ValueError):
+        history_limit = 0
+    try:
+        history_offset = int(websocket.query_params.get("history_offset", "0"))
+    except (TypeError, ValueError):
+        history_offset = 0
+
+    log_handler = WebSocketLogHandler(
+        websocket,
+        history_limit=history_limit,
+        history_offset=history_offset,
+    )
     await log_handler.start()
 
     try:

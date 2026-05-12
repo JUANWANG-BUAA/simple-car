@@ -13,6 +13,18 @@ const app = createApp(App)
 const pinia = createPinia()
 pinia.use(piniaPluginPersistedstate)
 
+app.config.errorHandler = (err, instance, info) => {
+  console.error('Vue runtime error:', { err, instance, info })
+}
+
+window.addEventListener('error', (event) => {
+  console.error('Unhandled browser error:', event.error || event.message)
+})
+
+window.addEventListener('unhandledrejection', (event) => {
+  console.error('Unhandled promise rejection:', event.reason)
+})
+
 app.use(pinia)
 app.use(router)
 

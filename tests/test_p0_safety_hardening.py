@@ -17,7 +17,7 @@ from damiao.controller import Motor, MotorController
 from damiao.enums import Control_Mode, DM_Motor_Type
 from lift.config import ControlParams
 from lift.controller import LiftController
-from orchestrator.core import Orchestrator
+from orchestrator.core import Orchestrator, Point
 from web_backend.app.core.auth import (
     ensure_auth_configuration,
     is_auth_required,
@@ -70,6 +70,46 @@ async def test_exec_async_times_out_blocking_call():
 
     with pytest.raises(TimeoutError):
         await manager._exec_async(slow_call, timeout=0.01, op_name="slow_call")
+
+
+@pytest.mark.asyncio
+async def test_exec_async_keeps_blocking_operations_serialized_after_timeout():
+    manager = _build_manager()
+    entered = threading.Event()
+    release = threading.Event()
+    order = []
+
+    def slow_call():
+        order.append("slow_enter")
+        entered.set()
+        release.wait(timeout=1.0)
+        order.append("slow_exit")
+
+    def fast_call():
+        order.append("fast_enter")
+        return True
+
+    slow_task = asyncio.create_task(
+        manager._exec_async(slow_call, timeout=0.01, op_name="slow_call")
+    )
+
+    for _ in range(20):
+        if entered.is_set():
+            break
+        await asyncio.sleep(0.01)
+
+    with pytest.raises(TimeoutError):
+        await slow_task
+
+    fast_task = asyncio.create_task(
+        manager._exec_async(fast_call, timeout=0.2, op_name="fast_call")
+    )
+    await asyncio.sleep(0.03)
+    assert order == ["slow_enter"]
+
+    release.set()
+    assert await fast_task is True
+    assert order == ["slow_enter", "slow_exit", "fast_enter"]
 
 
 @pytest.mark.asyncio
@@ -224,6 +264,93 @@ def test_orchestrator_stopped_uses_event():
     orch.stop()
 
     assert orch._stopped.is_set() is True
+
+
+def test_orchestrator_gimbal_positioning_tolerates_missing_feedback_until_recovered(
+    monkeypatch,
+):
+    orch = Orchestrator(
+        logger=SimpleNamespace(
+            info=lambda *_args, **_kwargs: None,
+            warning=lambda *_args, **_kwargs: None,
+            error=lambda *_args, **_kwargs: None,
+        )
+    )
+    point = Point(0.0, 0.0, "forward", 0.0, 0.0, 10.0, 0.0, 0.0)
+    target = {"yaw": 0.0, "pitch": 10.0, "roll": 0.0}
+    readings = iter(
+        [
+            {"yaw": None, "pitch": None, "roll": None},
+            {"yaw": 0.0, "pitch": None, "roll": 0.0},
+            target,
+            target,
+        ]
+    )
+    commands = []
+    clock = {"value": 100.0}
+
+    monkeypatch.setattr(
+        "orchestrator.core.motors.get_all_pos",
+        lambda: next(readings, target),
+    )
+    monkeypatch.setattr(
+        "orchestrator.core.motors.set_pos",
+        lambda axis, degrees, velocity=20.0: commands.append(
+            (axis, degrees, velocity)
+        )
+        or True,
+    )
+    monkeypatch.setattr("orchestrator.core.time.time", lambda: clock["value"])
+    monkeypatch.setattr(
+        "orchestrator.core.time.sleep",
+        lambda seconds: clock.__setitem__("value", clock["value"] + seconds),
+    )
+
+    assert orch._move_gimbal_to_target(
+        point,
+        {"yaw": None, "pitch": None, "roll": None},
+        timeout=0.2,
+    ) is True
+    assert commands
+
+
+def test_orchestrator_gimbal_positioning_times_out_cleanly_on_missing_feedback(
+    monkeypatch,
+):
+    orch = Orchestrator(
+        logger=SimpleNamespace(
+            info=lambda *_args, **_kwargs: None,
+            warning=lambda *_args, **_kwargs: None,
+            error=lambda *_args, **_kwargs: None,
+        )
+    )
+    point = Point(0.0, 0.0, "forward", 0.0, 0.0, 10.0, 0.0, 0.0)
+    commands = []
+    clock = {"value": 200.0}
+
+    monkeypatch.setattr(
+        "orchestrator.core.motors.get_all_pos",
+        lambda: {"yaw": None, "pitch": None, "roll": None},
+    )
+    monkeypatch.setattr(
+        "orchestrator.core.motors.set_pos",
+        lambda axis, degrees, velocity=20.0: commands.append(
+            (axis, degrees, velocity)
+        )
+        or True,
+    )
+    monkeypatch.setattr("orchestrator.core.time.time", lambda: clock["value"])
+    monkeypatch.setattr(
+        "orchestrator.core.time.sleep",
+        lambda seconds: clock.__setitem__("value", clock["value"] + seconds),
+    )
+
+    assert orch._move_gimbal_to_target(
+        point,
+        {"yaw": None, "pitch": None, "roll": None},
+        timeout=0.15,
+    ) is False
+    assert commands
 
 
 def test_hardware_mode_policy_defaults_by_platform(monkeypatch):

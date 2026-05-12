@@ -35,13 +35,17 @@ class SequenceService:
         if not status_callback:
             return
 
-        if asyncio.iscoroutinefunction(status_callback):
-            await status_callback(payload)
-            return
+        try:
+            if asyncio.iscoroutinefunction(status_callback):
+                await status_callback(payload)
+                return
 
-        result = status_callback(payload)
-        if asyncio.iscoroutine(result):
-            await result
+            result = status_callback(payload)
+            if asyncio.iscoroutine(result):
+                await result
+        except Exception as exc:
+            if self._logger:
+                self._logger.error(f"Sequence status callback failed: {exc}")
 
     async def start_background(
         self,
