@@ -45,6 +45,15 @@ def optional_bool(data: dict, field: str, default: bool = False) -> bool:
     return value
 
 
+def optional_string(data: dict, field: str):
+    value = data.get(field)
+    if value is None:
+        return None
+    if not isinstance(value, str) or not value.strip():
+        raise PayloadValidationError(f"{field} must be a non-empty string")
+    return value.strip()
+
+
 def require_dict(data: dict, field: str) -> dict:
     value = data.get(field)
     if not isinstance(value, dict):
@@ -87,6 +96,12 @@ def validate_lift_move_to(data: dict) -> dict:
     return {
         "position_mm": require_number(data, "position_mm"),
         "speed": speed,
+    }
+
+
+def validate_lift_stop(data: dict) -> dict:
+    return {
+        "reason": optional_string(data, "reason"),
     }
 
 

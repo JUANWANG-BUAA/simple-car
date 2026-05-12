@@ -1071,12 +1071,14 @@ onUnmounted(() => {
   gap: 16px;
   flex: 1;
   min-height: 0;
+  min-width: 0;
 }
 
 .right-column {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
 }
 
 /* 面板 */
@@ -1088,6 +1090,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  min-width: 0;
 }
 
 .panel-header {
@@ -1097,6 +1100,8 @@ onUnmounted(() => {
   padding: 12px 16px;
   border-bottom: 1px solid var(--separator);
   background: transparent;
+  gap: 8px;
+  min-width: 0;
 }
 
 .panel-header h3 {
@@ -1109,6 +1114,7 @@ onUnmounted(() => {
 .panel-tabs {
   display: flex;
   gap: 4px;
+  min-width: 0;
 }
 
 .tab-btn {
@@ -1148,7 +1154,9 @@ onUnmounted(() => {
 .panel-content {
   padding: 12px;
   overflow-y: auto;
+  overflow-x: hidden;
   flex: 1;
+  min-width: 0;
 }
 
 /* ROS图面板 */
@@ -1159,17 +1167,20 @@ onUnmounted(() => {
 /* ROS树形结构 */
 .ros-tree {
   height: 100%;
+  min-width: 0;
 }
 
 .tree-list {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
 }
 
 .tree-item {
   border-radius: 6px;
   overflow: hidden;
+  min-width: 0;
 }
 
 .tree-header {
@@ -1181,6 +1192,7 @@ onUnmounted(() => {
   cursor: pointer;
   transition: all 0.2s;
   border-radius: 6px;
+  min-width: 0;
 }
 
 .tree-header:hover {
@@ -1221,6 +1233,7 @@ onUnmounted(() => {
   background: var(--accent-blue-subtle);
   color: var(--accent-blue);
   font-weight: 500;
+  flex-shrink: 0;
 }
 
 .tree-badge.sub {
@@ -1239,6 +1252,7 @@ onUnmounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .tree-children {
@@ -1248,6 +1262,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
 }
 
 .tree-section {
@@ -1280,6 +1295,7 @@ onUnmounted(() => {
   font-size: 11px;
   color: var(--text-secondary);
   border-radius: 4px;
+  min-width: 0;
 }
 
 .tree-leaf:hover {
@@ -1291,6 +1307,8 @@ onUnmounted(() => {
 }
 
 .leaf-name {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1356,6 +1374,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
 
 .process-info {
@@ -1505,6 +1524,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
 }
 
 .folder-select {
@@ -1532,6 +1552,7 @@ onUnmounted(() => {
   display: none;
   gap: 8px;
   overflow-x: auto;
+  overflow-y: hidden;
   padding: 4px;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
@@ -1582,17 +1603,22 @@ onUnmounted(() => {
   font-size: 11px;
   color: var(--text-secondary);
   font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .folder-card-name {
+  display: block;
   font-size: 12px;
   color: var(--text-primary);
   font-weight: 600;
   font-family: var(--font-mono);
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 150px;
+  max-width: 100%;
 }
 
 .folder-card-empty {
@@ -1642,6 +1668,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
 }
 
 .folder-info {
@@ -1657,12 +1684,14 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
 }
 
 .content-item {
   border-radius: 8px;
   background: var(--bg-tertiary);
   overflow: hidden;
+  min-width: 0;
 }
 
 .content-item.rosbag {
@@ -1684,6 +1713,7 @@ onUnmounted(() => {
   transition: all 0.2s;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
+  min-width: 0;
 }
 
 .content-main:hover {
@@ -1732,6 +1762,8 @@ onUnmounted(() => {
   font-size: 11px;
   color: var(--danger);
   font-weight: 600;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .expand-icon {
@@ -1744,6 +1776,7 @@ onUnmounted(() => {
 .bag-files {
   border-top: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.5);
+  min-width: 0;
 }
 
 .bag-file-item {
@@ -1756,6 +1789,7 @@ onUnmounted(() => {
   border-bottom: 1px solid var(--line);
   -webkit-tap-highlight-color: transparent;
   user-select: none;
+  min-width: 0;
 }
 
 .bag-file-item:last-child {
@@ -1814,9 +1848,11 @@ onUnmounted(() => {
 }
 
 .bag-file-name {
+  display: block;
   font-size: 13px;
   font-family: var(--font-mono);
   color: var(--text-primary);
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2022,6 +2058,8 @@ onUnmounted(() => {
 
   .panel-header {
     padding: 10px 12px;
+    flex-wrap: wrap;
+    align-items: flex-start;
   }
 
   .panel-header h3 {
@@ -2039,6 +2077,7 @@ onUnmounted(() => {
 
   .folder-select-cards {
     display: flex;
+    max-width: 100%;
   }
 
   .folder-card {
@@ -2148,11 +2187,26 @@ onUnmounted(() => {
   .tab-btn {
     padding: 6px 10px;
     font-size: 12px;
+    flex: 0 0 auto;
+  }
+
+  .panel-tabs {
+    width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .panel-tabs::-webkit-scrollbar {
+    display: none;
   }
 
   .tree-header {
     padding: 12px;
     min-height: 44px;
+    flex-wrap: wrap;
   }
 
   .tree-icon {
@@ -2161,6 +2215,8 @@ onUnmounted(() => {
 
   .tree-name {
     font-size: 14px;
+    flex: 1 1 calc(100% - 44px);
+    min-width: 0;
   }
 
   .tree-toggle {
@@ -2172,6 +2228,7 @@ onUnmounted(() => {
   .tree-type {
     font-size: 11px;
     padding: 3px 8px;
+    max-width: calc(100% - 40px);
   }
 
   .tree-children {
@@ -2187,6 +2244,8 @@ onUnmounted(() => {
   .node-item {
     padding: 10px;
     gap: 10px;
+    flex-wrap: wrap;
+    align-items: flex-start;
   }
 
   .node-icon {
@@ -2212,6 +2271,10 @@ onUnmounted(() => {
     font-size: 11px;
     padding: 4px 8px;
     min-width: 48px;
+  }
+
+  .node-process {
+    margin-left: auto;
   }
 }
 
@@ -2291,6 +2354,11 @@ onUnmounted(() => {
     font-size: 12px;
 
     /* 关键：确保文字截断生效 */
+    max-width: 100%;
+  }
+
+  .tree-badge,
+  .tree-type {
     max-width: 100%;
   }
 

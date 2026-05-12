@@ -11,6 +11,7 @@ from .websocket_payloads import (
     validate_gimbal_set_multi,
     validate_gimbal_set_pos,
     validate_lift_move_to,
+    validate_lift_stop,
     validate_sensor_replay,
     validate_sequence_run,
 )
@@ -103,11 +104,13 @@ def register_default_commands(
         await send_success_result(websocket, "lift.home")
 
     @register_command("lift.stop")
-    async def handle_lift_stop(websocket: WebSocket, _data: dict):
+    async def handle_lift_stop(websocket: WebSocket, data: dict):
         hardware = hardware_getter()
+        data = validate_lift_stop(data)
         log = get_backend_logger()
         if log:
-            log.info(f"[WS] lift.stop")
+            reason = data.get("reason") or "unspecified"
+            log.info(f"[WS] lift.stop reason={reason}")
         await hardware.lift_stop()
         await send_success_result(websocket, "lift.stop")
 
@@ -248,12 +251,18 @@ def register_default_commands(
     @register_command("sensor.record")
     async def handle_sensor_record(websocket: WebSocket, _data: dict):
         hardware = hardware_getter()
+        log = get_backend_logger()
+        if log:
+            log.info("[WS] sensor.record")
         result = await hardware.sensor_record()
         await send_success_result(websocket, "sensor.record", result)
 
     @register_command("sensor.stop_record")
     async def handle_sensor_stop_record(websocket: WebSocket, _data: dict):
         hardware = hardware_getter()
+        log = get_backend_logger()
+        if log:
+            log.info("[WS] sensor.stop_record")
         result = await hardware.sensor_stop_record()
         await send_success_result(websocket, "sensor.stop_record", result)
 
@@ -261,6 +270,11 @@ def register_default_commands(
     async def handle_sensor_replay(websocket: WebSocket, data: dict):
         hardware = hardware_getter()
         data = validate_sensor_replay(data)
+        log = get_backend_logger()
+        if log:
+            log.info(
+                f"[WS] sensor.replay bag_file={data.get('bag_file')} loop={data.get('loop', False)}"
+            )
         result = await hardware.sensor_replay(
             bag_file=data.get("bag_file"),
             loop=data.get("loop", False),
@@ -270,6 +284,9 @@ def register_default_commands(
     @register_command("sensor.stop_replay")
     async def handle_sensor_stop_replay(websocket: WebSocket, _data: dict):
         hardware = hardware_getter()
+        log = get_backend_logger()
+        if log:
+            log.info("[WS] sensor.stop_replay")
         result = await hardware.sensor_stop_replay()
         await send_success_result(websocket, "sensor.stop_replay", result)
 

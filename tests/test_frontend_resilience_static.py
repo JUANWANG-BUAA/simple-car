@@ -31,3 +31,14 @@ def test_log_stream_view_uses_paged_history_and_incremental_websocket():
     assert "history_limit" in source
     assert "logStore.replaceLogs" in source
     assert "logStore.appendOlderLogs" in source
+
+
+def test_lift_view_separates_manual_jog_stop_from_absolute_move_stop():
+    source = (ROOT / "web_frontend" / "src" / "views" / "LiftView.vue").read_text(encoding="utf-8")
+
+    assert "manualMoveActive" in source
+    assert "function cancelManualMove()" in source
+    assert "function stopManualMove" in source
+    assert "function requestStop()" in source
+    assert "sendLiftStop('manual-jog-end'" in source
+    assert "sendLiftStop('operator-stop-button'" in source

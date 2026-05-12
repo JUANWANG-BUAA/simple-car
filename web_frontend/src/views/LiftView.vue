@@ -7,7 +7,7 @@
         </Badge>
         <Button variant="secondary" size="sm" @click="enableLift" :disabled="hardware.lift.enabled">使能</Button>
         <Button variant="secondary" size="sm" @click="disableLift" :disabled="!hardware.lift.enabled">失能</Button>
-        <Button variant="danger" size="sm" @click="stopMove">
+        <Button variant="danger" size="sm" @click="requestStop">
           <Icon name="stop" size="sm" />
           停止
         </Button>
@@ -105,9 +105,9 @@
               <button
                 class="btn-manual btn-up"
                 @pointerdown.prevent="startMove('up', $event)"
-                @pointerup.prevent="stopMove"
-                @pointercancel.prevent="stopMove"
-                @pointerleave.prevent="stopMove"
+                @pointerup.prevent="stopManualMove"
+                @pointercancel.prevent="stopManualMove"
+                @pointerleave.prevent="stopManualMove"
                 @contextmenu.prevent
               >
                 ▲ 上升
@@ -115,9 +115,9 @@
               <button
                 class="btn-manual btn-down"
                 @pointerdown.prevent="startMove('down', $event)"
-                @pointerup.prevent="stopMove"
-                @pointercancel.prevent="stopMove"
-                @pointerleave.prevent="stopMove"
+                @pointerup.prevent="stopManualMove"
+                @pointercancel.prevent="stopManualMove"
+                @pointerleave.prevent="stopManualMove"
                 @contextmenu.prevent
               >
                 ▼ 下降
@@ -148,13 +148,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onUnmounted } from 'vue'
-import { useHardwareStore } from '../stores/hardware'
-import { useToastStore } from '../stores/toast'
-import wsClient from '../utils/websocket'
+import { computed, onUnmounted, ref } from 'vue'
 import { Button, Badge, Icon, PageHeader } from '../components/ui'
 import { useLocalStorage } from '../composables/useLocalStorage'
+import { useHardwareStore } from '../stores/hardware'
+import { useToastStore } from '../stores/toast'
 import { clampHeight } from '../utils/helpers'
+import wsClient from '../utils/websocket'
 
 const hardware = useHardwareStore()
 const toastStore = useToastStore()
@@ -205,7 +205,20 @@ function sendCommand(
   return false
 }
 
+let moveInterval: ReturnType<typeof setInterval> | null = null
+let manualMoveActive = false
+let lastStopSent = 0
+
+function cancelManualMove() {
+  if (moveInterval) {
+    clearInterval(moveInterval)
+    moveInterval = null
+  }
+  manualMoveActive = false
+}
+
 function moveToPosition() {
+  cancelManualMove()
   sendCommand(
     'lift.move_to',
     { position_mm: Number(targetPosition.value), speed: Math.round(speed.value) },
@@ -214,63 +227,65 @@ function moveToPosition() {
 }
 
 function moveToPreset(position: number) {
+  cancelManualMove()
   targetPosition.value = position
   sendCommand('lift.move_to', { position_mm: position, speed: Math.round(speed.value) }, '升降移动失败')
 }
 
 function goHome() {
+  cancelManualMove()
   targetPosition.value = 0
   sendCommand('lift.move_to', { position_mm: 0, speed: Math.round(speed.value) }, '升降归零失败')
 }
 
-let moveInterval: ReturnType<typeof setInterval> | null = null
-let lastStopSent = 0
-
 function startMove(direction: string, event?: PointerEvent) {
   event?.currentTarget instanceof HTMLElement && event.currentTarget.setPointerCapture(event.pointerId)
-  // Clear previous interval without sending stop — move_to overrides
-  // the target position directly.
-  if (moveInterval) {
-    clearInterval(moveInterval)
-    moveInterval = null
-  }
+  // A jog session is distinct from absolute move_to. Late pointer events from
+  // an earlier jog must not stop a later absolute move command.
+  cancelManualMove()
+  manualMoveActive = true
   const step = direction === 'up' ? 10 : -10
   moveInterval = setInterval(() => {
     const newPos = Math.max(-500, Math.min(1000, hardware.lift.position_mm + step))
     if (!sendCommand('lift.move_to', { position_mm: newPos, speed: Math.round(speed.value) }, '点动升降失败')) {
-      stopMove(false)
+      stopManualMove(false)
     }
   }, 100)
 }
 
-function stopMove(notifyOnFailure: boolean | MouseEvent = true) {
-  const shouldNotify = typeof notifyOnFailure === 'boolean' ? notifyOnFailure : true
-  if (moveInterval) {
-    clearInterval(moveInterval)
-    moveInterval = null
-  }
-  // Debounce: skip stops within 200ms to avoid paired mouseup+mouseleave
-  // double-firing, while still letting the explicit Stop button work.
+function sendLiftStop(reason: string, notifyOnFailure = true) {
   const now = Date.now()
   if (now - lastStopSent < 200) {
     return
   }
   lastStopSent = now
-  sendCommand('lift.stop', {}, '停止升降失败', shouldNotify)
+  sendCommand('lift.stop', { reason }, '停止升降失败', notifyOnFailure)
+}
+
+function stopManualMove(notifyOnFailure: boolean | MouseEvent = true) {
+  const shouldNotify = typeof notifyOnFailure === 'boolean' ? notifyOnFailure : true
+  if (!manualMoveActive && !moveInterval) {
+    return
+  }
+  cancelManualMove()
+  sendLiftStop('manual-jog-end', shouldNotify)
+}
+
+function requestStop() {
+  cancelManualMove()
+  sendLiftStop('operator-stop-button')
 }
 
 function enableLift() {
   sendCommand('lift.enable', {}, '升降使能失败')
 }
+
 function disableLift() {
   sendCommand('lift.disable', {}, '升降失能失败')
 }
 
 onUnmounted(() => {
-  if (moveInterval) {
-    clearInterval(moveInterval)
-    moveInterval = null
-  }
+  cancelManualMove()
 })
 </script>
 
@@ -797,3 +812,4 @@ h1 {
   }
 }
 </style>
+

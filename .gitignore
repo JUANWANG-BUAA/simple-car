@@ -48,6 +48,7 @@ Thumbs.db
 # Frontend
 web_frontend/node_modules/
 web_frontend/dist/
+web_backend/app/static/
 
 # Local analysis runtime outputs
 analysis/*

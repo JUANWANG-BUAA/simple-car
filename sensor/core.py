@@ -411,18 +411,24 @@ class SensorManagerV2:
             with self._lock:
                 if self._mode == 'simulation':
                     if self._sim_state['recording']:
+                        _log_warning("[SIMULATION] Recording already active; record request ignored")
                         return False
+                    _log_info("[SIMULATION] Starting recording...")
                     self._sim_state['recording'] = True
+                    _log_info("[SIMULATION] Recording started")
                     return True
 
                 if "kitti_recorder" in self._nodes:
+                    _log_warning("Recording already active; record request ignored")
                     return False
 
+                _log_info("Starting kitti recorder...")
                 proc = self._runtime.rosrun("kitti_recorder", "recorder.launch")
                 if proc is None:
                     _log_error("Failed to start kitti_recorder process")
                     return False
                 self._nodes["kitti_recorder"] = proc
+                _log_info(f"kitti_recorder started (PID: {proc.pid})")
                 return True
         finally:
             self._release_cmd_lock('record')
@@ -435,12 +441,21 @@ class SensorManagerV2:
         try:
             with self._lock:
                 if self._mode == 'simulation':
+                    if not self._sim_state['recording']:
+                        _log_warning("[SIMULATION] Recording stop requested while recorder is idle")
+                    else:
+                        _log_info("[SIMULATION] Stopping recording...")
                     self._sim_state['recording'] = False
+                    _log_info("[SIMULATION] Recording stopped")
                     return True
 
                 if "kitti_recorder" in self._nodes:
+                    _log_info("Stopping kitti recorder...")
                     self._runtime.kill(self._nodes["kitti_recorder"], "kitti_recorder")
                     del self._nodes["kitti_recorder"]
+                    _log_info("Recording stopped")
+                else:
+                    _log_warning("Recording stop requested while kitti_recorder is not running")
                 self._runtime.shutdown_expected_nodes(self.EXPECTED_ROLE_NODES["record"])
                 return True
         finally:
@@ -454,22 +469,27 @@ class SensorManagerV2:
         try:
             with self._lock:
                 if self._mode == 'simulation':
+                    _log_info(f"[SIMULATION] Starting replay loop={loop}")
                     self._sim_state['replaying'] = True
+                    _log_info("[SIMULATION] Replay started")
                     return True
 
                 if bag_file is None:
                     files = self._file_browser.get_bag_files()
                     if not files:
+                        _log_warning("Replay requested but no bag files were found")
                         return False
                     bag_file = files[-1]
 
                 loop_flag = "-l" if loop else ""
+                _log_info(f"Starting rosbag replay: file={bag_file} loop={loop}")
                 cmd = f"source {shlex.quote(self.ros_path)} && rosbag play {loop_flag} {shlex.quote(bag_file)}"
                 proc = self._runtime.cmd(["bash", "-c", cmd], pipe=True)
                 if proc is None:
                     _log_error("Failed to start rosbag replay process")
                     return False
                 self._replay_proc = proc
+                _log_info(f"rosbag replay started (PID: {proc.pid})")
                 return True
         finally:
             self._release_cmd_lock('replay')
@@ -482,15 +502,24 @@ class SensorManagerV2:
         try:
             with self._lock:
                 if self._mode == 'simulation':
+                    if not self._sim_state['replaying']:
+                        _log_warning("[SIMULATION] Replay stop requested while replay is idle")
+                    else:
+                        _log_info("[SIMULATION] Stopping replay...")
                     self._sim_state['replaying'] = False
+                    _log_info("[SIMULATION] Replay stopped")
                     return True
 
                 if self._replay_proc:
+                    _log_info("Stopping rosbag replay...")
                     try:
                         os.killpg(os.getpgid(self._replay_proc.pid), signal.SIGINT)
                     except OSError:
                         pass
                     self._replay_proc = None
+                    _log_info("Replay stopped")
+                else:
+                    _log_warning("Replay stop requested while rosbag replay is not running")
                 self._runtime.shutdown_expected_nodes(self.EXPECTED_ROLE_NODES["replay"])
                 return True
         finally:

@@ -12,6 +12,7 @@ from fastapi import WebSocketDisconnect
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from web_backend.app.api import websocket as ws_api
+from web_backend.app.api import websocket_commands as ws_commands
 from web_backend.app.services.broadcast import StateBroadcastService
 from web_backend.app.services.websocket import ConnectionManager
 
@@ -266,6 +267,70 @@ def test_command_registry_dispatches_payload_commands():
     finally:
         ws_api.manager = old_manager
         ws_api.hardware = old_hardware
+
+
+def test_lift_stop_logs_reason_and_dispatches():
+    manager = FakeManager()
+    hardware = SimpleNamespace(lift_stop=AsyncMock(return_value=None))
+    websocket = object()
+    logged = []
+
+    old_manager = ws_api.manager
+    old_hardware = ws_api.hardware
+    old_get_logger = ws_commands.get_backend_logger
+    try:
+        ws_api.manager = manager
+        ws_api.hardware = hardware
+        ws_commands.get_backend_logger = lambda: SimpleNamespace(info=logged.append)
+
+        run_async(
+            ws_api.handle_command(
+                websocket,
+                {"type": "lift.stop", "data": {"reason": "manual-jog-end"}},
+            )
+        )
+
+        hardware.lift_stop.assert_awaited_once_with()
+        assert logged == ["[WS] lift.stop reason=manual-jog-end"]
+        assert manager.personal_messages == [
+            (websocket, {"type": "lift.stop.result", "data": {"success": True}})
+        ]
+    finally:
+        ws_api.manager = old_manager
+        ws_api.hardware = old_hardware
+        ws_commands.get_backend_logger = old_get_logger
+
+
+def test_sensor_replay_logs_request_context():
+    manager = FakeManager()
+    hardware = SimpleNamespace(sensor_replay=AsyncMock(return_value=True))
+    websocket = object()
+    logged = []
+
+    old_manager = ws_api.manager
+    old_hardware = ws_api.hardware
+    old_get_logger = ws_commands.get_backend_logger
+    try:
+        ws_api.manager = manager
+        ws_api.hardware = hardware
+        ws_commands.get_backend_logger = lambda: SimpleNamespace(info=logged.append)
+
+        run_async(
+            ws_api.handle_command(
+                websocket,
+                {"type": "sensor.replay", "data": {"bag_file": "demo.bag", "loop": True}},
+            )
+        )
+
+        hardware.sensor_replay.assert_awaited_once_with(bag_file="demo.bag", loop=True)
+        assert logged == ["[WS] sensor.replay bag_file=demo.bag loop=True"]
+        assert manager.personal_messages == [
+            (websocket, {"type": "sensor.replay.result", "data": {"success": True}})
+        ]
+    finally:
+        ws_api.manager = old_manager
+        ws_api.hardware = old_hardware
+        ws_commands.get_backend_logger = old_get_logger
 
 
 def test_websocket_endpoint_requires_auth_before_commands(monkeypatch):
@@ -635,6 +700,7 @@ def test_get_state_payload_includes_hardware_mode():
         ("sequence.run", {"file": "seq_demo"}, "Invalid payload: file must end with .json"),
         ("gimbal.set_pos", {"axis": "bad", "degrees": 1}, "Invalid payload: axis must be one of: yaw, pitch, roll"),
         ("lift.move_to", {"position_mm": "bad"}, "Invalid payload: position_mm must be a number"),
+        ("lift.stop", {"reason": ""}, "Invalid payload: reason must be a non-empty string"),
         ("chassis.move", {"direction": "forward", "speed": "fast"}, "Invalid payload: speed must be a number"),
         ("sensor.replay", {"bag_file": 123}, "Invalid payload: bag_file must be a string"),
     ],

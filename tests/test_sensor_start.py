@@ -31,6 +31,14 @@ def _build_manager():
     return manager
 
 
+def _capture_sensor_logs(monkeypatch):
+    entries = {"info": [], "warning": [], "error": []}
+    monkeypatch.setattr(sensor_core, "_log_info", entries["info"].append)
+    monkeypatch.setattr(sensor_core, "_log_warning", entries["warning"].append)
+    monkeypatch.setattr(sensor_core, "_log_error", entries["error"].append)
+    return entries
+
+
 def test_real_start_returns_false_when_roscore_process_fails_to_launch(monkeypatch):
     manager = _build_manager()
     manager._runtime = SimpleNamespace(cmd=lambda _cmd: None, rosrun=lambda _pkg, _launch: None)
@@ -169,3 +177,102 @@ def test_replay_returns_false_when_subprocess_spawn_fails():
 
     assert manager.replay(None, loop=False) is False
     assert manager._replay_proc is None
+
+
+def test_record_logs_start_and_success(monkeypatch):
+    manager = _build_manager()
+    manager._mode = "real"
+    manager._cmd_locks = {"record": threading.Lock()}
+    manager._closing = False
+    manager._closed = False
+    manager._runtime = SimpleNamespace(rosrun=lambda _pkg, _launch: FakeProcess(3001))
+    logs = _capture_sensor_logs(monkeypatch)
+
+    assert manager.record() is True
+    assert manager._nodes["kitti_recorder"].pid == 3001
+    assert logs["info"] == [
+        "Starting kitti recorder...",
+        "kitti_recorder started (PID: 3001)",
+    ]
+    assert logs["warning"] == []
+    assert logs["error"] == []
+
+
+def test_stop_record_logs_stop_and_cleanup(monkeypatch):
+    manager = _build_manager()
+    manager._mode = "real"
+    manager._cmd_locks = {"stop_record": threading.Lock()}
+    manager._closing = False
+    manager._closed = False
+    manager._nodes = {"kitti_recorder": FakeProcess(3002)}
+    killed = []
+    shutdowns = []
+    manager._runtime = SimpleNamespace(
+        kill=lambda proc, name: killed.append((proc.pid, name)),
+        shutdown_expected_nodes=lambda nodes: shutdowns.append(list(nodes)),
+    )
+    logs = _capture_sensor_logs(monkeypatch)
+
+    assert manager.stop_record() is True
+    assert manager._nodes == {}
+    assert killed == [(3002, "kitti_recorder")]
+    assert shutdowns == [SensorManagerV2.EXPECTED_ROLE_NODES["record"]]
+    assert logs["info"] == [
+        "Stopping kitti recorder...",
+        "Recording stopped",
+    ]
+    assert logs["warning"] == []
+    assert logs["error"] == []
+
+
+def test_replay_logs_start_and_success(monkeypatch):
+    manager = _build_manager()
+    manager._mode = "real"
+    manager._cmd_locks = {"replay": threading.Lock()}
+    manager._closing = False
+    manager._closed = False
+    manager._replay_proc = None
+    manager._runtime = SimpleNamespace(cmd=lambda _cmd, pipe=False: FakeProcess(4001))
+    logs = _capture_sensor_logs(monkeypatch)
+
+    assert manager.replay("demo.bag", loop=True) is True
+    assert manager._replay_proc.pid == 4001
+    assert logs["info"] == [
+        "Starting rosbag replay: file=demo.bag loop=True",
+        "rosbag replay started (PID: 4001)",
+    ]
+    assert logs["warning"] == []
+    assert logs["error"] == []
+
+
+def test_stop_replay_logs_stop_and_cleanup(monkeypatch):
+    manager = _build_manager()
+    manager._mode = "real"
+    manager._cmd_locks = {"stop_replay": threading.Lock()}
+    manager._closing = False
+    manager._closed = False
+    manager._replay_proc = FakeProcess(4002)
+    shutdowns = []
+    killpg_calls = []
+    manager._runtime = SimpleNamespace(
+        shutdown_expected_nodes=lambda nodes: shutdowns.append(list(nodes)),
+    )
+    monkeypatch.setattr(sensor_core.os, "getpgid", lambda pid: pid, raising=False)
+    monkeypatch.setattr(
+        sensor_core.os,
+        "killpg",
+        lambda pgid, sig: killpg_calls.append((pgid, sig)),
+        raising=False,
+    )
+    logs = _capture_sensor_logs(monkeypatch)
+
+    assert manager.stop_replay() is True
+    assert manager._replay_proc is None
+    assert killpg_calls == [(4002, sensor_core.signal.SIGINT)]
+    assert shutdowns == [SensorManagerV2.EXPECTED_ROLE_NODES["replay"]]
+    assert logs["info"] == [
+        "Stopping rosbag replay...",
+        "Replay stopped",
+    ]
+    assert logs["warning"] == []
+    assert logs["error"] == []
