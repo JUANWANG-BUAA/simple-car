@@ -1,7 +1,7 @@
 <template>
   <div class="attitude-ball" ref="containerRef">
     <canvas ref="canvasRef"></canvas>
-    <div class="attitude-overlay">
+    <div v-if="showOverlay" class="attitude-overlay">
       <div class="attitude-label yaw">
         <span class="label">Yaw</span>
         <strong>{{ formatAngle(yaw) }}°</strong>
@@ -40,7 +40,8 @@ import {
 const props = defineProps({
   yaw: { type: Number, default: 0 },
   pitch: { type: Number, default: 0 },
-  roll: { type: Number, default: 0 }
+  roll: { type: Number, default: 0 },
+  showOverlay: { type: Boolean, default: true }
 })
 
 const containerRef = ref<HTMLDivElement>()

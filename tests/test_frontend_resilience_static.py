@@ -68,3 +68,18 @@ def test_log_views_force_mobile_page_header_left_alignment():
         assert "text-align: left;" in source
         assert ":deep(.heading-actions)" in source
         assert "justify-content: flex-start;" in source
+
+
+def test_gimbal_view_uses_mobile_inline_euler_summary_and_hides_ball_overlay():
+    gimbal_source = (ROOT / "web_frontend" / "src" / "views" / "GimbalView.vue").read_text(encoding="utf-8")
+    ball_source = (ROOT / "web_frontend" / "src" / "components" / "ui" / "AttitudeBall.vue").read_text(
+        encoding="utf-8"
+    )
+
+    assert ':show-overlay="false"' in gimbal_source
+    assert "attitude-inline-mobile" in gimbal_source
+    assert "Yaw {{ hardware.gimbal.yaw.toFixed(1) }}" in gimbal_source
+    assert "overflow-x: auto;" in gimbal_source
+    assert ".attitude-stack {" in gimbal_source
+    assert "showOverlay: { type: Boolean, default: true }" in ball_source
+    assert 'v-if="showOverlay"' in ball_source

@@ -26,7 +26,17 @@
         </template>
 
         <div class="attitude-3d">
-          <AttitudeBall :yaw="hardware.gimbal.yaw" :pitch="hardware.gimbal.pitch" :roll="hardware.gimbal.roll" />
+          <AttitudeBall
+            :yaw="hardware.gimbal.yaw"
+            :pitch="hardware.gimbal.pitch"
+            :roll="hardware.gimbal.roll"
+            :show-overlay="false"
+          />
+        </div>
+
+        <div class="attitude-inline-mobile font-mono">
+          Yaw {{ hardware.gimbal.yaw.toFixed(1) }}° / Pitch {{ hardware.gimbal.pitch.toFixed(1) }}° / Roll
+          {{ hardware.gimbal.roll.toFixed(1) }}°
         </div>
 
         <div class="attitude-stack">
@@ -298,13 +308,17 @@ h1 {
 
 .attitude-3d {
   margin-bottom: var(--space-3);
-  height: 220px;
+  height: 240px;
   border-radius: var(--radius-lg);
   overflow: hidden;
 }
 
 .attitude-3d :deep(.attitude-ball) {
   min-height: 0;
+}
+
+.attitude-inline-mobile {
+  display: none;
 }
 
 .attitude-stack {
@@ -636,8 +650,34 @@ h1 {
     grid-template-columns: 1fr;
   }
 
-  .axis-value {
-    text-align: left;
+  .attitude-3d {
+    height: 256px;
+  }
+
+  .attitude-inline-mobile {
+    display: block;
+    margin-bottom: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    background: var(--bg-tertiary);
+    border: 1px solid var(--separator);
+    border-radius: var(--radius-md);
+    color: var(--text-primary);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+    line-height: 1.4;
+    white-space: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .attitude-inline-mobile::-webkit-scrollbar {
+    display: none;
+  }
+
+  .attitude-stack {
+    display: none;
   }
 
   .preset-grid {
