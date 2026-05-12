@@ -360,7 +360,7 @@
             <!-- 文件夹选择 - 卡片列表版本（仅移动端显示） -->
             <div class="folder-select-cards">
               <div
-                v-for="folder in sensorStore.recordingFolders.slice(0, 5)"
+                v-for="folder in sensorStore.recordingFolders"
                 :key="folder.name"
                 class="folder-card"
                 :class="{ active: selectedFolderName === folder.name }"
@@ -2082,6 +2082,23 @@ onUnmounted(() => {
     overflow-x: hidden;
     overflow-y: auto;
     max-height: 240px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--accent) transparent;
+    padding-right: 4px;
+  }
+
+  .folder-select-cards::-webkit-scrollbar {
+    display: block;
+    width: 6px;
+  }
+
+  .folder-select-cards::-webkit-scrollbar-thumb {
+    background: var(--accent);
+    border-radius: 999px;
+  }
+
+  .folder-select-cards::-webkit-scrollbar-track {
+    background: transparent;
   }
 
   .folder-card {
