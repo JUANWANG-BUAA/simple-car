@@ -2079,11 +2079,11 @@ onUnmounted(() => {
 
   .folder-select-cards {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 1fr;
     max-width: 100%;
     overflow-x: hidden;
     overflow-y: auto;
-    max-height: 240px;
+    max-height: 320px;
     scrollbar-width: thin;
     scrollbar-color: var(--accent) transparent;
     padding-right: 4px;
@@ -2109,20 +2109,26 @@ onUnmounted(() => {
     max-width: none;
     padding: 12px 14px;
     box-sizing: border-box;
+    min-height: 72px;
+    justify-content: center;
   }
 
   .folder-card-date {
-    font-size: 12px;
+    font-size: 13px;
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-weight: 600;
   }
 
   .folder-card-name {
-    font-size: 13px;
-    line-height: 1.2;
+    font-size: 12px;
+    line-height: 1.35;
+    color: var(--text-secondary);
     max-width: 100%;
     white-space: normal;
     display: -webkit-box;
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+    -webkit-line-clamp: 1;
   }
 
   /* 文件夹内容列表优化 */

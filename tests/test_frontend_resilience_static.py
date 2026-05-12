@@ -48,12 +48,13 @@ def test_sensor_view_mobile_folder_cards_use_grid_instead_of_horizontal_strip():
     source = (ROOT / "web_frontend" / "src" / "views" / "SensorView.vue").read_text(encoding="utf-8")
 
     assert "sensorStore.recordingFolders.slice(0, 5)" not in source
-    assert "grid-template-columns: repeat(2, minmax(0, 1fr));" in source
+    assert "grid-template-columns: 1fr;" in source
     assert "overflow-x: hidden;" in source
     assert "overflow-y: auto;" in source
     assert "scrollbar-width: thin;" in source
     assert ".folder-select-cards::-webkit-scrollbar" in source
-    assert "-webkit-line-clamp: 2;" in source
+    assert "min-height: 72px;" in source
+    assert "-webkit-line-clamp: 1;" in source
     assert "background: var(--bg-tertiary);" in source
     assert "border: 1px solid var(--separator);" in source
 
