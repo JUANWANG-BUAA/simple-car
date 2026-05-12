@@ -2076,17 +2076,19 @@ onUnmounted(() => {
   }
 
   .folder-select-cards {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     max-width: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    max-height: 240px;
   }
 
   .folder-card {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
     padding: 12px 14px;
-
-    /* 关键：固定宽度，防止撑宽 */
-    width: 150px;
-    max-width: 150px;
-    min-width: 150px;
     box-sizing: border-box;
   }
 
@@ -2096,9 +2098,12 @@ onUnmounted(() => {
 
   .folder-card-name {
     font-size: 13px;
-
-    /* 关键：确保文字截断生效 */
+    line-height: 1.2;
     max-width: 100%;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
 
   /* 文件夹内容列表优化 */
@@ -2338,12 +2343,6 @@ onUnmounted(() => {
 
   .folder-card {
     padding: 10px 12px;
-
-    /* 关键：固定宽度，防止撑宽 */
-    width: 130px;
-    max-width: 130px;
-    min-width: 130px;
-    box-sizing: border-box;
   }
 
   .folder-card-date {
@@ -2352,8 +2351,6 @@ onUnmounted(() => {
 
   .folder-card-name {
     font-size: 12px;
-
-    /* 关键：确保文字截断生效 */
     max-width: 100%;
   }
 
