@@ -103,6 +103,41 @@ def test_real_start_returns_false_when_sensor_node_fails_to_launch(monkeypatch):
     assert manager._nodes == {}
 
 
+def test_real_start_returns_false_when_sensor_node_exits_early(monkeypatch):
+    manager = _build_manager()
+    manager._active_sensor_nodes = lambda: [("sensorgps", "pkg", "launch")]
+    cleanup = {"stopped": 0, "auto_update": 0}
+
+    manager._runtime = SimpleNamespace(
+        cmd=lambda _cmd: SimpleNamespace(pid=1002, poll=lambda: None),
+        rosrun=lambda _pkg, _launch: FakeProcess(2001, alive=False),
+    )
+    manager._real_stop = lambda: cleanup.__setitem__("stopped", cleanup["stopped"] + 1) or True
+    manager._start_auto_update = lambda: cleanup.__setitem__("auto_update", cleanup["auto_update"] + 1)
+    logs = _capture_sensor_logs(monkeypatch)
+    monkeypatch.setattr(sensor_core.time, "sleep", lambda _seconds: None)
+
+    assert manager._real_start() is False
+    assert cleanup == {"stopped": 1, "auto_update": 0}
+    assert manager._nodes == {}
+    assert any("exited early" in message for message in logs["error"])
+
+
+def test_real_start_rejects_invalid_ros_environment(monkeypatch):
+    manager = _build_manager()
+    manager._active_sensor_nodes = lambda: [("sensorgps", "pkg", "launch")]
+    manager._runtime = SimpleNamespace(
+        validate_ros_environment=lambda _packages: "bad ROS environment",
+        cmd=lambda _cmd: (_ for _ in ()).throw(AssertionError("roscore must not start")),
+        rosrun=lambda _pkg, _launch: (_ for _ in ()).throw(AssertionError("node must not start")),
+    )
+    manager._start_auto_update = lambda: (_ for _ in ()).throw(AssertionError("auto update must not start"))
+    logs = _capture_sensor_logs(monkeypatch)
+
+    assert manager._real_start() is False
+    assert logs["error"] == ["bad ROS environment"]
+
+
 def test_real_start_is_idempotent_when_ros_processes_are_alive(monkeypatch):
     manager = _build_manager()
     manager._roscore = FakeProcess(1002)

@@ -84,3 +84,44 @@ def test_runtime_rosrun_uses_path_based_workspace_setup(monkeypatch):
     assert "devel" in shell_cmd
     assert "setup.bash" in shell_cmd
     assert "../devel/setup.bash" not in shell_cmd
+
+
+def test_runtime_validate_ros_environment_rejects_zsh_setup_path():
+    manager = object.__new__(SensorManagerV2)
+    manager.workspace = "/tmp/ws/src"
+    manager.ros_path = "/opt/ros/melodic/setup.zsh"
+    runtime = SensorRuntime(manager)
+
+    error = runtime.validate_ros_environment(["simplecar_dummy_sensors"])
+
+    assert "bash setup script" in error
+    assert "setup.zsh" in error
+
+
+def test_runtime_validate_ros_environment_checks_package_visibility(tmp_path, monkeypatch):
+    workspace = tmp_path / "catkin_ws" / "src"
+    workspace.mkdir(parents=True)
+    workspace_setup = tmp_path / "catkin_ws" / "devel" / "setup.bash"
+    workspace_setup.parent.mkdir()
+    workspace_setup.write_text("# test workspace\n", encoding="utf-8")
+    ros_setup = tmp_path / "ros" / "setup.bash"
+    ros_setup.parent.mkdir()
+    ros_setup.write_text("# test ros\n", encoding="utf-8")
+
+    manager = object.__new__(SensorManagerV2)
+    manager.workspace = str(workspace)
+    manager.ros_path = str(ros_setup)
+    runtime = SensorRuntime(manager)
+    calls = []
+
+    def fake_run(cmd, **kwargs):
+        calls.append((cmd, kwargs))
+        return SimpleNamespace(returncode=1, stdout="", stderr="[rospack] Error: package not found")
+
+    monkeypatch.setattr(sensor_runtime.subprocess, "run", fake_run)
+
+    error = runtime.validate_ros_environment(["missing_pkg"])
+
+    assert "missing_pkg" in error
+    assert "package not found" in error
+    assert "rospack find missing_pkg" in calls[0][0][2]

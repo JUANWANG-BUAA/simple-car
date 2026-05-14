@@ -72,6 +72,9 @@ export SIMPLECAR_SENSOR_ROS_PATH=/opt/ros/melodic/setup.bash
 ```
 
 Then launch the backend from the same shell after sourcing ROS and the catkin workspace.
+Keep `SIMPLECAR_SENSOR_ROS_PATH` pointed at `setup.bash`: the backend launches
+ROS subprocesses through `bash -c`, even when your interactive shell is zsh.
+Per-process ROS launch output is written under `log_file/sensor_processes/`.
 
 ## Quick Checks
 

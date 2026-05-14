@@ -315,6 +315,9 @@ class HardwareManager:
 
         if self._logger:
             mode = self._sensor_service.mode if self._sensor_service else 'unknown'
+            profile = getattr(self._sensor_service, "profile", "unknown") if self._sensor_service else "unknown"
+            workspace = getattr(self._sensor_service, "workspace", "unknown") if self._sensor_service else "unknown"
+            ros_path = getattr(self._sensor_service, "ros_path", "unknown") if self._sensor_service else "unknown"
             if self._hardware_degraded:
                 degraded_text = ", ".join(self._hardware_degraded_subsystems)
                 self._logger.module('hardware').warning(
@@ -324,7 +327,10 @@ class HardwareManager:
                 self._logger.module('hardware').info(
                     f"Hardware mode={self._hardware_mode} degraded=False"
                 )
-            self._logger.module('hardware').info(f"HardwareManager: All singletons initialized (sensor mode: {mode})")
+            self._logger.module('hardware').info(
+                "HardwareManager: All singletons initialized "
+                f"(sensor mode={mode} profile={profile} workspace={workspace} ros_path={ros_path})"
+            )
 
     async def shutdown(self):
         """关闭硬件"""

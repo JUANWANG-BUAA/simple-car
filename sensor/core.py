@@ -237,6 +237,33 @@ class SensorManagerV2:
         except Exception:
             return False
 
+    def _process_exit_code(self, proc) -> Optional[int]:
+        if proc is None:
+            return None
+        try:
+            return proc.poll()
+        except Exception:
+            return None
+
+    def _wait_for_process_start(self, proc, name: str, grace_seconds: float = 1.0) -> bool:
+        time.sleep(grace_seconds)
+        exit_code = self._process_exit_code(proc)
+        if exit_code is None:
+            return True
+        _log_error(
+            f"Process '{name}' exited early with code {exit_code}; "
+            "check log_file/sensor_processes for ROS launch output"
+        )
+        return False
+
+    def _rosrun_process(self, pkg: str, launch: str, name: str):
+        try:
+            return self._runtime.rosrun(pkg, launch, name=name)
+        except TypeError as exc:
+            if "name" not in str(exc):
+                raise
+            return self._runtime.rosrun(pkg, launch)
+
     def _try_acquire_cmd_lock(self, name: str) -> bool:
         if self.is_closing_or_closed():
             return False
@@ -294,6 +321,14 @@ class SensorManagerV2:
     def _real_start(self) -> bool:
         """真实模式启动"""
         try:
+            active_nodes = self._active_sensor_nodes()
+            validate_environment = getattr(self._runtime, "validate_ros_environment", None)
+            if callable(validate_environment):
+                validation_error = validate_environment(pkg for _name, pkg, _launch in active_nodes)
+                if validation_error:
+                    _log_error(validation_error)
+                    return False
+
             if self._process_alive(self._roscore):
                 _log_warning("roscore already running; reusing existing process")
             else:
@@ -317,7 +352,6 @@ class SensorManagerV2:
                 self._roscore = None
                 return False
 
-            active_nodes = self._active_sensor_nodes()
             _log_info(f"Starting {len(active_nodes)} sensor nodes for profile '{self.profile}'...")
             for name, pkg, launch in active_nodes:
                 existing = self._nodes.get(name)
@@ -329,7 +363,7 @@ class SensorManagerV2:
                     self._nodes.pop(name, None)
 
                 _log_info(f"Starting node '{name}' ({pkg}/{launch})...")
-                self._nodes[name] = self._runtime.rosrun(pkg, launch)
+                self._nodes[name] = self._rosrun_process(pkg, launch, name)
                 if self._nodes[name]:
                     _log_info(f"Node '{name}' started (PID: {self._nodes[name].pid})")
                 else:
@@ -337,7 +371,10 @@ class SensorManagerV2:
                     self._nodes.pop(name, None)
                     self._real_stop()
                     return False
-                time.sleep(1)
+                if not self._wait_for_process_start(self._nodes[name], name):
+                    self._nodes.pop(name, None)
+                    self._real_stop()
+                    return False
 
             self._start_auto_update()
             _log_info("All sensor nodes started successfully")
@@ -422,10 +459,19 @@ class SensorManagerV2:
                     _log_warning("Recording already active; record request ignored")
                     return False
 
+                validate_environment = getattr(self._runtime, "validate_ros_environment", None)
+                if callable(validate_environment):
+                    validation_error = validate_environment(["kitti_recorder"])
+                    if validation_error:
+                        _log_error(validation_error)
+                        return False
+
                 _log_info("Starting kitti recorder...")
-                proc = self._runtime.rosrun("kitti_recorder", "recorder.launch")
+                proc = self._rosrun_process("kitti_recorder", "recorder.launch", "kitti_recorder")
                 if proc is None:
                     _log_error("Failed to start kitti_recorder process")
+                    return False
+                if not self._wait_for_process_start(proc, "kitti_recorder"):
                     return False
                 self._nodes["kitti_recorder"] = proc
                 _log_info(f"kitti_recorder started (PID: {proc.pid})")

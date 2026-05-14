@@ -10,7 +10,7 @@ import shlex
 import signal
 import subprocess
 from pathlib import Path
-from typing import TYPE_CHECKING, Dict, List, Optional
+from typing import TYPE_CHECKING, Dict, Iterable, List, Optional
 
 from .utils import _log_info, _log_warning
 
@@ -24,15 +24,26 @@ class SensorRuntime:
     def __init__(self, owner: "SensorManagerV2"):
         self._owner = owner
 
-    def cmd(self, cmd: List[str], pipe: bool = False) -> Optional[subprocess.Popen]:
+    def cmd(
+        self,
+        cmd: List[str],
+        pipe: bool = False,
+        log_path: Optional[Path] = None,
+    ) -> Optional[subprocess.Popen]:
         if self._owner.is_closing_or_closed():
             _log_warning("Refusing to spawn sensor subprocess while manager is closing")
             return None
+        log_handle = None
         try:
             kwargs = {}
             if hasattr(os, "setsid"):
                 kwargs["preexec_fn"] = os.setsid
-            if pipe:
+            if log_path is not None:
+                log_path.parent.mkdir(parents=True, exist_ok=True)
+                log_handle = open(log_path, "ab")
+                kwargs["stdout"] = log_handle
+                kwargs["stderr"] = subprocess.STDOUT
+            elif pipe:
                 kwargs["stdout"] = subprocess.PIPE
                 kwargs["stderr"] = subprocess.PIPE
             else:
@@ -42,6 +53,9 @@ class SensorRuntime:
         except Exception as e:
             _log_warning(f"Failed to spawn sensor subprocess {' '.join(cmd)}: {e}")
             return None
+        finally:
+            if log_handle is not None:
+                log_handle.close()
 
     def kill(self, proc: subprocess.Popen, name: str = "") -> None:
         if proc is None:
@@ -129,14 +143,60 @@ class SensorRuntime:
                     pass
                 return {"ok": False, "timed_out": True, "forced_kill": True}
 
-    def rosrun(self, pkg: str, launch: str) -> Optional[subprocess.Popen]:
-        workspace_setup = Path(self._owner.workspace).resolve().parent / "devel" / "setup.bash"
-        cmd = (
+    def ros_setup_command(self) -> str:
+        workspace_setup = self.workspace_setup_path()
+        return (
             f"source {shlex.quote(self._owner.ros_path)} && "
-            f"source {shlex.quote(str(workspace_setup))} && "
+            f"source {shlex.quote(str(workspace_setup))}"
+        )
+
+    def workspace_setup_path(self) -> Path:
+        return Path(self._owner.workspace).expanduser().resolve().parent / "devel" / "setup.bash"
+
+    def validate_ros_environment(self, packages: Iterable[str]) -> Optional[str]:
+        ros_path = Path(self._owner.ros_path).expanduser()
+        if ros_path.suffix != ".bash":
+            return (
+                f"ROS setup path must be a bash setup script because SimpleCar launches "
+                f"ROS with bash; got {self._owner.ros_path}"
+            )
+        if not ros_path.exists():
+            return f"ROS setup script does not exist: {self._owner.ros_path}"
+
+        workspace_setup = self.workspace_setup_path()
+        if not workspace_setup.exists():
+            return f"Catkin workspace setup script does not exist: {workspace_setup}"
+
+        setup_cmd = self.ros_setup_command()
+        for package in sorted(set(packages)):
+            result = subprocess.run(
+                ["bash", "-c", f"{setup_cmd} && rospack find {shlex.quote(package)}"],
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+            if result.returncode != 0:
+                stderr = (result.stderr or result.stdout or "").strip()
+                detail = f": {stderr}" if stderr else ""
+                return f"ROS package '{package}' is not visible after sourcing workspace{detail}"
+        return None
+
+    def process_log_path(self, name: str) -> Path:
+        safe_name = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in name)
+        return Path("log_file") / "sensor_processes" / f"{safe_name}.log"
+
+    def rosrun(self, pkg: str, launch: str, name: Optional[str] = None) -> Optional[subprocess.Popen]:
+        cmd = (
+            f"{self.ros_setup_command()} && "
             f"roslaunch {shlex.quote(pkg)} {shlex.quote(launch)}"
         )
-        proc = self.cmd(["bash", "-c", cmd])
+        log_path = self.process_log_path(name or f"{pkg}_{launch}")
+        try:
+            proc = self.cmd(["bash", "-c", cmd], log_path=log_path)
+        except TypeError as exc:
+            if "log_path" not in str(exc):
+                raise
+            proc = self.cmd(["bash", "-c", cmd])
         if proc:
-            _log_info(f"  [{pkg}/{launch}] PID: {proc.pid}")
+            _log_info(f"  [{pkg}/{launch}] PID: {proc.pid} log={log_path}")
         return proc
