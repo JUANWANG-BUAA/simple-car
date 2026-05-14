@@ -69,6 +69,18 @@ def test_sensor_view_recording_folder_dropdown_is_visible_in_dark_mode():
     assert "background: var(--panel);" in source
 
 
+def test_sensor_view_uses_long_timeouts_for_slow_lifecycle_commands():
+    source = (ROOT / "web_frontend" / "src" / "views" / "SensorView.vue").read_text(encoding="utf-8")
+
+    assert "const SENSOR_COMMAND_TIMEOUT_MS = 30000" in source
+    assert "const SENSOR_LONG_COMMAND_TIMEOUT_MS = 75000" in source
+    assert "sendSensorCommand('sensor.start', {}, SENSOR_LONG_COMMAND_TIMEOUT_MS)" in source
+    assert "sendSensorCommand('sensor.stop', {}, SENSOR_LONG_COMMAND_TIMEOUT_MS)" in source
+    assert "sendSensorCommand('sensor.kill_all', {}, SENSOR_LONG_COMMAND_TIMEOUT_MS)" in source
+    assert "handlers.error = (data) =>" in source
+    assert "clearPendingCommand(command)" in source
+
+
 def test_log_views_force_mobile_page_header_left_alignment():
     logs_source = (ROOT / "web_frontend" / "src" / "views" / "LogsView.vue").read_text(encoding="utf-8")
     stream_source = (ROOT / "web_frontend" / "src" / "views" / "LogStreamView.vue").read_text(encoding="utf-8")

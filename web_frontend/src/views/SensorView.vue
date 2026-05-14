@@ -488,6 +488,8 @@ const commandTimeouts = new Map()
 const selectedFolderName = ref('')
 const loadingFolders = ref(false)
 const expandedContents = ref(new Set())
+const SENSOR_COMMAND_TIMEOUT_MS = 30000
+const SENSOR_LONG_COMMAND_TIMEOUT_MS = 75000
 let folderRefreshInterval = null // 自动刷新定时器
 
 // 计算属性
@@ -585,7 +587,7 @@ function clearPendingCommand(command) {
   }
 }
 
-function sendSensorCommand(command, data = {}, timeoutMs = 20000) {
+function sendSensorCommand(command, data = {}, timeoutMs = SENSOR_COMMAND_TIMEOUT_MS) {
   if (sensorStore.isCommandPending) {
     return
   }
@@ -612,11 +614,11 @@ function sendSensorCommand(command, data = {}, timeoutMs = 20000) {
 
 // WebSocket 命令
 function startSensors() {
-  sendSensorCommand('sensor.start')
+  sendSensorCommand('sensor.start', {}, SENSOR_LONG_COMMAND_TIMEOUT_MS)
 }
 
 function stopSensors() {
-  sendSensorCommand('sensor.stop')
+  sendSensorCommand('sensor.stop', {}, SENSOR_LONG_COMMAND_TIMEOUT_MS)
 }
 
 function startRecord() {
@@ -640,7 +642,7 @@ function stopReplay() {
 
 function killAll() {
   if (confirm('确定要强制停止所有传感器进程吗？')) {
-    sendSensorCommand('sensor.kill_all')
+    sendSensorCommand('sensor.kill_all', {}, SENSOR_LONG_COMMAND_TIMEOUT_MS)
   }
 }
 
@@ -688,6 +690,16 @@ onMounted(() => {
   }
 
   // 命令结果处理器
+  handlers.error = (data) => {
+    if (!sensorStore.pendingCommand?.startsWith('sensor.')) {
+      return
+    }
+
+    const command = sensorStore.pendingCommand
+    clearPendingCommand(command)
+    toastStore.error('Sensor command failed', data.message || data.error || 'Command failed')
+  }
+
   const resultTypes = [
     'sensor.start.result',
     'sensor.stop.result',

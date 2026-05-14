@@ -6,11 +6,25 @@ from typing import Any, Callable, Optional
 class SensorControlService:
     """Wrap sensor-service commands behind the shared async executor."""
 
-    def __init__(self, exec_async: Callable, sensor_service_getter: Callable[[], Optional[object]]):
+    def __init__(
+        self,
+        exec_async: Callable,
+        sensor_service_getter: Callable[[], Optional[object]],
+        command_timeout: float = 60.0,
+        status_timeout: float = 5.0,
+    ):
         self._exec_async = exec_async
         self._get_sensor_service = sensor_service_getter
+        self._command_timeout = command_timeout
+        self._status_timeout = status_timeout
 
-    async def _call(self, method_name: str, *args, default: Any = False) -> Any:
+    async def _call(
+        self,
+        method_name: str,
+        *args,
+        default: Any = False,
+        timeout: Optional[float] = None,
+    ) -> Any:
         """Guard-and-delegate helper shared by all public methods.
 
         Returns ``default`` when the sensor service isn't available.
@@ -18,13 +32,18 @@ class SensorControlService:
         svc = self._get_sensor_service()
         if not svc:
             return default
-        return await self._exec_async(getattr(svc, method_name), *args)
+        return await self._exec_async(
+            getattr(svc, method_name),
+            *args,
+            timeout=timeout,
+            op_name=f"sensor.{method_name}",
+        )
 
     async def start(self) -> bool:
-        return await self._call('start')
+        return await self._call('start', timeout=self._command_timeout)
 
     async def stop(self) -> bool:
-        return await self._call('stop')
+        return await self._call('stop', timeout=self._command_timeout)
 
     async def record(self) -> bool:
         return await self._call('record')
@@ -39,7 +58,7 @@ class SensorControlService:
         return await self._call('stop_replay')
 
     async def kill_all(self) -> bool:
-        return await self._call('kill_all')
+        return await self._call('kill_all', timeout=self._command_timeout)
 
     async def status(self) -> dict:
         svc = self._get_sensor_service()
@@ -49,7 +68,11 @@ class SensorControlService:
         def _get_status():
             return svc.status().to_dict()
 
-        return await self._exec_async(_get_status)
+        return await self._exec_async(
+            _get_status,
+            timeout=self._status_timeout,
+            op_name="sensor.status",
+        )
 
     async def get_recording_folders(self) -> list:
         return await self._call('get_recording_folders', default=[])

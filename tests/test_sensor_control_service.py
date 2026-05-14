@@ -59,7 +59,7 @@ def fake_sensor():
 def exec_async():
     async def _exec(fn, *args, **kwargs):
         loop = asyncio.get_running_loop()
-        return await loop.run_in_executor(None, fn, *args, **kwargs)
+        return await loop.run_in_executor(None, fn, *args)
     return _exec
 
 
@@ -77,6 +77,49 @@ def service_no_sensor(exec_async):
 async def test_start(service):
     result = await service.start()
     assert result is True
+
+
+@pytest.mark.asyncio
+async def test_slow_sensor_lifecycle_commands_use_long_timeout(fake_sensor):
+    calls = []
+
+    async def exec_with_timeout(fn, *args, **kwargs):
+        calls.append((fn.__name__, kwargs.get("timeout"), kwargs.get("op_name")))
+        return fn(*args)
+
+    service = SensorControlService(
+        exec_with_timeout,
+        lambda: fake_sensor,
+        command_timeout=42.0,
+    )
+
+    assert await service.start() is True
+    assert await service.stop() is True
+    assert await service.kill_all() is True
+
+    assert calls == [
+        ("start", 42.0, "sensor.start"),
+        ("stop", 42.0, "sensor.stop"),
+        ("kill_all", 42.0, "sensor.kill_all"),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_sensor_status_uses_short_timeout(fake_sensor):
+    calls = []
+
+    async def exec_with_timeout(fn, *args, **kwargs):
+        calls.append((kwargs.get("timeout"), kwargs.get("op_name")))
+        return fn()
+
+    service = SensorControlService(
+        exec_with_timeout,
+        lambda: fake_sensor,
+        status_timeout=3.0,
+    )
+
+    assert await service.status() == {"mode": "simulation", "nodes": {}}
+    assert calls == [(3.0, "sensor.status")]
 
 
 @pytest.mark.asyncio
