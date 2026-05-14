@@ -1536,10 +1536,21 @@ onUnmounted(() => {
   padding: 8px 12px;
   border-radius: 8px;
   border: 1px solid var(--separator);
-  background: transparent;
+  background: var(--bg-primary);
   color: var(--text-primary);
   font-size: 13px;
   cursor: pointer;
+}
+
+.folder-dropdown option {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+:global(html[data-theme="dark"]) .folder-dropdown,
+:global(html[data-theme="dark"]) .folder-dropdown option {
+  background: var(--panel);
+  color: var(--text);
 }
 
 .folder-dropdown:focus {

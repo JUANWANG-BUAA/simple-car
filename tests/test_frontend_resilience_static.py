@@ -59,6 +59,16 @@ def test_sensor_view_mobile_folder_cards_use_grid_instead_of_horizontal_strip():
     assert "border: 1px solid var(--separator);" in source
 
 
+def test_sensor_view_recording_folder_dropdown_is_visible_in_dark_mode():
+    source = (ROOT / "web_frontend" / "src" / "views" / "SensorView.vue").read_text(encoding="utf-8")
+
+    assert ".folder-dropdown option" in source
+    assert "background: transparent;" not in source[source.index(".folder-dropdown {") : source.index(".folder-dropdown:focus")]
+    assert "background: var(--bg-primary);" in source
+    assert ':global(html[data-theme="dark"]) .folder-dropdown' in source
+    assert "background: var(--panel);" in source
+
+
 def test_log_views_force_mobile_page_header_left_alignment():
     logs_source = (ROOT / "web_frontend" / "src" / "views" / "LogsView.vue").read_text(encoding="utf-8")
     stream_source = (ROOT / "web_frontend" / "src" / "views" / "LogStreamView.vue").read_text(encoding="utf-8")
