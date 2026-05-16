@@ -1,5 +1,6 @@
 import js from '@eslint/js'
-import tseslint from 'typescript-eslint'
+import tsPlugin from '@typescript-eslint/eslint-plugin'
+import tsParser from '@typescript-eslint/parser'
 import vue from 'eslint-plugin-vue'
 import vueParser from 'vue-eslint-parser'
 
@@ -32,8 +33,6 @@ export default [
     ignores: ['node_modules/**', 'dist/**', '../web_backend/app/static/**']
   },
   js.configs.recommended,
-  ...tseslint.configs.recommended,
-  ...vue.configs['flat/recommended'],
   {
     files: ['src/**/*.{ts,vue,js}', 'vite.config.ts'],
     languageOptions: {
@@ -42,11 +41,17 @@ export default [
       globals: browserGlobals,
       parser: vueParser,
       parserOptions: {
-        parser: tseslint.parser,
+        parser: tsParser,
         extraFileExtensions: ['.vue']
       }
     },
+    plugins: {
+      '@typescript-eslint': tsPlugin,
+      vue
+    },
     rules: {
+      ...tsPlugin.configs.recommended.rules,
+      ...vue.configs.recommended.rules,
       'no-console': 'off',
       'no-undef': 'off',
       '@typescript-eslint/no-explicit-any': 'off',
