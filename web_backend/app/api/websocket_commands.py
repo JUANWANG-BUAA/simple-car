@@ -12,6 +12,7 @@ from .websocket_payloads import (
     validate_gimbal_set_pos,
     validate_lift_move_to,
     validate_lift_stop,
+    validate_recover_level,
     validate_sensor_replay,
     validate_sequence_run,
 )
@@ -30,6 +31,18 @@ def register_default_commands(
     send_message: SendMessage,
     send_success_result: SendSuccessResult,
 ) -> None:
+    async def send_sensor_result(websocket: WebSocket, cmd_type: str, success: bool):
+        data = {"success": success}
+        if success:
+            hardware = hardware_getter()
+            status_getter = getattr(hardware, "sensor_status", None)
+            if callable(status_getter):
+                try:
+                    data["status"] = await status_getter()
+                except Exception as exc:
+                    data["status_error"] = str(exc)
+        await send_message(websocket, f"{cmd_type}.result", data)
+
     @register_command("gimbal.set_pos")
     async def handle_gimbal_set_pos(websocket: WebSocket, data: dict):
         hardware = hardware_getter()
@@ -84,6 +97,13 @@ def register_default_commands(
         await hardware.gimbal_disable()
         await send_success_result(websocket, "gimbal.disable")
 
+    @register_command("gimbal.recover")
+    async def handle_gimbal_recover(websocket: WebSocket, data: dict):
+        hardware = hardware_getter()
+        data = validate_recover_level(data)
+        result = await hardware.gimbal_recover(level=data["level"])
+        await send_message(websocket, "gimbal.recover.result", result)
+
     @register_command("lift.move_to")
     async def handle_lift_move_to(websocket: WebSocket, data: dict):
         hardware = hardware_getter()
@@ -125,6 +145,13 @@ def register_default_commands(
         hardware = hardware_getter()
         await hardware.lift_disable()
         await send_success_result(websocket, "lift.disable")
+
+    @register_command("lift.recover")
+    async def handle_lift_recover(websocket: WebSocket, data: dict):
+        hardware = hardware_getter()
+        data = validate_recover_level(data)
+        result = await hardware.lift_recover(level=data["level"])
+        await send_message(websocket, "lift.recover.result", result)
 
     @register_command("chassis.move")
     async def handle_chassis_move(websocket: WebSocket, data: dict):
@@ -240,13 +267,13 @@ def register_default_commands(
     async def handle_sensor_start(websocket: WebSocket, _data: dict):
         hardware = hardware_getter()
         result = await hardware.sensor_start()
-        await send_success_result(websocket, "sensor.start", result)
+        await send_sensor_result(websocket, "sensor.start", result)
 
     @register_command("sensor.stop")
     async def handle_sensor_stop(websocket: WebSocket, _data: dict):
         hardware = hardware_getter()
         result = await hardware.sensor_stop()
-        await send_success_result(websocket, "sensor.stop", result)
+        await send_sensor_result(websocket, "sensor.stop", result)
 
     @register_command("sensor.record")
     async def handle_sensor_record(websocket: WebSocket, _data: dict):
@@ -255,7 +282,7 @@ def register_default_commands(
         if log:
             log.info("[WS] sensor.record")
         result = await hardware.sensor_record()
-        await send_success_result(websocket, "sensor.record", result)
+        await send_sensor_result(websocket, "sensor.record", result)
 
     @register_command("sensor.stop_record")
     async def handle_sensor_stop_record(websocket: WebSocket, _data: dict):
@@ -264,7 +291,7 @@ def register_default_commands(
         if log:
             log.info("[WS] sensor.stop_record")
         result = await hardware.sensor_stop_record()
-        await send_success_result(websocket, "sensor.stop_record", result)
+        await send_sensor_result(websocket, "sensor.stop_record", result)
 
     @register_command("sensor.replay")
     async def handle_sensor_replay(websocket: WebSocket, data: dict):
@@ -279,7 +306,7 @@ def register_default_commands(
             bag_file=data.get("bag_file"),
             loop=data.get("loop", False),
         )
-        await send_success_result(websocket, "sensor.replay", result)
+        await send_sensor_result(websocket, "sensor.replay", result)
 
     @register_command("sensor.stop_replay")
     async def handle_sensor_stop_replay(websocket: WebSocket, _data: dict):
@@ -288,13 +315,13 @@ def register_default_commands(
         if log:
             log.info("[WS] sensor.stop_replay")
         result = await hardware.sensor_stop_replay()
-        await send_success_result(websocket, "sensor.stop_replay", result)
+        await send_sensor_result(websocket, "sensor.stop_replay", result)
 
     @register_command("sensor.kill_all")
     async def handle_sensor_kill_all(websocket: WebSocket, _data: dict):
         hardware = hardware_getter()
         result = await hardware.sensor_kill_all()
-        await send_success_result(websocket, "sensor.kill_all", result)
+        await send_sensor_result(websocket, "sensor.kill_all", result)
 
     @register_command("sensor.status")
     async def handle_sensor_status(websocket: WebSocket, _data: dict):
@@ -304,6 +331,7 @@ def register_default_commands(
 
     @register_command("sensor.subscribe")
     async def handle_sensor_subscribe(websocket: WebSocket, _data: dict):
+        hardware = hardware_getter()
         manager = manager_getter()
         if not manager.has_sensor_subscription(websocket):
 
@@ -315,4 +343,8 @@ def register_default_commands(
 
             manager.register_sensor_subscription(websocket, sensor_callback)
 
+        status_getter = getattr(hardware, "sensor_status", None)
+        if callable(status_getter):
+            status = await status_getter()
+            await send_message(websocket, "sensor.status.update", status)
         await send_success_result(websocket, "sensor.subscribe")

@@ -105,6 +105,13 @@ def validate_lift_stop(data: dict) -> dict:
     }
 
 
+def validate_recover_level(data: dict) -> dict:
+    level = data.get("level", "driver")
+    if not isinstance(level, str) or level not in {"driver", "bus"}:
+        raise PayloadValidationError("level must be one of: driver, bus")
+    return {"level": level}
+
+
 def validate_chassis_move(data: dict) -> dict:
     direction = require_string(data, "direction")
     if direction not in {"forward", "backward", "stop"}:

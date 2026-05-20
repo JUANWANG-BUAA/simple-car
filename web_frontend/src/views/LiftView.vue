@@ -7,6 +7,12 @@
         </Badge>
         <Button variant="secondary" size="sm" @click="enableLift" :disabled="hardware.lift.enabled">使能</Button>
         <Button variant="secondary" size="sm" @click="disableLift" :disabled="!hardware.lift.enabled">失能</Button>
+        <Button variant="secondary" size="sm" @click="recoverLift('driver')" :disabled="recovering">
+          驱动恢复
+        </Button>
+        <Button variant="secondary" size="sm" @click="recoverLift('bus')" :disabled="recovering">
+          CAN重连
+        </Button>
         <Button variant="danger" size="sm" @click="requestStop">
           <Icon name="stop" size="sm" />
           停止
@@ -148,7 +154,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { Button, Badge, Icon, PageHeader } from '../components/ui'
 import { useLocalStorage } from '../composables/useLocalStorage'
 import { useHardwareStore } from '../stores/hardware'
@@ -158,9 +164,11 @@ import wsClient from '../utils/websocket'
 
 const hardware = useHardwareStore()
 const toastStore = useToastStore()
+type RecoverLevel = 'driver' | 'bus'
 
 const targetPosition = ref(0)
 const speed = ref(500)
+const recovering = ref(false)
 useLocalStorage('lift_settings', { position: targetPosition, speed }, { position: 0, speed: 500 })
 
 const MIN_HEIGHT = -500
@@ -284,7 +292,44 @@ function disableLift() {
   sendCommand('lift.disable', {}, '升降失能失败')
 }
 
+function recoverLift(level: RecoverLevel) {
+  cancelManualMove()
+  if (level === 'bus' && !window.confirm('CAN 重连会停止当前升降运动并重建总线连接，确认继续？')) {
+    return
+  }
+  recovering.value = true
+  if (!sendCommand('lift.recover', { level }, '升降恢复失败')) {
+    recovering.value = false
+  }
+}
+
+function onRecoverResult(data: { success?: boolean; level?: RecoverLevel; enabled?: boolean; position_mm?: number | null }) {
+  recovering.value = false
+  const label = data.level === 'bus' ? 'CAN 重连' : '驱动恢复'
+  const positionText = typeof data.position_mm === 'number' ? `当前位置 ${data.position_mm.toFixed(1)} mm` : undefined
+  if (data.success) {
+    toastStore.success(`升降${label}完成`, positionText)
+    return
+  }
+  toastStore.error(`升降${label}失败`, '请检查驱动、电源和 CAN 接线状态')
+}
+
+function onRecoverError(data: { message?: string }) {
+  if (!recovering.value) {
+    return
+  }
+  recovering.value = false
+  toastStore.error('升降恢复失败', data.message || '后端返回错误')
+}
+
+onMounted(() => {
+  wsClient.on('lift.recover.result', onRecoverResult)
+  wsClient.on('error', onRecoverError)
+})
+
 onUnmounted(() => {
+  wsClient.off('lift.recover.result', onRecoverResult)
+  wsClient.off('error', onRecoverError)
   cancelManualMove()
 })
 </script>

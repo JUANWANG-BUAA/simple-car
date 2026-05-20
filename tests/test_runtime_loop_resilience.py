@@ -130,3 +130,34 @@ def test_system_monitor_uses_non_blocking_cpu_percent(monkeypatch):
 
     assert calls == [None]
     assert resources.cpu_percent == 12.5
+
+
+def test_system_monitor_falls_back_to_shutil_disk_usage(monkeypatch):
+    disk_paths = []
+
+    class FakePsutil:
+        @staticmethod
+        def cpu_percent(interval=None):
+            return 12.5
+
+        @staticmethod
+        def virtual_memory():
+            return SimpleNamespace(used=8 * 1024**3, total=16 * 1024**3, percent=50.0)
+
+        @staticmethod
+        def disk_usage(path):
+            disk_paths.append(path)
+            raise SystemError("argument 1 (impossible<bad format char>)")
+
+    monkeypatch.setattr("sensor.system_monitor.psutil", FakePsutil)
+    monkeypatch.setattr(
+        "sensor.system_monitor.shutil.disk_usage",
+        lambda _path: SimpleNamespace(used=40 * 1024**3, total=100 * 1024**3),
+    )
+
+    resources = get_system_resources()
+
+    assert disk_paths
+    assert resources.disk_used_gb == 40
+    assert resources.disk_total_gb == 100
+    assert resources.disk_percent == 40

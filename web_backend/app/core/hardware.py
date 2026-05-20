@@ -408,6 +408,22 @@ class HardwareManager:
         """禁用云台电机（不关闭CAN连接，用于手动停止）"""
         await self._exec_async(self._motors.disable)
 
+    async def gimbal_recover(self, level: str = "driver") -> Dict:
+        """Recover gimbal driver or CAN bus."""
+        if level == "driver":
+            return await self._exec_async(
+                self._motors.recover_driver,
+                timeout=10.0,
+                op_name="gimbal.recover.driver",
+            )
+        if level == "bus":
+            return await self._exec_async(
+                self._motors.recover_bus,
+                timeout=20.0,
+                op_name="gimbal.recover.bus",
+            )
+        raise ValueError("level must be one of: driver, bus")
+
     # ==================== 升降控制 (mm, -500 to 1000) ====================
     async def lift_move_to(self, position_mm: float, speed: Optional[int] = None) -> bool:
         # 支持负位置：-500mm 到 1000mm
@@ -434,6 +450,22 @@ class HardwareManager:
     async def lift_disable(self):
         """禁用升降驱动器（不关闭CAN连接，用于手动停止）"""
         await self._exec_async(self._lift.disable)
+
+    async def lift_recover(self, level: str = "driver") -> Dict:
+        """Recover lift driver or CAN bus."""
+        if level == "driver":
+            return await self._exec_async(
+                self._lift.recover_driver,
+                timeout=10.0,
+                op_name="lift.recover.driver",
+            )
+        if level == "bus":
+            return await self._exec_async(
+                self._lift.recover_bus,
+                timeout=20.0,
+                op_name="lift.recover.bus",
+            )
+        raise ValueError("level must be one of: driver, bus")
 
     # ==================== 底盘控制 ====================
     async def chassis_move(self, direction: str, speed: float, steering: float = 0.0):

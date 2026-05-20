@@ -66,6 +66,117 @@ def test_lift_close_stops_before_disable_and_shutdown():
     assert calls == ["stop", "disable", "sleep", "clear", "join", "shutdown", "log"]
 
 
+def test_damiao_recover_bus_stops_and_disables_before_bus_shutdown():
+    calls = []
+
+    ctrl = object.__new__(MotorController)
+    ctrl.simulation = False
+    ctrl.channel = "can3"
+    ctrl.bitrate = 250000
+    ctrl.auto_sim_fallback = True
+    ctrl._lock = __import__("threading").RLock()
+    ctrl._enabled = True
+    ctrl.bus = type("BusStub", (), {"shutdown": lambda self: calls.append("shutdown")})()
+    ctrl._recv_thread = type(
+        "ThreadStub", (), {"join": lambda self, timeout=1.0: calls.append("join")}
+    )()
+    ctrl._running = type("EventStub", (), {"clear": lambda self: calls.append("clear")})()
+    ctrl.log = type(
+        "LogStub",
+        (),
+        {
+            "warning": lambda self, msg: calls.append("warning"),
+            "info": lambda self, msg: calls.append("info"),
+            "error": lambda self, msg: calls.append("error"),
+        },
+    )()
+    ctrl.stop = MethodType(lambda self: calls.append("stop") or True, ctrl)
+    ctrl._disable_all = MethodType(lambda self: calls.append("disable") or True, ctrl)
+    ctrl._enable_all = MethodType(lambda self: calls.append("enable") or True, ctrl)
+    ctrl._start_runtime_thread = MethodType(lambda self: calls.append("start_thread"), ctrl)
+
+    with patch(
+        "damiao.controller.init_can_with_fallback",
+        side_effect=lambda *args, **kwargs: (calls.append("init_bus") or object(), False),
+    ):
+        result = ctrl.recover_bus()
+
+    assert calls == [
+        "warning",
+        "stop",
+        "disable",
+        "clear",
+        "join",
+        "shutdown",
+        "init_bus",
+        "start_thread",
+        "enable",
+        "info",
+    ]
+    assert result["success"] is True
+    assert result["level"] == "bus"
+    assert result["enabled"] is True
+
+
+def test_lift_recover_bus_stops_without_disabling_before_bus_shutdown():
+    calls = []
+
+    ctrl = object.__new__(LiftController)
+    ctrl.simulation = False
+    ctrl.channel = "can1"
+    ctrl.bitrate = 250000
+    ctrl.auto_sim_fallback = True
+    ctrl._lock = __import__("threading").RLock()
+    ctrl._enabled = True
+    ctrl._position = 120000
+    ctrl.bus = type("BusStub", (), {"shutdown": lambda self: calls.append("shutdown")})()
+    ctrl._recv_thread = type(
+        "ThreadStub", (), {"join": lambda self, timeout=1.0: calls.append("join")}
+    )()
+    ctrl._running = type("EventStub", (), {"clear": lambda self: calls.append("clear")})()
+    ctrl.log = type(
+        "LogStub",
+        (),
+        {
+            "warning": lambda self, msg: calls.append("warning"),
+            "info": lambda self, msg: calls.append("info"),
+            "error": lambda self, msg: calls.append("error"),
+        },
+    )()
+    ctrl.stop = MethodType(lambda self: calls.append("stop") or True, ctrl)
+    ctrl._start_runtime_thread = MethodType(lambda self: calls.append("start_thread"), ctrl)
+
+    def init_driver(self):
+        calls.append("init_driver")
+        self._enabled = True
+
+    ctrl._init_driver = MethodType(init_driver, ctrl)
+    ctrl.query = MethodType(lambda self: calls.append("query") or self._position, ctrl)
+
+    with patch(
+        "lift.controller.init_can_with_fallback",
+        side_effect=lambda *args, **kwargs: (calls.append("init_bus") or object(), False),
+    ):
+        result = ctrl.recover_bus()
+
+    assert calls == [
+        "warning",
+        "stop",
+        "clear",
+        "join",
+        "shutdown",
+        "init_bus",
+        "start_thread",
+        "init_driver",
+        "query",
+        "info",
+    ]
+    assert "disable" not in calls
+    assert result["success"] is True
+    assert result["level"] == "bus"
+    assert result["position_mm"] == 12.0
+
+
 def test_damiao_close_runs_safe_pitch_guard_in_simulation_mode():
     calls = []
 

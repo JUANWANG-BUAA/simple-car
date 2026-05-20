@@ -301,6 +301,76 @@ def test_lift_stop_logs_reason_and_dispatches():
         ws_commands.get_backend_logger = old_get_logger
 
 
+def test_recover_commands_dispatch_with_level_and_return_result_payload():
+    manager = FakeManager()
+    hardware = SimpleNamespace(
+        gimbal_recover=AsyncMock(return_value={"success": True, "level": "driver"}),
+        lift_recover=AsyncMock(return_value={"success": True, "level": "bus"}),
+    )
+    websocket = object()
+
+    old_manager = ws_api.manager
+    old_hardware = ws_api.hardware
+    try:
+        ws_api.manager = manager
+        ws_api.hardware = hardware
+
+        run_async(
+            ws_api.handle_command(
+                websocket,
+                {"type": "gimbal.recover", "data": {"level": "driver"}},
+            )
+        )
+        run_async(
+            ws_api.handle_command(
+                websocket,
+                {"type": "lift.recover", "data": {"level": "bus"}},
+            )
+        )
+
+        hardware.gimbal_recover.assert_awaited_once_with(level="driver")
+        hardware.lift_recover.assert_awaited_once_with(level="bus")
+        assert manager.personal_messages == [
+            (websocket, {"type": "gimbal.recover.result", "data": {"success": True, "level": "driver"}}),
+            (websocket, {"type": "lift.recover.result", "data": {"success": True, "level": "bus"}}),
+        ]
+        assert "gimbal.recover" in ws_api.COMMAND_REGISTRY
+        assert "lift.recover" in ws_api.COMMAND_REGISTRY
+    finally:
+        ws_api.manager = old_manager
+        ws_api.hardware = old_hardware
+
+
+def test_recover_command_rejects_invalid_level():
+    manager = FakeManager()
+    hardware = SimpleNamespace(gimbal_recover=AsyncMock())
+    websocket = object()
+
+    old_manager = ws_api.manager
+    old_hardware = ws_api.hardware
+    try:
+        ws_api.manager = manager
+        ws_api.hardware = hardware
+
+        run_async(
+            ws_api.handle_command(
+                websocket,
+                {"type": "gimbal.recover", "data": {"level": "power"}},
+            )
+        )
+
+        hardware.gimbal_recover.assert_not_awaited()
+        assert manager.personal_messages == [
+            (
+                websocket,
+                {"type": "error", "data": {"message": "Invalid payload: level must be one of: driver, bus"}},
+            )
+        ]
+    finally:
+        ws_api.manager = old_manager
+        ws_api.hardware = old_hardware
+
+
 def test_sensor_replay_logs_request_context():
     manager = FakeManager()
     hardware = SimpleNamespace(sensor_replay=AsyncMock(return_value=True))
@@ -662,6 +732,39 @@ def test_sequence_status_and_sensor_status_payload_shape():
         ws_api.hardware = old_hardware
 
 
+def test_sensor_command_result_includes_fresh_status_when_available():
+    manager = FakeManager()
+    websocket = object()
+    hardware = SimpleNamespace(
+        sensor_record=AsyncMock(return_value=True),
+        sensor_status=AsyncMock(return_value={"record_status": "recording"}),
+    )
+
+    old_manager = ws_api.manager
+    old_hardware = ws_api.hardware
+    try:
+        ws_api.manager = manager
+        ws_api.hardware = hardware
+
+        run_async(ws_api.handle_command(websocket, {"type": "sensor.record", "data": {}}))
+
+        assert manager.personal_messages == [
+            (
+                websocket,
+                {
+                    "type": "sensor.record.result",
+                    "data": {
+                        "success": True,
+                        "status": {"record_status": "recording"},
+                    },
+                },
+            )
+        ]
+    finally:
+        ws_api.manager = old_manager
+        ws_api.hardware = old_hardware
+
+
 def test_get_state_payload_includes_hardware_mode():
     manager = FakeManager()
     websocket = object()
@@ -746,6 +849,39 @@ def test_sensor_subscribe_is_deduplicated_per_connection():
         message_types = [payload["type"] for _, payload in manager.personal_messages]
         assert message_types.count("sensor.subscribe.result") == 2
         assert "sensor.status.update" in message_types
+    finally:
+        ws_api.manager = old_manager
+        ws_api.hardware = old_hardware
+
+
+def test_sensor_subscribe_pushes_current_status_immediately():
+    manager = FakeManager()
+    websocket = object()
+    hardware = SimpleNamespace(
+        sensor_status=AsyncMock(return_value={"mode": "real", "record_status": "recording"}),
+    )
+
+    old_manager = ws_api.manager
+    old_hardware = ws_api.hardware
+    try:
+        ws_api.manager = manager
+        ws_api.hardware = hardware
+
+        run_async(ws_api.handle_command(websocket, {"type": "sensor.subscribe", "data": {}}))
+
+        assert manager.personal_messages == [
+            (
+                websocket,
+                {
+                    "type": "sensor.status.update",
+                    "data": {"mode": "real", "record_status": "recording"},
+                },
+            ),
+            (
+                websocket,
+                {"type": "sensor.subscribe.result", "data": {"success": True}},
+            ),
+        ]
     finally:
         ws_api.manager = old_manager
         ws_api.hardware = old_hardware

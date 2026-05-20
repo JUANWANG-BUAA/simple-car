@@ -149,6 +149,16 @@ class _MotorsSingleton(HardwareSingleton):
         cls._get_instance().disable()
 
     @classmethod
+    def recover_driver(cls):
+        """Recover motor driver protocol without rebuilding CAN."""
+        return cls._get_instance().recover_driver()
+
+    @classmethod
+    def recover_bus(cls):
+        """Recover by rebuilding CAN and restarting feedback."""
+        return cls._get_instance().recover_bus()
+
+    @classmethod
     def is_enabled(cls):
         """获取电机使能状态"""
         return cls._get_instance().is_enabled()

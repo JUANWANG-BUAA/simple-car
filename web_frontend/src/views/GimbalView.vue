@@ -9,6 +9,12 @@
         <Button variant="secondary" size="sm" @click="disableMotors" :disabled="!hardware.gimbal.enabled">
           失能
         </Button>
+        <Button variant="secondary" size="sm" @click="recoverGimbal('driver')" :disabled="recovering">
+          驱动恢复
+        </Button>
+        <Button variant="secondary" size="sm" @click="recoverGimbal('bus')" :disabled="recovering">
+          CAN重连
+        </Button>
         <Button variant="danger" size="sm" @click="stopAll">
           <Icon name="stop" size="sm" />
           停止
@@ -116,8 +122,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
+import { useToastStore } from '../stores/toast'
 import wsClient from '../utils/websocket'
 import { Badge, Button, Card, Icon, PageHeader } from '../components/ui'
 import { useLocalStorage } from '../composables/useLocalStorage'
@@ -126,13 +133,16 @@ import { clampAngle } from '../utils/helpers'
 const AttitudeBall = defineAsyncComponent(() => import('../components/ui/AttitudeBall.vue'))
 
 type PresetKey = 'level' | 'look_up' | 'look_down' | 'look_left' | 'look_right'
+type RecoverLevel = 'driver' | 'bus'
 
 const hardware = useHardwareStore()
+const toastStore = useToastStore()
 
 const yawValue = ref(0)
 const pitchValue = ref(0)
 const rollValue = ref(0)
 const velocity = ref(5)
+const recovering = ref(false)
 useLocalStorage('gimbal_settings',
   { yaw: yawValue, pitch: pitchValue, roll: rollValue, velocity },
   { yaw: 0, pitch: 0, roll: 0, velocity: 5 },
@@ -166,7 +176,9 @@ function axisPercent(value: number) {
 function sendCommand(type: string, payload?: Record<string, unknown>) {
   if (!wsClient.send(type, payload)) {
     hardware.addLog(`${type} 发送失败：WebSocket 未连接`, 'error')
+    return false
   }
+  return true
 }
 
 function sendBatch() {
@@ -225,6 +237,45 @@ function enableMotors() {
 function disableMotors() {
   sendCommand('gimbal.disable')
 }
+
+function recoverGimbal(level: RecoverLevel) {
+  if (level === 'bus' && !window.confirm('CAN 重连会停止当前云台运动并重建总线连接，确认继续？')) {
+    return
+  }
+  recovering.value = true
+  if (!sendCommand('gimbal.recover', { level })) {
+    recovering.value = false
+    toastStore.error('云台恢复失败', 'WebSocket 未连接，命令未发送')
+  }
+}
+
+function onRecoverResult(data: { success?: boolean; level?: RecoverLevel; enabled?: boolean }) {
+  recovering.value = false
+  const label = data.level === 'bus' ? 'CAN 重连' : '驱动恢复'
+  if (data.success) {
+    toastStore.success(`云台${label}完成`, data.enabled ? '云台已使能' : '云台仍未使能')
+    return
+  }
+  toastStore.error(`云台${label}失败`, '请检查驱动、电源和 CAN 接线状态')
+}
+
+function onRecoverError(data: { message?: string }) {
+  if (!recovering.value) {
+    return
+  }
+  recovering.value = false
+  toastStore.error('云台恢复失败', data.message || '后端返回错误')
+}
+
+onMounted(() => {
+  wsClient.on('gimbal.recover.result', onRecoverResult)
+  wsClient.on('error', onRecoverError)
+})
+
+onUnmounted(() => {
+  wsClient.off('gimbal.recover.result', onRecoverResult)
+  wsClient.off('error', onRecoverError)
+})
 </script>
 
 <style scoped lang="scss">

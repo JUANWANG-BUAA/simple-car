@@ -1,46 +1,68 @@
 <template>
   <div class="sensor-view">
-    <!-- 顶部状态栏 -->
-    <div class="status-header">
-      <div class="mode-badge" :class="sensorStore.mode">
-        <Icon :name="modeIcon" size="sm" />
-        <span class="mode-text">{{ modeText }}</span>
+    <!-- 顶部状态简报 -->
+    <section class="sensor-briefing" aria-label="传感器状态简报">
+      <div class="briefing-main">
+        <div>
+          <div class="briefing-eyebrow">SENSOR ARRAY</div>
+          <h2>传感器运行控制</h2>
+        </div>
+        <div class="briefing-status">
+          <div class="mode-badge" :class="sensorStore.mode">
+            <Icon :name="modeIcon" size="sm" />
+            <span class="mode-text">{{ modeText }}</span>
+          </div>
+
+          <div class="status-info" :class="sensorStore.statusClass">
+            <span class="status-dot"></span>
+            <span class="status-text">{{ sensorStore.statusText }}</span>
+          </div>
+        </div>
       </div>
 
-      <div class="status-info" :class="sensorStore.statusClass">
-        <span class="status-dot"></span>
-        <span class="status-text">{{ sensorStore.statusText }}</span>
+      <div class="status-header">
+        <div class="node-count">
+          <span class="count-value">{{ sensorStore.runningNodesCount }}/{{ sensorStore.totalNodesCount }}</span>
+          <span class="count-label">节点运行中</span>
+        </div>
+
+        <!-- 录制时长显示 -->
+        <div
+          v-if="sensorStore.recordingDurationText"
+          class="recording-duration"
+          :class="{ recording: sensorStore.isRecording }"
+        >
+          <Icon name="clock" size="sm" />
+          <span class="duration-label">{{ sensorStore.isRecording ? '录制中' : '已录制' }}</span>
+          <span class="duration-value">{{ sensorStore.recordingDurationText }}</span>
+        </div>
+
+        <div class="ros-stats">
+          <span class="ros-stat">
+            <Icon name="sensors" size="sm" />
+            <span class="stat-value">{{ sensorStore.runningRosNodesCount }}</span>
+            <span class="stat-label">ROS节点</span>
+          </span>
+          <span class="ros-stat">
+            <Icon name="sensors" size="sm" />
+            <span class="stat-value">{{ sensorStore.activeTopicsCount }}</span>
+            <span class="stat-label">Topics</span>
+          </span>
+        </div>
       </div>
 
-      <div class="node-count">
-        <span class="count-value">{{ sensorStore.runningNodesCount }}/{{ sensorStore.totalNodesCount }}</span>
-        <span class="count-label">节点运行中</span>
+      <div v-if="resourceCards.length" class="resource-strip" aria-label="系统资源">
+        <div v-for="resource in resourceCards" :key="resource.key" class="resource-tile">
+          <div class="resource-meta">
+            <span class="resource-label">{{ resource.label }}</span>
+            <span class="resource-value">{{ resource.value }}</span>
+          </div>
+          <div class="resource-track">
+            <span :style="{ width: resource.percent + '%' }"></span>
+          </div>
+        </div>
       </div>
-
-      <!-- 录制时长显示 -->
-      <div
-        v-if="sensorStore.recordingDurationText"
-        class="recording-duration"
-        :class="{ recording: sensorStore.isRecording }"
-      >
-        <Icon name="clock" size="sm" />
-        <span class="duration-label">{{ sensorStore.isRecording ? '录制中' : '已录制' }}</span>
-        <span class="duration-value">{{ sensorStore.recordingDurationText }}</span>
-      </div>
-
-      <div class="ros-stats" v-if="sensorStore.hasAnyRunning">
-        <span class="ros-stat">
-          <Icon name="sensors" size="sm" />
-          <span class="stat-value">{{ sensorStore.runningRosNodesCount }}</span>
-          <span class="stat-label">ROS节点</span>
-        </span>
-        <span class="ros-stat">
-          <Icon name="sensors" size="sm" />
-          <span class="stat-value">{{ sensorStore.activeTopicsCount }}</span>
-          <span class="stat-label">Topics</span>
-        </span>
-      </div>
-    </div>
+    </section>
 
     <!-- 操作按钮区 -->
     <div class="action-bar">
@@ -49,7 +71,7 @@
         <button
           class="btn btn-primary"
           @click="startSensors"
-          :disabled="sensorStore.hasAnyRunning || sensorStore.isCommandPending"
+          :disabled="sensorStore.hasAnyRunning || sensorStore.loading"
         >
           <Icon name="play" size="sm" />
           <span class="btn-label">打开传感器</span>
@@ -57,7 +79,7 @@
         <button
           class="btn btn-danger"
           @click="stopSensors"
-          :disabled="!sensorStore.hasAnyRunning || sensorStore.isCommandPending"
+          :disabled="!sensorStore.hasAnyRunning || sensorStore.loading"
         >
           <Icon name="stop" size="sm" />
           <span class="btn-label">关闭传感器</span>
@@ -69,7 +91,7 @@
         <button
           class="btn btn-record"
           @click="startRecord"
-          :disabled="!sensorStore.hasAnyRunning || sensorStore.isRecording || sensorStore.isCommandPending"
+          :disabled="!sensorStore.hasAnyRunning || sensorStore.isRecording || sensorStore.loading"
           :class="{ recording: sensorStore.isRecording }"
         >
           <Icon name="record" size="sm" />
@@ -78,7 +100,7 @@
         <button
           class="btn btn-secondary"
           @click="stopRecord"
-          :disabled="!sensorStore.isRecording || sensorStore.isCommandPending"
+          :disabled="!sensorStore.isRecording || sensorStore.loading"
         >
           <Icon name="stop" size="sm" />
           <span class="btn-label">停止录制</span>
@@ -90,7 +112,7 @@
         <button
           class="btn btn-replay"
           @click="startReplay"
-          :disabled="sensorStore.hasAnyRunning || sensorStore.isCommandPending || sensorStore.bagFiles.length === 0"
+          :disabled="sensorStore.hasAnyRunning || sensorStore.loading || sensorStore.bagFiles.length === 0"
           :class="{ replaying: sensorStore.isReplaying }"
         >
           <Icon name="play" size="sm" />
@@ -99,7 +121,7 @@
         <button
           class="btn btn-secondary"
           @click="stopReplay"
-          :disabled="!sensorStore.isReplaying || sensorStore.isCommandPending"
+          :disabled="!sensorStore.isReplaying || sensorStore.loading"
         >
           <Icon name="stop" size="sm" />
           <span class="btn-label">停止回放</span>
@@ -109,7 +131,7 @@
       <div class="spacer"></div>
 
       <!-- 强制停止 -->
-      <button class="btn btn-warning btn-kill" @click="killAll" :disabled="sensorStore.isCommandPending">
+      <button class="btn btn-warning btn-kill" @click="killAll" :disabled="sensorStore.loading">
         <Icon name="alert" size="sm" />
         <span class="btn-label">强制停止</span>
       </button>
@@ -342,7 +364,7 @@
         <div class="panel recording-browser-panel">
           <div class="panel-header">
             <h3>录制文件</h3>
-            <button class="btn-refresh" @click="refreshFolders" :disabled="loadingFolders">
+            <button class="btn-refresh" @click="refreshFolders" :disabled="loadingFolders" aria-label="刷新录制文件">
               <Icon name="chevron-down" size="sm" :class="{ spin: loadingFolders }" />
             </button>
           </div>
@@ -431,7 +453,9 @@
         <div v-if="sensorStore.errorMessage" class="panel error-panel">
           <div class="panel-header">
             <h3><Icon name="alert" size="sm" /> 错误</h3>
-            <button class="btn-close" @click="sensorStore.clearError"><Icon name="close" size="sm" /></button>
+            <button class="btn-close" @click="sensorStore.clearError" aria-label="关闭错误提示">
+              <Icon name="close" size="sm" />
+            </button>
           </div>
           <div class="panel-content">
             <p class="error-message">{{ sensorStore.errorMessage }}</p>
@@ -503,6 +527,46 @@ const modeText = computed(() => {
 
 const sensorNodes = computed(() => {
   return Object.values(sensorStore.nodes)
+})
+
+function clampPercent(value) {
+  const number = Number(value)
+  if (!Number.isFinite(number)) return 0
+  return Math.max(0, Math.min(100, number))
+}
+
+function formatResourceValue(used, total) {
+  const usedNumber = Number(used)
+  const totalNumber = Number(total)
+  if (!Number.isFinite(usedNumber) || !Number.isFinite(totalNumber) || totalNumber <= 0) {
+    return '无数据'
+  }
+  return `${usedNumber.toFixed(1)} / ${totalNumber.toFixed(1)} GB`
+}
+
+const resourceCards = computed(() => {
+  const resources = sensorStore.systemResources
+  if (!resources) return []
+  return [
+    {
+      key: 'cpu',
+      label: 'CPU',
+      value: `${clampPercent(resources.cpu_percent).toFixed(0)}%`,
+      percent: clampPercent(resources.cpu_percent)
+    },
+    {
+      key: 'memory',
+      label: '内存',
+      value: formatResourceValue(resources.memory_used_gb, resources.memory_total_gb),
+      percent: clampPercent(resources.memory_percent)
+    },
+    {
+      key: 'disk',
+      label: '磁盘',
+      value: formatResourceValue(resources.disk_used_gb, resources.disk_total_gb),
+      percent: clampPercent(resources.disk_percent)
+    }
+  ]
 })
 
 // 节点图标映射
@@ -587,6 +651,27 @@ function clearPendingCommand(command) {
   }
 }
 
+async function refreshSensorStatus() {
+  const sent = wsClient.connected.value && wsClient.send('sensor.status')
+  if (!sent) {
+    await sensorStore.fetchStatus()
+  }
+}
+
+function subscribeSensorStatus() {
+  if (wsClient.connected.value) {
+    wsClient.send('sensor.subscribe')
+  }
+}
+
+async function syncSensorStatusNow() {
+  await sensorStore.fetchStatus()
+  subscribeSensorStatus()
+  if (wsClient.connected.value) {
+    wsClient.send('sensor.status')
+  }
+}
+
 function sendSensorCommand(command, data = {}, timeoutMs = SENSOR_COMMAND_TIMEOUT_MS) {
   if (sensorStore.isCommandPending) {
     return
@@ -661,24 +746,10 @@ const operationNames = {
 }
 
 onMounted(() => {
-  // 请求初始状态
-  wsClient.send('sensor.status')
-
-  // 订阅传感器状态更新
-  wsClient.send('sensor.subscribe')
-
-  // 加载录制文件夹列表
-  refreshFolders()
-
-  // 启动自动刷新（每5秒刷新一次文件夹列表）
-  folderRefreshInterval = setInterval(() => {
-    // 静默刷新，不显示加载状态
-    sensorStore.fetchRecordingFolders()
-    // 如果选中了文件夹，也刷新内容
-    if (sensorStore.selectedFolder) {
-      sensorStore.fetchFolderContents(sensorStore.selectedFolder)
-    }
-  }, 5000)
+  handlers.connected = () => {
+    subscribeSensorStatus()
+    refreshSensorStatus()
+  }
 
   // 注册状态更新处理器
   handlers['sensor.status'] = (data) => {
@@ -716,35 +787,51 @@ onMounted(() => {
       const opName = operationNames[type] || '操作'
 
       if (data.success) {
-        // 成功提示
         toastStore.success(`${opName}成功`, data.message)
 
-        // 特殊处理：关闭传感器或强制停止时清除录制时长
+        if (data.status) {
+          sensorStore.updateStatus(data.status)
+        }
+
         if (type === 'sensor.stop.result' || type === 'sensor.kill_all.result') {
           sensorStore.clearRecordingDuration()
         }
-        // 特殊处理：开始录制成功时清除上次的时长记录
         if (type === 'sensor.record.result') {
           sensorStore.lastRecordingDuration = 0
         }
       } else {
-        // 失败提示
         toastStore.error(`${opName}失败`, data.message || data.error || '请检查后端日志')
       }
 
-      // 操作完成后刷新状态
-      wsClient.send('sensor.status')
-      // 录制相关操作后刷新文件夹列表
+      if (!data.status) {
+        refreshSensorStatus()
+      }
       if (type.includes('record')) {
         refreshFolders()
       }
     }
   })
 
-  // 注册所有处理器
+  // 注册所有处理器后再请求/订阅状态，避免初始状态帧丢失
   Object.entries(handlers).forEach(([type, handler]) => {
     wsClient.on(type, handler)
   })
+
+  void syncSensorStatusNow()
+
+  // 加载录制文件夹列表
+  refreshFolders()
+
+  // 启动自动刷新（每5秒刷新一次文件夹列表）
+  folderRefreshInterval = setInterval(() => {
+    // 静默刷新，不显示加载状态
+    sensorStore.fetchRecordingFolders()
+    // 如果选中了文件夹，也刷新内容
+    if (sensorStore.selectedFolder) {
+      sensorStore.fetchFolderContents(sensorStore.selectedFolder)
+    }
+  }, 5000)
+
 })
 
 onUnmounted(() => {
@@ -772,16 +859,58 @@ onUnmounted(() => {
   height: 100%;
 }
 
-/* 状态头部 */
-.status-header {
+/* 状态简报 */
+.sensor-briefing {
   display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 12px 16px;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
   background: var(--bg-primary);
   border: 1px solid var(--separator);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
+}
+
+.briefing-main {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+}
+
+.briefing-eyebrow {
+  margin: 0 0 4px;
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: 0;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.briefing-main h2 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 22px;
+  line-height: 1.18;
+  font-weight: 700;
+}
+
+.briefing-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.status-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex-wrap: wrap;
 }
 
 .mode-badge {
@@ -877,17 +1006,7 @@ onUnmounted(() => {
 .recording-duration.recording {
   background: var(--danger-subtle);
   color: var(--danger);
-  animation: recording-pulse 2s infinite;
-}
-
-@keyframes recording-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(192, 57, 43, 0.28);
-  }
-  50% {
-    box-shadow: 0 0 0 6px rgba(192, 57, 43, 0);
-  }
+  box-shadow: inset 0 0 0 1px var(--danger);
 }
 
 .duration-icon {
@@ -909,10 +1028,8 @@ onUnmounted(() => {
 .ros-stats {
   display: flex;
   align-items: center;
-  gap: 16px;
-  margin-left: auto;
-  padding-left: 16px;
-  border-left: 1px solid var(--separator);
+  gap: 10px;
+  margin-left: 0;
 }
 
 .ros-stat {
@@ -933,6 +1050,63 @@ onUnmounted(() => {
 
 .stat-label {
   color: var(--text-secondary);
+}
+
+.resource-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.resource-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--separator);
+  border-radius: 8px;
+  background: var(--surface-soft);
+}
+
+.resource-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.resource-label {
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.resource-value {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-primary);
+  font-weight: 600;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resource-track {
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--track);
+}
+
+.resource-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-blue);
+  transition: width var(--duration-normal) var(--ease-out);
 }
 
 /* 操作栏 */
@@ -1012,17 +1186,7 @@ onUnmounted(() => {
 
 .btn-record.recording {
   background: var(--danger);
-  animation: recording-pulse 1.5s infinite;
-}
-
-@keyframes recording-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(192, 57, 43, 0.28);
-  }
-  50% {
-    box-shadow: 0 0 0 8px rgba(192, 57, 43, 0);
-  }
+  box-shadow: inset 0 0 0 1px var(--danger-strong);
 }
 
 .btn-record:hover:not(:disabled) {
@@ -1677,16 +1841,8 @@ onUnmounted(() => {
 
 .spin {
   display: inline-block;
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+  transform: rotate(180deg);
+  transition: transform var(--duration-slow) var(--ease-out);
 }
 
 .folder-contents {
@@ -1978,11 +2134,27 @@ onUnmounted(() => {
     gap: 12px;
   }
 
+  .sensor-briefing {
+    padding: 12px;
+  }
+
+  .briefing-main {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .briefing-status {
+    justify-content: flex-start;
+  }
+
+  .resource-strip {
+    grid-template-columns: 1fr;
+  }
+
   /* 状态栏优化 */
   .status-header {
     flex-wrap: wrap;
     gap: 8px;
-    padding: 10px 12px;
   }
 
   .mode-badge {
@@ -2333,8 +2505,12 @@ onUnmounted(() => {
 
 /* 小屏手机额外优化 */
 @media (max-width: 480px) {
-  .status-header {
-    padding: 8px 10px;
+  .sensor-briefing {
+    padding: 10px;
+  }
+
+  .briefing-main h2 {
+    font-size: 20px;
   }
 
   .mode-badge,
@@ -2444,7 +2620,7 @@ onUnmounted(() => {
   gap: var(--space-3);
 }
 
-.status-header,
+.sensor-briefing,
 .action-bar,
 .panel {
   border: 1px solid var(--separator);
@@ -2452,7 +2628,6 @@ onUnmounted(() => {
   box-shadow: var(--shadow-card);
 }
 
-.status-header,
 .action-bar {
   padding: var(--space-3) var(--space-4);
 }

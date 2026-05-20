@@ -305,6 +305,24 @@ export const useSensorStore = defineStore('sensors', () => {
     errorMessage.value = null
   }
 
+  async function fetchStatus(): Promise<boolean> {
+    setLoading(true)
+    try {
+      const response = await apiFetch('/api/sensors/status')
+      if (!response.ok) {
+        return false
+      }
+      const data = await response.json()
+      updateStatus(data)
+      return true
+    } catch (e) {
+      console.error('Failed to fetch sensor status:', e)
+      return false
+    } finally {
+      setLoading(false)
+    }
+  }
+
   function reset() {
     mode.value = 'simulation'
     available.value = true
@@ -448,6 +466,7 @@ export const useSensorStore = defineStore('sensors', () => {
     stopRecordingTimer,
     clearRecordingDuration,
     clearError,
+    fetchStatus,
     reset,
     toggleNodeExpand,
     isNodeExpanded,

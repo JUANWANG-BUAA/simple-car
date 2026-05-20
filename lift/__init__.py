@@ -168,6 +168,16 @@ class _LiftSingleton(HardwareSingleton):
         cls._get_instance().disable()
 
     @classmethod
+    def recover_driver(cls):
+        """Recover lift driver protocol without rebuilding CAN."""
+        return cls._get_instance().recover_driver()
+
+    @classmethod
+    def recover_bus(cls):
+        """Recover by rebuilding CAN and restarting feedback."""
+        return cls._get_instance().recover_bus()
+
+    @classmethod
     def home(cls):
         """回零位"""
         cls._get_instance().home()

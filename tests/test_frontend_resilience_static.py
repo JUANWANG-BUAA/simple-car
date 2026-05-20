@@ -81,6 +81,32 @@ def test_sensor_view_uses_long_timeouts_for_slow_lifecycle_commands():
     assert "clearPendingCommand(command)" in source
 
 
+def test_sensor_view_hydrates_and_resubscribes_status_after_refresh():
+    view_source = (ROOT / "web_frontend" / "src" / "views" / "SensorView.vue").read_text(encoding="utf-8")
+    store_source = (ROOT / "web_frontend" / "src" / "stores" / "sensors.ts").read_text(encoding="utf-8")
+
+    assert "async function fetchStatus()" in store_source
+    assert "apiFetch('/api/sensors/status')" in store_source
+    assert "handlers.connected = () =>" in view_source
+    assert "void syncSensorStatusNow()" in view_source
+    assert "sensorStore.updateStatus(data.status)" in view_source
+    assert "if (!data.status)" in view_source
+    assert "sensorStore.loading" in view_source
+    assert view_source.index("Object.entries(handlers)") < view_source.index("void syncSensorStatusNow()")
+
+
+def test_sensor_view_exposes_resource_briefing_without_infinite_animation():
+    source = (ROOT / "web_frontend" / "src" / "views" / "SensorView.vue").read_text(encoding="utf-8")
+
+    assert "sensor-briefing" in source
+    assert "SENSOR ARRAY" in source
+    assert "const resourceCards = computed" in source
+    assert "resource-strip" in source
+    assert "resource-track" in source
+    assert "sensorStore.systemResources" in source
+    assert "infinite" not in source
+
+
 def test_log_views_force_mobile_page_header_left_alignment():
     logs_source = (ROOT / "web_frontend" / "src" / "views" / "LogsView.vue").read_text(encoding="utf-8")
     stream_source = (ROOT / "web_frontend" / "src" / "views" / "LogStreamView.vue").read_text(encoding="utf-8")
@@ -105,3 +131,20 @@ def test_gimbal_view_uses_mobile_inline_euler_summary_and_hides_ball_overlay():
     assert ".attitude-stack {" in gimbal_source
     assert "showOverlay: { type: Boolean, default: true }" in ball_source
     assert 'v-if="showOverlay"' in ball_source
+
+
+def test_gimbal_and_lift_views_expose_recover_controls_and_results():
+    gimbal_source = (ROOT / "web_frontend" / "src" / "views" / "GimbalView.vue").read_text(encoding="utf-8")
+    lift_source = (ROOT / "web_frontend" / "src" / "views" / "LiftView.vue").read_text(encoding="utf-8")
+
+    for source, command, result in (
+        (gimbal_source, "gimbal.recover", "gimbal.recover.result"),
+        (lift_source, "lift.recover", "lift.recover.result"),
+    ):
+        assert "驱动恢复" in source
+        assert "CAN重连" in source
+        assert "type RecoverLevel = 'driver' | 'bus'" in source
+        assert f"'{command}'" in source
+        assert f"'{result}'" in source
+        assert "window.confirm" in source
+        assert "recovering" in source

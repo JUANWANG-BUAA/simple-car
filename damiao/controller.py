@@ -157,6 +157,96 @@ class MotorController:
     def _send_frame(self, can_id, data, extended=False):
         return send_can_frame(self.bus, self.log, can_id, data, extended)
 
+    def _start_runtime_thread(self):
+        self._running.set()
+        if self.simulation:
+            self._sim_thread = threading.Thread(target=self._sim_loop, daemon=True)
+            self._sim_thread.start()
+            return
+
+        self._recv_thread = threading.Thread(target=self._recv_loop, daemon=True)
+        self._recv_thread.start()
+        time.sleep(0.5)
+
+    def _join_runtime_thread(self):
+        self._running.clear()
+        thread = getattr(self, "_sim_thread" if self.simulation else "_recv_thread", None)
+        if thread:
+            thread.join(timeout=1.0)
+
+    def _build_recover_result(self, level: str, success: bool, steps: List[Dict[str, Any]]):
+        return {
+            "success": bool(success),
+            "level": level,
+            "simulation": bool(self.simulation),
+            "enabled": self.is_enabled(),
+            "steps": steps,
+        }
+
+    def recover_driver(self):
+        """Recover the motor driver protocol without rebuilding the CAN bus."""
+        self.log.warning("Gimbal driver recovery requested")
+        steps: List[Dict[str, Any]] = []
+
+        stop_ok = bool(self.stop())
+        steps.append({"name": "stop", "success": stop_ok})
+
+        disable_ok = bool(self._disable_all())
+        steps.append({"name": "disable", "success": disable_ok})
+        time.sleep(0.1)
+
+        enable_ok = bool(self._enable_all())
+        steps.append({"name": "enable", "success": enable_ok})
+
+        success = disable_ok and enable_ok
+        if success:
+            self.log.info("Gimbal driver recovery completed")
+        else:
+            self.log.error("Gimbal driver recovery failed")
+        return self._build_recover_result("driver", success, steps)
+
+    def recover_bus(self):
+        """Recover by rebuilding the CAN bus and restarting the feedback thread."""
+        self.log.warning("Gimbal CAN bus recovery requested")
+        steps: List[Dict[str, Any]] = []
+
+        stop_ok = bool(self.stop())
+        steps.append({"name": "stop", "success": stop_ok})
+
+        disable_ok = bool(self._disable_all())
+        steps.append({"name": "disable", "success": disable_ok})
+
+        self._join_runtime_thread()
+        steps.append({"name": "stop_feedback_thread", "success": True})
+
+        if self.bus:
+            self.bus.shutdown()
+        self.bus = None
+        steps.append({"name": "shutdown_bus", "success": True})
+
+        if not self.simulation:
+            self.bus, fallback = init_can_with_fallback(
+                self.channel, self.bitrate, self.auto_sim_fallback, self.log, check=True
+            )
+            if fallback:
+                self.simulation = True
+            steps.append({"name": "init_bus", "success": self.bus is not None or self.simulation})
+        else:
+            steps.append({"name": "init_bus", "success": True})
+
+        self._start_runtime_thread()
+        steps.append({"name": "start_feedback_thread", "success": True})
+
+        enable_ok = bool(self._enable_all())
+        steps.append({"name": "enable", "success": enable_ok})
+
+        success = disable_ok and enable_ok
+        if success:
+            self.log.info("Gimbal CAN bus recovery completed")
+        else:
+            self.log.error("Gimbal CAN bus recovery failed")
+        return self._build_recover_result("bus", success, steps)
+
     def _recv_loop(self):
         """CAN接收线程 - 同时处理定时状态查询"""
         last_query_time = 0

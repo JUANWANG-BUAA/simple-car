@@ -5,6 +5,7 @@
 
 import os
 import platform
+import shutil
 import time
 
 try:
@@ -44,11 +45,7 @@ def get_system_resources() -> SystemResources:
         return SystemResources()
 
     try:
-        if platform.system() == 'Windows':
-            disk_path = os.path.splitdrive(os.getcwd())[0] + '\\'
-        else:
-            disk_path = '/'
-        disk = psutil.disk_usage(disk_path)
+        disk = _get_disk_usage()
         disk_used_gb = disk.used / (1024**3)
         disk_total_gb = disk.total / (1024**3)
         disk_percent = disk.percent
@@ -65,6 +62,38 @@ def get_system_resources() -> SystemResources:
         disk_used_gb=disk_used_gb,
         disk_total_gb=disk_total_gb
     )
+
+
+def _get_disk_usage():
+    """Return disk usage with a stdlib fallback for broken psutil builds."""
+    disk_path = _disk_usage_path()
+    try:
+        return psutil.disk_usage(disk_path)
+    except Exception:
+        usage = shutil.disk_usage(disk_path)
+        percent = (usage.used / usage.total * 100) if usage.total else 0.0
+        return SystemResourcesDiskUsage(
+            used=usage.used,
+            total=usage.total,
+            percent=percent,
+        )
+
+
+def _disk_usage_path() -> str:
+    """Pick a stable root path for disk usage across Windows and Linux."""
+    if platform.system() != 'Windows':
+        return '/'
+    drive = os.path.splitdrive(os.getcwd())[0]
+    return f"{drive}\\" if drive else os.path.abspath(os.sep)
+
+
+class SystemResourcesDiskUsage:
+    """Small adapter matching the psutil disk_usage object shape."""
+
+    def __init__(self, *, used: int, total: int, percent: float):
+        self.used = used
+        self.total = total
+        self.percent = percent
 
 
 def _throttled_warning(call_name: str, exc: Exception) -> None:
