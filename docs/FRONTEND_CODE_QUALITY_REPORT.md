@@ -18,20 +18,20 @@ This report records static checks and build verification for the SimpleCar Vue f
 
 | 指标 | 数值 |
 |---|---:|
-| 前端源码文件数 | 38 |
+| 前端源码文件数 | 40 |
 | Vue 单文件组件数 | 16 |
-| TypeScript 模块数 | 16 |
+| TypeScript 模块数 | 18 |
 | SCSS 样式文件数 | 5 |
-| 源码总行数 | 12941 |
-| 非空源码行数 | 11347 |
-| Vue 组件平均行数 | 628 |
+| 源码总行数 | 13015 |
+| 非空源码行数 | 11407 |
+| Vue 组件平均行数 | 624 |
 | TypeScript strict 模式 | 启用 |
 
 ## Largest Source Files
 
 | 文件 | 行数 |
 |---|---:|
-| web_frontend/src/views/SensorView.vue | 2740 |
+| web_frontend/src/views/SensorView.vue | 2687 |
 | web_frontend/src/views/SequenceManageView.vue | 1236 |
 | web_frontend/src/views/LogsView.vue | 928 |
 | web_frontend/src/views/LiftView.vue | 861 |

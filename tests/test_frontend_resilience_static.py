@@ -74,23 +74,33 @@ def test_sensor_view_recording_folder_dropdown_is_visible_in_dark_mode():
 
 def test_sensor_view_uses_long_timeouts_for_slow_lifecycle_commands():
     source = (ROOT / "web_frontend" / "src" / "views" / "SensorView.vue").read_text(encoding="utf-8")
+    command_source = (ROOT / "web_frontend" / "src" / "composables" / "useCommandLifecycle.ts").read_text(
+        encoding="utf-8"
+    )
 
     assert "const SENSOR_COMMAND_TIMEOUT_MS = 30000" in source
     assert "const SENSOR_LONG_COMMAND_TIMEOUT_MS = 75000" in source
+    assert "useCommandLifecycle" in source
     assert "sendSensorCommand('sensor.start', {}, SENSOR_LONG_COMMAND_TIMEOUT_MS)" in source
     assert "sendSensorCommand('sensor.stop', {}, SENSOR_LONG_COMMAND_TIMEOUT_MS)" in source
     assert "sendSensorCommand('sensor.kill_all', {}, SENSOR_LONG_COMMAND_TIMEOUT_MS)" in source
     assert "handlers.error = (data) =>" in source
     assert "clearPendingCommand(command)" in source
+    assert "const commandTimeouts = new Map" in command_source
+    assert "onUnmounted(clearAllPendingCommands)" in command_source
 
 
 def test_sensor_view_hydrates_and_resubscribes_status_after_refresh():
     view_source = (ROOT / "web_frontend" / "src" / "views" / "SensorView.vue").read_text(encoding="utf-8")
     store_source = (ROOT / "web_frontend" / "src" / "stores" / "sensors.ts").read_text(encoding="utf-8")
+    status_sync_source = (
+        ROOT / "web_frontend" / "src" / "composables" / "useSensorStatusSync.ts"
+    ).read_text(encoding="utf-8")
 
     assert "async function fetchStatus()" in store_source
     assert "apiFetch('/api/sensors/status')" in store_source
-    assert "handlers.connected = () =>" in view_source
+    assert "registerSensorStatusHandlers(handlers)" in view_source
+    assert "handlers.connected = () =>" in status_sync_source
     assert "void syncSensorStatusNow()" in view_source
     assert "sensorStore.updateStatus(data.status)" in view_source
     assert "if (!data.status)" in view_source

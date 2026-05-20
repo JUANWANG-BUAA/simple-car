@@ -501,12 +501,13 @@ import { useSensorStore } from '../stores/sensors'
 import { useToastStore } from '../stores/toast'
 import wsClient from '../utils/websocket'
 import { Icon } from '../components/ui'
+import { useCommandLifecycle } from '../composables/useCommandLifecycle'
+import { useSensorStatusSync } from '../composables/useSensorStatusSync'
 
 const sensorStore = useSensorStore()
 const toastStore = useToastStore()
 const selectedBagFile = ref(null)
 const activeTab = ref('nodes') // 'nodes', 'topics', 'processes'
-const commandTimeouts = new Map()
 
 // 录制文件浏览器状态
 const selectedFolderName = ref('')
@@ -515,6 +516,24 @@ const expandedContents = ref(new Set())
 const SENSOR_COMMAND_TIMEOUT_MS = 30000
 const SENSOR_LONG_COMMAND_TIMEOUT_MS = 75000
 let folderRefreshInterval = null // 自动刷新定时器
+
+const { refreshSensorStatus, syncSensorStatusNow, registerSensorStatusHandlers } = useSensorStatusSync(
+  sensorStore,
+  wsClient
+)
+
+const { sendCommand: sendSensorCommand, clearPendingCommand } = useCommandLifecycle({
+  isPending: () => sensorStore.isCommandPending,
+  getPendingCommand: () => sensorStore.pendingCommand,
+  setPendingCommand: (command) => sensorStore.setPendingCommand(command),
+  send: (command, data) => wsClient.send(command, data),
+  onSendFailure: () => {
+    toastStore.error('发送失败', 'WebSocket 未连接，命令未发送')
+  },
+  onTimeout: (command) => {
+    toastStore.error('操作超时', `命令 ${command} 等待后端响应超时`)
+  }
+})
 
 // 计算属性
 const modeIcon = computed(() => {
@@ -640,63 +659,6 @@ function selectBagFile(file) {
   selectedBagFile.value = file
 }
 
-function clearPendingCommand(command) {
-  const timer = commandTimeouts.get(command)
-  if (timer) {
-    clearTimeout(timer)
-    commandTimeouts.delete(command)
-  }
-  if (sensorStore.pendingCommand === command) {
-    sensorStore.setPendingCommand(null)
-  }
-}
-
-async function refreshSensorStatus() {
-  const sent = wsClient.connected.value && wsClient.send('sensor.status')
-  if (!sent) {
-    await sensorStore.fetchStatus()
-  }
-}
-
-function subscribeSensorStatus() {
-  if (wsClient.connected.value) {
-    wsClient.send('sensor.subscribe')
-  }
-}
-
-async function syncSensorStatusNow() {
-  await sensorStore.fetchStatus()
-  subscribeSensorStatus()
-  if (wsClient.connected.value) {
-    wsClient.send('sensor.status')
-  }
-}
-
-function sendSensorCommand(command, data = {}, timeoutMs = SENSOR_COMMAND_TIMEOUT_MS) {
-  if (sensorStore.isCommandPending) {
-    return
-  }
-
-  sensorStore.setPendingCommand(command)
-  const sent = wsClient.send(command, data)
-
-  if (!sent) {
-    sensorStore.setPendingCommand(null)
-    toastStore.error('发送失败', 'WebSocket 未连接，命令未发送')
-    return
-  }
-
-  const timer = setTimeout(() => {
-    if (sensorStore.pendingCommand === command) {
-      sensorStore.setPendingCommand(null)
-      toastStore.error('操作超时', `命令 ${command} 等待后端响应超时`)
-    }
-    commandTimeouts.delete(command)
-  }, timeoutMs)
-
-  commandTimeouts.set(command, timer)
-}
-
 // WebSocket 命令
 function startSensors() {
   sendSensorCommand('sensor.start', {}, SENSOR_LONG_COMMAND_TIMEOUT_MS)
@@ -746,19 +708,7 @@ const operationNames = {
 }
 
 onMounted(() => {
-  handlers.connected = () => {
-    subscribeSensorStatus()
-    refreshSensorStatus()
-  }
-
-  // 注册状态更新处理器
-  handlers['sensor.status'] = (data) => {
-    sensorStore.updateStatus(data)
-  }
-
-  handlers['sensor.status.update'] = (data) => {
-    sensorStore.updateStatus(data)
-  }
+  registerSensorStatusHandlers(handlers)
 
   // 命令结果处理器
   handlers.error = (data) => {
@@ -844,9 +794,6 @@ onUnmounted(() => {
     clearInterval(folderRefreshInterval)
     folderRefreshInterval = null
   }
-
-  commandTimeouts.forEach((timer) => clearTimeout(timer))
-  commandTimeouts.clear()
 })
 </script>
 
