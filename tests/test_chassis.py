@@ -2,7 +2,7 @@
 import pytest
 import time
 
-from chassis.controller import ChassisController
+from chassis.controller import ChassisController, _DummyLog, _format_gear_label
 from chassis.enums import Gear
 from chassis.config import ControlParams
 
@@ -117,6 +117,30 @@ class TestChassisState:
                 assert key in state, f"Missing key: {key}"
         finally:
             ctrl.close()
+
+    def test_dummy_log_maps_gear_enum_values(self, capsys):
+        log = _DummyLog()
+
+        log.state(gear=Gear.P, speed=0.0, steering=0.0)
+        log.state(gear=Gear.R, speed=0.0, steering=0.0)
+        log.state(gear=Gear.N, speed=0.0, steering=0.0)
+        log.state(gear=Gear.D, speed=0.0, steering=0.0)
+
+        output = capsys.readouterr().out
+        assert "Gear=P" in output
+        assert "Gear=R" in output
+        assert "Gear=N" in output
+        assert "Gear=D" in output
+        assert "Gear=?" not in output
+
+    def test_format_gear_label_handles_runtime_forms(self):
+        assert _format_gear_label(Gear.P) == "P"
+        assert _format_gear_label(Gear.R) == "R"
+        assert _format_gear_label(Gear.N) == "N"
+        assert _format_gear_label(Gear.D) == "D"
+        assert _format_gear_label("d") == "D"
+        assert _format_gear_label(0) == "N"
+        assert _format_gear_label(99) == "?"
 
     def test_get_battery_returns_voltage_and_soc(self):
         ctrl = ChassisController(simulation=True)

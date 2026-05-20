@@ -142,7 +142,6 @@
         </div>
       </article>
     </section>
-
   </div>
 </template>
 
@@ -204,15 +203,17 @@ const stats = computed(() => [
 
 .dashboard {
   @include page-container;
-  gap: var(--space-2);
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  padding-bottom: var(--space-6);
 }
 
 // ---- Page header ----
 .dashboard-header {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) auto;
-  gap: var(--space-3);
-  align-items: end;
+  gap: var(--space-4);
+  align-items: center;
 }
 
 .eyebrow {
@@ -231,7 +232,7 @@ h1 {
 }
 
 .subtitle {
-  margin: var(--space-2) 0 0;
+  margin: var(--space-1) 0 0;
   color: var(--text-soft);
   font-family: var(--sans);
   font-size: var(--text-sm);
@@ -276,13 +277,13 @@ h1 {
 .summary-strip {
   display: grid;
   grid-template-columns: 1.3fr repeat(3, 1fr);
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .summary-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .summary-tile {
@@ -397,8 +398,8 @@ h1 {
 // ---- Console grid ----
 .console-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-2);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
 }
 
 .panel {
@@ -406,7 +407,7 @@ h1 {
   border-radius: var(--radius);
   background: var(--surface-card);
   box-shadow: var(--shadow);
-  padding: var(--space-2);
+  padding: var(--space-3);
   transition:
     transform var(--duration-slow) ease,
     border-color var(--duration-normal) ease,
@@ -550,7 +551,7 @@ h1 {
   }
 
   .console-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 1fr;
   }
 }
 
@@ -560,10 +561,17 @@ h1 {
     align-items: start;
   }
 
-  h1 { font-size: 26px; }
+  h1 {
+    font-size: 26px;
+  }
 
-  .header-links { width: 100%; }
-  .quick-link { flex: 1; justify-content: center; }
+  .header-links {
+    width: 100%;
+  }
+  .quick-link {
+    flex: 1;
+    justify-content: center;
+  }
 
   .summary-strip,
   .summary-grid,
@@ -573,6 +581,8 @@ h1 {
     grid-template-columns: 1fr;
   }
 
-  .data-cell.wide { grid-column: auto; }
+  .data-cell.wide {
+    grid-column: auto;
+  }
 }
 </style>

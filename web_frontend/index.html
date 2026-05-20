@@ -12,28 +12,32 @@
     />
     <script>
       // Theme initialization — runs before paint to prevent FOUC
-      (function () {
-        var STORAGE_KEY = "simplecar-theme";
-        var root = document.documentElement;
-        var valid = { light: true, dark: true };
+      ;(function () {
+        var STORAGE_KEY = 'simplecar-theme'
+        var root = document.documentElement
+        var valid = { light: true, dark: true }
 
         function readStored() {
           try {
-            var s = window.localStorage.getItem(STORAGE_KEY);
-            return valid[s] ? s : null;
-          } catch (_) { return null; }
+            var s = window.localStorage.getItem(STORAGE_KEY)
+            return valid[s] ? s : null
+          } catch (_) {
+            return null
+          }
         }
 
         function readSystem() {
           try {
-            return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-          } catch (_) { return "light"; }
+            return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+          } catch (_) {
+            return 'light'
+          }
         }
 
-        var theme = readStored() || readSystem();
-        root.dataset.theme = theme;
-        root.style.colorScheme = theme;
-      })();
+        var theme = readStored() || readSystem()
+        root.dataset.theme = theme
+        root.style.colorScheme = theme
+      })()
     </script>
     <style>
       * {
@@ -47,7 +51,7 @@
         min-height: 100vh;
         font-family: 'Instrument Sans', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
       }
-      html[data-theme="dark"] body {
+      html[data-theme='dark'] body {
         background: #111827;
         color: #f9fafb;
       }

@@ -65,7 +65,10 @@ def test_sensor_view_recording_folder_dropdown_is_visible_in_dark_mode():
     assert ".folder-dropdown option" in source
     assert "background: transparent;" not in source[source.index(".folder-dropdown {") : source.index(".folder-dropdown:focus")]
     assert "background: var(--bg-primary);" in source
-    assert ':global(html[data-theme="dark"]) .folder-dropdown' in source
+    assert (
+        ':global(html[data-theme="dark"]) .folder-dropdown' in source
+        or ":global(html[data-theme='dark']) .folder-dropdown" in source
+    )
     assert "background: var(--panel);" in source
 
 

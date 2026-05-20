@@ -24,7 +24,12 @@
         </div>
 
         <div class="top-actions">
-          <button class="theme-toggle-btn" @click="toggleTheme" :aria-pressed="isDark" :title="isDark ? '切换亮色' : '切换暗色'">
+          <button
+            class="theme-toggle-btn"
+            @click="toggleTheme"
+            :aria-pressed="isDark"
+            :title="isDark ? '切换亮色' : '切换暗色'"
+          >
             <span class="theme-label">{{ isDark ? '暗' : '亮' }}</span>
           </button>
           <button v-if="isMobile" class="icon-button" :class="{ active: menuOpen }" @click="toggleMenu">

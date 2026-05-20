@@ -1,6 +1,6 @@
 # Frontend Code Quality Report
 
-Generated: 2026-05-07
+Generated: 2026-05-20
 
 This report records static checks and build verification for the SimpleCar Vue frontend. The data is intended for engineering documentation and can be cited in the thesis as frontend quality evidence.
 
@@ -18,34 +18,34 @@ This report records static checks and build verification for the SimpleCar Vue f
 
 | 指标 | 数值 |
 |---|---:|
-| 前端源码文件数 | 34 |
-| Vue 单文件组件数 | 15 |
-| TypeScript 模块数 | 13 |
+| 前端源码文件数 | 38 |
+| Vue 单文件组件数 | 16 |
+| TypeScript 模块数 | 16 |
 | SCSS 样式文件数 | 5 |
-| 源码总行数 | 11751 |
-| 非空源码行数 | 10277 |
-| Vue 组件平均行数 | 622 |
+| 源码总行数 | 12941 |
+| 非空源码行数 | 11347 |
+| Vue 组件平均行数 | 628 |
 | TypeScript strict 模式 | 启用 |
 
 ## Largest Source Files
 
 | 文件 | 行数 |
 |---|---:|
-| web_frontend/src/views/SensorView.vue | 2453 |
-| web_frontend/src/views/SequenceManageView.vue | 1225 |
-| web_frontend/src/views/LogsView.vue | 922 |
-| web_frontend/src/views/LiftView.vue | 784 |
-| web_frontend/src/App.vue | 721 |
+| web_frontend/src/views/SensorView.vue | 2740 |
+| web_frontend/src/views/SequenceManageView.vue | 1236 |
+| web_frontend/src/views/LogsView.vue | 928 |
+| web_frontend/src/views/LiftView.vue | 861 |
+| web_frontend/src/App.vue | 815 |
 
 ## Largest Build Assets
 
 | 构建产物 | 大小 |
 |---|---:|
 | vendor-three-09d15860.js | 490.37 KB |
+| vendor-vue-1700a308.js | 110.59 KB |
+| vendor-vue-fb0e52c5.js | 110.59 KB |
 | vendor-vue-707356ea.js | 110.51 KB |
-| view-sensors-1f3880de.js | 27.20 KB |
-| view-sensors-3e0fbe8b.js | 27.20 KB |
-| view-logs-f75eaef7.css | 26.45 KB |
+| view-logs-3c02b871.css | 46.45 KB |
 
 ## Thesis-Ready Summary
 

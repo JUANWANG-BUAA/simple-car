@@ -110,6 +110,6 @@ export const useLogStreamStore = defineStore('logStream', () => {
     setAutoScroll,
     setPendingCount,
     updateLastVisitTime,
-    reset,
+    reset
   }
 })

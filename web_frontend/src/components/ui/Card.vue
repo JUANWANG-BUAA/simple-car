@@ -49,8 +49,12 @@ defineProps({
   }
 
   &.no-padding {
-    .card-header { padding: var(--card-padding); }
-    .card-footer { padding: var(--space-3) var(--card-padding); }
+    .card-header {
+      padding: var(--card-padding);
+    }
+    .card-footer {
+      padding: var(--space-3) var(--card-padding);
+    }
   }
 }
 

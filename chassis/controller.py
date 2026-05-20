@@ -20,6 +20,28 @@ OdomDict = Dict[str, float]
 ControlStateDict = Dict[str, Any]
 
 
+def _format_gear_label(gear: Any) -> str:
+    if isinstance(gear, Gear):
+        return {Gear.P: "P", Gear.R: "R", Gear.N: "N", Gear.D: "D"}.get(gear, "?")
+
+    if isinstance(gear, str):
+        label = gear.strip().upper()
+        return label if label in {"P", "R", "N", "D"} else "?"
+
+    try:
+        raw_gear = int(gear)
+    except (TypeError, ValueError):
+        return "?"
+
+    return {
+        0: "N",
+        int(Gear.P): "P",
+        int(Gear.R): "R",
+        int(Gear.N): "N",
+        int(Gear.D): "D",
+    }.get(raw_gear, "?")
+
+
 class _DummyLog(BaseDummyLog):
     """Chassis-specific fallback logger."""
 
@@ -28,9 +50,7 @@ class _DummyLog(BaseDummyLog):
 
     def state(self, **kwargs: Any) -> None:
         if "gear" in kwargs:
-            gear_str: str = {0: "N", 1: "R", 2: "D", 3: "P"}.get(
-                kwargs.get("gear", 0), "?"
-            )
+            gear_str = _format_gear_label(kwargs.get("gear", 0))
             print(
                 f"{self.BRIGHT_CYAN}{self._prefix} Gear={gear_str} "
                 f"Speed={kwargs.get('speed', 0):.2f}m/s "
@@ -257,7 +277,7 @@ class ChassisController:
 
                 # 速度变化时记录
                 if speed_changed:
-                    gear_str = {0: "N", 1: "R", 2: "D", 3: "P"}.get(gear, "?")
+                    gear_str = _format_gear_label(gear)
                     direction = (
                         "STOP"
                         if current_speed == 0
@@ -279,7 +299,7 @@ class ChassisController:
                 with self._lock:
                     odom = self._odom.copy()
 
-                gear_str = {0: "N", 1: "R", 2: "D", 3: "P"}.get(gear, "?")
+                gear_str = _format_gear_label(gear)
                 status = "MOVING" if current_speed != 0 else "IDLE"
 
                 self.log.state(

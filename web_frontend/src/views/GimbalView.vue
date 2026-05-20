@@ -12,9 +12,7 @@
         <Button variant="secondary" size="sm" @click="recoverGimbal('driver')" :disabled="recovering">
           驱动恢复
         </Button>
-        <Button variant="secondary" size="sm" @click="recoverGimbal('bus')" :disabled="recovering">
-          CAN重连
-        </Button>
+        <Button variant="secondary" size="sm" @click="recoverGimbal('bus')" :disabled="recovering"> CAN重连 </Button>
         <Button variant="danger" size="sm" @click="stopAll">
           <Icon name="stop" size="sm" />
           停止
@@ -143,9 +141,10 @@ const pitchValue = ref(0)
 const rollValue = ref(0)
 const velocity = ref(5)
 const recovering = ref(false)
-useLocalStorage('gimbal_settings',
+useLocalStorage(
+  'gimbal_settings',
   { yaw: yawValue, pitch: pitchValue, roll: rollValue, velocity },
-  { yaw: 0, pitch: 0, roll: 0, velocity: 5 },
+  { yaw: 0, pitch: 0, roll: 0, velocity: 5 }
 )
 
 const presets: Array<{ key: PresetKey | 'home'; label: string; description: string }> = [

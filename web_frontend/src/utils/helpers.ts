@@ -19,10 +19,7 @@ export function clampHeight(value: number, min = -500, max = 1000): number {
 }
 
 export function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
 export function formatDate(timestamp: string): string {
@@ -30,7 +27,7 @@ export function formatDate(timestamp: string): string {
   return d.toLocaleDateString('zh-CN', {
     year: 'numeric',
     month: '2-digit',
-    day: '2-digit',
+    day: '2-digit'
   })
 }
 

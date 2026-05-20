@@ -56,12 +56,12 @@
   --shadow-hover: 0 26px 64px rgba(50, 40, 29, 0.12);
 
   /* === Typography === */
-  --sans: "Instrument Sans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
-  --serif-display: "Fraunces", "Noto Serif SC", serif;
-  --serif-text: "Source Serif 4", "Noto Serif SC", serif;
+  --sans: 'Instrument Sans', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --serif-display: 'Fraunces', 'Noto Serif SC', serif;
+  --serif-text: 'Source Serif 4', 'Noto Serif SC', serif;
   --serif: var(--serif-display);
-  --mono: "JetBrains Mono", "SF Mono", "Cascadia Code", "Consolas", monospace;
-  --mono-compact: "Roboto Mono", monospace;
+  --mono: 'JetBrains Mono', 'SF Mono', 'Cascadia Code', 'Consolas', monospace;
+  --mono-compact: 'Roboto Mono', monospace;
 
   /* === Typography scale === */
   --text-xs: 12px;
@@ -177,7 +177,7 @@
 }
 
 /* === Dark Mode — Stark preset === */
-html[data-theme="dark"] {
+html[data-theme='dark'] {
   color-scheme: dark;
 
   --bg: #111827;

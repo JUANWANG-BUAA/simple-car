@@ -831,7 +831,6 @@ onMounted(() => {
       sensorStore.fetchFolderContents(sensorStore.selectedFolder)
     }
   }, 5000)
-
 })
 
 onUnmounted(() => {
@@ -1723,8 +1722,8 @@ onUnmounted(() => {
   color: var(--text-primary);
 }
 
-:global(html[data-theme="dark"]) .folder-dropdown,
-:global(html[data-theme="dark"]) .folder-dropdown option {
+:global(html[data-theme='dark']) .folder-dropdown,
+:global(html[data-theme='dark']) .folder-dropdown option {
   background: var(--panel);
   color: var(--text);
 }

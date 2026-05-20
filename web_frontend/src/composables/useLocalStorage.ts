@@ -9,7 +9,7 @@ import { watch, type Ref } from 'vue'
 export function useLocalStorage<T extends Record<string, unknown>>(
   storageKey: string,
   refs: Record<keyof T, Ref<T[keyof T]>>,
-  defaults: T,
+  defaults: T
 ): T {
   function load(): T {
     try {
@@ -17,7 +17,9 @@ export function useLocalStorage<T extends Record<string, unknown>>(
       if (raw) {
         return { ...defaults, ...JSON.parse(raw) }
       }
-    } catch { /* ignore corrupt data */ }
+    } catch {
+      /* ignore corrupt data */
+    }
     return { ...defaults }
   }
 
@@ -25,7 +27,8 @@ export function useLocalStorage<T extends Record<string, unknown>>(
 
   // Seed refs with cached values
   for (const key of Object.keys(refs) as (keyof T)[]) {
-    (refs[key] as Ref).value = cached[key]
+    const target = refs[key] as Ref
+    target.value = cached[key]
   }
 
   // Persist on change
@@ -38,9 +41,11 @@ export function useLocalStorage<T extends Record<string, unknown>>(
           payload[key as string] = (refs[key] as Ref).value
         }
         localStorage.setItem(storageKey, JSON.stringify(payload))
-      } catch { /* quota exceeded or private mode */ }
+      } catch {
+        /* quota exceeded or private mode */
+      }
     },
-    { deep: false },
+    { deep: false }
   )
 
   return cached

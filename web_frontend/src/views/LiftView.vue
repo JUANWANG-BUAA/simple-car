@@ -7,12 +7,8 @@
         </Badge>
         <Button variant="secondary" size="sm" @click="enableLift" :disabled="hardware.lift.enabled">使能</Button>
         <Button variant="secondary" size="sm" @click="disableLift" :disabled="!hardware.lift.enabled">失能</Button>
-        <Button variant="secondary" size="sm" @click="recoverLift('driver')" :disabled="recovering">
-          驱动恢复
-        </Button>
-        <Button variant="secondary" size="sm" @click="recoverLift('bus')" :disabled="recovering">
-          CAN重连
-        </Button>
+        <Button variant="secondary" size="sm" @click="recoverLift('driver')" :disabled="recovering"> 驱动恢复 </Button>
+        <Button variant="secondary" size="sm" @click="recoverLift('bus')" :disabled="recovering"> CAN重连 </Button>
         <Button variant="danger" size="sm" @click="requestStop">
           <Icon name="stop" size="sm" />
           停止
@@ -303,7 +299,12 @@ function recoverLift(level: RecoverLevel) {
   }
 }
 
-function onRecoverResult(data: { success?: boolean; level?: RecoverLevel; enabled?: boolean; position_mm?: number | null }) {
+function onRecoverResult(data: {
+  success?: boolean
+  level?: RecoverLevel
+  enabled?: boolean
+  position_mm?: number | null
+}) {
   recovering.value = false
   const label = data.level === 'bus' ? 'CAN 重连' : '驱动恢复'
   const positionText = typeof data.position_mm === 'number' ? `当前位置 ${data.position_mm.toFixed(1)} mm` : undefined
@@ -857,4 +858,3 @@ h1 {
   }
 }
 </style>
-
