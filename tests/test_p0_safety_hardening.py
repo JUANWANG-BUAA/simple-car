@@ -27,6 +27,7 @@ from web_backend.app.core import cleanup
 from web_backend.app.core.hardware import HardwareManager
 from web_backend.app.core.hardware_mode import resolve_hardware_mode_policy
 from web_backend.app.main import _get_allowed_origins, _resolve_static_asset
+from base import HardwareSingleton
 
 
 class CountingRLock:
@@ -362,11 +363,37 @@ def test_hardware_mode_policy_defaults_by_platform(monkeypatch):
     assert policy.force_simulation is True
     assert policy.auto_sim_fallback is True
 
+    monkeypatch.setattr("web_backend.app.core.hardware_mode.platform.system", lambda: "Darwin")
+    policy = resolve_hardware_mode_policy()
+    assert policy.mode == "simulation"
+    assert policy.force_simulation is True
+    assert policy.auto_sim_fallback is True
+
     monkeypatch.setattr("web_backend.app.core.hardware_mode.platform.system", lambda: "Linux")
     policy = resolve_hardware_mode_policy()
     assert policy.mode == "auto"
     assert policy.force_simulation is False
     assert policy.auto_sim_fallback is True
+
+
+def test_hardware_singleton_defaults_to_simulation_on_macos(monkeypatch):
+    class DemoSingleton(HardwareSingleton):
+        _instance = None
+        _lock = threading.Lock()
+        created_with = []
+
+        @classmethod
+        def _create_controller(cls, simulation: bool):
+            cls.created_with.append(simulation)
+            return SimpleNamespace(close=lambda: None)
+
+    monkeypatch.setattr("base.platform.system", lambda: "Darwin")
+
+    try:
+        DemoSingleton._get_instance()
+        assert DemoSingleton.created_with == [True]
+    finally:
+        DemoSingleton.close()
 
 
 def test_hardware_mode_policy_real_strict_and_invalid(monkeypatch):

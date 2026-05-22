@@ -90,9 +90,11 @@ class LiftController:
         self.log = logger if logger else _DummyLog()
         self._command_log_limiter = RepeatedLogLimiter(interval=1.5)
 
-        # 模拟模式开关：未指定时，Windows下自动启用仿真
+        # 模拟模式开关：未指定时，桌面开发机自动启用仿真
         self.simulation = (
-            platform.system() == "Windows" if simulation is None else bool(simulation)
+            platform.system() in {"Windows", "Darwin"}
+            if simulation is None
+            else bool(simulation)
         )
 
         if self.simulation:

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme-style="cool" data-density="standard">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -36,6 +36,8 @@
 
         var theme = readStored() || readSystem()
         root.dataset.theme = theme
+        root.dataset.themeStyle = 'cool'
+        root.dataset.density = 'standard'
         root.style.colorScheme = theme
       })()
     </script>
@@ -46,14 +48,14 @@
         box-sizing: border-box;
       }
       body {
-        background: #fafafa;
-        color: #111827;
+        background: #edf1f4;
+        color: #0f172a;
         min-height: 100vh;
         font-family: 'Instrument Sans', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
       }
       html[data-theme='dark'] body {
-        background: #111827;
-        color: #f9fafb;
+        background: #0f172a;
+        color: #f1f5f9;
       }
     </style>
   </head>

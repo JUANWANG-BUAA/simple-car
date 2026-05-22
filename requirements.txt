@@ -1,6 +1,6 @@
 # SimpleCar - Data Collection Vehicle Control System
 # Python 3.10+ required
-# For ARM64 Linux (NVIDIA Jetson) / Windows (Simulation Mode)
+# For ARM64 Linux (NVIDIA Jetson) / Windows/macOS (Simulation Mode)
 
 # ========== Web Backend ==========
 fastapi==0.109.0

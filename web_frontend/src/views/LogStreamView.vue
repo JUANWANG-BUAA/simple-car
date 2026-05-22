@@ -270,10 +270,10 @@ onUnmounted(() => {
 
 h1 {
   margin: 0;
-  font-size: clamp(28px, 4vw, var(--text-3xl));
+  font-size: clamp(34px, 4vw, var(--text-3xl));
   font-weight: var(--weight-bold);
-  line-height: 0.96;
-  letter-spacing: -0.04em;
+  line-height: 1.04;
+  letter-spacing: 0;
 }
 
 .heading-actions {
@@ -310,7 +310,7 @@ h1 {
   border: 1px solid var(--separator);
   border-radius: var(--radius-md);
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.6;
   @include scrollbar-thin;
 }
@@ -348,7 +348,7 @@ h1 {
   padding: 2px 10px;
   border-radius: var(--radius-sm);
   background: var(--warning);
-  color: white;
+  color: var(--text-inverse);
   font-weight: var(--weight-semibold);
 }
 
@@ -398,7 +398,7 @@ h1 {
   color: #29b8db;
 }
 :deep(.ansi-bright-white) {
-  color: #fff;
+  color: #f8fafc;
 }
 :deep(.ansi-bold) {
   font-weight: var(--weight-bold);
@@ -434,7 +434,7 @@ h1 {
   }
 
   .log-container {
-    font-size: 11px;
+    font-size: 15px;
     padding: var(--space-3);
   }
 }

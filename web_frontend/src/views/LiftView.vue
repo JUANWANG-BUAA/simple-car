@@ -359,10 +359,10 @@ onUnmounted(() => {
 
 h1 {
   margin: 0;
-  font-size: clamp(28px, 4vw, var(--text-3xl));
+  font-size: clamp(34px, 4vw, var(--text-3xl));
   font-weight: var(--weight-bold);
-  line-height: 0.96;
-  letter-spacing: -0.04em;
+  line-height: 1.04;
+  letter-spacing: 0;
 }
 
 .subtitle {
@@ -572,7 +572,7 @@ h1 {
   transform: translateY(50%);
   color: var(--text-tertiary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 15px;
   line-height: 1;
 
   &.major {
@@ -683,7 +683,7 @@ h1 {
   padding: 6px 14px;
   border: none;
   border-radius: var(--radius-md);
-  color: white;
+  color: var(--text-inverse);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
   cursor: pointer;
@@ -828,7 +828,7 @@ h1 {
   .thermo-tick {
     grid-template-columns: 14px 44px;
     gap: var(--space-1);
-    font-size: 10px;
+    font-size: 14px;
   }
 
   .tick-line {
@@ -853,7 +853,7 @@ h1 {
       font-size: var(--text-sm);
     }
     small {
-      font-size: 11px;
+      font-size: 15px;
     }
   }
 }

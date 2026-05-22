@@ -3,7 +3,7 @@
 
 **Project:** Data Collection Vehicle Control System (数据采集车控制系统)  
 **Language:** Chinese (zh-CN) / English  
-**Platform:** NVIDIA Jetson (ARM64 Linux) / Ubuntu 18.04+ / Windows (Simulation Mode)
+**Platform:** NVIDIA Jetson (ARM64 Linux) / Ubuntu 18.04+ / Windows/macOS (Simulation Mode)
 
 > Mandatory handoff reading: `SIMPLECAR_DEVELOPMENT_SKILL.md`
 
@@ -23,7 +23,7 @@ SimpleCar is a Python-based control system for an automated data collection vehi
 - Real-time manual control via web interface (Vue.js 3 + FastAPI) - `web_frontend/` and `web_backend/`
 - Automated sequence execution from JSON timeline files - `orchestrator/core.py`
 - **Sequence Editor** - Visual JSON timeline editor in web interface
-- **Simulation mode** for testing without hardware (auto-detected on Windows)
+- **Simulation mode** for testing without hardware (auto-detected on Windows/macOS)
 - **Colorful logging system** with ANSI colors (`log/`)
   - Backend log aggregation in `backend/` module
   - HTTP/WebSocket request logging
@@ -39,7 +39,7 @@ SimpleCar is a Python-based control system for an automated data collection vehi
   - Start/stop sensor nodes (GPS, Camera, ZED2, LiDAR)
   - Record/replay sensor data (rosbag/kitti format)
   - Real-time PID/PGID process monitoring
-  - Cross-platform support (Windows/Linux with or without ROS)
+  - Cross-platform support (Windows/macOS/Linux with or without ROS)
   - ROS graph visualization (Nodes/Topics/Processes tree views)
 
 ---
@@ -385,11 +385,11 @@ python main.py
 
 ### Simulation Mode
 
-All modules support simulation mode (auto-enabled on Windows):
+All modules support simulation mode (auto-enabled on Windows/macOS):
 
 ```python
-# Simulation is automatic on Windows
-from chassis import chassis  # Will use simulation on Windows
+# Simulation is automatic on Windows/macOS
+from chassis import chassis  # Will use simulation on Windows/macOS
 
 # Or force simulation
 from chassis import ChassisController
@@ -539,7 +539,7 @@ sensors.stop_status_broadcast()
 ```
 
 **Simulation Mode Behavior:**
-- Windows: Automatically uses simulation mode
+- Windows/macOS: Automatically uses simulation mode
 - Linux without ROS: Uses simulation mode
 - Linux with ROS: Uses real mode
 
@@ -718,11 +718,11 @@ pytest tests/test_sensor_start.py
 
 ### Simulation Mode
 
-All modules support simulation mode (auto-enabled on Windows):
+All modules support simulation mode (auto-enabled on Windows/macOS):
 
 ```python
-# Simulation is automatic on Windows
-from chassis import chassis  # Will use simulation on Windows
+# Simulation is automatic on Windows/macOS
+from chassis import chassis  # Will use simulation on Windows/macOS
 
 # Or force simulation
 from chassis import ChassisController

@@ -129,7 +129,7 @@ const iconMap = {
 }
 
 .toast-message {
-  font-size: 13px;
+  font-size: 15px;
   color: var(--text-tertiary);
   margin-top: 4px;
   line-height: 1.4;

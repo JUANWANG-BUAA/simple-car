@@ -2,7 +2,7 @@
   <div class="sequence-studio">
     <header class="studio-header">
       <div class="header-brand">
-        <p class="eyebrow">SEQUENCE</p>
+        <span class="eyebrow">SEQUENCE</span>
         <h1>序列工作室</h1>
         <span class="header-sub">{{ sequences.length }} 个序列</span>
       </div>
@@ -499,16 +499,17 @@ onMounted(() => {
 }
 
 .eyebrow {
+  display: inline-block;
   @include section-label;
   color: var(--accent);
   margin-bottom: var(--space-1);
 }
 h1 {
   margin: 0;
-  font-size: clamp(28px, 4vw, var(--text-3xl));
+  font-size: clamp(34px, 4vw, var(--text-3xl));
   font-weight: var(--weight-bold);
-  line-height: 0.96;
-  letter-spacing: -0.04em;
+  line-height: 1.04;
+  letter-spacing: 0;
 }
 .header-sub {
   display: block;
@@ -533,7 +534,7 @@ h1 {
   cursor: pointer;
   &:hover {
     background: var(--accent);
-    color: white;
+    color: var(--text-inverse);
   }
 }
 
@@ -649,12 +650,12 @@ h1 {
   cursor: pointer;
   &.run:hover {
     background: var(--success);
-    color: white;
+    color: var(--text-inverse);
     border-color: var(--success);
   }
   &.stop {
     background: var(--danger);
-    color: white;
+    color: var(--text-inverse);
     border-color: var(--danger);
   }
 }
@@ -729,7 +730,7 @@ h1 {
   white-space: nowrap;
   &:hover {
     background: var(--accent);
-    color: white;
+    color: var(--text-inverse);
   }
 }
 
@@ -835,7 +836,7 @@ h1 {
   align-items: center;
   justify-content: center;
   background: var(--accent);
-  color: white;
+  color: var(--text-inverse);
   border-radius: 50%;
   font-size: var(--text-xs);
   font-weight: var(--weight-bold);
@@ -901,7 +902,7 @@ h1 {
   border-radius: var(--radius-sm);
   background: var(--bg-tertiary);
   color: var(--text-tertiary);
-  font-size: 12px;
+  font-size: 14px;
   cursor: pointer;
   &:hover:not(:disabled) {
     border-color: var(--accent);
@@ -913,7 +914,7 @@ h1 {
   }
   &.del:hover {
     background: var(--danger);
-    color: white;
+    color: var(--text-inverse);
     border-color: var(--danger);
   }
 }
@@ -1051,7 +1052,7 @@ h1 {
   border: none;
   border-radius: var(--radius-full);
   background: var(--danger);
-  color: white;
+  color: var(--text-inverse);
   font-size: var(--text-xs);
   font-weight: var(--weight-semibold);
   cursor: pointer;
@@ -1203,7 +1204,7 @@ h1 {
   .tl-index {
     width: 28px;
     height: 28px;
-    font-size: 13px;
+    font-size: 15px;
   }
   .tl-time-input {
     width: 72px;

@@ -423,16 +423,16 @@ onUnmounted(() => {
 .brand {
   display: inline-flex;
   align-items: center;
-  min-width: 120px;
+  min-width: 136px;
   color: var(--text);
   text-decoration: none;
 }
 
 .brand-text {
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: 16px;
   font-weight: var(--weight-semibold);
-  letter-spacing: 0.06em;
+  letter-spacing: 0;
 }
 
 /* ---- Nav ---- */
@@ -451,7 +451,8 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  padding: 6px 10px;
+  min-height: 42px;
+  padding: 8px 12px;
   border-radius: var(--radius-md);
   color: var(--text-tertiary);
   font-size: var(--text-base);
@@ -493,8 +494,8 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border: none;
   border-radius: var(--radius-md);
   color: var(--text-tertiary);
@@ -513,15 +514,15 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 36px;
-  padding: 0 12px;
+  height: 40px;
+  padding: 0 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius-full);
   background: var(--surface-soft);
   color: var(--text);
   cursor: pointer;
   font-family: var(--sans);
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
   transition:
     transform var(--duration-fast) var(--ease-out),
@@ -534,20 +535,20 @@ onUnmounted(() => {
 
   .theme-label {
     font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: 0.08em;
+    font-size: 15px;
+    letter-spacing: 0;
     text-transform: uppercase;
   }
 }
 
 .btn-emergency {
   @include btn-danger;
-  min-height: 36px;
+  min-height: 40px;
   padding: 0 var(--space-4);
-  font-size: 14px;
+  font-size: var(--text-sm);
 
   @include mobile {
-    width: 36px;
+    width: 40px;
     padding: 0;
     .btn-text {
       display: none;
@@ -594,7 +595,7 @@ onUnmounted(() => {
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   color: var(--text-tertiary);
 }
@@ -619,7 +620,7 @@ onUnmounted(() => {
 
 .font-mono {
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
 }
 
 .status-dot {
@@ -666,13 +667,13 @@ onUnmounted(() => {
 }
 
 .battery-compact {
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
   color: var(--text-secondary);
 }
 
 .expand-hint {
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   color: var(--text-quaternary);
 }
 
@@ -712,7 +713,7 @@ onUnmounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   color: var(--text-tertiary);
 }
 

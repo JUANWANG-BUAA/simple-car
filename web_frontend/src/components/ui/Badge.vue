@@ -32,23 +32,23 @@ defineProps({
   border: 1px solid var(--line);
   border-radius: 6px;
   font-weight: var(--weight-medium);
-  letter-spacing: 0.04em;
+  letter-spacing: 0;
   text-transform: uppercase;
   white-space: nowrap;
 
   &.sm {
     padding: 2px 6px;
-    font-size: 10px;
+    font-size: 13px;
   }
 
   &.md {
     padding: 2px 8px;
-    font-size: 11px;
+    font-size: 14px;
   }
 
   &.lg {
     padding: var(--space-1) var(--space-2);
-    font-size: 12px;
+    font-size: 15px;
   }
 
   &.default {

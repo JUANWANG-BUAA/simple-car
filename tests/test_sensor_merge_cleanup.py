@@ -63,6 +63,15 @@ def test_detect_mode_uses_subprocess_on_linux(monkeypatch):
     assert manager._detect_mode() == "real"
 
 
+def test_detect_mode_uses_simulation_on_macos(monkeypatch):
+    manager = _build_manager()
+    manager.ros_path = "/opt/ros/melodic/setup.bash"
+
+    monkeypatch.setattr("sensor.core.platform.system", lambda: "Darwin")
+
+    assert manager._detect_mode() == "simulation"
+
+
 def test_record_family_returns_false_when_command_lock_busy():
     manager = _build_manager()
 

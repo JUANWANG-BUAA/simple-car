@@ -427,10 +427,10 @@ onMounted(() => {
 
 h1 {
   margin: 0;
-  font-size: clamp(28px, 4vw, var(--text-3xl));
+  font-size: clamp(34px, 4vw, var(--text-3xl));
   font-weight: var(--weight-bold);
-  line-height: 0.96;
-  letter-spacing: -0.04em;
+  line-height: 1.04;
+  letter-spacing: 0;
 }
 
 .heading-actions {
@@ -480,7 +480,7 @@ h1 {
   border: none;
   border-radius: var(--radius-sm);
   background: var(--accent);
-  color: white;
+  color: var(--text-inverse);
   font-size: var(--text-xs);
   font-weight: var(--weight-semibold);
   cursor: pointer;
@@ -556,7 +556,7 @@ h1 {
 }
 
 .toggle-icon {
-  font-size: 10px;
+  font-size: 14px;
   color: var(--text-tertiary);
 }
 .date-label {
@@ -564,7 +564,7 @@ h1 {
 }
 .date-count {
   color: var(--text-quaternary);
-  font-size: 11px;
+  font-size: 15px;
 }
 
 .file-item {
@@ -632,7 +632,7 @@ h1 {
 }
 
 .file-meta {
-  font-size: 10px;
+  font-size: 14px;
   color: var(--text-quaternary);
 }
 
@@ -663,7 +663,7 @@ h1 {
   flex: 1;
   overflow: auto;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.7;
   @include scrollbar-thin;
 }
@@ -790,7 +790,7 @@ h1 {
   &:hover {
     background: var(--accent);
     border-color: var(--accent);
-    color: white;
+    color: var(--text-inverse);
   }
 }
 
@@ -888,7 +888,7 @@ h1 {
 
   .checkbox-option {
     justify-self: start;
-    font-size: 13px;
+    font-size: 15px;
   }
 
   .logs-layout {
@@ -908,16 +908,16 @@ h1 {
   .line-num {
     width: 40px;
     margin-right: var(--space-2);
-    font-size: 10px;
+    font-size: 14px;
   }
   .line-time {
     margin-right: var(--space-2);
-    font-size: 10px;
+    font-size: 14px;
   }
   .line-level {
     width: 40px;
     margin-right: var(--space-2);
-    font-size: 10px;
+    font-size: 14px;
   }
   .line-text {
     flex-basis: 100%;

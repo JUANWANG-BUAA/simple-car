@@ -2,7 +2,7 @@
   <div class="dashboard">
     <header class="dashboard-header">
       <div>
-        <p class="eyebrow">CONTROL CONSOLE</p>
+        <span class="eyebrow">CONTROL CONSOLE</span>
         <h1>系统总控台</h1>
         <p class="subtitle">车辆、云台、升降、传感器与序列执行状态</p>
       </div>
@@ -217,6 +217,7 @@ const stats = computed(() => [
 }
 
 .eyebrow {
+  display: inline-block;
   @include section-label;
   color: var(--text-faint);
   margin-bottom: var(--space-1);
@@ -225,10 +226,10 @@ const stats = computed(() => [
 h1 {
   margin: 0;
   font-family: var(--sans);
-  font-size: clamp(28px, 4vw, var(--text-2xl));
+  font-size: clamp(34px, 4vw, var(--text-3xl));
   font-weight: var(--weight-bold);
   line-height: 1;
-  letter-spacing: -0.03em;
+  letter-spacing: 0;
 }
 
 .subtitle {
@@ -316,9 +317,9 @@ h1 {
 
   .tile-main span {
     font-family: var(--sans);
-    font-size: 12px;
+    font-size: 14px;
     font-weight: var(--weight-semibold);
-    letter-spacing: 0.02em;
+    letter-spacing: 0;
     color: var(--text-soft);
     order: -1;
   }
@@ -328,7 +329,7 @@ h1 {
     font-family: var(--mono);
     font-size: 22px;
     line-height: 1;
-    letter-spacing: -0.04em;
+    letter-spacing: 0;
     color: var(--text);
     font-weight: var(--weight-semibold);
   }
@@ -435,15 +436,15 @@ h1 {
     font-size: 16px;
     font-weight: var(--weight-bold);
     line-height: 1.1;
-    letter-spacing: -0.02em;
+    letter-spacing: 0;
   }
 
   span {
     display: block;
     margin-top: 2px;
     font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: 0.04em;
+    font-size: 15px;
+    letter-spacing: 0;
     color: var(--text-faint);
   }
 
@@ -473,8 +474,8 @@ h1 {
 
   span {
     font-family: var(--mono-compact);
-    font-size: 11px;
-    letter-spacing: 0.04em;
+    font-size: 15px;
+    letter-spacing: 0;
     color: var(--text-faint);
     text-transform: uppercase;
   }
@@ -508,7 +509,7 @@ h1 {
   span {
     font-family: var(--mono-compact);
     color: var(--text-faint);
-    font-size: 11px;
+    font-size: 15px;
   }
 
   strong {

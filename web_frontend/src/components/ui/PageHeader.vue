@@ -1,7 +1,7 @@
 <template>
   <header class="page-heading">
     <div>
-      <p class="eyebrow">{{ eyebrow }}</p>
+      <span class="eyebrow">{{ eyebrow }}</span>
       <h1>{{ title }}</h1>
       <p v-if="subtitle" class="subtitle">{{ subtitle }}</p>
     </div>
@@ -28,9 +28,10 @@ defineProps<{
 }
 
 .eyebrow {
+  display: inline-block;
   font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
+  font-size: 14px;
+  letter-spacing: 0;
   text-transform: uppercase;
   color: var(--accent);
   margin-bottom: var(--space-1);
@@ -38,17 +39,17 @@ defineProps<{
 
 h1 {
   margin: 0;
-  font-size: clamp(28px, 4vw, var(--text-3xl));
+  font-size: clamp(34px, 4vw, var(--text-3xl));
   font-weight: var(--weight-bold);
-  line-height: 0.96;
-  letter-spacing: -0.04em;
+  line-height: 1.04;
+  letter-spacing: 0;
 }
 
 .subtitle {
   margin: var(--space-2) 0 0;
   color: var(--text-soft);
   font-family: var(--sans);
-  font-size: var(--text-base);
+  font-size: var(--text-lg);
 }
 
 .heading-actions {

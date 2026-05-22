@@ -1,8 +1,8 @@
 /**
- * Functional animations — Control Room / Stark
+ * Functional animations — Control Room / Cool
  *
  * Keep motion limited to state transitions, loading feedback,
- * and the single allowed infinite animation: status pulse.
+ * and short bounded feedback loops.
  */
 
 @use './design-system.scss' as *;
@@ -34,7 +34,7 @@
   }
 }
 
-/* Status pulse — the ONLY infinite animation allowed */
+/* Status pulse — bounded to avoid idle motion during presentation. */
 @keyframes pulse-dot {
   0%,
   100% {
@@ -50,16 +50,16 @@
 }
 
 .animate-spin {
-  animation: spin 1s linear infinite;
+  animation: spin 400ms linear 12;
 }
 
 .skeleton {
   background: linear-gradient(90deg, var(--bg-secondary) 0%, var(--bg-tertiary) 50%, var(--bg-secondary) 100%);
   background-size: 200% 100%;
-  animation: shimmer 1.5s infinite;
+  animation: shimmer 360ms 6;
   border-radius: var(--radius-sm);
 }
 
 .status-dot.live {
-  animation: pulse-dot 1.8s ease-in-out infinite;
+  animation: pulse-dot 360ms ease-in-out 4;
 }

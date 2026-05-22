@@ -9,7 +9,7 @@ SimpleCar 是一个面向数据采集车平台的 Python 控制系统，核心�
 - 升降控制：位置控制、点动控制、预设高度
 - 传感器管理：ROS 节点启动/停止、录制、回放、状态监控
 - 序列编排：基于 JSON timeline 的自动动作执行
-- 仿真回退：Windows 默认走 simulation，Linux 可按配置切换
+- 仿真回退：Windows / macOS 默认走 simulation，Linux 可按配置切换
 - Web 控制面：FastAPI 后端 + Vue 3 前端 + WebSocket 实时状态广播
 
 ## 目录结构
@@ -36,7 +36,8 @@ SimpleCar/
 
 ```bash
 python -m venv venv
-venv\Scripts\activate
+# Windows: venv\Scripts\activate
+# macOS/Linux: source venv/bin/activate
 pip install -r requirements.txt
 ```
 

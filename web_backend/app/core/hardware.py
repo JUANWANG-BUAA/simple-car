@@ -6,7 +6,7 @@
 2. 所有同步操作通过run_in_executor包装为异步
 3. 单位统一: 云台-degree, 升降-mm(0-1000), 速度-0-1200
 4. 生命周期由FastAPI lifespan管理
-5. 传感器管理器支持模拟模式，在Windows/无ROS环境下正常运行
+5. 传感器管理器支持模拟模式，在Windows/macOS/无ROS环境下正常运行
 """
 import asyncio
 import threading

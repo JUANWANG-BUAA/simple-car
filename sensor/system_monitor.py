@@ -80,7 +80,7 @@ def _get_disk_usage():
 
 
 def _disk_usage_path() -> str:
-    """Pick a stable root path for disk usage across Windows and Linux."""
+    """Pick a stable root path for disk usage across Windows, macOS, and Linux."""
     if platform.system() != 'Windows':
         return '/'
     drive = os.path.splitdrive(os.getcwd())[0]

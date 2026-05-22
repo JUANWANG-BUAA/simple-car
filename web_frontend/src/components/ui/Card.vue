@@ -4,7 +4,7 @@
       <div class="card-header-left">
         <div v-if="title" class="card-title-section">
           <h3>{{ title }}</h3>
-          <p v-if="subtitle" class="subtitle">{{ subtitle }}</p>
+          <div v-if="subtitle" class="subtitle">{{ subtitle }}</div>
         </div>
         <slot name="header" />
       </div>
@@ -77,7 +77,7 @@ defineProps({
 .card-title-section {
   h3 {
     font-family: var(--sans);
-    font-size: var(--text-lg);
+    font-size: var(--text-xl);
     font-weight: var(--weight-bold);
     color: var(--text);
     margin: 0;
@@ -85,8 +85,8 @@ defineProps({
   }
   .subtitle {
     font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: 0.04em;
+    font-size: 15px;
+    letter-spacing: 0;
     color: var(--text-faint);
     margin: var(--space-1) 0 0;
   }
@@ -103,7 +103,7 @@ defineProps({
   flex: 1;
   color: var(--text-soft);
   font-family: var(--sans);
-  font-size: var(--text-base);
+  font-size: var(--text-lg);
 }
 
 .card-footer {

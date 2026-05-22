@@ -1,9 +1,9 @@
 /**
- * Global Styles — Serif Editorial Console / Control Room / Stark
+ * Global Styles — Serif Editorial Console / Control Room / Cool
  *
  * Archetype: control-room
- * Color style: stark
- * Density: compact
+ * Color style: cool
+ * Density: standard
  */
 
 @use './design-system.scss' as *;
@@ -37,14 +37,28 @@ body {
   line-height: var(--leading-relaxed);
   color: var(--text);
   background:
-    radial-gradient(circle at top right, rgba(55, 65, 81, 0.05), transparent 26%),
-    linear-gradient(90deg, rgba(17, 24, 39, 0.03) 1px, transparent 1px),
-    linear-gradient(rgba(17, 24, 39, 0.03) 1px, transparent 1px), var(--bg);
+    linear-gradient(90deg, rgba(88, 111, 132, 0.08) 2px, transparent 2px),
+    linear-gradient(rgba(88, 111, 132, 0.08) 2px, transparent 2px),
+    linear-gradient(90deg, rgba(88, 111, 132, 0.045) 1px, transparent 1px),
+    linear-gradient(rgba(88, 111, 132, 0.045) 1px, transparent 1px),
+    radial-gradient(circle at top right, rgba(107, 132, 154, 0.04), transparent 32%),
+    radial-gradient(circle at bottom left, rgba(107, 132, 154, 0.028), transparent 30%), var(--bg);
   background-size:
+    104px 104px,
+    104px 104px,
+    26px 26px,
+    26px 26px,
     auto,
-    26px 26px,
-    26px 26px,
+    auto,
     auto;
+  background-position:
+    top left,
+    top left,
+    top left,
+    top left,
+    center,
+    center,
+    center;
   min-height: 100vh;
   overflow-x: hidden;
   font-feature-settings: 'tnum' 1;
@@ -55,14 +69,28 @@ body {
 
 html[data-theme='dark'] body {
   background:
-    radial-gradient(circle at top right, rgba(229, 231, 235, 0.04), transparent 24%),
-    linear-gradient(90deg, rgba(249, 250, 251, 0.018) 1px, transparent 1px),
-    linear-gradient(rgba(249, 250, 251, 0.018) 1px, transparent 1px), var(--bg);
+    linear-gradient(90deg, rgba(125, 211, 252, 0.05) 2px, transparent 2px),
+    linear-gradient(rgba(125, 211, 252, 0.05) 2px, transparent 2px),
+    linear-gradient(90deg, rgba(241, 245, 249, 0.032) 1px, transparent 1px),
+    linear-gradient(rgba(241, 245, 249, 0.032) 1px, transparent 1px),
+    radial-gradient(circle at top right, rgba(125, 211, 252, 0.05), transparent 28%),
+    radial-gradient(circle at bottom left, rgba(125, 211, 252, 0.03), transparent 28%), var(--bg);
   background-size:
+    104px 104px,
+    104px 104px,
+    26px 26px,
+    26px 26px,
     auto,
-    26px 26px,
-    26px 26px,
+    auto,
     auto;
+  background-position:
+    top left,
+    top left,
+    top left,
+    top left,
+    center,
+    center,
+    center;
 }
 
 ::selection {
@@ -170,7 +198,7 @@ video {
   font-family: var(--mono);
 }
 .font-serif {
-  font-family: var(--serif);
+  font-family: var(--sans);
 }
 
 // Spacing
@@ -365,7 +393,44 @@ html[data-theme='dark'] :focus-visible {
 }
 
 // ============================================
-// 10. Responsive utilities
+// 10. Print / handout readability
+// ============================================
+
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  html {
+    font-size: 17px;
+  }
+
+  body {
+    color: #0f172a;
+    background: #f8fafc;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .top-bar,
+  .status-bar,
+  .status-bar-mobile {
+    position: static !important;
+  }
+
+  .main-content {
+    margin-top: 0 !important;
+    padding-bottom: 0 !important;
+  }
+
+  .card,
+  .glass-card {
+    break-inside: avoid;
+  }
+}
+
+// ============================================
+// 11. Responsive utilities
 // ============================================
 
 @include mobile {

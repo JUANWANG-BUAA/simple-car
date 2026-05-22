@@ -72,7 +72,7 @@ class HardwareSingleton:
                     sim = (
                         cls._force_simulation
                         if cls._force_simulation is not None
-                        else platform.system() == 'Windows'
+                        else platform.system() in {'Windows', 'Darwin'}
                     )
                     cls._instance = cls._create_controller(simulation=sim)
         return cls._instance

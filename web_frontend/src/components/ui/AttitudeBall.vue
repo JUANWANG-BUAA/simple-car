@@ -305,10 +305,10 @@ watch([() => props.yaw, () => props.pitch, () => props.roll], updateAttitude, { 
   .label {
     color: var(--text-faint);
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: 15px;
     font-weight: var(--weight-medium);
     text-transform: uppercase;
-    letter-spacing: 0.08em;
+    letter-spacing: 0;
   }
 
   strong {

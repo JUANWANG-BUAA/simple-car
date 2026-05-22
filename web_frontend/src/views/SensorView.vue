@@ -827,7 +827,7 @@ onUnmounted(() => {
 
 .briefing-eyebrow {
   margin: 0 0 4px;
-  font-size: 11px;
+  font-size: 15px;
   line-height: 1;
   letter-spacing: 0;
   color: var(--text-secondary);
@@ -865,7 +865,7 @@ onUnmounted(() => {
   gap: 6px;
   padding: 6px 12px;
   border-radius: 20px;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 500;
 }
 
@@ -889,7 +889,7 @@ onUnmounted(() => {
   gap: 8px;
   padding: 6px 12px;
   border-radius: 20px;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
 }
 
@@ -924,7 +924,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .count-value {
@@ -943,7 +943,7 @@ onUnmounted(() => {
   gap: 6px;
   padding: 6px 12px;
   border-radius: 20px;
-  font-size: 13px;
+  font-size: 15px;
   background: var(--bg-tertiary);
   color: var(--text-tertiary);
   transition: all 0.3s ease;
@@ -967,7 +967,7 @@ onUnmounted(() => {
   font-weight: 700;
   font-family: var(--font-mono);
   font-size: 14px;
-  letter-spacing: 0.5px;
+  letter-spacing: 0;
 }
 
 /* ROS统计 */
@@ -982,7 +982,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .stat-icon {
@@ -1024,14 +1024,14 @@ onUnmounted(() => {
 }
 
 .resource-label {
-  font-size: 11px;
+  font-size: 15px;
   color: var(--text-secondary);
   font-weight: 600;
 }
 
 .resource-value {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text-primary);
   font-weight: 600;
   text-align: right;
@@ -1109,7 +1109,7 @@ onUnmounted(() => {
 
 .btn-primary {
   background: var(--success);
-  color: white;
+  color: var(--text-inverse);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -1118,7 +1118,7 @@ onUnmounted(() => {
 
 .btn-danger {
   background: var(--danger);
-  color: white;
+  color: var(--text-inverse);
 }
 
 .btn-danger:hover:not(:disabled) {
@@ -1127,7 +1127,7 @@ onUnmounted(() => {
 
 .btn-record {
   background: var(--warning);
-  color: white;
+  color: var(--text-inverse);
 }
 
 .btn-record.recording {
@@ -1141,7 +1141,7 @@ onUnmounted(() => {
 
 .btn-replay {
   background: var(--accent);
-  color: white;
+  color: var(--text-inverse);
 }
 
 .btn-replay.replaying {
@@ -1163,7 +1163,7 @@ onUnmounted(() => {
 
 .btn-warning {
   background: var(--warning);
-  color: white;
+  color: var(--text-inverse);
 }
 
 .btn-warning:hover:not(:disabled) {
@@ -1243,7 +1243,7 @@ onUnmounted(() => {
   padding: 4px 10px;
   border: none;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: 15px;
   font-weight: 500;
   cursor: pointer;
   background: transparent;
@@ -1257,16 +1257,16 @@ onUnmounted(() => {
 
 .tab-btn.active {
   background: var(--accent);
-  color: white;
+  color: var(--text-inverse);
 }
 
 .panel-subtitle {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text-quaternary);
 }
 
 .file-count {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text-secondary);
   background: var(--separator);
   padding: 2px 8px;
@@ -1327,7 +1327,7 @@ onUnmounted(() => {
 }
 
 .tree-toggle {
-  font-size: 10px;
+  font-size: 14px;
   color: var(--text-quaternary);
   width: 16px;
   text-align: center;
@@ -1339,7 +1339,7 @@ onUnmounted(() => {
 
 .tree-name {
   flex: 1;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 500;
   color: var(--text-primary);
   overflow: hidden;
@@ -1349,7 +1349,7 @@ onUnmounted(() => {
 }
 
 .tree-badge {
-  font-size: 10px;
+  font-size: 14px;
   padding: 2px 6px;
   border-radius: 10px;
   background: var(--accent-blue-subtle);
@@ -1364,7 +1364,7 @@ onUnmounted(() => {
 }
 
 .tree-type {
-  font-size: 10px;
+  font-size: 14px;
   padding: 2px 6px;
   border-radius: 4px;
   background: var(--accent-blue-subtle);
@@ -1397,7 +1397,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--text-secondary);
   padding: 4px 0;
@@ -1406,7 +1406,7 @@ onUnmounted(() => {
 }
 
 .section-icon {
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .tree-leaf {
@@ -1414,7 +1414,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 6px;
   padding: 4px 8px;
-  font-size: 11px;
+  font-size: 15px;
   color: var(--text-secondary);
   border-radius: 4px;
   min-width: 0;
@@ -1425,7 +1425,7 @@ onUnmounted(() => {
 }
 
 .leaf-icon {
-  font-size: 10px;
+  font-size: 14px;
 }
 
 .leaf-name {
@@ -1470,7 +1470,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: white;
+  background: var(--panel);
   border-radius: 8px;
   box-shadow: var(--shadow-card);
 }
@@ -1481,13 +1481,13 @@ onUnmounted(() => {
 }
 
 .node-name {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--text-primary);
 }
 
 .node-detail {
-  font-size: 11px;
+  font-size: 15px;
   color: var(--text-quaternary);
   margin-top: 2px;
 }
@@ -1508,7 +1508,7 @@ onUnmounted(() => {
 
 .pid-badge,
 .pgid-badge {
-  font-size: 10px;
+  font-size: 14px;
   font-family: var(--font-mono);
   padding: 2px 6px;
   border-radius: 4px;
@@ -1526,7 +1526,7 @@ onUnmounted(() => {
 }
 
 .status-badge {
-  font-size: 11px;
+  font-size: 15px;
   padding: 4px 8px;
   border-radius: 4px;
   font-weight: 500;
@@ -1538,7 +1538,7 @@ onUnmounted(() => {
 }
 
 .node-status {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   padding: 4px 10px;
   border-radius: 12px;
@@ -1589,7 +1589,7 @@ onUnmounted(() => {
 }
 
 .empty-hint {
-  font-size: 12px;
+  font-size: 14px;
   opacity: 0.7;
 }
 
@@ -1630,7 +1630,7 @@ onUnmounted(() => {
 }
 
 .bag-name {
-  font-size: 12px;
+  font-size: 14px;
   font-family: var(--font-mono);
   color: var(--text-primary);
   word-break: break-all;
@@ -1660,7 +1660,7 @@ onUnmounted(() => {
   border: 1px solid var(--separator);
   background: var(--bg-primary);
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: 15px;
   cursor: pointer;
 }
 
@@ -1734,7 +1734,7 @@ onUnmounted(() => {
 }
 
 .folder-card-date {
-  font-size: 11px;
+  font-size: 15px;
   color: var(--text-secondary);
   font-weight: 500;
   overflow: hidden;
@@ -1744,7 +1744,7 @@ onUnmounted(() => {
 
 .folder-card-name {
   display: block;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text-primary);
   font-weight: 600;
   font-family: var(--font-mono);
@@ -1761,7 +1761,7 @@ onUnmounted(() => {
   background: var(--bg-tertiary);
   border: 1px dashed var(--separator);
   border-radius: 10px;
-  font-size: 13px;
+  font-size: 15px;
   color: var(--text-secondary);
   text-align: center;
 }
@@ -1802,7 +1802,7 @@ onUnmounted(() => {
   display: flex;
   justify-content: flex-end;
   padding: 4px 8px;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text-secondary);
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -1874,19 +1874,19 @@ onUnmounted(() => {
 }
 
 .content-meta {
-  font-size: 11px;
+  font-size: 15px;
   color: var(--text-secondary);
   font-family: var(--font-mono);
 }
 
 .content-size {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text-secondary);
   font-family: var(--font-mono);
 }
 
 .recording-badge {
-  font-size: 11px;
+  font-size: 15px;
   color: var(--danger);
   font-weight: 600;
   flex-shrink: 0;
@@ -1894,7 +1894,7 @@ onUnmounted(() => {
 }
 
 .expand-icon {
-  font-size: 10px;
+  font-size: 14px;
   color: var(--text-tertiary);
   width: 16px;
   text-align: center;
@@ -1976,7 +1976,7 @@ onUnmounted(() => {
 
 .bag-file-name {
   display: block;
-  font-size: 13px;
+  font-size: 15px;
   font-family: var(--font-mono);
   color: var(--text-primary);
   min-width: 0;
@@ -1986,7 +1986,7 @@ onUnmounted(() => {
 }
 
 .bag-file-size {
-  font-size: 11px;
+  font-size: 15px;
   color: var(--text-secondary);
   font-family: var(--font-mono);
 }
@@ -2003,7 +2003,7 @@ onUnmounted(() => {
 
 .error-message {
   color: var(--danger);
-  font-size: 13px;
+  font-size: 15px;
   margin: 0;
 }
 
@@ -2037,7 +2037,7 @@ onUnmounted(() => {
   gap: 10px;
   padding: 8px 0;
   border-bottom: 1px solid var(--separator);
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text-secondary);
 }
 
@@ -2104,21 +2104,21 @@ onUnmounted(() => {
   }
 
   .mode-badge {
-    font-size: 12px;
+    font-size: 14px;
     padding: 4px 10px;
   }
 
   .status-info {
-    font-size: 12px;
+    font-size: 14px;
     padding: 4px 10px;
   }
 
   .node-count {
-    font-size: 12px;
+    font-size: 14px;
   }
 
   .recording-duration {
-    font-size: 12px;
+    font-size: 14px;
     padding: 4px 10px;
   }
 
@@ -2146,7 +2146,7 @@ onUnmounted(() => {
   .btn-group .btn {
     flex: 1;
     padding: 12px 4px;
-    font-size: 12px;
+    font-size: 14px;
     min-height: 56px;
     border-radius: 9px;
     flex-direction: row;
@@ -2159,7 +2159,7 @@ onUnmounted(() => {
   }
 
   .btn-label {
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 600;
     white-space: nowrap;
   }
@@ -2206,7 +2206,7 @@ onUnmounted(() => {
   }
 
   .panel-header h3 {
-    font-size: 13px;
+    font-size: 15px;
   }
 
   .panel-content {
@@ -2255,14 +2255,14 @@ onUnmounted(() => {
   }
 
   .folder-card-date {
-    font-size: 13px;
+    font-size: 15px;
     color: var(--text-primary);
     font-family: var(--font-mono);
     font-weight: 600;
   }
 
   .folder-card-name {
-    font-size: 12px;
+    font-size: 14px;
     line-height: 1.35;
     color: var(--text-secondary);
     max-width: 100%;
@@ -2295,7 +2295,7 @@ onUnmounted(() => {
   }
 
   .content-meta {
-    font-size: 12px;
+    font-size: 14px;
   }
 
   .expand-icon {
@@ -2304,7 +2304,7 @@ onUnmounted(() => {
   }
 
   .recording-badge {
-    font-size: 12px;
+    font-size: 14px;
     padding: 3px 8px;
     border-radius: 10px;
     background: rgba(220, 38, 38, 0.1);
@@ -2325,7 +2325,7 @@ onUnmounted(() => {
   }
 
   .bag-file-size {
-    font-size: 12px;
+    font-size: 14px;
   }
 
   .bag-status {
@@ -2342,7 +2342,7 @@ onUnmounted(() => {
   }
 
   .empty-text {
-    font-size: 13px;
+    font-size: 15px;
   }
 
   /* 帮助面板优化 */
@@ -2357,7 +2357,7 @@ onUnmounted(() => {
 
   .tab-btn {
     padding: 6px 10px;
-    font-size: 12px;
+    font-size: 14px;
     flex: 0 0 auto;
   }
 
@@ -2391,13 +2391,13 @@ onUnmounted(() => {
   }
 
   .tree-toggle {
-    font-size: 12px;
+    font-size: 14px;
     width: 20px;
   }
 
   .tree-badge,
   .tree-type {
-    font-size: 11px;
+    font-size: 15px;
     padding: 3px 8px;
     max-width: calc(100% - 40px);
   }
@@ -2408,7 +2408,7 @@ onUnmounted(() => {
 
   .tree-leaf {
     padding: 6px 10px;
-    font-size: 12px;
+    font-size: 14px;
   }
 
   /* 进程列表优化 */
@@ -2426,20 +2426,20 @@ onUnmounted(() => {
   }
 
   .node-name {
-    font-size: 13px;
+    font-size: 15px;
   }
 
   .node-detail {
-    font-size: 11px;
+    font-size: 15px;
   }
 
   .pid-badge,
   .pgid-badge {
-    font-size: 10px;
+    font-size: 14px;
   }
 
   .node-status {
-    font-size: 11px;
+    font-size: 15px;
     padding: 4px 8px;
     min-width: 48px;
   }
@@ -2461,17 +2461,17 @@ onUnmounted(() => {
 
   .mode-badge,
   .status-info {
-    font-size: 11px;
+    font-size: 15px;
     padding: 3px 8px;
   }
 
   .recording-duration {
-    font-size: 11px;
+    font-size: 15px;
     padding: 3px 8px;
   }
 
   .duration-value {
-    font-size: 12px;
+    font-size: 14px;
   }
 
   /* 操作栏 - 更紧凑的布局 */
@@ -2488,7 +2488,7 @@ onUnmounted(() => {
 
   .btn-group .btn {
     padding: 10px 2px;
-    font-size: 11px;
+    font-size: 15px;
     min-height: 48px;
     flex-direction: row;
     gap: 3px;
@@ -2499,7 +2499,7 @@ onUnmounted(() => {
   }
 
   .btn-label {
-    font-size: 11px;
+    font-size: 15px;
   }
 
   .btn-kill {
@@ -2516,11 +2516,11 @@ onUnmounted(() => {
   }
 
   .folder-card-date {
-    font-size: 11px;
+    font-size: 15px;
   }
 
   .folder-card-name {
-    font-size: 12px;
+    font-size: 14px;
     max-width: 100%;
   }
 
@@ -2549,7 +2549,7 @@ onUnmounted(() => {
   }
 
   .bag-file-name {
-    font-size: 13px;
+    font-size: 15px;
   }
 
   .tree-header {

@@ -52,7 +52,7 @@
 
 一句话定义：
 
-> 一个运行在 Linux / Jetson / Windows 仿真环境上的“多执行器 + 多传感器”控制系统，后端负责设备控制与状态聚合，前端负责操作台与实时状态可视化。
+> 一个运行在 Linux / Jetson / Windows / macOS 仿真环境上的“多执行器 + 多传感器”控制系统，后端负责设备控制与状态聚合，前端负责操作台与实时状态可视化。
 
 ### 4.1 系统主线能力
 
@@ -61,7 +61,7 @@
 - 升降控制：位置控制、点动控制、预设高度
 - 传感器管理：ROS 节点启动/停止、录制、回放、状态监控
 - 序列编排：基于 JSON timeline 的自动动作执行
-- 仿真回退：Windows 默认仿真，Linux 可按运行模式切换
+- 仿真回退：Windows / macOS 默认仿真，Linux 可按运行模式切换
 - Web 控制面：FastAPI + Vue 3 + WebSocket 实时广播
 
 ### 4.2 五层结构
@@ -197,7 +197,7 @@ CAN / ROS / Linux process
 
 这个项目最值得复制的方法之一就是：
 
-- Windows 默认仿真可跑
+- Windows / macOS 默认仿真可跑
 - 没有真实硬件也能走主流程
 - 测试默认可以依托仿真/假对象
 - 真实模式和仿真模式共享一套主线架构
@@ -305,13 +305,13 @@ CAN / ROS / Linux process
 
 ### 8.1 接手后第一轮必须自己再过的命令
 
-Windows 开发机：
+Windows / macOS 开发机：
 
-```powershell
+```bash
 python -m pytest tests -q
 cd web_frontend
-npm.cmd run type-check
-npm.cmd run build
+npm run type-check
+npm run build
 ```
 
 Linux / Jetson：

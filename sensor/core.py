@@ -3,7 +3,7 @@
 ROS传感器节点管理器 V2 - 核心模块
 
 特性:
-- 自动检测运行环境 (Windows/Linux)
+- 自动检测运行环境 (Windows/macOS/Linux)
 - 模拟模式：无ROS环境时提供模拟状态
 - 真实模式：完整ROS传感器管理
 - 统一的PID/PGID管理
@@ -35,7 +35,7 @@ class SensorManagerV2:
     传感器管理器 V2
 
     自动检测环境，支持模拟模式:
-    - Windows: 自动进入模拟模式
+    - Windows/macOS: 自动进入模拟模式
     - Linux无ROS: 模拟模式
     - Linux有ROS: 真实模式
     """
@@ -165,7 +165,7 @@ class SensorManagerV2:
 
     def _detect_mode(self) -> str:
         """检测运行模式"""
-        if platform.system() == 'Windows':
+        if platform.system() in {'Windows', 'Darwin'}:
             return 'simulation'
 
         if platform.system() == 'Linux':

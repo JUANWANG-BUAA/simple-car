@@ -22,7 +22,7 @@ ROS-based sensor node management with automatic simulation mode.
 ### Simulation Mode Detection
 ```python
 def _detect_mode(self) -> str:
-    if platform.system() == "Windows":
+    if platform.system() in {"Windows", "Darwin"}:
         return "simulation"
     # Linux checks ROS availability
     if not os.path.exists(self.ros_path):
@@ -95,7 +95,7 @@ def query_ros_nodes(self):
 |-------|-----|---------|
 | Skip command locks | Causes duplicate executions | Always use `try/finally` with lock reset |
 | Forget `_stop_auto_update()` | Thread leak on shutdown | Call in `stop()`, `_real_stop()`, `_sim_stop()` |
-| Use real ROS commands in simulation | Will fail on Windows | Branch with `if self._mode == "simulation"` |
+| Use real ROS commands in simulation | Will fail on desktop dev machines | Branch with `if self._mode == "simulation"` |
 | Block main thread with ROS queries | Slows status broadcast | Use `ThreadPoolExecutor` for async queries |
 | Forget `daemon=True` on threads | Prevents clean exit | Always set `daemon=True` for background threads |
 

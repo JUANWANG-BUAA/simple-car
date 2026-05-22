@@ -27,11 +27,12 @@ def resolve_hardware_mode_policy() -> HardwareModePolicy:
     raw = (os.getenv(HARDWARE_MODE_ENV, "") or "").strip().lower()
     if not raw:
         # Platform default:
-        # - Windows: simulation
-        # - Others: auto
+        # - Windows/macOS: simulation
+        # - Linux/Jetson: auto
+        host_platform = platform.system()
         mode = (
             HARDWARE_MODE_SIMULATION
-            if platform.system() == "Windows"
+            if host_platform in {"Windows", "Darwin"}
             else HARDWARE_MODE_AUTO
         )
     else:

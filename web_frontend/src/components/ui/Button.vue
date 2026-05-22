@@ -43,17 +43,18 @@ defineEmits(['click'])
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  height: 38px;
+  min-height: 42px;
+  height: 42px;
   padding: 0 var(--space-4);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   font-family: var(--sans);
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
   font-weight: var(--weight-semibold);
   cursor: pointer;
   user-select: none;
   white-space: nowrap;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--panel) 34%, transparent);
   transition:
     transform var(--duration-fast) ease,
     border-color var(--duration-fast) ease,
@@ -63,7 +64,7 @@ defineEmits(['click'])
   &:hover {
     transform: translateY(-1px);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.34),
+      inset 0 1px 0 color-mix(in srgb, var(--panel) 34%, transparent),
       0 8px 18px rgba(50, 40, 29, 0.08);
   }
 
@@ -78,16 +79,18 @@ defineEmits(['click'])
   }
 
   &.sm {
-    height: 32px;
+    min-height: 36px;
+    height: 36px;
     padding: 0 var(--space-3);
-    font-size: var(--text-xs);
+    font-size: var(--text-sm);
     border-radius: 8px;
   }
 
   &.lg {
-    height: 46px;
+    min-height: 50px;
+    height: 50px;
     padding: 0 var(--space-6);
-    font-size: var(--text-base);
+    font-size: var(--text-lg);
   }
 
   &.block {
@@ -98,7 +101,7 @@ defineEmits(['click'])
     background: var(--accent);
     border-color: var(--accent);
     color: var(--text-inverse);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--panel) 28%, transparent);
 
     &:hover {
       background: var(--accent-strong);
@@ -134,8 +137,8 @@ defineEmits(['click'])
   &.danger {
     background: var(--danger);
     border-color: var(--danger);
-    color: #ffffff;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    color: #f8fafc;
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--panel) 28%, transparent);
 
     &:hover {
       background: var(--danger-strong);
@@ -149,11 +152,11 @@ defineEmits(['click'])
 }
 
 html[data-theme='dark'] .btn {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--panel) 14%, transparent);
 
   &:hover {
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      inset 0 1px 0 color-mix(in srgb, var(--panel) 14%, transparent),
       0 8px 18px rgba(0, 0, 0, 0.28);
   }
 
@@ -162,8 +165,8 @@ html[data-theme='dark'] .btn {
   }
 
   &.primary {
-    color: #111827;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    color: #0f172a;
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--panel) 18%, transparent);
   }
 
   &.ghost {
@@ -171,7 +174,7 @@ html[data-theme='dark'] .btn {
   }
 
   &.danger {
-    color: #ffffff;
+    color: #f8fafc;
   }
 }
 
@@ -179,7 +182,7 @@ html[data-theme='dark'] .btn {
   display: inline-flex;
   width: 18px;
   height: 18px;
-  animation: spin 1s linear infinite;
+  animation: spin 400ms linear 12;
   svg {
     width: 100%;
     height: 100%;

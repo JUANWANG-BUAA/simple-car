@@ -14,7 +14,7 @@
 
 | 变量 | 作用 | 默认值 |
 |------|------|--------|
-| `SIMPLECAR_HARDWARE_MODE` | 控制硬件运行策略 | Windows 默认 `simulation`，Linux 默认 `auto` |
+| `SIMPLECAR_HARDWARE_MODE` | 控制硬件运行策略 | Windows / macOS 默认 `simulation`，Linux 默认 `auto` |
 | `SIMPLECAR_AUTH_TOKEN` | HTTP / WebSocket Bearer Token | 未设置时关闭认证；`real-strict` 下必填 |
 | `SIMPLECAR_ALLOWED_ORIGINS` | 逗号分隔的 CORS 白名单 | 内置本机开发地址 |
 | `SIMPLECAR_SENSOR_PROFILE` | 传感器配置档位 | `real` |
@@ -27,15 +27,15 @@
 `SIMPLECAR_HARDWARE_MODE` 支持三个值：
 
 - `simulation`
-  始终运行仿真模式，适合 Windows 开发机和无硬件联调。
+  始终运行仿真模式，适合 Windows / macOS 开发机和无硬件联调。
 - `auto`
-  Windows 上自动走仿真；Linux 上优先真实硬件，必要时允许回退。
+  Windows / macOS 上自动走仿真；Linux 上优先真实硬件，必要时允许回退。
 - `real-strict`
   禁止仿真兜底，要求真实硬件链路可用，并且必须配置 `SIMPLECAR_AUTH_TOKEN`。
 
 答辩场景建议：
 
-- 演示 PPT 和本地开发：`simulation`
+- 演示 PPT、本地开发和 macOS 开发机：`simulation`
 - Jetson 联调：`auto`
 - 实车或正式答辩现场：`real-strict`
 
