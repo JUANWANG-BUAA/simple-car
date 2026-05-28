@@ -46,10 +46,10 @@ class SensorControlService:
         return await self._call('stop', timeout=self._command_timeout)
 
     async def record(self) -> bool:
-        return await self._call('record')
+        return await self._call('record', timeout=self._command_timeout)
 
     async def stop_record(self) -> bool:
-        return await self._call('stop_record')
+        return await self._call('stop_record', timeout=self._command_timeout)
 
     async def replay(self, bag_file: str = None, loop: bool = False) -> bool:
         return await self._call('replay', bag_file, loop)

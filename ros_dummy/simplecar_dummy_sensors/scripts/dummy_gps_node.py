@@ -2,9 +2,9 @@
 import math
 
 import rospy
+from common_msgs.msg import sensorgps
 from geometry_msgs.msg import TwistStamped
 from sensor_msgs.msg import NavSatFix, NavSatStatus
-from std_msgs.msg import String
 
 
 def main():
@@ -16,7 +16,7 @@ def main():
     fix_pub = rospy.Publisher("/gps/fix", NavSatFix, queue_size=10)
     vel_pub = rospy.Publisher("/gps/vel", TwistStamped, queue_size=10)
     navsat_pub = rospy.Publisher("/gps/navsat", NavSatFix, queue_size=10)
-    legacy_pub = rospy.Publisher("/sensorgps", String, queue_size=10)
+    legacy_pub = rospy.Publisher("/sensorgps", sensorgps, queue_size=10)
 
     rate = rospy.Rate(rate_hz)
     tick = 0
@@ -43,10 +43,36 @@ def main():
         vel.twist.linear.y = 0.1
         vel.twist.linear.z = 0.0
 
-        legacy = String()
-        legacy.data = "lat={:.6f},lon={:.6f},speed={:.2f}".format(
-            fix.latitude, fix.longitude, vel.twist.linear.x
-        )
+        legacy = sensorgps()
+        legacy.header.stamp = stamp
+        legacy.header.frame_id = frame_id
+        legacy.lon = fix.longitude
+        legacy.lat = fix.latitude
+        legacy.alt = fix.altitude
+        legacy.heading = (tick * 3.0) % 360.0
+        legacy.pitch = math.sin(tick / 8.0) * 2.0
+        legacy.roll = math.cos(tick / 10.0) * 1.0
+        legacy.pitchrate = 0.05
+        legacy.rollrate = 0.03
+        legacy.yawrate = 0.08
+        legacy.accx = 0.1
+        legacy.accy = 0.0
+        legacy.accz = 9.8
+        legacy.vnspeed = vel.twist.linear.x
+        legacy.vespeed = vel.twist.linear.y
+        legacy.velocity = vel.twist.linear.x
+        legacy.status = 1
+        legacy.rawstatus = 1
+        legacy.satenum = 12
+        legacy.gpstime = int(stamp.to_sec())
+        legacy.isvalid = 1
+        legacy.timestamp = int(stamp.to_nsec())
+        legacy.angular_velocity_x = 0.0
+        legacy.angular_velocity_y = 0.0
+        legacy.angular_velocity_z = legacy.yawrate
+        legacy.linear_acceleration_x = legacy.accx
+        legacy.linear_acceleration_y = legacy.accy
+        legacy.linear_acceleration_z = legacy.accz
 
         fix_pub.publish(fix)
         navsat_pub.publish(fix)

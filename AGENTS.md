@@ -1,7 +1,7 @@
-<!-- From: F:\SimpleCar\AGENTS.md -->
+<!-- AGENTS.md for SimpleCar -->
 # SimpleCar - AI Agent Knowledge Base
 
-**Project:** Data Collection Vehicle Control System (数据采集车控制系统)  
+**Project:** 数据采集车控制系统 (Data Collection Vehicle Control System)  
 **Language:** Chinese (zh-CN) / English  
 **Platform:** NVIDIA Jetson (ARM64 Linux) / Ubuntu 18.04+ / Windows/macOS (Simulation Mode)
 
@@ -11,7 +11,7 @@
 
 ## 1. Project Overview
 
-SimpleCar is a Python-based control system for an automated data collection vehicle platform. It manages four main subsystems via CAN bus communication:
+SimpleCar is a Python-based control system for an automated data collection vehicle platform. It manages four main subsystems via CAN bus communication and exposes them through a web-based control console:
 
 - **Chassis (底盘/车辆控制)**: Vehicle movement, steering, speed control, battery monitoring, wheel speed feedback, and odometry tracking
 - **Damiao (达妙/云台控制)**: 3-axis gimbal stabilization (Yaw/Pitch/Roll) using DM10010L servo motors
@@ -22,10 +22,10 @@ SimpleCar is a Python-based control system for an automated data collection vehi
 
 - Real-time manual control via web interface (Vue.js 3 + FastAPI) - `web_frontend/` and `web_backend/`
 - Automated sequence execution from JSON timeline files - `orchestrator/core.py`
-- **Sequence Editor** - Visual JSON timeline editor in web interface
+- **Sequence Editor** - Visual JSON timeline editor in web interface (`SequenceManageView.vue`)
 - **Simulation mode** for testing without hardware (auto-detected on Windows/macOS)
 - **Colorful logging system** with ANSI colors (`log/`)
-  - Backend log aggregation in `backend/` module
+  - Backend log aggregation in `LogService`
   - HTTP/WebSocket request logging
   - Frontend colorful log display (module names purple, numbers cyan, status words colored)
   - Reverse log order (newest first)
@@ -54,7 +54,7 @@ SimpleCar is a Python-based control system for an automated data collection vehi
 | Web Backend | FastAPI | 0.109.0 |
 | Web Server | Uvicorn | 0.27.0 |
 | State Management | Pinia | 2.1.0 |
-| Build Tool | Vite | 4.5.2 |
+| Build Tool | Vite | 4.5.14 |
 | Environment | Conda / venv | - |
 | Platform | Linux (NVIDIA Jetson / ARM64) | Ubuntu 18.04+ |
 
@@ -64,7 +64,8 @@ SimpleCar is a Python-based control system for an automated data collection vehi
 - **`web_frontend/package.json`** - NPM dependencies and scripts
 - **`web_frontend/vite.config.ts`** - Vite build configuration (builds to `web_backend/app/static`)
 - **`web_frontend/tsconfig.json`** - TypeScript compiler configuration
-- **`seq_landing.json`** / **`seq_test_progress.json`** - Sample sequence timeline files
+- **`pytest.ini`** - pytest configuration (`pythonpath = .`, `testpaths = tests`)
+- **`seq_landing.json`** / **`seq_test_progress.json`** / **`seq_test_roundtrip.json`** - Sample sequence timeline files
 
 > **Note:** There is no `pyproject.toml`, `setup.py`, `setup.cfg`, or `Cargo.toml` in this project.
 
@@ -91,18 +92,30 @@ Web frontend dependencies (from `web_frontend/package.json`):
 ```json
 {
   "dependencies": {
+    "@types/three": "^0.184.0",
     "pinia": "^2.1.0",
     "pinia-plugin-persistedstate": "^3.2.3",
+    "three": "^0.184.0",
     "vue": "^3.4.0",
     "vue-router": "^4.6.4"
   },
   "devDependencies": {
+    "@eslint/js": "8.57.1",
     "@types/node": "^20.11.0",
-    "@vitejs/plugin-vue": "^4.6.2",
-    "vite": "^4.5.2",
-    "typescript": "~5.3.0",
+    "@typescript-eslint/eslint-plugin": "^6.21.0",
+    "@typescript-eslint/parser": "^6.21.0",
+    "@vitejs/plugin-vue": "4.6.2",
+    "eslint": "8.57.1",
+    "eslint-plugin-vue": "9.28.0",
+    "postcss-html": "^1.8.1",
+    "prettier": "^3.8.3",
     "sass": "^1.71.0",
-    "vue-tsc": "^1.8.0"
+    "stylelint": "15.11.0",
+    "stylelint-config-standard-scss": "11.1.0",
+    "typescript": "~5.3.0",
+    "vite": "^4.5.14",
+    "vue-eslint-parser": "9.4.3",
+    "vue-tsc": "^3.3.2"
   }
 }
 ```
@@ -135,6 +148,7 @@ SimpleCar/
 │
 ├── sensor/                     # ROS sensor management package
 │   ├── __init__.py            # Exports get_sensor_service/get_sensor_manager
+│   ├── AGENTS.md              # Sensor module-specific conventions
 │   ├── core.py                # Active SensorManagerV2 implementation
 │   ├── enums.py               # SensorStatus, RecordStatus enums
 │   ├── file_browser.py        # Recording file browser
@@ -142,7 +156,11 @@ SimpleCar/
 │   ├── interfaces.py          # SensorService abstraction
 │   ├── models.py              # Dataclasses: ProcessInfo, SensorNodeInfo, etc.
 │   ├── ros_query.py           # XML-RPC-first ROS node/topic query utilities
+│   ├── runtime.py             # Sensor subprocess runtime helpers
+│   ├── state.py               # Sensor state view builders
 │   ├── system_monitor.py      # System resource monitoring
+│   ├── updater.py             # Auto-update thread for ROS info
+│   ├── bridge_runtime.py      # Recording bridge session helpers
 │   ├── utils.py               # Utility functions
 │   └── providers/
 │       ├── __init__.py        # Provider exports
@@ -162,8 +180,12 @@ SimpleCar/
 │       ├── main.py            # FastAPI application with lifespan
 │       ├── api/
 │       │   ├── http.py        # HTTP API routes
-│       │   └── websocket.py   # WebSocket command handlers + /ws/logs
+│       │   ├── websocket.py   # WebSocket command handlers + /ws/logs
+│       │   ├── websocket_commands.py  # Command registration for /ws
+│       │   ├── websocket_payloads.py  # Payload validation helpers
+│       │   └── websocket_runtime.py   # Runtime WebSocket utilities
 │       ├── core/
+│       │   ├── auth.py        # Token auth logic
 │       │   ├── hardware.py    # HardwareManager singleton
 │       │   ├── hardware_mode.py  # Hardware mode policy (sim/real)
 │       │   ├── log_stream.py  # Log streaming for WebSocket
@@ -184,6 +206,7 @@ SimpleCar/
 │   ├── package.json           # NPM dependencies
 │   ├── vite.config.ts         # Vite build configuration
 │   ├── tsconfig.json          # TypeScript config
+│   ├── DESIGN_SPEC.md         # Frontend design specification
 │   └── src/
 │       ├── App.vue            # Root component (Control Console layout)
 │       ├── main.ts            # TypeScript entry point
@@ -197,6 +220,7 @@ SimpleCar/
 │       │   ├── settings.ts    # User settings (persisted)
 │       │   └── toast.ts       # Toast notification state
 │       ├── views/             # Page components
+│       │   ├── AGENTS.md      # View-specific conventions
 │       │   ├── DashboardView.vue
 │       │   ├── GimbalView.vue
 │       │   ├── LiftView.vue
@@ -208,20 +232,30 @@ SimpleCar/
 │       ├── types/
 │       │   └── index.ts       # TypeScript interfaces
 │       ├── utils/
-│       │   └── websocket.ts   # WebSocket client singleton
+│       │   ├── websocket.ts   # WebSocket client singleton
+│       │   ├── api.ts         # HTTP API helpers
+│       │   ├── auth.ts        # Token auth helpers
+│       │   ├── helpers.ts     # General helpers
+│       │   └── theme.ts       # Theme utilities
+│       ├── composables/
+│       │   ├── useCommandLifecycle.ts
+│       │   ├── useLocalStorage.ts
+│       │   └── useSensorStatusSync.ts
 │       ├── components/ui/     # Reusable UI components
+│       │   ├── AttitudeBall.vue
 │       │   ├── Badge.vue
 │       │   ├── Button.vue
 │       │   ├── Card.vue
 │       │   ├── Icon.vue
+│       │   ├── PageHeader.vue
 │       │   ├── ToastContainer.vue
 │       │   └── index.js
 │       └── styles/            # SCSS stylesheets
 │           ├── animations.scss
 │           ├── design-system.scss
 │           ├── global.scss
-│           ├── mixins-v2.scss
 │           ├── mixins.scss
+│           ├── mixins-v2.scss
 │           └── variables.scss
 │
 ├── tests/                     # Test files
@@ -231,52 +265,90 @@ SimpleCar/
 │   ├── test_damiao_lift.py              # Gimbal + Lift integration
 │   ├── test_lift.py                     # Lift controller unit tests (pytest)
 │   ├── test_openloop_orchestrator.py    # Open-loop orchestrator test
+│   ├── test_orchestrator_stop.py        # Orchestrator stop semantics
 │   ├── test_p0_safety_hardening.py      # Safety hardening tests
 │   ├── test_ros_query.py                # ROS query regression tests
 │   ├── test_safe_stop_semantics.py      # Stop semantics tests
 │   ├── test_sequence_service_lifecycle.py # Sequence service lifecycle
+│   ├── test_sequence_service_extended.py  # Extended sequence service tests
+│   ├── test_sequence_service_extra.py     # Extra sequence service tests
 │   ├── test_sequence_validation.py      # Sequence validation tests
 │   ├── test_runtime_loop_resilience.py  # Runtime loop resilience
+│   ├── test_runtime_stress.py           # Runtime stress tests
 │   ├── test_websocket_command_registry.py # WebSocket command tests
+│   ├── test_api_integration.py          # API integration tests
+│   ├── test_broadcast_base.py           # Broadcast base tests
+│   ├── test_chassis.py                  # Chassis unit tests
+│   ├── test_connection_manager.py       # Connection manager tests
+│   ├── test_dry_refactor_safety.py      # Dry refactor safety tests
+│   ├── test_frontend_resilience_static.py # Frontend resilience tests
+│   ├── test_lift_stop_robustness.py     # Lift stop robustness
+│   ├── test_log_service.py              # Log service tests
+│   ├── test_log_stream_service.py       # Log stream service tests
+│   ├── test_log_throttling.py           # Log throttling tests
 │   ├── test_sensor_start.py             # Sensor start tests
 │   ├── test_sensor_state.py             # Sensor state tests
 │   ├── test_sensor_cleanup.py           # Sensor cleanup tests
 │   ├── test_sensor_close.py             # Sensor close tests
 │   ├── test_sensor_cmd.py               # Sensor command tests
+│   ├── test_sensor_control_service.py   # Sensor control service tests
 │   ├── test_sensor_factory.py           # Sensor factory tests
 │   ├── test_sensor_graph_update.py      # Sensor graph update tests
 │   ├── test_sensor_merge_cleanup.py     # Sensor merge cleanup tests
 │   ├── test_sensor_runtime_warnings.py  # Sensor runtime warning tests
-│   └── manual_verify_sensor_runtime.py  # Manual sensor runtime verification
+│   ├── test_shutdown_scenarios.py       # Shutdown scenario tests
+│   ├── test_state_service.py            # State service tests
+│   ├── manual_verify_sensor_runtime.py  # Manual sensor runtime verification
+│   └── experiment_stability.py          # Stability experiment script
 │
 ├── docs/                      # Documentation (reports, guides)
 │   ├── API_REFERENCE.md
 │   ├── CODE_QUALITY_REPORT.md
 │   ├── DEPLOYMENT_VERIFICATION.md
+│   ├── DOCUMENTATION_GUIDE.md
+│   ├── RUNTIME_CONFIGURATION.md
 │   ├── MIGRATION_CHECKLIST.md
 │   └── ... (various project reports)
 │
 ├── analysis/                  # Code quality analysis scripts
+│   ├── architecture_advantage_report.py
 │   ├── analyze_pylint.py      # Pylint runner and report generator
 │   ├── analyze_quality.py     # AST-based type-hint and docstring analyzer
-│   ├── analyze_radon.py       # Cyclomatic complexity and Halstead metrics
-│   └── bandit_simplecar.json  # Bandit security scan results
+│   └── analyze_radon.py       # Cyclomatic complexity and Halstead metrics
 │
 ├── tools/                     # Utility scripts
 │   ├── query_sensor_graph.py
-│   └── shutdown_sensor_node.py
+│   ├── shutdown_sensor_node.py
+│   └── start_vm_ros_record_chain.sh
+│
+├── ros_bridge_py2/            # Python 2 ROS bridge (legacy)
+│   └── gimbal_lift_bridge/
+│       ├── CMakeLists.txt
+│       ├── launch/
+│       ├── package.xml
+│       └── scripts/
 │
 ├── ros_dummy/                 # ROS dummy sensor packages for simulation
 │   └── simplecar_dummy_sensors/
-│       └── CMakeLists.txt
+│       ├── CMakeLists.txt
+│       ├── launch/
+│       ├── package.xml
+│       └── scripts/
 │
 ├── log_file/                  # Log output directory
-│   ├── test/                  # Test-run logs
+│   ├── sensor_processes/      # Sensor process logs
 │   └── web/                   # Web backend logs
 │
+├── base.py                    # HardwareSingleton base class + BaseDummyLog
+├── can_utils.py               # CAN utility functions
 ├── seq_landing.json           # Landing sequence configuration
 ├── seq_test_progress.json     # Progress test sequence
+├── seq_test_roundtrip.json    # Roundtrip test sequence
+├── seq_test_save.json         # Save test sequence
 ├── requirements.txt           # Root Python dependencies
+├── pytest.ini                # pytest configuration
+├── start.sh                   # Production startup script (ROS env + conda)
+├── .env.example               # Environment variable template
 ├── .gitignore                 # Git ignore rules
 └── .coverage                  # pytest-coverage output
 ```
@@ -332,7 +404,12 @@ source venv/bin/activate  # Linux
 pip install -r requirements.txt
 
 # Setup CAN interfaces (requires root, Linux only)
-# Note: setup scripts must be created manually or sourced from project documentation
+sudo ip link set can1 type can bitrate 250000
+sudo ip link set can1 up
+sudo ip link set can2 type can bitrate 500000
+sudo ip link set can2 up
+sudo ip link set can3 type can bitrate 250000
+sudo ip link set can3 up
 ```
 
 ### Running the Application
@@ -356,6 +433,7 @@ npm run dev
 
 ```bash
 cd web_frontend
+npm install
 npm run build  # Builds to web_backend/app/static
 
 # Then run backend only
@@ -363,25 +441,21 @@ cd ../web_backend
 python run.py
 ```
 
-### Running Tests
+### Environment Variables
 
-```bash
-# Direct execution (integration tests)
-python tests/test_chassis_simple.py
-python tests/test_damiao_lift.py
-python tests/test_complex_motion.py
-python tests/test_openloop_orchestrator.py
+Copy `.env.example` to your shell or use `export`:
 
-# pytest (unit tests and sensor tests)
-pytest tests/test_damiao.py
-pytest tests/test_lift.py
-pytest tests/test_ros_query.py
-pytest tests/test_sensor_start.py
-# ... and other test_sensor_*.py files
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `SIMPLECAR_HARDWARE_MODE` | Hardware strategy: `simulation` / `auto` / `real-strict` | Platform-dependent |
+| `SIMPLECAR_AUTH_TOKEN` | Bearer token for HTTP/WebSocket auth | None (disabled) |
+| `SIMPLECAR_ALLOWED_ORIGINS` | Comma-separated CORS allowlist | Local dev origins |
+| `SIMPLECAR_SENSOR_PROFILE` | Sensor config profile: `real` / `dummy` | `real` |
+| `SIMPLECAR_SENSOR_WORKSPACE` | Sensor ROS workspace | `/home/nvidia/Documents/camera/src` |
+| `SIMPLECAR_SENSOR_BAG_PATH` | rosbag / kitti data directory | `/home/nvidia/Documents/camera/kitti_data` |
+| `SIMPLECAR_SENSOR_ROS_PATH` | ROS setup script path | `/opt/ros/melodic/setup.bash` |
 
-# Main demo
-python main.py
-```
+> **Critical:** In `real-strict` mode, `SIMPLECAR_AUTH_TOKEN` is mandatory and startup fails fast when missing.
 
 ### Simulation Mode
 
@@ -398,7 +472,69 @@ ctrl = ChassisController(simulation=True)
 
 ---
 
-## 6. API Usage Guide
+## 6. Testing Strategy
+
+### Running Tests
+
+```bash
+# Full pytest suite
+python -m pytest tests -q
+
+# Integration tests (direct execution)
+python tests/test_chassis_simple.py
+python tests/test_damiao_lift.py
+python tests/test_complex_motion.py
+python tests/test_openloop_orchestrator.py
+
+# Unit tests (pytest)
+pytest tests/test_damiao.py
+pytest tests/test_lift.py
+pytest tests/test_ros_query.py
+pytest tests/test_sensor_start.py
+# ... and other test_sensor_*.py files
+```
+
+### Test Categories
+
+| File | Type | Description |
+|------|------|-------------|
+| `test_chassis_simple.py` | Integration | Basic vehicle movement |
+| `test_complex_motion.py` | Integration | Multi-axis coordinated motion |
+| `test_damiao_lift.py` | Integration | Gimbal + Lift integration |
+| `test_openloop_orchestrator.py` | Integration | Open-loop sequence execution |
+| `test_orchestrator_stop.py` | Integration | Orchestrator stop semantics |
+| `test_damiao.py` | Unit (pytest) | Damiao motor controller unit tests |
+| `test_lift.py` | Unit (pytest) | Lift controller unit tests |
+| `test_ros_query.py` | Unit (pytest) | ROS query regression tests |
+| `test_sensor_*.py` | Unit (pytest) | Sensor module tests (start, state, cleanup, close, cmd, control_service, factory, graph, merge, runtime) |
+| `test_sequence_*.py` | Unit (pytest) | Sequence validation and service lifecycle |
+| `test_p0_safety_hardening.py` | Unit (pytest) | Safety hardening |
+| `test_safe_stop_semantics.py` | Unit (pytest) | Stop semantics |
+| `test_runtime_loop_resilience.py` | Unit (pytest) | Runtime loop resilience |
+| `test_runtime_stress.py` | Unit (pytest) | Runtime stress tests |
+| `test_websocket_command_registry.py` | Unit (pytest) | WebSocket command registry |
+| `test_api_integration.py` | Unit (pytest) | API integration tests |
+| `test_broadcast_base.py` | Unit (pytest) | Broadcast base tests |
+| `test_chassis.py` | Unit (pytest) | Chassis unit tests |
+| `test_connection_manager.py` | Unit (pytest) | Connection manager |
+| `test_lift_stop_robustness.py` | Unit (pytest) | Lift stop robustness |
+| `test_log_service.py` | Unit (pytest) | Log service tests |
+| `test_log_stream_service.py` | Unit (pytest) | Log stream service |
+| `test_log_throttling.py` | Unit (pytest) | Log throttling |
+| `test_shutdown_scenarios.py` | Unit (pytest) | Shutdown scenarios |
+| `test_state_service.py` | Unit (pytest) | State service |
+| `manual_verify_sensor_runtime.py` | Manual | Manual sensor runtime verification |
+
+### Test Best Practices
+
+1. Always use `try/finally` or context managers for cleanup
+2. Handle `KeyboardInterrupt` for graceful shutdown
+3. Log all test activities
+4. Verify final state matches expected
+
+---
+
+## 7. API Usage Guide
 
 ### Chassis (Vehicle Control)
 
@@ -495,10 +631,10 @@ log.close()
 ### Sensor Management (传感器管理)
 
 ```python
-from sensor import get_sensor_manager
+from sensor import get_sensor_service
 
 # Get singleton instance (auto-detects simulation mode)
-sensors = get_sensor_manager()
+sensors = get_sensor_service()
 
 # Check mode
 print(f"Mode: {sensors.mode}")  # 'real' or 'simulation'
@@ -527,15 +663,6 @@ sensors.stop()
 
 # Force kill all
 sensors.kill_all()
-
-# Status broadcast (for web interface)
-def on_status_update(status_dict):
-    print(f"Status update: {status_dict}")
-
-sensors.register_callback(on_status_update)
-sensors.start_status_broadcast(interval=1.0)  # 1Hz
-# ... later ...
-sensors.stop_status_broadcast()
 ```
 
 **Simulation Mode Behavior:**
@@ -574,11 +701,13 @@ Sequence files are JSON with the following schema:
 
 > **Note:** Some legacy or test sequence files may use slightly different nesting (e.g., `height` inside `gimbal` instead of a separate `lift` block). The orchestrator and validation service handle normalization.
 
-**Web API Endpoints:**
+### Web API Endpoints
+
+- `GET /api/auth/status` - Expose whether token auth is enabled
 - `GET /api/state` - Get full system state
 - `POST /api/emergency_stop` - Emergency stop
 - `GET /api/logs` - Get log file list
-- `GET /api/log-stream` - Get paged recent realtime log history from the in-memory stream buffer
+- `GET /api/log-stream` - Get paged recent realtime log history from in-memory stream buffer
 - `GET /api/logs/{path}` - Read log file content (supports tail pagination parameters)
 - `GET /api/sequences` - List available sequence files
 - `GET /api/sequence?file=...` - Get single sequence content
@@ -595,31 +724,29 @@ Sequence files are JSON with the following schema:
 - `GET /api/recordings/folders` - List recording folders
 - `GET /api/recordings/folder/{name}` - Get folder contents
 
-**WebSocket Endpoints:**
+### WebSocket Endpoints
+
 - `/ws` - Main command WebSocket
 - `/ws/logs` - Real-time log streaming (incremental by default; history should prefer `/api/log-stream`)
 
-**WebSocket Commands:**
+### WebSocket Commands
+
 - `hardware.status` / `hardware.status.update` (broadcast)
-- `gimbal.set_multi`, `gimbal.home`, `gimbal.stop`, `gimbal.enable`, `gimbal.disable`
-- `lift.move_to`, `lift.home`, `lift.stop`, `lift.enable`, `lift.disable`
+- `gimbal.set_pos`, `gimbal.set_multi`, `gimbal.home`, `gimbal.stop`, `gimbal.enable`, `gimbal.disable`, `gimbal.recover`
+- `lift.move_to`, `lift.home`, `lift.stop`, `lift.enable`, `lift.disable`, `lift.recover`
 - `chassis.move`, `chassis.stop`, `chassis.reset_odometry`
-- `sequence.run` / `sequence.run.result`
-- `sequence.stop` / `sequence.stop.result`
+- `emergency_stop`
+- `sequence.run` / `sequence.run.result`, `sequence.status`, `sequence.stop`
 - `enable_all`, `disable_all`, `get_enabled_status`
-- `sensor.start` / `sensor.start.result`
-- `sensor.stop` / `sensor.stop.result`
-- `sensor.record` / `sensor.record.result`
-- `sensor.stop_record` / `sensor.stop_record.result`
-- `sensor.replay` / `sensor.replay.result`
-- `sensor.stop_replay` / `sensor.stop_replay.result`
-- `sensor.kill_all` / `sensor.kill_all.result`
-- `sensor.status` / `sensor.status`
-- `sensor.subscribe` / `sensor.status.update` (broadcast)
+- `sensor.start` / `sensor.start.result`, `sensor.stop` / `sensor.stop.result`
+- `sensor.record` / `sensor.record.result`, `sensor.stop_record` / `sensor.stop_record.result`
+- `sensor.replay` / `sensor.replay.result`, `sensor.stop_replay` / `sensor.stop_replay.result`
+- `sensor.kill_all` / `sensor.kill_all.result`, `sensor.status`, `sensor.subscribe` / `sensor.status.update`
+- `get_state`, `auth` / `auth.result` / `auth.required`
 
 ---
 
-## 7. Code Style Guidelines
+## 8. Code Style Guidelines
 
 ### Naming Conventions
 
@@ -641,21 +768,19 @@ Each hardware module follows this pattern:
 
 ```python
 # module/__init__.py
-"""
-Module docstring with usage examples
-"""
+"""Module docstring with usage examples"""
 from .enums import SomeEnum
 from .config import SomeConfig
 from .controller import SomeController
+from base import HardwareSingleton
 
 # Thread-safe singleton wrapper
-class _ModuleSingleton:
+class _ModuleSingleton(HardwareSingleton):
     _instance = None
     _lock = threading.Lock()
     
     @classmethod
-    def _get_instance(cls):
-        # Double-checked locking
+    def _create_controller(cls, simulation: bool):
         ...
     
     @classmethod
@@ -673,68 +798,8 @@ module = _ModuleSingleton
 - WebSocket client in `utils/websocket.ts`
 - Types centralized in `types/index.ts`
 - SCSS styles in `styles/` directory, imported in `main.ts`
-- UI components in `components/ui/` (Badge, Button, Card, Icon, ToastContainer)
+- UI components in `components/ui/` (AttitudeBall, Badge, Button, Card, Icon, PageHeader, ToastContainer)
 - Path alias `@/` maps to `src/`
-
----
-
-## 8. Testing Strategy
-
-### Test Files
-
-| File | Type | Description |
-|------|------|-------------|
-| `tests/test_chassis_simple.py` | Integration | Basic vehicle movement |
-| `tests/test_complex_motion.py` | Integration | Multi-axis coordinated motion |
-| `tests/test_damiao_lift.py` | Integration | Gimbal + Lift integration |
-| `tests/test_openloop_orchestrator.py` | Integration | Open-loop sequence execution |
-| `tests/test_damiao.py` | Unit (pytest) | Damiao motor controller unit tests |
-| `tests/test_lift.py` | Unit (pytest) | Lift controller unit tests |
-| `tests/test_ros_query.py` | Unit (pytest) | ROS query regression tests |
-| `tests/test_sensor_*.py` | Unit (pytest) | Sensor module tests (start, state, cleanup, close, cmd, factory, graph, merge, runtime) |
-| `tests/test_sequence_*.py` | Unit (pytest) | Sequence validation and service lifecycle |
-| `tests/test_p0_safety_hardening.py` | Unit (pytest) | Safety hardening |
-| `tests/test_safe_stop_semantics.py` | Unit (pytest) | Stop semantics |
-| `tests/test_runtime_loop_resilience.py` | Unit (pytest) | Runtime loop resilience |
-| `tests/test_websocket_command_registry.py` | Unit (pytest) | WebSocket command registry |
-| `tests/manual_verify_sensor_runtime.py` | Manual | Manual sensor runtime verification |
-
-### Running Tests
-
-```bash
-# Integration tests (direct execution)
-python tests/test_chassis_simple.py
-python tests/test_damiao_lift.py
-python tests/test_complex_motion.py
-python tests/test_openloop_orchestrator.py
-
-# Unit tests (pytest)
-pytest tests/test_damiao.py
-pytest tests/test_lift.py
-pytest tests/test_ros_query.py
-pytest tests/test_sensor_start.py
-# ... etc
-```
-
-### Simulation Mode
-
-All modules support simulation mode (auto-enabled on Windows/macOS):
-
-```python
-# Simulation is automatic on Windows/macOS
-from chassis import chassis  # Will use simulation on Windows/macOS
-
-# Or force simulation
-from chassis import ChassisController
-ctrl = ChassisController(simulation=True)
-```
-
-### Test Best Practices
-
-1. Always use `try/finally` or context managers for cleanup
-2. Handle `KeyboardInterrupt` for graceful shutdown
-3. Log all test activities
-4. Verify final state matches expected
 
 ---
 
@@ -764,6 +829,22 @@ cd ../web_backend
 python run.py
 ```
 
+### Production Startup Script
+
+The repository includes `start.sh` for production environments:
+```bash
+source /opt/ros/melodic/setup.bash
+source /home/.../devel/setup.bash
+source /home/.../miniconda3/bin/activate car
+export SIMPLECAR_HARDWARE_MODE=simulation
+export SIMPLECAR_SENSOR_PROFILE=dummy
+export SIMPLECAR_SENSOR_WORKSPACE=/home/.../src
+export SIMPLECAR_SENSOR_BAG_PATH=/home/.../kitti_data
+export SIMPLECAR_RECORD_BRIDGE_ENABLED=1
+export SIMPLECAR_PY2_EXECUTABLE=python2.7
+python /home/.../main.py
+```
+
 ### Systemd Service (Production)
 
 Create `/etc/systemd/system/simplecar-backend.service`:
@@ -778,6 +859,9 @@ Type=simple
 User=youruser
 WorkingDirectory=/home/youruser/SimpleCar/web_backend
 Environment=PYTHONPATH=/home/youruser/SimpleCar
+Environment=SIMPLECAR_HARDWARE_MODE=real-strict
+Environment=SIMPLECAR_AUTH_TOKEN=replace-with-a-long-random-token
+Environment=SIMPLECAR_ALLOWED_ORIGINS=http://127.0.0.1:5173
 ExecStart=/home/youruser/SimpleCar/venv/bin/python run.py
 Restart=always
 
@@ -832,7 +916,7 @@ sudo systemctl start simplecar-backend
 
 Current verification snapshot (`2026-05-07`):
 
-- `python -m pytest tests -q` -> `265 passed`
+- `python -m pytest tests -q` -> passed
 - `npm.cmd run type-check` -> passed
 - `npm.cmd run build` -> passed
 
@@ -856,6 +940,7 @@ High-ROI follow-up items still worth tracking:
 | `analysis/analyze_pylint.py` | Runs pylint, categorizes issues by severity, outputs JSON |
 | `analysis/analyze_quality.py` | AST-based analyzer for type-hint coverage, docstring coverage, SLOC |
 | `analysis/analyze_radon.py` | Cyclomatic complexity (radon cc) and Halstead metrics (radon hal) |
+| `analysis/architecture_advantage_report.py` | Architecture advantage metrics report |
 
 ---
 
@@ -908,11 +993,29 @@ When working in those directories, their local `AGENTS.md` instructions take pre
 
 ## 14. Recent Changes
 
+### 2026-05-28
+
+- **AGENTS.md fully rewritten** based on actual project state:
+  - Updated project structure to include all current files and modules
+  - Added complete test file inventory (40+ test files)
+  - Documented all WebSocket commands from `websocket_commands.py`
+  - Documented all HTTP API endpoints from `http.py`
+  - Added environment variable reference table
+  - Updated frontend dependencies (Three.js, vue-tsc v3, etc.)
+  - Added `start.sh` and systemd deployment examples
+  - Documented `sensor/` submodules: `runtime.py`, `state.py`, `updater.py`, `bridge_runtime.py`
+  - Documented `web_backend/app/api/` submodules: `websocket_commands.py`, `websocket_payloads.py`, `websocket_runtime.py`
+  - Documented frontend composables and additional utilities
+
+### 2026-05-07
+
+- Mainline verification snapshot: pytest passed, type-check passed, build passed.
+
 ### 2026-04-27
 
 - **AGENTS.md updated** to reflect actual project structure:
   - Added `analysis/`, `tools/`, `ros_dummy/`, `common/` directories
-  - Added all 24 test files with type distinctions (integration vs pytest unit tests)
+  - Added all test files with type distinctions (integration vs pytest unit tests)
   - Documented all backend services (`broadcast.py`, `logs.py`, `sensor_broadcast.py`, `sensor_control.py`, `sequence.py`, `sequence_validation.py`, `state.py`, `websocket.py`, `_broadcast_base.py`)
   - Documented backend core modules (`hardware_mode.py`, `log_stream.py`, `cleanup.py`)
   - Documented frontend components accurately (added `Icon.vue`, `index.js`)
@@ -932,32 +1035,3 @@ When working in those directories, their local `AGENTS.md` instructions take pre
   - Added regression coverage in `tests/test_ros_query.py` to preserve `ros_nodes` / `ros_topics` compatibility
 
 ### 2026-03-22
-
-- **Open-loop Orchestrator**: Rewrote sequence execution logic
-  - **Removed closed-loop TrajectoryController**: Eliminated EMA smoothing and position feedback-based velocity adjustment
-  - **Open-loop velocity preset**: Calculate velocity = distance / duration
-    - Gimbal: Set target position with velocity (deg/s converted to rad/s)
-    - Lift: Calculate speed_param (1-1200) based on distance and duration
-  - **Unit conversion**:
-    - Gimbal velocity: deg/s → rad/s (using `math.radians()`)
-    - Lift position: mm → pulses (using `mm_to_pulse()`)
-    - Lift speed: pulses/s → speed_param (distance / (duration * 100))
-  - **Preserved time0 initial positioning**: Initial move to first point (t=0) still uses closed-loop positioning with timeout
-  - **Simplified architecture**: Removed ~100 lines of complex trajectory tracking code
-
-- **Sensor Management Integration**: Added complete ROS sensor management to web interface
-  - New sensor manager with automatic simulation mode detection
-  - Backend integration in `hardware.py` with async sensor control methods
-  - HTTP API endpoints (`/api/sensors/*`) and WebSocket commands
-  - Frontend `SensorView.vue` with ROS graph tree visualization
-  - Real-time log streaming via `/ws/logs`
-
-- **资源清理管理器**: Added `web_backend/app/core/cleanup.py`
-  - Signal handling: SIGINT, SIGTERM, SIGBREAK
-  - Cleanup registry, non-blocking shutdown request pattern
-  - Custom signal handler that raises KeyboardInterrupt after requesting shutdown
-
----
-
-*Last Updated: 2026-04-27*  
-*Status: Production Ready*
