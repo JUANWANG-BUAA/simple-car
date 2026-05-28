@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<package>
+  <name>gimbal_lift_bridge</name>
+  <version>0.1.0</version>
+  <description>Unix socket to ROS bridge for gimbal attitude and lift height.</description>
+
+  <maintainer email="devnull@example.com">SimpleCar</maintainer>
+  <license>BSD</license>
+
+  <buildtool_depend>catkin</buildtool_depend>
+
+  <build_depend>rospy</build_depend>
+  <build_depend>std_msgs</build_depend>
+  <build_depend>common_msgs</build_depend>
+  <build_depend>message_runtime</build_depend>
+
+  <run_depend>rospy</run_depend>
+  <run_depend>std_msgs</run_depend>
+  <run_depend>common_msgs</run_depend>
+  <run_depend>message_runtime</run_depend>
+</package>
+

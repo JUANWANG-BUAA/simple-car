@@ -1,0 +1,16 @@
+<launch>
+  <arg name="socket_path" default="/tmp/simplecar_gimbal_lift_bridge.sock" />
+  <arg name="gimbal_topic" default="/simplecar/gimbal_attitude" />
+  <arg name="lift_topic" default="/simplecar/lift_height" />
+
+  <node
+    pkg="gimbal_lift_bridge"
+    type="gimbal_lift_bridge_node.py"
+    name="gimbal_lift_bridge"
+    output="screen">
+    <param name="socket_path" value="$(arg socket_path)" />
+    <param name="gimbal_topic" value="$(arg gimbal_topic)" />
+    <param name="lift_topic" value="$(arg lift_topic)" />
+  </node>
+</launch>
+

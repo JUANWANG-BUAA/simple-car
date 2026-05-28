@@ -19,6 +19,7 @@ import threading
 import itertools
 import shlex
 import subprocess
+from pathlib import Path
 from typing import List, Dict, Optional, Callable
 
 from .models import ProcessInfo, SensorManagerState
@@ -28,6 +29,7 @@ from .ros_query import RosQueryManager
 from .runtime import SensorRuntime
 from .state import SensorStateView
 from .updater import SensorUpdater
+from .bridge_runtime import RecordingBridgeSession, resolve_bridge_config
 
 
 class SensorManagerV2:
@@ -144,6 +146,7 @@ class SensorManagerV2:
         self._runtime = SensorRuntime(self)
         self._updater = SensorUpdater(self)
         self._state = SensorStateView(self)
+        self._record_bridge = None
 
         if self._mode == 'simulation':
             self._init_sim_state()
@@ -314,6 +317,10 @@ class SensorManagerV2:
             }
             _log_info(f"[SIMULATION] Node '{name}' started (PID: {pid})")
 
+        if not self._start_record_bridge():
+            self._sim_stop()
+            return False
+
         self._start_auto_update()
         _log_info(f"[SIMULATION] All {len(self._active_sensor_nodes())} nodes started")
         return True
@@ -376,6 +383,10 @@ class SensorManagerV2:
                     self._real_stop()
                     return False
 
+            if not self._start_record_bridge():
+                self._real_stop()
+                return False
+
             self._start_auto_update()
             _log_info("All sensor nodes started successfully")
             return True
@@ -399,6 +410,7 @@ class SensorManagerV2:
     def _sim_stop(self) -> bool:
         """模拟模式停止"""
         self._updater.stop_auto_update()
+        self._stop_record_bridge()
 
         _log_info("[SIMULATION] Stopping sensors...")
         time.sleep(0.3)
@@ -416,6 +428,7 @@ class SensorManagerV2:
         """真实模式停止"""
         try:
             self._updater.stop_auto_update()
+            self._stop_record_bridge()
 
             for name, proc in list(self._nodes.items()):
                 self._runtime.kill(proc, name)
@@ -588,6 +601,7 @@ class SensorManagerV2:
 
     def _close_runtime(self) -> None:
         with self._lock:
+            self._stop_record_bridge()
             if self._mode == 'simulation':
                 self._sim_state['recording'] = False
                 self._sim_state['replaying'] = False
@@ -602,6 +616,42 @@ class SensorManagerV2:
                 self._replay_proc = None
 
             self._real_stop()
+
+    def _start_record_bridge(self) -> bool:
+        config = resolve_bridge_config()
+        if not config.enabled:
+            return True
+        if self._mode != "real":
+            _log_info("Skipping ROS bridge start outside real sensor mode")
+            return True
+        workspace_setup = self._runtime.workspace_setup_path()
+        if not workspace_setup.exists():
+            _log_warning(f"Skipping ROS bridge start because workspace setup is missing: {workspace_setup}")
+            return True
+
+        py2_executable = os.environ.get("SIMPLECAR_PY2_EXECUTABLE", "python2.7")
+        project_root = Path(__file__).resolve().parent.parent
+        bridge = RecordingBridgeSession(
+            project_root=project_root,
+            py2_executable=py2_executable,
+            launch_command_builder=self._runtime.ros_setup_command,
+            config=config,
+        )
+        if not bridge.start():
+            return False
+        self._record_bridge = bridge
+        return True
+
+    def _stop_record_bridge(self) -> None:
+        bridge = getattr(self, "_record_bridge", None)
+        if bridge is None:
+            return
+        try:
+            bridge.close()
+        except Exception as e:
+            _log_warning(f"Failed to close recording bridge: {e}")
+        finally:
+            self._record_bridge = None
 
     # ==================== 状态查询 ====================
 
