@@ -67,6 +67,7 @@ class SensorManagerV2:
             "/livox",
             "/sensor_health",
         ],
+        "bridge": ["/gimbal_lift_bridge"],
         "record": ["/kitti_recorder"],
         "replay": ["/rosbag_play"],
     }
@@ -83,6 +84,7 @@ class SensorManagerV2:
         "roslaunch simplecar_dummy_sensors dummy_livox.launch",
         "roslaunch simplecar_dummy_sensors dummy_health.launch",
         "roslaunch kitti_recorder recorder.launch",
+        "gimbal_lift_bridge_node.py",
         "rosbag play",
     ]
 
@@ -257,7 +259,27 @@ class SensorManagerV2:
             f"Process '{name}' exited early with code {exit_code}; "
             "check log_file/sensor_processes for ROS launch output"
         )
+        process_log_path = getattr(self._runtime, "process_log_path", None)
+        if callable(process_log_path):
+            self._log_process_tail(name)
         return False
+
+    def _log_process_tail(self, name: str, lines: int = 8) -> None:
+        """Read and log the last few lines of a sensor process log."""
+        log_path = self._runtime.process_log_path(name)
+        if not log_path.exists():
+            return
+        try:
+            content = log_path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return
+        log_lines = content.splitlines()
+        if not log_lines:
+            return
+        tail = log_lines[-lines:]
+        _log_info(f"Last {len(tail)} lines from [{name}] log:")
+        for line in tail:
+            _log_info(f"  {line}")
 
     def _rosrun_process(self, pkg: str, launch: str, name: str):
         try:
@@ -344,8 +366,10 @@ class SensorManagerV2:
                     self._roscore = None
 
                 _log_info("Starting roscore...")
+                roscore_log = self._runtime.process_log_path("roscore")
                 self._roscore = self._runtime.cmd(
-                    ["bash", "-c", f"source {shlex.quote(self.ros_path)} && roscore"]
+                    ["bash", "-c", f"source {shlex.quote(self.ros_path)} && roscore"],
+                    log_path=roscore_log,
                 )
                 if self._roscore is None:
                     _log_error("Failed to launch roscore process")
@@ -356,6 +380,7 @@ class SensorManagerV2:
             roscore_exit_code = self._roscore.poll()
             if roscore_exit_code is not None:
                 _log_error(f"roscore exited early with code {roscore_exit_code}")
+                self._log_process_tail("roscore")
                 self._roscore = None
                 return False
 
@@ -410,9 +435,11 @@ class SensorManagerV2:
     def _sim_stop(self) -> bool:
         """模拟模式停止"""
         self._updater.stop_auto_update()
-        self._stop_record_bridge()
 
         _log_info("[SIMULATION] Stopping sensors...")
+        self._sim_state['recording'] = False
+        self._sim_state['replaying'] = False
+        self._stop_record_bridge()
         time.sleep(0.3)
         self._sim_state['roscore'] = False
         for name in self._sim_state['nodes']:
@@ -428,12 +455,14 @@ class SensorManagerV2:
         """真实模式停止"""
         try:
             self._updater.stop_auto_update()
-            self._stop_record_bridge()
+
+            self._stop_record_process()
 
             for name, proc in list(self._nodes.items()):
                 self._runtime.kill(proc, name)
             self._nodes.clear()
 
+            self._stop_record_bridge()
             self._runtime.shutdown_expected_nodes(self.EXPECTED_ROLE_NODES["record"])
             self._runtime.shutdown_expected_nodes(self.EXPECTED_ROLE_NODES["replay"])
             self._runtime.shutdown_expected_nodes(self.EXPECTED_ROLE_NODES["sensors"])
@@ -479,6 +508,11 @@ class SensorManagerV2:
                         _log_error(validation_error)
                         return False
 
+                bridge_required = bool(resolve_bridge_config().enabled)
+                if bridge_required and not self._start_record_bridge(strict=True):
+                    _log_error("Refusing to start recording because ROS bridge is unavailable")
+                    return False
+
                 _log_info("Starting kitti recorder...")
                 proc = self._rosrun_process("kitti_recorder", "recorder.launch", "kitti_recorder")
                 if proc is None:
@@ -486,6 +520,13 @@ class SensorManagerV2:
                     return False
                 if not self._wait_for_process_start(proc, "kitti_recorder"):
                     return False
+
+                if bridge_required and not self._record_bridge_is_healthy():
+                    _log_error("Recording bridge became unavailable while starting recorder")
+                    self._runtime.kill(proc, "kitti_recorder")
+                    self._runtime.shutdown_expected_nodes(self.EXPECTED_ROLE_NODES["record"])
+                    return False
+
                 self._nodes["kitti_recorder"] = proc
                 _log_info(f"kitti_recorder started (PID: {proc.pid})")
                 return True
@@ -508,12 +549,7 @@ class SensorManagerV2:
                     _log_info("[SIMULATION] Recording stopped")
                     return True
 
-                if "kitti_recorder" in self._nodes:
-                    _log_info("Stopping kitti recorder...")
-                    self._runtime.kill(self._nodes["kitti_recorder"], "kitti_recorder")
-                    del self._nodes["kitti_recorder"]
-                    _log_info("Recording stopped")
-                else:
+                if not self._stop_record_process():
                     _log_warning("Recording stop requested while kitti_recorder is not running")
                 self._runtime.shutdown_expected_nodes(self.EXPECTED_ROLE_NODES["record"])
                 return True
@@ -591,9 +627,9 @@ class SensorManagerV2:
 
         try:
             results = [
-                self.stop(),
                 self.stop_record(),
                 self.stop_replay(),
+                self.stop(),
             ]
             return all(results)
         finally:
@@ -601,7 +637,6 @@ class SensorManagerV2:
 
     def _close_runtime(self) -> None:
         with self._lock:
-            self._stop_record_bridge()
             if self._mode == 'simulation':
                 self._sim_state['recording'] = False
                 self._sim_state['replaying'] = False
@@ -617,7 +652,32 @@ class SensorManagerV2:
 
             self._real_stop()
 
-    def _start_record_bridge(self) -> bool:
+    def _record_bridge_is_healthy(self) -> bool:
+        bridge = getattr(self, "_record_bridge", None)
+        if bridge is None:
+            return False
+
+        checker = getattr(bridge, "is_healthy", None)
+        if not callable(checker):
+            return True
+        try:
+            return bool(checker())
+        except Exception as e:
+            _log_warning(f"Failed to query recording bridge health: {e}")
+            return False
+
+    def _stop_record_process(self) -> bool:
+        proc = self._nodes.get("kitti_recorder")
+        if proc is None:
+            return False
+
+        _log_info("Stopping kitti recorder...")
+        self._runtime.kill(proc, "kitti_recorder")
+        self._nodes.pop("kitti_recorder", None)
+        _log_info("Recording stopped")
+        return True
+
+    def _start_record_bridge(self, *, strict: bool = False) -> bool:
         config = resolve_bridge_config()
         if not config.enabled:
             return True
@@ -626,8 +686,19 @@ class SensorManagerV2:
             return True
         workspace_setup = self._runtime.workspace_setup_path()
         if not workspace_setup.exists():
-            _log_warning(f"Skipping ROS bridge start because workspace setup is missing: {workspace_setup}")
+            message = f"Recording bridge workspace setup is missing: {workspace_setup}"
+            if strict:
+                _log_error(message)
+                return False
+            _log_warning(message)
             return True
+
+        current_bridge = getattr(self, "_record_bridge", None)
+        if current_bridge is not None:
+            if self._record_bridge_is_healthy():
+                return True
+            _log_warning("Recording bridge is unhealthy; restarting it")
+            self._stop_record_bridge()
 
         py2_executable = os.environ.get("SIMPLECAR_PY2_EXECUTABLE", "python2.7")
         project_root = Path(__file__).resolve().parent.parent
@@ -644,14 +715,19 @@ class SensorManagerV2:
 
     def _stop_record_bridge(self) -> None:
         bridge = getattr(self, "_record_bridge", None)
-        if bridge is None:
-            return
-        try:
-            bridge.close()
-        except Exception as e:
-            _log_warning(f"Failed to close recording bridge: {e}")
-        finally:
-            self._record_bridge = None
+        if bridge is not None:
+            try:
+                bridge.close()
+            except Exception as e:
+                _log_warning(f"Failed to close recording bridge: {e}")
+            finally:
+                self._record_bridge = None
+
+        if self._mode == "real":
+            try:
+                self._runtime.shutdown_expected_nodes(self.EXPECTED_ROLE_NODES["bridge"])
+            except Exception as e:
+                _log_warning(f"Failed to request shutdown for residual bridge nodes: {e}")
 
     # ==================== 状态查询 ====================
 

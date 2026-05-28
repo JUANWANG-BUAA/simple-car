@@ -8,14 +8,11 @@ import json
 import os
 from pathlib import Path
 import socket
+import signal
 import subprocess
-import sys
 import threading
 import time
 from typing import Callable, Optional
-
-from damiao import motors
-from lift import lift, pulse_to_mm
 
 from .utils import _log_error, _log_info, _log_warning
 
@@ -65,9 +62,36 @@ class RecordingBridgeSession:
         self._sample_lock = threading.Lock()
         self._prev_sample: Optional[dict] = None
 
+    def _load_motion_sources(self):
+        from damiao import motors  # local import to avoid eager CAN dependency during tests
+        from lift import lift, pulse_to_mm
+
+        return motors, lift, pulse_to_mm
+
     @property
     def enabled(self) -> bool:
         return bool(self._config.enabled)
+
+    def is_running(self) -> bool:
+        return self._running.is_set()
+
+    def is_sidecar_alive(self) -> bool:
+        proc = self._sidecar_proc
+        if proc is None:
+            return False
+        try:
+            return proc.poll() is None
+        except Exception:
+            return False
+
+    def is_connected(self) -> bool:
+        with self._client_lock:
+            return self._client_socket is not None and self._client_ready.is_set()
+
+    def is_healthy(self) -> bool:
+        if not self.enabled:
+            return True
+        return self.is_running() and self.is_sidecar_alive() and self.is_connected()
 
     def start(self) -> bool:
         if not self.enabled:
@@ -100,12 +124,14 @@ class RecordingBridgeSession:
     def close(self) -> None:
         self._running.clear()
 
-        if self._client_socket is not None:
-            try:
-                self._client_socket.close()
-            except OSError:
-                pass
-            self._client_socket = None
+        with self._client_lock:
+            if self._client_socket is not None:
+                try:
+                    self._client_socket.close()
+                except OSError:
+                    pass
+                self._client_socket = None
+            self._client_ready.clear()
 
         if self._server_socket is not None:
             try:
@@ -114,16 +140,7 @@ class RecordingBridgeSession:
                 pass
             self._server_socket = None
 
-        if self._sidecar_proc is not None:
-            try:
-                self._sidecar_proc.terminate()
-                self._sidecar_proc.wait(timeout=5)
-            except Exception:
-                try:
-                    self._sidecar_proc.kill()
-                except Exception:
-                    pass
-            self._sidecar_proc = None
+        self._stop_sidecar_process()
 
         for thread_name in ("_accept_thread", "_sample_thread"):
             thread = getattr(self, thread_name)
@@ -132,7 +149,6 @@ class RecordingBridgeSession:
             setattr(self, thread_name, None)
 
         self._cleanup_socket_path()
-        self._client_ready.clear()
         self._prev_sample = None
         self._last_sample = None
         self._log_recent_sidecar_output()
@@ -179,6 +195,7 @@ class RecordingBridgeSession:
             env=env,
             stdout=log_handle,
             stderr=subprocess.STDOUT,
+            preexec_fn=os.setsid if hasattr(os, "setsid") else None,
         )
         log_handle.close()
 
@@ -232,6 +249,7 @@ class RecordingBridgeSession:
             time.sleep(max(0.0, interval - elapsed))
 
     def _build_sample(self, sample_ts_wall: float) -> dict:
+        motors, lift, pulse_to_mm = self._load_motion_sources()
         gimbal = {
             axis: motors.get_pos(axis) or 0.0
             for axis in ("yaw", "pitch", "roll")
@@ -288,6 +306,44 @@ class RecordingBridgeSession:
                         pass
                     self._client_socket = None
                     self._client_ready.clear()
+
+    def _stop_sidecar_process(self) -> None:
+        proc = self._sidecar_proc
+        if proc is None:
+            return
+
+        try:
+            pgid = os.getpgid(proc.pid) if hasattr(os, "getpgid") else None
+        except OSError:
+            pgid = None
+
+        stop_sequence = [
+            (signal.SIGINT, 2.0),
+            (signal.SIGTERM, 2.0),
+            (getattr(signal, "SIGKILL", signal.SIGTERM), 1.0),
+        ]
+
+        try:
+            for sig, timeout in stop_sequence:
+                try:
+                    if pgid is not None and hasattr(os, "killpg"):
+                        os.killpg(pgid, sig)
+                    elif sig == signal.SIGINT:
+                        proc.send_signal(sig)
+                    elif sig == signal.SIGTERM:
+                        proc.terminate()
+                    else:
+                        proc.kill()
+                except OSError:
+                    break
+
+                try:
+                    proc.wait(timeout=timeout)
+                    return
+                except subprocess.TimeoutExpired:
+                    continue
+        finally:
+            self._sidecar_proc = None
 
     def _cleanup_socket_path(self) -> None:
         try:

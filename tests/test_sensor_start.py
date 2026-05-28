@@ -21,6 +21,18 @@ class FakeProcess:
         return None if self.alive else 1
 
 
+class FakeBridge:
+    def __init__(self, healthy=True):
+        self.healthy = healthy
+        self.close_calls = 0
+
+    def close(self):
+        self.close_calls += 1
+
+    def is_healthy(self):
+        return self.healthy
+
+
 def _build_manager():
     manager = object.__new__(SensorManagerV2)
     manager._lock = threading.RLock()
@@ -28,6 +40,29 @@ def _build_manager():
     manager.profile = "real"
     manager._nodes = {}
     manager._roscore = None
+    manager._record_bridge = None
+    manager._replay_proc = None
+    manager._cmd_locks = {
+        "start": threading.Lock(),
+        "stop": threading.Lock(),
+        "record": threading.Lock(),
+        "stop_record": threading.Lock(),
+        "replay": threading.Lock(),
+        "stop_replay": threading.Lock(),
+        "kill_all": threading.Lock(),
+    }
+    manager._closing = False
+    manager._closed = False
+    manager._mode = "real"
+    manager._updater = SimpleNamespace(
+        stop_auto_update=lambda: None,
+        clear_ros_graph=lambda: None,
+        _release_ros_info_update_lock=lambda _future=None: None,
+        start_auto_update=lambda: None,
+        register_callback=lambda _callback: None,
+        unregister_callback=lambda _callback: None,
+        get_ros_graph=lambda: {},
+    )
     return manager
 
 
@@ -74,8 +109,9 @@ def test_real_start_continues_when_roscore_is_alive(monkeypatch):
         started["auto_update"] += 1
 
     manager._runtime = SimpleNamespace(
-        cmd=lambda _cmd: SimpleNamespace(pid=1002, poll=lambda: None),
+        cmd=lambda _cmd, **kwargs: SimpleNamespace(pid=1002, poll=lambda: None),
         rosrun=rosrun,
+        process_log_path=lambda name: Path(name),
     )
     manager._start_auto_update = start_auto_update
     monkeypatch.setattr(sensor_core.time, "sleep", lambda _seconds: None)
@@ -91,8 +127,9 @@ def test_real_start_returns_false_when_sensor_node_fails_to_launch(monkeypatch):
     cleanup = {"stopped": 0, "auto_update": 0}
 
     manager._runtime = SimpleNamespace(
-        cmd=lambda _cmd: SimpleNamespace(pid=1002, poll=lambda: None),
+        cmd=lambda _cmd, **kwargs: SimpleNamespace(pid=1002, poll=lambda: None),
         rosrun=lambda _pkg, _launch: None,
+        process_log_path=lambda name: Path(name),
     )
     manager._real_stop = lambda: cleanup.__setitem__("stopped", cleanup["stopped"] + 1) or True
     manager._start_auto_update = lambda: cleanup.__setitem__("auto_update", cleanup["auto_update"] + 1)
@@ -109,8 +146,9 @@ def test_real_start_returns_false_when_sensor_node_exits_early(monkeypatch):
     cleanup = {"stopped": 0, "auto_update": 0}
 
     manager._runtime = SimpleNamespace(
-        cmd=lambda _cmd: SimpleNamespace(pid=1002, poll=lambda: None),
+        cmd=lambda _cmd, **kwargs: SimpleNamespace(pid=1002, poll=lambda: None),
         rosrun=lambda _pkg, _launch: FakeProcess(2001, alive=False),
+        process_log_path=lambda name: Path(name),
     )
     manager._real_stop = lambda: cleanup.__setitem__("stopped", cleanup["stopped"] + 1) or True
     manager._start_auto_update = lambda: cleanup.__setitem__("auto_update", cleanup["auto_update"] + 1)
@@ -231,6 +269,140 @@ def test_record_logs_start_and_success(monkeypatch):
     ]
     assert logs["warning"] == []
     assert logs["error"] == []
+
+
+def test_record_refuses_to_start_when_bridge_is_unavailable(monkeypatch):
+    manager = _build_manager()
+    manager._mode = "real"
+    manager._cmd_locks = {"record": threading.Lock()}
+    manager._closing = False
+    manager._closed = False
+    manager._runtime = SimpleNamespace(
+        validate_ros_environment=lambda _packages: None,
+        rosrun=lambda _pkg, _launch: (_ for _ in ()).throw(AssertionError("recorder must not start")),
+    )
+    monkeypatch.setattr(sensor_core, "resolve_bridge_config", lambda: SimpleNamespace(enabled=True))
+    bridge_checks = []
+    manager._start_record_bridge = lambda strict=False: bridge_checks.append(strict) or False
+    logs = _capture_sensor_logs(monkeypatch)
+
+    assert manager.record() is False
+    assert bridge_checks == [True]
+    assert logs["error"] == ["Refusing to start recording because ROS bridge is unavailable"]
+
+
+def test_record_stops_recorder_when_bridge_drops_during_start(monkeypatch):
+    manager = _build_manager()
+    manager._mode = "real"
+    manager._cmd_locks = {"record": threading.Lock()}
+    manager._closing = False
+    manager._closed = False
+    killed = []
+    shutdowns = []
+    manager._record_bridge = FakeBridge(healthy=False)
+    manager._runtime = SimpleNamespace(
+        validate_ros_environment=lambda _packages: None,
+        rosrun=lambda _pkg, _launch: FakeProcess(3003),
+        kill=lambda proc, name: killed.append((proc.pid, name)),
+        shutdown_expected_nodes=lambda nodes: shutdowns.append(list(nodes)),
+    )
+    manager._start_record_bridge = lambda strict=False: True
+    monkeypatch.setattr(sensor_core, "resolve_bridge_config", lambda: SimpleNamespace(enabled=True))
+    logs = _capture_sensor_logs(monkeypatch)
+
+    assert manager.record() is False
+    assert killed == [(3003, "kitti_recorder")]
+    assert shutdowns == [SensorManagerV2.EXPECTED_ROLE_NODES["record"]]
+    assert logs["error"] == ["Recording bridge became unavailable while starting recorder"]
+
+
+def test_record_allows_start_when_bridge_disabled(monkeypatch):
+    manager = _build_manager()
+    manager._mode = "real"
+    manager._cmd_locks = {"record": threading.Lock()}
+    manager._closing = False
+    manager._closed = False
+    manager._runtime = SimpleNamespace(
+        validate_ros_environment=lambda _packages: None,
+        rosrun=lambda _pkg, _launch: FakeProcess(3004),
+    )
+    manager._start_record_bridge = lambda strict=False: (_ for _ in ()).throw(AssertionError("bridge should not be forced on"))
+    monkeypatch.setattr(sensor_core, "resolve_bridge_config", lambda: SimpleNamespace(enabled=False))
+    logs = _capture_sensor_logs(monkeypatch)
+
+    assert manager.record() is True
+    assert manager._nodes["kitti_recorder"].pid == 3004
+    assert logs["error"] == []
+
+
+def test_real_stop_stops_recorder_before_bridge(monkeypatch):
+    manager = _build_manager()
+    manager._mode = "real"
+    manager._nodes = {
+        "kitti_recorder": FakeProcess(3002),
+        "sensorgps": FakeProcess(2001),
+    }
+    manager._roscore = FakeProcess(1001)
+    manager._record_bridge = FakeBridge(healthy=True)
+    events = []
+    manager._updater = SimpleNamespace(
+        stop_auto_update=lambda: events.append("stop_auto_update"),
+        clear_ros_graph=lambda: events.append("clear_ros_graph"),
+    )
+    manager._runtime = SimpleNamespace(
+        kill=lambda proc, name: events.append(f"kill:{name}:{proc.pid}"),
+        shutdown_expected_nodes=lambda nodes: events.append(f"shutdown:{','.join(nodes)}"),
+        limited_cleanup=lambda: events.append("limited_cleanup") or {"ok": True},
+    )
+
+    assert manager._real_stop() is True
+    assert manager._nodes == {}
+    assert manager._record_bridge is None
+    assert events.index("kill:kitti_recorder:3002") < events.index("kill:sensorgps:2001")
+    assert events.index("kill:kitti_recorder:3002") < events.index("shutdown:/gimbal_lift_bridge")
+
+
+def test_start_record_bridge_restarts_unhealthy_session(monkeypatch, tmp_path):
+    manager = _build_manager()
+    manager._mode = "real"
+    old_bridge = FakeBridge(healthy=False)
+    manager._record_bridge = old_bridge
+    shutdowns = []
+    manager._runtime = SimpleNamespace(
+        workspace_setup_path=lambda: tmp_path / "devel" / "setup.bash",
+        ros_setup_command=lambda: "true",
+        shutdown_expected_nodes=lambda nodes: shutdowns.append(list(nodes)),
+    )
+    (tmp_path / "devel").mkdir()
+    (tmp_path / "devel" / "setup.bash").write_text("source /opt/ros/melodic/setup.bash\n", encoding="utf-8")
+
+    created = []
+
+    class FakeBridgeSession:
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+            self.started = 0
+            created.append(self)
+
+        def start(self):
+            self.started += 1
+            return True
+
+        def close(self):
+            pass
+
+        def is_healthy(self):
+            return True
+
+    monkeypatch.setattr(sensor_core, "resolve_bridge_config", lambda: SimpleNamespace(enabled=True))
+    monkeypatch.setattr(sensor_core, "RecordingBridgeSession", FakeBridgeSession)
+
+    assert manager._start_record_bridge(strict=True) is True
+    assert old_bridge.close_calls == 1
+    assert len(created) == 1
+    assert created[0].started == 1
+    assert manager._record_bridge is created[0]
+    assert shutdowns == [SensorManagerV2.EXPECTED_ROLE_NODES["bridge"]]
 
 
 def test_stop_record_logs_stop_and_cleanup(monkeypatch):

@@ -45,7 +45,7 @@ def test_limited_cleanup_uses_timeout(monkeypatch):
     assert args[0][0:2] == ["bash", "-c"]
     assert kwargs["stdout"] == subprocess.PIPE
     assert kwargs["stderr"] == subprocess.PIPE
-    assert "preexec_fn" not in kwargs
+    assert "preexec_fn" in kwargs
     assert communicate_calls == [10]
     assert result == {"ok": True, "timed_out": False, "forced_kill": False}
 

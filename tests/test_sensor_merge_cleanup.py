@@ -94,12 +94,12 @@ def test_kill_all_requires_each_stop_step_to_succeed(monkeypatch):
     manager = _build_manager()
     calls = []
 
-    manager.stop = lambda: calls.append("stop") or True
     manager.stop_record = lambda: calls.append("stop_record") or False
     manager.stop_replay = lambda: calls.append("stop_replay") or True
+    manager.stop = lambda: calls.append("stop") or True
 
     assert manager.kill_all() is False
-    assert calls == ["stop", "stop_record", "stop_replay"]
+    assert calls == ["stop_record", "stop_replay", "stop"]
 
 
 def test_sim_start_is_idempotent_when_sensors_are_already_running(monkeypatch):

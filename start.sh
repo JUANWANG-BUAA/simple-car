@@ -20,7 +20,9 @@ fi
 
 source "${ROS_SETUP}"
 source "${ROS_WS_ROOT}/devel/setup.bash"
+set +u
 source "${CONDA_ACTIVATE}" "${CONDA_ENV_NAME}"
+set -u
 
 export SIMPLECAR_HARDWARE_MODE="${SIMPLECAR_HARDWARE_MODE:-simulation}"
 export SIMPLECAR_SENSOR_PROFILE="${SIMPLECAR_SENSOR_PROFILE:-dummy}"
