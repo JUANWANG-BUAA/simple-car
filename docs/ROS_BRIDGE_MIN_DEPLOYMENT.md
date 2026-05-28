@@ -1,5 +1,9 @@
 # ROS Bridge Minimal Deployment
 
+主说明见仓库根目录：
+
+- [../ROS_BRIDGE_DEPLOYMENT.md](../ROS_BRIDGE_DEPLOYMENT.md)
+
 这份文档只回答三件事：
 
 1. 现在这套 `Py3 -> Unix domain socket -> Py2 -> ROS topic` 如何最小部署
@@ -43,11 +47,16 @@ Linux / 工控机最少需要：
 ## 3. 目录职责
 
 - Python 3 bridge runtime：
-  - [sensor/bridge_runtime.py](/home/juanwang/project/simple-car/sensor/bridge_runtime.py)
+  - `sensor/bridge_runtime.py`
 - Python 2 ROS sidecar：
-  - [ros_bridge_py2/gimbal_lift_bridge/scripts/gimbal_lift_bridge_node.py](/home/juanwang/project/simple-car/ros_bridge_py2/gimbal_lift_bridge/scripts/gimbal_lift_bridge_node.py)
-- ROS recorder：
-  - [/home/juanwang/project/code/src/kitti_recorder/src/kitti_recorder_updated.cpp](/home/juanwang/project/code/src/kitti_recorder/src/kitti_recorder_updated.cpp)
+  - `ros_bridge_py2/gimbal_lift_bridge/scripts/gimbal_lift_bridge_node.py`
+- 外部 ROS recorder：
+  - `/path/to/ros_ws/src/kitti_recorder/...`
+
+注意：
+
+- `kitti_recorder` 不在本仓库里提交
+- 工控机端只改它已有的外部 catkin workspace
 
 ## 4. 启动方式
 
@@ -55,17 +64,17 @@ Linux / 工控机最少需要：
 
 ```bash
 source /opt/ros/melodic/setup.bash
-source /home/juanwang/project/code/devel/setup.bash
-source /home/juanwang/miniconda3/bin/activate car
+source /path/to/ros_ws/devel/setup.bash
+source /path/to/conda/bin/activate car
 
 export SIMPLECAR_HARDWARE_MODE=simulation
 export SIMPLECAR_SENSOR_PROFILE=dummy
-export SIMPLECAR_SENSOR_WORKSPACE=/home/juanwang/project/code/src
-export SIMPLECAR_SENSOR_BAG_PATH=/home/juanwang/project/code/kitti_data
+export SIMPLECAR_SENSOR_WORKSPACE=/path/to/ros_ws/src
+export SIMPLECAR_SENSOR_BAG_PATH=/path/to/ros_ws/kitti_data
 export SIMPLECAR_RECORD_BRIDGE_ENABLED=1
 export SIMPLECAR_PY2_EXECUTABLE=python2.7
 
-python /home/juanwang/project/simple-car/main.py
+python /path/to/simple-car/main.py
 ```
 
 行为：

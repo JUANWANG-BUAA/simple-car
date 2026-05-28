@@ -9,14 +9,16 @@
 
 ## 1. 当前有效文档
 
-下表这些文档应优先阅读，它们描述的是 `2026-05-07` 这一版仓库的真实边界。
+下表这些文档应优先阅读。主线仓库边界仍以 `2026-05-07` 的验证基线为准，ROS bridge / KITTI 录制链补充说明更新于 `2026-05-28`。
 
 | 文档 | 用途 | 何时阅读 |
 |------|------|----------|
 | `README.md` | 项目入口、启动方式、当前状态判断 | 第一次接触仓库时 |
+| `ROS_BRIDGE_DEPLOYMENT.md` | 当前 ROS bridge、VM 调试、工控机最小改动 | 需要联调 ROS topic / KITTI 录制时 |
 | `AGENTS.md` | 代码结构、模块职责、约定 | 需要进入代码前 |
 | `SIMPLECAR_DEVELOPMENT_SKILL.md` | 接手开发必读的方法与项目实际边界 | 希望真正学会这套系统时 |
 | `docs/RUNTIME_CONFIGURATION.md` | 运行模式、认证、环境变量 | 部署或实车联调前 |
+| `docs/ROS_BRIDGE_MIN_DEPLOYMENT.md` | bridge 变量、输出目录、排障命令 | 做最小 Linux ROS 落地时 |
 | `docs/API_REFERENCE.md` | HTTP / WebSocket / 序列规则 | 对接前后端或调试命令时 |
 | `docs/DEPLOYMENT_VERIFICATION.md` | Jetson / Ubuntu 部署与验证步骤 | 上机部署、现场演示前 |
 | `docs/MIGRATION_CHECKLIST.md` | 新机器迁移与环境复制 | 换机器、换工控机时 |
@@ -42,6 +44,8 @@
 | `docs/Opus4.7的建议.md` | 外部评审意见快照 | 用于回看当时的优先级建议，不作为当前指标 |
 | `docs/SENSOR_REFACTOR_STAGE1_SUMMARY.md` | 传感器阶段总结 | 用于了解 `2026-04-20` 传感器重构边界 |
 | `docs/AI_MULTI_MODEL_WORKFLOW.md` | 通用协作流程笔记 | 与 SimpleCar 当前运行状态无直接绑定 |
+| `docs/ROS_BRIDGE_TODOLIST.md` | ROS bridge 收尾清单归档 | 用于回看本轮 bridge 收口过程 |
+| `docs/UBUNTU18_ROS_FULLCHAIN_TODOLIST.md` | Ubuntu 18.04 全链路蓝图归档 | 用于回看原始设计假设与最终落地偏差 |
 
 如果历史文档和当前代码/当前核心文档冲突，以当前代码、`README.md`、`AGENTS.md`、`RUNTIME_CONFIGURATION.md`、`API_REFERENCE.md` 为准。
 
@@ -52,17 +56,20 @@
 ### 3.1 新接手项目
 
 1. `README.md`
-2. `SIMPLECAR_DEVELOPMENT_SKILL.md`
-3. `docs/DOCUMENTATION_GUIDE.md`
-4. `AGENTS.md`
-5. `docs/RUNTIME_CONFIGURATION.md`
-6. `docs/API_REFERENCE.md`
+2. `ROS_BRIDGE_DEPLOYMENT.md`
+3. `SIMPLECAR_DEVELOPMENT_SKILL.md`
+4. `docs/DOCUMENTATION_GUIDE.md`
+5. `AGENTS.md`
+6. `docs/RUNTIME_CONFIGURATION.md`
+7. `docs/API_REFERENCE.md`
 
 ### 3.2 准备部署
 
 1. `docs/RUNTIME_CONFIGURATION.md`
-2. `docs/DEPLOYMENT_VERIFICATION.md`
-3. `docs/MIGRATION_CHECKLIST.md`
+2. `ROS_BRIDGE_DEPLOYMENT.md`
+3. `docs/ROS_BRIDGE_MIN_DEPLOYMENT.md`
+4. `docs/DEPLOYMENT_VERIFICATION.md`
+5. `docs/MIGRATION_CHECKLIST.md`
 
 ### 3.3 准备继续开发
 
@@ -81,10 +88,12 @@
 
 ## 4. 当前状态快照
 
-截至 `2026-05-07`，仓库主线已经过当前轮验证：
+截至 `2026-05-28`，仓库当前文档口径是：
 
-- `python -m pytest tests -q`：`265 passed`
-- `npm.cmd run type-check`：通过
-- `npm.cmd run build`：通过
+- `2026-05-07` 的主线自动化验证基线仍成立：
+  - `python -m pytest tests -q`：`265 passed`
+  - `npm.cmd run type-check`：通过
+  - `npm.cmd run build`：通过
+- `2026-05-28` 已补充 ROS bridge / VM / 工控机部署说明，并完成虚拟机链路人工收尾文档化
 
 当前判断是：项目已经达到“可演示、可答辩、可继续小步收口”的状态。后续工作应优先做高 ROI 收口，不需要再为了边际收益做大规模重写。

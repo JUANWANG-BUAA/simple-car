@@ -11,6 +11,7 @@ SimpleCar 是一个面向数据采集车平台的 Python 控制系统，核心�
 - 序列编排：基于 JSON timeline 的自动动作执行
 - 仿真回退：Windows / macOS 默认走 simulation，Linux 可按配置切换
 - Web 控制面：FastAPI 后端 + Vue 3 前端 + WebSocket 实时状态广播
+- Linux ROS bridge：`sensor.start()` 后即可发布 `/simplecar/gimbal_attitude` 与 `/simplecar/lift_height`，`sensor.record()` 仅负责启动录制落盘
 
 ## 目录结构
 
@@ -117,6 +118,19 @@ npm.cmd run build
 - [文档导航与时效说明](./docs/DOCUMENTATION_GUIDE.md)
 - [运行配置说明](./docs/RUNTIME_CONFIGURATION.md)
 
+## ROS Bridge / KITTI 录制
+
+Linux + ROS Melodic 环境下，当前桥接链路已经固定为：
+
+- `sensor.start()` 启动 ROS 传感器图和 gimbal/lift bridge 发布
+- `sensor.record()` 启动 `kitti_recorder`，开始写 `rosbag/` 和 `simplecar_pose/`
+- Windows / macOS 保持仿真，不建议启用这条 Linux ROS 录制链
+
+虚拟机收尾流程、工控机最小改动清单、脚本入口与排障说明见：
+
+- [ROS_BRIDGE_DEPLOYMENT.md](./ROS_BRIDGE_DEPLOYMENT.md)
+- [docs/ROS_BRIDGE_MIN_DEPLOYMENT.md](./docs/ROS_BRIDGE_MIN_DEPLOYMENT.md)
+
 如果使用 `real-strict`，必须配置 `SIMPLECAR_AUTH_TOKEN`。
 
 ## 关键接口
@@ -140,10 +154,11 @@ npm.cmd run build
 
 1. [AGENTS.md](./AGENTS.md)
 2. [SIMPLECAR_DEVELOPMENT_SKILL.md](./SIMPLECAR_DEVELOPMENT_SKILL.md)
-3. [文档导航与时效说明](./docs/DOCUMENTATION_GUIDE.md)
-4. [运行配置说明](./docs/RUNTIME_CONFIGURATION.md)
-5. [API 参考](./docs/API_REFERENCE.md)
-6. [项目优化路线图](./docs/PROJECT_OPTIMIZATION_TODOLIST.md)
+3. [ROS bridge / KITTI 部署说明](./ROS_BRIDGE_DEPLOYMENT.md)
+4. [文档导航与时效说明](./docs/DOCUMENTATION_GUIDE.md)
+5. [运行配置说明](./docs/RUNTIME_CONFIGURATION.md)
+6. [API 参考](./docs/API_REFERENCE.md)
+7. [项目优化路线图](./docs/PROJECT_OPTIMIZATION_TODOLIST.md)
 
 ## 当前状态判断
 

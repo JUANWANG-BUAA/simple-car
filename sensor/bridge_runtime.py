@@ -287,7 +287,7 @@ class RecordingBridgeSession:
                     except OSError:
                         pass
                     self._client_socket = None
-            self._client_ready.clear()
+                    self._client_ready.clear()
 
     def _cleanup_socket_path(self) -> None:
         try:

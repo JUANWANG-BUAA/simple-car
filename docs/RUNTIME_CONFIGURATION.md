@@ -6,9 +6,14 @@
 2. 认证怎样开启
 3. 一台新机器最少需要准备哪些环境变量
 
+ROS bridge / KITTI 录制链的完整说明见：
+
+- [../ROS_BRIDGE_DEPLOYMENT.md](../ROS_BRIDGE_DEPLOYMENT.md)
+- [ROS_BRIDGE_MIN_DEPLOYMENT.md](./ROS_BRIDGE_MIN_DEPLOYMENT.md)
+
 ## 环境变量
 
-项目根目录提供了示例文件：[.env.example](/abs/path/F:/SimpleCar/.env.example:1)。
+项目根目录提供了示例文件：[.env.example](../.env.example)。
 
 当前实际使用到的变量如下：
 
@@ -21,6 +26,17 @@
 | `SIMPLECAR_SENSOR_WORKSPACE` | 传感器工作区 | `/home/nvidia/Documents/camera/src` |
 | `SIMPLECAR_SENSOR_BAG_PATH` | rosbag / kitti 数据目录 | `/home/nvidia/Documents/camera/kitti_data` |
 | `SIMPLECAR_SENSOR_ROS_PATH` | ROS setup 脚本路径 | `/opt/ros/melodic/setup.bash` |
+| `SIMPLECAR_RECORD_BRIDGE_ENABLED` | 是否启用 gimbal/lift ROS bridge | 关闭 |
+| `SIMPLECAR_PY2_EXECUTABLE` | sidecar 使用的 Python 2 可执行名 | `python2.7` |
+
+常用但不是每台机器都要改的 bridge 参数：
+
+| 变量 | 作用 | 默认值 |
+|------|------|--------|
+| `SIMPLECAR_RECORD_BRIDGE_HZ` | bridge 采样频率 | `50` |
+| `SIMPLECAR_RECORD_GIMBAL_TOPIC` | 姿态话题名 | `/simplecar/gimbal_attitude` |
+| `SIMPLECAR_RECORD_LIFT_TOPIC` | 升降话题名 | `/simplecar/lift_height` |
+| `SIMPLECAR_RECORD_BRIDGE_SOCKET` | Unix domain socket 路径 | `/tmp/simplecar_gimbal_lift_bridge.sock` |
 
 ## 硬件模式
 
@@ -86,6 +102,25 @@ cd web_backend
 python run.py
 ```
 
+### 4. Linux ROS bridge / KITTI 调试
+
+```bash
+export SIMPLECAR_HARDWARE_MODE=simulation
+export SIMPLECAR_SENSOR_PROFILE=dummy
+export SIMPLECAR_SENSOR_WORKSPACE=/path/to/ros_ws/src
+export SIMPLECAR_SENSOR_BAG_PATH=/path/to/ros_ws/kitti_data
+export SIMPLECAR_RECORD_BRIDGE_ENABLED=1
+export SIMPLECAR_PY2_EXECUTABLE=python2.7
+
+./start.sh
+```
+
+说明：
+
+- `sensor.start()` 会尝试启动 bridge
+- `sensor.record()` 只负责启动 `kitti_recorder`
+- 非 Linux、bridge 关闭、或 ROS workspace setup 缺失时，bridge 会被自动跳过
+
 ## 启动前检查
 
 进入答辩或现场联调前，至少确认下面几项：
@@ -95,6 +130,8 @@ python run.py
 3. Linux 机器的 `can1/can2/can3` 已经拉起
 4. `SIMPLECAR_ALLOWED_ORIGINS` 已包含实际前端来源
 5. 传感器工作区、数据目录、ROS setup 路径存在
+6. 如需录制姿态/升降，`SIMPLECAR_RECORD_BRIDGE_ENABLED=1`
+7. 如需 ROS sidecar，确认 `SIMPLECAR_PY2_EXECUTABLE` 在目标机器可用
 
 ## 推荐的 systemd 环境注入方式
 
