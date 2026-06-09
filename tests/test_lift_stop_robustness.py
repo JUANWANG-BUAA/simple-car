@@ -1,7 +1,9 @@
+from __future__ import annotations
 """
 Tests for lift stop robustness — covers the double-stop bug pattern
 where frontend mouse events triggered redundant lift.stop commands.
 """
+from typing import Any
 
 import pytest
 import time
@@ -15,7 +17,7 @@ from lift.config import CanId, SDOCommands
 class TestLiftStopIdempotency:
     """Verify stop() is safe to call multiple times in rapid succession."""
 
-    def test_stop_when_already_idle_is_safe(self):
+    def test_stop_when_already_idle_is_safe(self) -> None:
         """Calling stop() on an already-idle lift should not crash."""
         ctrl = LiftController(simulation=True)
         try:
@@ -26,7 +28,7 @@ class TestLiftStopIdempotency:
         finally:
             ctrl.close()
 
-    def test_stop_during_simulated_motion_stops_movement(self):
+    def test_stop_during_simulated_motion_stops_movement(self) -> None:
         """stop() during active simulation should halt the movement."""
         ctrl = LiftController(simulation=True)
         try:
@@ -41,7 +43,7 @@ class TestLiftStopIdempotency:
         finally:
             ctrl.close()
 
-    def test_rapid_stop_calls_do_not_corrupt_state(self):
+    def test_rapid_stop_calls_do_not_corrupt_state(self) -> None:
         """Rapid successive stop() calls (simulating double mouseup+mouseleave) should be harmless."""
         ctrl = LiftController(simulation=True)
         try:
@@ -69,9 +71,7 @@ class TestLiftMoveToLogging:
     @patch('can_utils.Bus')
     @patch('can_utils.subprocess.run')
     @patch('os.system')
-    def test_move_to_logs_position_and_speed(
-        self, mock_os, mock_sp_run, mock_bus_class, mock_platform
-    ):
+    def test_move_to_logs_position_and_speed(self, mock_os: Any, mock_sp_run: Any, mock_bus_class: Any, mock_platform: Any) -> None:
         """move_to() should log target position in mm at INFO level."""
         mock_bus = Mock()
         mock_bus.send = Mock(return_value=None)
@@ -99,7 +99,7 @@ class TestLiftMoveToLogging:
 class TestLiftStopInVariousStates:
     """stop() behavior across different controller states."""
 
-    def test_stop_when_disabled_returns_false(self):
+    def test_stop_when_disabled_returns_false(self) -> None:
         ctrl = LiftController(simulation=True)
         try:
             ctrl.disable()
@@ -107,7 +107,7 @@ class TestLiftStopInVariousStates:
         finally:
             ctrl.close()
 
-    def test_stop_preserves_position_after_move(self):
+    def test_stop_preserves_position_after_move(self) -> None:
         """After move_to + stop, target should equal current position."""
         ctrl = LiftController(simulation=True)
         try:
@@ -118,7 +118,7 @@ class TestLiftStopInVariousStates:
         finally:
             ctrl.close()
 
-    def test_stop_clears_speed(self):
+    def test_stop_clears_speed(self) -> None:
         """stop() should zero out the internal speed."""
         ctrl = LiftController(simulation=True)
         try:
@@ -134,7 +134,7 @@ class TestLiftStopInVariousStates:
 class TestLiftMoveToGuardConditions:
     """Edge cases for move_to validation."""
 
-    def test_move_to_rejects_relative_mode(self):
+    def test_move_to_rejects_relative_mode(self) -> None:
         """move_to requires absolute mode."""
         ctrl = LiftController(mode=ControlMode.RELATIVE, simulation=True)
         try:
@@ -143,7 +143,7 @@ class TestLiftMoveToGuardConditions:
         finally:
             ctrl.close()
 
-    def test_move_to_rejects_when_disabled(self):
+    def test_move_to_rejects_when_disabled(self) -> None:
         ctrl = LiftController(simulation=True)
         try:
             ctrl.disable()

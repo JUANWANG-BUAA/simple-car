@@ -1,7 +1,9 @@
+from __future__ import annotations
 """
 test_damiao.py - 达妙电机控制器单元测试
 验证周期性状态查询帧功能
 """
+from typing import Any
 
 import pytest
 import time
@@ -13,7 +15,7 @@ from damiao.config import CanId, Commands, DmActData
 
 
 @pytest.fixture
-def mock_can_bus():
+def mock_can_bus() -> Any:
     """Mock CAN bus with send/recv/shutdown methods"""
     bus = Mock()
     bus.send = Mock(return_value=None)
@@ -23,7 +25,7 @@ def mock_can_bus():
 
 
 @pytest.fixture
-def sample_motor_config():
+def sample_motor_config() -> Any:
     return [
         DmActData(
             motor_type=DM_Motor_Type.DM10010L,
@@ -41,11 +43,11 @@ def sample_motor_config():
 
 
 class TestQueryConstants:
-    def test_can_id_query_exists(self):
+    def test_can_id_query_exists(self) -> None:
         assert hasattr(CanId, 'QUERY')
         assert CanId.QUERY == 0x7FF
 
-    def test_commands_query_exists(self):
+    def test_commands_query_exists(self) -> None:
         assert hasattr(Commands, 'QUERY')
         assert Commands.QUERY == 0xCC
 
@@ -54,9 +56,7 @@ class TestPeriodicQuery:
     @patch('can_utils.Bus')
     @patch('can_utils.subprocess.run')
     @patch('os.system')
-    def test_recv_loop_sends_query_frames_periodically(
-        self, mock_os_system, mock_subprocess_run, mock_bus_class, mock_can_bus, sample_motor_config
-    ):
+    def test_recv_loop_sends_query_frames_periodically(self, mock_os_system: Any, mock_subprocess_run: Any, mock_bus_class: Any, mock_can_bus: Mock, sample_motor_config: list[Any]) -> None:
         """验证 _recv_loop 每 500ms 为每个电机发送查询帧"""
         mock_subprocess_run.return_value = Mock(returncode=0, stdout="")
         mock_os_system.return_value = 0
@@ -96,9 +96,7 @@ class TestPeriodicQuery:
     @patch('can_utils.Bus')
     @patch('can_utils.subprocess.run')
     @patch('os.system')
-    def test_query_frame_contains_correct_slave_id(
-        self, mock_os_system, mock_subprocess_run, mock_bus_class, mock_can_bus, sample_motor_config
-    ):
+    def test_query_frame_contains_correct_slave_id(self, mock_os_system: Any, mock_subprocess_run: Any, mock_bus_class: Any, mock_can_bus: Mock, sample_motor_config: list[Any]) -> None:
         """验证查询帧包含正确的 slave_id 低/高字节"""
         mock_subprocess_run.return_value = Mock(returncode=0, stdout="")
         mock_os_system.return_value = 0
@@ -132,9 +130,7 @@ class TestPeriodicQuery:
     @patch('can_utils.Bus')
     @patch('can_utils.subprocess.run')
     @patch('os.system')
-    def test_simulation_mode_does_not_send_query_frames(
-        self, mock_os_system, mock_subprocess_run, mock_bus_class, mock_can_bus, sample_motor_config
-    ):
+    def test_simulation_mode_does_not_send_query_frames(self, mock_os_system: Any, mock_subprocess_run: Any, mock_bus_class: Any, mock_can_bus: Mock, sample_motor_config: list[Any]) -> None:
         """验证 simulation=True 时不发送任何查询帧"""
         mock_subprocess_run.return_value = Mock(returncode=0, stdout="")
         mock_os_system.return_value = 0
@@ -160,9 +156,7 @@ class TestStopDeadlock:
     @patch('can_utils.Bus')
     @patch('can_utils.subprocess.run')
     @patch('os.system')
-    def test_stop_does_not_deadlock(
-        self, mock_os_system, mock_subprocess_run, mock_bus_class, mock_can_bus, sample_motor_config
-    ):
+    def test_stop_does_not_deadlock(self, mock_os_system: Any, mock_subprocess_run: Any, mock_bus_class: Any, mock_can_bus: Mock, sample_motor_config: list[Any]) -> None:
         """验证 stop() 不会在同一线程内重复获取 _lock 导致死锁"""
         mock_subprocess_run.return_value = Mock(returncode=0, stdout="")
         mock_os_system.return_value = 0
@@ -178,7 +172,7 @@ class TestStopDeadlock:
         import threading
         result = {'ok': False}
 
-        def _stop():
+        def _stop() -> None:
             try:
                 ctrl.stop()
                 result['ok'] = True

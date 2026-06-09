@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
+from __future__ import annotations
 """Lifecycle tests for SequenceService run/stop semantics."""
+from typing import Any
 
 import asyncio
 import sys
@@ -14,70 +16,70 @@ from web_backend.app.services.sequence import SequenceService
 
 
 class _StoppableOrchestrator:
-    def __init__(self, _sequence_file: str):
+    def __init__(self, _sequence_file: str) -> None:
         self._stopped = False
 
-    def load(self, _sequence_file: str):
+    def load(self, _sequence_file: str) -> Any:
         return None
 
-    def start(self):
+    def start(self) -> None:
         return True
 
-    def stop(self):
+    def stop(self) -> None:
         self._stopped = True
 
-    def run(self):
+    def run(self) -> None:
         while not self._stopped:
             time.sleep(0.01)
         return {"status": "stopped", "message": "Sequence stopped"}
 
 
 class _NonStoppingOrchestrator:
-    def __init__(self, _sequence_file: str):
+    def __init__(self, _sequence_file: str) -> None:
         self._stopped = False
 
-    def load(self, _sequence_file: str):
+    def load(self, _sequence_file: str) -> Any:
         return None
 
-    def start(self):
+    def start(self) -> None:
         return True
 
-    def stop(self):
+    def stop(self) -> None:
         # Ignore stop to simulate a stuck backend task.
         self._stopped = True
 
-    def run(self):
+    def run(self) -> None:
         time.sleep(1.0)
         return {"status": "completed", "message": "done"}
 
 
 class _FastOrchestrator:
-    def __init__(self, _sequence_file: str):
+    def __init__(self, _sequence_file: str) -> None:
         pass
 
-    def load(self, _sequence_file: str):
+    def load(self, _sequence_file: str) -> Any:
         return None
 
-    def start(self):
+    def start(self) -> None:
         return True
 
-    def stop(self):
+    def stop(self) -> None:
         pass
 
-    def run(self):
+    def run(self) -> None:
         return {"status": "completed", "message": "done"}
 
 
 class _ListLogger:
-    def __init__(self):
+    def __init__(self) -> None:
         self.errors = []
 
-    def error(self, message):
+    def error(self, message: Any) -> None:
         self.errors.append(message)
 
 
 @pytest.mark.asyncio
-async def test_sequence_service_stop_waits_until_task_done(monkeypatch):
+async def test_sequence_service_stop_waits_until_task_done(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         "web_backend.app.services.sequence.Orchestrator",
         _StoppableOrchestrator,
@@ -99,7 +101,7 @@ async def test_sequence_service_stop_waits_until_task_done(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_sequence_service_stop_raises_timeout_when_task_stuck(monkeypatch):
+async def test_sequence_service_stop_raises_timeout_when_task_stuck(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         "web_backend.app.services.sequence.Orchestrator",
         _NonStoppingOrchestrator,
@@ -122,7 +124,7 @@ async def test_sequence_service_stop_raises_timeout_when_task_stuck(monkeypatch)
 
 
 @pytest.mark.asyncio
-async def test_sequence_status_callback_failure_is_logged_not_fatal(monkeypatch):
+async def test_sequence_status_callback_failure_is_logged_not_fatal(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         "web_backend.app.services.sequence.Orchestrator",
         _FastOrchestrator,
@@ -131,7 +133,7 @@ async def test_sequence_status_callback_failure_is_logged_not_fatal(monkeypatch)
     logger = _ListLogger()
     service.set_logger(logger)
 
-    def failing_callback(_payload):
+    def failing_callback(_payload: Any) -> None:
         raise RuntimeError("callback boom")
 
     await service.run("seq_demo.json", auto_enable=False, status_callback=failing_callback)
@@ -142,7 +144,7 @@ async def test_sequence_status_callback_failure_is_logged_not_fatal(monkeypatch)
 
 
 @pytest.mark.asyncio
-async def test_sequence_async_status_callback_failure_is_logged_not_fatal(monkeypatch):
+async def test_sequence_async_status_callback_failure_is_logged_not_fatal(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         "web_backend.app.services.sequence.Orchestrator",
         _FastOrchestrator,
@@ -151,7 +153,7 @@ async def test_sequence_async_status_callback_failure_is_logged_not_fatal(monkey
     logger = _ListLogger()
     service.set_logger(logger)
 
-    async def failing_callback(_payload):
+    async def failing_callback(_payload: Any) -> None:
         raise RuntimeError("async callback boom")
 
     await service.run("seq_demo.json", auto_enable=False, status_callback=failing_callback)

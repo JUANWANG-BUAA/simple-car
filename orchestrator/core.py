@@ -1,12 +1,7 @@
 #!/usr/bin/env python3
-"""
-开环编排器核心 - 速度预设 + time0先到位的逻辑
+"""Open-loop sequence orchestrator core."""
 
-时间线逻辑：
-- 每个 Point 的 time 字段表示"到达该状态的目标时间"
-- 编排器计算速度 = 距离 / 时间，然后发送命令
-- 保留 time0 先到位的逻辑（初始定位阶段）
-"""
+from __future__ import annotations
 
 import json
 import math
@@ -15,7 +10,8 @@ import threading
 from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional, Dict, Any, List
+from types import TracebackType
+from typing import Any, ClassVar
 
 from chassis import chassis, Gear
 from damiao import motors
@@ -31,10 +27,10 @@ from web_backend.app.services.sequence_validation import (
 class _DummyLog(BaseDummyLog):
     """Orchestrator-specific fallback logger."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__("[Orchestrator]")
 
-    def state(self, **kwargs):
+    def state(self, **kwargs: Any) -> None:
         status = kwargs.get("status", "")
         if status == "started":
             print(
@@ -57,16 +53,16 @@ class _DummyLog(BaseDummyLog):
                 f"{self.GREEN}{self._prefix} Point {kwargs.get('current', 0)} completed{self.RESET}"
             )
 
-    def can_tx(self, can_id, data):
+    def can_tx(self, can_id: int, data: bytes) -> None:
         pass
 
-    def can_rx(self, can_id, data):
+    def can_rx(self, can_id: int, data: bytes) -> None:
         pass
 
 
 @dataclass
 class Point:
-    """时间点数据 - 表示在 time 时刻应该到达的目标状态"""
+    """Timeline point representing the target state at a given time."""
 
     time: float
     car_speed: float
@@ -75,45 +71,35 @@ class Point:
     yaw: float
     pitch: float
     roll: float
-    height: float  # 单位: 毫米(mm)
+    height: float  # mm
 
 
 class Orchestrator:
-    """开环编排器
+    """Open-loop sequence orchestrator.
 
-    核心逻辑（开环控制）：
-    - 每个 Point 的 time 表示"目标到达时间"
-    - 计算速度 = 距离 / 时间
-    - 云台：直接设置目标位置和速度（deg/s 转 rad/s）
-    - 升降：计算 speed_param，使用绝对位置模式
-    - 保留 time0 先到位的逻辑
-
-    使用方法:
-        orch = Orchestrator("sequence.json", logger=log)
-        orch.start()  # 检查硬件使能状态
-        orch.run()    # 执行序列
-        orch.stop()   # 停止并关闭
+    Each Point's ``time`` is the target arrival time. Speeds are computed
+    as distance / duration and sent as open-loop commands.
     """
 
-    # 到位阈值
-    THRESHOLD_GIMBAL = 0.3  # °，云台到位阈值
-    THRESHOLD_LIFT = 5000  # pulses = 0.5mm，升降到位阈值
+    THRESHOLD_GIMBAL: ClassVar[float] = 0.3  # degrees
+    THRESHOLD_LIFT: ClassVar[int] = 5000  # pulses = 0.5mm
 
-    # 速度限制
-    MAX_GIMBAL_VELOCITY_DEG = 30.0  # 云台最大速度 30 deg/s
-    MAX_LIFT_SPEED_PARAM = 1200  # 升降最大速度参数
-    MIN_LIFT_SPEED_PARAM = 1  # 升降最小速度参数
-    _PROJECT_ROOT = Path(__file__).resolve().parent.parent
+    MAX_GIMBAL_VELOCITY_DEG: ClassVar[float] = 30.0
+    MAX_LIFT_SPEED_PARAM: ClassVar[int] = 1200
+    MIN_LIFT_SPEED_PARAM: ClassVar[int] = 1
+    _PROJECT_ROOT: ClassVar[Path] = Path(__file__).resolve().parent.parent
 
-    def __init__(self, sequence_file: str = None, logger: ModuleInterface = None):
-        self.timeline: List[Point] = []
+    def __init__(
+        self,
+        sequence_file: str | None = None,
+        logger: ModuleInterface | None = None,
+    ) -> None:
+        self.timeline: list[Point] = []
+        self._running: bool = False
+        self._stopped: threading.Event = threading.Event()
+        self._sequence_file: str | None = None
+        self.log: ModuleInterface | BaseDummyLog
 
-        # 运行时状态
-        self._running = False
-        self._stopped = threading.Event()
-        self._sequence_file: Optional[str] = None
-
-        # 日志接口
         if logger:
             self.log = logger
         else:
@@ -125,15 +111,11 @@ class Orchestrator:
         if sequence_file:
             self.load(sequence_file)
 
-    def start(self):
-        """检查硬件使能状态（必须在 run() 前调用）
-
-        注意：此方法只检查状态，不主动使能或重置电机
-        """
+    def start(self) -> bool:
+        """Check hardware enable status (call before ``run()``)."""
         if self.log:
             self.log.info("Checking hardware status...")
 
-        # 检查各子系统使能状态
         gimbal_enabled = motors.is_enabled()
         lift_enabled = lift.is_enabled()
 
@@ -142,7 +124,6 @@ class Orchestrator:
                 f"Gimbal enabled: {gimbal_enabled}, Lift enabled: {lift_enabled}"
             )
 
-        # 如果未使能，发出警告但不主动使能
         if not gimbal_enabled:
             if self.log:
                 self.log.warning(
@@ -157,8 +138,8 @@ class Orchestrator:
 
         return gimbal_enabled and lift_enabled
 
-    def stop(self):
-        """紧急停止所有运动"""
+    def stop(self) -> None:
+        """Emergency stop all motion."""
         self._stopped.set()
         self._running = False
         self._stop_all_motion()
@@ -166,8 +147,8 @@ class Orchestrator:
         if self.log:
             self.log.info("Orchestrator stopped")
 
-    def _stop_all_motion(self):
-        """停止所有受编排器控制的运动子系统。"""
+    def _stop_all_motion(self) -> None:
+        """Stop all motion subsystems controlled by the orchestrator."""
         if self.log:
             self.log.info("Stopping all motion subsystems (chassis, gimbal, lift)...")
         stop_actions = (
@@ -182,14 +163,14 @@ class Orchestrator:
                 if self.log:
                     self.log.warning(f"Failed to stop {name}: {e}")
 
-    def close(self):
-        """关闭所有系统"""
+    def close(self) -> None:
+        """Close the orchestrator."""
         self.stop()
         if self.log:
             self.log.info("Orchestrator closed (hardware remains active)")
 
-    def _wait(self, wait_time: float):
-        """等待指定时间"""
+    def _wait(self, wait_time: float) -> None:
+        """Wait for the specified time, respecting stop signals."""
         if wait_time <= 0:
             return
 
@@ -199,8 +180,8 @@ class Orchestrator:
             time.sleep(sleep_interval)
             elapsed += sleep_interval
 
-    def load(self, path: str) -> "Orchestrator":
-        """加载序列文件"""
+    def load(self, path: str) -> Orchestrator:
+        """Load a sequence file."""
         found_path = self._resolve_sequence_path(path)
         self._sequence_file = str(found_path)
 
@@ -264,7 +245,7 @@ class Orchestrator:
             f"Sequence file not found: {path} (searched: {search_paths})"
         )
 
-    def run(self) -> Dict[str, Any]:
+    def run(self) -> dict[str, Any]:
         """Execute the loaded sequence with open-loop velocity preset strategy.
 
         Returns:
@@ -315,11 +296,10 @@ class Orchestrator:
             self.log.info(f"Sequence {status}")
         return {"status": status, "message": f"Sequence {status}"}
 
-    def _position_to_first_point(self) -> Optional[Dict[str, Any]]:
+    def _position_to_first_point(self) -> dict[str, Any] | None:
         """Move all subsystems to the first timeline point (t=0).
 
-        Returns ``None`` on success, or an error dict on failure (to be
-        returned directly by the caller).
+        Returns ``None`` on success, or an error dict on failure.
         """
         first_point = self.timeline[0]
         if self.log:
@@ -369,7 +349,7 @@ class Orchestrator:
         return None
 
     @staticmethod
-    def _coerce_gimbal_axis_value(value: Any) -> Optional[float]:
+    def _coerce_gimbal_axis_value(value: Any) -> float | None:
         """Normalize gimbal feedback values to finite floats when possible."""
         try:
             numeric = float(value)
@@ -378,8 +358,8 @@ class Orchestrator:
         return numeric if math.isfinite(numeric) else None
 
     def _normalize_gimbal_positions(
-        self, positions: Optional[Dict[str, Any]]
-    ) -> Dict[str, Optional[float]]:
+        self, positions: dict[str, Any] | None
+    ) -> dict[str, float | None]:
         """Normalize partial or invalid gimbal feedback to a fixed axis map."""
         source = positions or {}
         return {
@@ -470,25 +450,12 @@ class Orchestrator:
             if self.log:
                 self.log.info(f"Completed point {i + 1} at t={point.time}s")
 
-        return None
-
-    # ========== 速度计算（开环控制核心）==========
-
     def _calc_gimbal_speeds(
-        self, start_pos: Dict[str, float], point: Point, duration: float
-    ) -> Dict[str, float]:
-        """计算云台各轴的速度 (deg/s)
-
-        Args:
-            start_pos: 起始位置 {'yaw': x, 'pitch': y, 'roll': z} (度)
-            point: 目标点
-            duration: 运动时间 (秒)
-
-        Returns:
-            各轴速度 (deg/s)
-        """
+        self, start_pos: dict[str, float], point: Point, duration: float
+    ) -> dict[str, float]:
+        """Calculate gimbal axis speeds (deg/s)."""
         targets = {"yaw": point.yaw, "pitch": point.pitch, "roll": point.roll}
-        speeds = {}
+        speeds: dict[str, float] = {}
 
         for axis, target_val in targets.items():
             distance = target_val - start_pos[axis]
@@ -497,50 +464,30 @@ class Orchestrator:
             else:
                 speed = self.MAX_GIMBAL_VELOCITY_DEG
 
-            # 限制最大速度
             speed = min(speed, self.MAX_GIMBAL_VELOCITY_DEG)
             speeds[axis] = speed
 
         return speeds
 
     def _calc_lift_speed(self, start_pos: float, point: Point, duration: float) -> int:
-        """计算升降速度参数
-
-        Args:
-            start_pos: 起始位置 (脉冲)
-            point: 目标点
-            duration: 运动时间 (秒)
-
-        Returns:
-            速度参数 (1-1200)
-        """
+        """Calculate lift speed parameter (1-1200)."""
         target = mm_to_pulse(point.height)
         distance = abs(target - start_pos)
 
         if duration > 0:
-            # 计算需要的实际速度 (脉冲/秒)
-            # speed_param * 100 = 实际速度 (pps)
-            # 所以 speed_param = 距离 / (时间 * 100)
+            # speed_param * 100 = actual speed (pps)
             speed_param = int(distance / (duration * 100))
         else:
             speed_param = 1000
 
-        # 限制范围
         speed_param = max(
             self.MIN_LIFT_SPEED_PARAM, min(self.MAX_LIFT_SPEED_PARAM, speed_param)
         )
 
         return speed_param
 
-    # ========== 命令发送（开环控制）==========
-
-    def _send_car_command(self, point: Point, duration: float):
-        """发送车辆命令（开环）
-
-        Args:
-            point: 目标点（使用此点的速度在 duration 期间运动）
-            duration: 持续时间（秒），在此期间以 0.01s 间隔持续发送 CAN 命令
-        """
+    def _send_car_command(self, point: Point, duration: float) -> None:
+        """Send car command (open-loop)."""
         speed = (
             point.car_speed if point.car_direction == "forward" else -point.car_speed
         )
@@ -550,7 +497,6 @@ class Orchestrator:
                 f"[Car] Command: speed={speed:.2f}m/s, steering={point.car_steering}°, duration={duration:.2f}s"
             )
 
-        # 在 duration 期间持续发送 CAN 命令（每 0.01s 一次）
         start = time.time()
         while time.time() - start < duration:
             if self._stopped.is_set():
@@ -562,29 +508,18 @@ class Orchestrator:
         if self.log:
             self.log.info(f"[Car] Command completed: speed={speed:.2f}m/s for {duration:.2f}s")
 
-    def _send_gimbal_command(self, point: Point, speeds: Dict[str, float]):
-        """发送云台命令（开环）
-
-        Args:
-            point: 目标点
-            speeds: 各轴速度 (deg/s)
-        """
+    def _send_gimbal_command(self, point: Point, speeds: dict[str, float]) -> None:
+        """Send gimbal command (open-loop)."""
         targets = {"yaw": point.yaw, "pitch": point.pitch, "roll": point.roll}
 
         if self.log:
             self.log.info(f"[Gimbal] Command: targets={targets}, speeds={speeds}")
 
-        # 发送命令（速度单位是 deg/s，set_pos 内部会转换为 rad/s）
         for axis, target_val in targets.items():
             motors.set_pos(axis, target_val, velocity=speeds[axis])
 
-    def _send_lift_command(self, point: Point, speed_param: int):
-        """发送升降命令（开环）
-
-        Args:
-            point: 目标点
-            speed_param: 速度参数 (1-1200)
-        """
+    def _send_lift_command(self, point: Point, speed_param: int) -> None:
+        """Send lift command (open-loop)."""
         target = mm_to_pulse(point.height)
 
         if self.log:
@@ -594,21 +529,13 @@ class Orchestrator:
 
         lift.move_to(target, speed=speed_param)
 
-    # ========== 初始定位（闭环，保留 time0 先到位的逻辑）==========
-
     def _move_car_to_target(self, point: Point, timeout: float = 2.0) -> bool:
-        """车辆初始定位（仅设置初始状态，不实际运动）
-
-        车辆在初始定位阶段保持静止，实际运动在正式执行阶段进行。
-        这样可以确保底盘、云台、升降在正式执行时同步开始运动。
-        """
+        """Car initial positioning (sets initial state, no actual motion)."""
         if self.log:
             self.log.info(
                 f"[Car] Initial position: speed={point.car_speed:.2f}m/s (will start at t=0)"
             )
 
-        # 初始定位阶段保持静止，不发送运动命令
-        # 实际运动在正式执行阶段 _send_car_command 中进行
         chassis.stop()
 
         if self.log:
@@ -616,9 +543,9 @@ class Orchestrator:
         return True
 
     def _move_gimbal_to_target(
-        self, point: Point, start_pos: Dict[str, float], timeout: float = 5.0
+        self, point: Point, start_pos: dict[str, float | None], timeout: float = 5.0
     ) -> bool:
-        """云台运动到目标位置（初始定位，闭环）"""
+        """Gimbal initial positioning (closed-loop)."""
         targets = {"yaw": point.yaw, "pitch": point.pitch, "roll": point.roll}
         start_pos = self._normalize_gimbal_positions(start_pos)
         start = time.time()
@@ -633,7 +560,6 @@ class Orchestrator:
             elapsed = time.time() - start
             currents = self._normalize_gimbal_positions(motors.get_all_pos())
 
-            # 检查是否到位
             done = False
             if all(currents[axis] is not None for axis in targets):
                 errors = {
@@ -648,7 +574,6 @@ class Orchestrator:
                     self.log.info(f"[Gimbal] Initial position reached: {finals}")
                 return True
 
-            # 检查超时
             if elapsed >= timeout:
                 finals = self._normalize_gimbal_positions(motors.get_all_pos())
                 self.log.warning(
@@ -656,7 +581,6 @@ class Orchestrator:
                 )
                 return False
 
-            # 使用固定速度进行初始定位（20 deg/s，set_pos 内部会转换）
             for axis in targets:
                 motors.set_pos(axis, targets[axis], velocity=20.0)
 
@@ -665,7 +589,7 @@ class Orchestrator:
     def _move_lift_to_target(
         self, point: Point, start_pos: float, timeout: float = 5.0
     ) -> bool:
-        """升降运动到目标位置（初始定位，闭环）"""
+        """Lift initial positioning (closed-loop)."""
         target = mm_to_pulse(point.height)
         start = time.time()
 
@@ -682,7 +606,6 @@ class Orchestrator:
             current = lift.get_position()
             error = target - current
 
-            # 检查是否到位
             if abs(error) < self.THRESHOLD_LIFT:
                 if self.log:
                     final = lift.get_position()
@@ -691,7 +614,6 @@ class Orchestrator:
                     )
                 return True
 
-            # 检查超时
             if elapsed >= timeout:
                 final = lift.get_position()
                 self.log.warning(
@@ -699,16 +621,19 @@ class Orchestrator:
                 )
                 return False
 
-            # 使用最大速度
             lift.move_to(target, speed=1000)
             time.sleep(0.05)
 
-    def __enter__(self):
+    def __enter__(self) -> Orchestrator:
         return self
 
-    def __exit__(self, *args):
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
         self.close()
 
 
-# 导出主要类
 __all__ = ["Orchestrator", "Point"]

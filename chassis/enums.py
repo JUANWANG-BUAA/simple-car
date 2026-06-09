@@ -1,12 +1,14 @@
-"""
-底盘系统枚举类型
-"""
+"""Chassis system enumerations."""
+
+from __future__ import annotations
+
 from enum import IntEnum
 
 
 class Gear(IntEnum):
-    """档位枚举"""
-    P = 0x01  # 驻车档
-    R = 0x02  # 后退档
-    N = 0x03  # 空档
-    D = 0x04  # 前进档
+    """Gear position enumeration."""
+
+    P = 0x01
+    R = 0x02
+    N = 0x03
+    D = 0x04

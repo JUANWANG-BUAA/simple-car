@@ -2,20 +2,22 @@
 """
 传感器管理器数据模型
 """
-from typing import List, Dict, Optional
+from __future__ import annotations
+
+from typing import Any
 from dataclasses import dataclass
 
 
 @dataclass
 class ProcessInfo:
     """进程信息"""
-    pid: Optional[int] = None
-    pgid: Optional[int] = None
+    pid: int | None = None
+    pgid: int | None = None
     name: str = ""
     alive: bool = False
-    start_time: Optional[float] = None
+    start_time: float | None = None
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, Any]:
         return {
             'pid': self.pid,
             'pgid': self.pgid,
@@ -31,15 +33,15 @@ class SensorNodeInfo:
     name: str
     package: str
     launch: str
-    status: 'SensorStatus'  # noqa: F821
+    status: SensorStatus  # noqa: F821
     process: ProcessInfo
-    topics: Optional[List[str]] = None
+    topics: list[str] | None = None
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if self.topics is None:
             self.topics = []
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, Any]:
         return {
             'name': self.name,
             'package': self.package,
@@ -61,7 +63,7 @@ class SystemResources:
     disk_used_gb: float = 0.0
     disk_total_gb: float = 0.0
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, Any]:
         return {
             'cpu_percent': round(self.cpu_percent, 1),
             'memory_percent': round(self.memory_percent, 1),
@@ -79,17 +81,17 @@ class SensorManagerState:
     mode: str  # 'real' or 'simulation'
     available: bool  # 是否可用
     roscore: ProcessInfo
-    nodes: Dict[str, SensorNodeInfo]
+    nodes: dict[str, SensorNodeInfo]
     record_status: str
     record_process: ProcessInfo
     replay_process: ProcessInfo
-    bag_files: List[str]
-    error_message: Optional[str] = None
-    ros_nodes: List[Dict] = None  # ROS节点树形结构
-    ros_topics: List[Dict] = None  # ROS话题列表
-    system_resources: SystemResources = None  # 系统资源使用情况
+    bag_files: list[str]
+    error_message: str | None = None
+    ros_nodes: list[dict[str, Any]] | None = None  # ROS节点树形结构
+    ros_topics: list[dict[str, Any]] | None = None  # ROS话题列表
+    system_resources: SystemResources | None = None  # 系统资源使用情况
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, Any]:
         return {
             'mode': self.mode,
             'available': self.available,

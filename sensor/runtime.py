@@ -10,7 +10,7 @@ import shlex
 import signal
 import subprocess
 from pathlib import Path
-from typing import TYPE_CHECKING, Dict, Iterable, List, Optional
+from typing import TYPE_CHECKING, Any, Iterable
 
 from .utils import _log_info, _log_warning
 
@@ -21,21 +21,21 @@ if TYPE_CHECKING:
 class SensorRuntime:
     """Encapsulates subprocess execution and residual cleanup helpers."""
 
-    def __init__(self, owner: "SensorManagerV2"):
-        self._owner = owner
+    def __init__(self, owner: "SensorManagerV2") -> None:
+        self._owner: "SensorManagerV2" = owner
 
     def cmd(
         self,
-        cmd: List[str],
+        cmd: list[str],
         pipe: bool = False,
-        log_path: Optional[Path] = None,
-    ) -> Optional[subprocess.Popen]:
+        log_path: Path | None = None,
+    ) -> subprocess.Popen[Any] | None:
         if self._owner.is_closing_or_closed():
             _log_warning("Refusing to spawn sensor subprocess while manager is closing")
             return None
         log_handle = None
         try:
-            kwargs = {}
+            kwargs: dict[str, Any] = {}
             if hasattr(os, "setsid"):
                 kwargs["preexec_fn"] = os.setsid
             if log_path is not None:
@@ -57,7 +57,7 @@ class SensorRuntime:
             if log_handle is not None:
                 log_handle.close()
 
-    def kill(self, proc: subprocess.Popen, name: str = "") -> None:
+    def kill(self, proc: subprocess.Popen[Any], name: str = "") -> None:
         if proc is None:
             return
 
@@ -84,7 +84,7 @@ class SensorRuntime:
         except OSError as e:
             _log_warning(f"[{name}] stop failed: {e}")
 
-    def shutdown_expected_nodes(self, expected_nodes: List[str]) -> None:
+    def shutdown_expected_nodes(self, expected_nodes: list[str]) -> None:
         try:
             current_nodes = set(self._owner._ros_query.list_node_names())
         except Exception as e:
@@ -104,17 +104,17 @@ class SensorRuntime:
             except Exception as e:
                 _log_warning(f"ROS shutdown request for residual node {node_name} failed: {e}")
 
-    def limited_cleanup(self) -> Dict[str, bool]:
-        cleanup_parts = []
+    def limited_cleanup(self) -> dict[str, bool]:
+        cleanup_parts: list[str] = []
         for pattern in self._owner.LIMITED_CLEANUP_PATTERNS:
             quoted_pattern = shlex.quote(pattern)
             cleanup_parts.append(f"pkill -15 -f {quoted_pattern} 2>/dev/null || true")
         if not cleanup_parts:
             return {"ok": True, "timed_out": False, "forced_kill": False}
 
-        proc = None
+        proc: subprocess.Popen[Any] | None = None
         try:
-            popen_kwargs = {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE}
+            popen_kwargs: dict[str, Any] = {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE}
             if hasattr(os, "setsid"):
                 popen_kwargs["preexec_fn"] = os.setsid
             proc = subprocess.Popen(["bash", "-c", "\n".join(cleanup_parts)], **popen_kwargs)
@@ -153,7 +153,7 @@ class SensorRuntime:
     def workspace_setup_path(self) -> Path:
         return Path(self._owner.workspace).expanduser().resolve().parent / "devel" / "setup.bash"
 
-    def validate_ros_environment(self, packages: Iterable[str]) -> Optional[str]:
+    def validate_ros_environment(self, packages: Iterable[str]) -> str | None:
         ros_path = Path(self._owner.ros_path).expanduser()
         if ros_path.suffix != ".bash":
             return (
@@ -185,7 +185,7 @@ class SensorRuntime:
         safe_name = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in name)
         return Path("log_file") / "sensor_processes" / f"{safe_name}.log"
 
-    def rosrun(self, pkg: str, launch: str, name: Optional[str] = None) -> Optional[subprocess.Popen]:
+    def rosrun(self, pkg: str, launch: str, name: str | None = None) -> subprocess.Popen[Any] | None:
         cmd = (
             f"{self.ros_setup_command()} && "
             f"roslaunch {shlex.quote(pkg)} {shlex.quote(launch)}"

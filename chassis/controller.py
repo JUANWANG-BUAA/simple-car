@@ -1,26 +1,24 @@
-"""
-极简底盘控制 - 功能完整版
-基于 vehicleCtl.py 重构
-"""
+"""Chassis controller with CAN bus communication and odometry tracking."""
+
+from __future__ import annotations
 
 import time
 import threading
 import math
-from typing import Optional, Any, Dict
+from typing import Any
+from can import Bus, Message
 from .enums import Gear
 from .config import CanId, ControlParams, Defaults, CAN_CHANNEL, BITRATE
 from base import BaseDummyLog, RepeatedLogLimiter
 from can_utils import init_can_with_fallback, send_can_frame, throttle_error_log
 
-
-# 类型别名
-BatteryDict = Dict[str, Any]
-WheelDict = Dict[str, Dict[str, int]]
-OdomDict = Dict[str, float]
-ControlStateDict = Dict[str, Any]
+BatteryDict = dict[str, Any]
+WheelDict = dict[str, dict[str, int]]
+OdomDict = dict[str, float]
+ControlStateDict = dict[str, Any]
 
 
-def _format_gear_label(gear: Any) -> str:
+def _format_gear_label(gear: Gear | str | int | Any) -> str:
     if isinstance(gear, Gear):
         return {Gear.P: "P", Gear.R: "R", Gear.N: "N", Gear.D: "D"}.get(gear, "?")
 
@@ -45,7 +43,7 @@ def _format_gear_label(gear: Any) -> str:
 class _DummyLog(BaseDummyLog):
     """Chassis-specific fallback logger."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__("[Chassis]")
 
     def state(self, **kwargs: Any) -> None:
@@ -66,19 +64,9 @@ class _DummyLog(BaseDummyLog):
 
 
 class ChassisController:
-    """
-    底盘控制器 - 功能完整
+    """Chassis controller with control commands, battery/wheel feedback, and odometry."""
 
-    功能:
-    - 发送控制命令(档位、速度、转向角、制动)
-    - 接收电池信息(电压、电流、容量、SOC、温度等)
-    - 接收轮速反馈(FL/RL/RR/FR)
-    - Alive计数器和校验和
-    - 自动档位切换(D档负速度自动转R档)
-    - 仿真模式支持后台线程实时更新车辆动力学状态
-    """
-
-    log: Any = _DummyLog()  # Class-level default; overwritten in __init__
+    log: Any = _DummyLog()
 
     def __init__(
         self,
@@ -86,30 +74,28 @@ class ChassisController:
         bitrate: int = BITRATE,
         simulation: bool = False,
         auto_sim_fallback: bool = True,
-        logger: Optional[Any] = None,
+        logger: Any | None = None,
     ) -> None:
         self.channel: str = channel
         self.bitrate: int = bitrate
         self.simulation: bool = simulation
         self.auto_sim_fallback: bool = auto_sim_fallback
         self._running: threading.Event = threading.Event()
-        self._lock: threading.RLock = threading.RLock()  # 可重入锁，防止同线程死锁
+        self._lock: threading.RLock = threading.RLock()
         self._alive_counter: int = 0
         self._last_recv_error_log: float = 0.0
 
-        # 日志接口
         self.log: Any = logger if logger else _DummyLog()
-        self._control_log_limiter = RepeatedLogLimiter(interval=1.5)
+        self._control_log_limiter: RepeatedLogLimiter = RepeatedLogLimiter(interval=1.5)
 
-        # 状态数据（受锁保护）
         self.battery: BatteryDict = {
-            "voltage": 48.0,  # 电压(V)
-            "current": 0.0,  # 电流(A)
-            "capacity": 50.0,  # 剩余容量(Ah)
-            "soc": 80,  # 电量百分比
-            "high_temp": 30.0,  # 最高温度(℃)
-            "low_temp": 28.0,  # 最低温度(℃)
-            "protections": {},  # 保护状态
+            "voltage": 48.0,
+            "current": 0.0,
+            "capacity": 50.0,
+            "soc": 80,
+            "high_temp": 30.0,
+            "low_temp": 28.0,
+            "protections": {},
         }
         self.wheels: WheelDict = {
             "FL": {"speed": 0, "pulse": 0},
@@ -123,37 +109,36 @@ class ChassisController:
             "steering": 0.0,
         }
 
-        # 里程计状态（受锁保护）- 相对于初始化时的位置
         self._odom: OdomDict = {
-            "x": 0.0,  # X坐标 (m) - 前进方向为正
-            "y": 0.0,  # Y坐标 (m) - 左移方向为正
-            "theta": 0.0,  # 航向角 (rad) - 相对于初始方向
-            "distance": 0.0,  # 总行驶距离 (m)
+            "x": 0.0,
+            "y": 0.0,
+            "theta": 0.0,
+            "distance": 0.0,
         }
-        self._odom_initialized = False  # 里程计是否已初始化
+        self._odom_initialized: bool = False
 
-        # 仿真模式用 - 目标状态（受锁保护）
-        self._sim_target_speed = 0.0  # 目标速度
-        self._sim_target_steering = 0.0  # 目标转向角
-        self._sim_target_gear = Gear.N  # 目标档位
-        self._sim_target_brake = 0  # 目标制动
+        self._sim_target_speed: float = 0.0
+        self._sim_target_steering: float = 0.0
+        self._sim_target_gear: Gear = Gear.N
+        self._sim_target_brake: int = 0
 
-        # 初始化CAN
         if simulation:
-            self.bus = None
+            self.bus: Bus | None = None
             self.log.info("Simulation mode")
             self._running.set()
             self._sim_thread = threading.Thread(target=self._sim_loop, daemon=True)
             self._sim_thread.start()
         else:
             self.bus, fallback = init_can_with_fallback(
-                channel, bitrate, self.auto_sim_fallback, self.log,
+                channel, bitrate, self.auto_sim_fallback, self.log
             )
             if fallback:
                 self.simulation = True
             self._running.set()
             if self.simulation:
-                self._sim_thread = threading.Thread(target=self._sim_loop, daemon=True)
+                self._sim_thread = threading.Thread(
+                    target=self._sim_loop, daemon=True
+                )
                 self._sim_thread.start()
             else:
                 self._recv_thread = threading.Thread(
@@ -162,9 +147,12 @@ class ChassisController:
                 self._recv_thread.start()
 
     def send_control(
-        self, gear: Gear, speed: float, steering_angle: float = 0.0, brake: int = 0
+        self,
+        gear: Gear,
+        speed: float,
+        steering_angle: float = 0.0,
+        brake: int = 0,
     ) -> bool:
-        """发送底盘控制命令"""
         gear_str = {Gear.N: "N", Gear.R: "R", Gear.D: "D", Gear.P: "P"}.get(gear, "?")
         limiter = getattr(self, "_control_log_limiter", None)
         if limiter is None:
@@ -212,7 +200,6 @@ class ChassisController:
                 ControlParams.ALIVE_COUNTER_MAX + 1
             )
 
-            # 仿真模式：更新目标状态（后台线程会逐步更新实际状态）
             if self.simulation:
                 self._sim_target_gear = gear
                 self._sim_target_speed = speed
@@ -227,8 +214,7 @@ class ChassisController:
 
         return True
 
-    def _sim_loop(self):
-        """仿真模式：后台线程实时更新车辆动力学状态"""
+    def _sim_loop(self) -> None:
         dt = 0.01
         self.log.info("Simulation mode active")
 
@@ -236,7 +222,7 @@ class ChassisController:
         current_steering = 0.0
 
         last_status_time = time.time()
-        last_odom_log = {"x": 0, "y": 0, "distance": 0}
+        last_odom_log: dict[str, float] = {"x": 0, "y": 0, "distance": 0}
 
         while self._running.is_set():
             with self._lock:
@@ -244,7 +230,6 @@ class ChassisController:
                 target_steering = self._sim_target_steering
                 gear = self._sim_target_gear
 
-            # 速度控制
             old_speed = current_speed
             if target_speed == 0:
                 current_speed = 0.0
@@ -258,7 +243,6 @@ class ChassisController:
             current_steering = target_steering
             speed_changed = abs(old_speed - current_speed) > 0.01
 
-            # 更新车辆状态
             if current_speed != 0 or target_speed == 0:
                 wheel_speed = int(current_speed * 100)
 
@@ -275,7 +259,6 @@ class ChassisController:
 
                 self._update_odometry_sim(current_speed, current_steering, dt)
 
-                # 速度变化时记录
                 if speed_changed:
                     gear_str = _format_gear_label(gear)
                     direction = (
@@ -293,7 +276,6 @@ class ChassisController:
                         f"Speed changed: {abs(old_speed):.2f} -> {abs(current_speed):.2f} m/s ({direction})"
                     )
 
-            # 每3秒记录一次状态（降低频率）
             current_time = time.time()
             if current_time - last_status_time >= 3.0:
                 with self._lock:
@@ -312,9 +294,6 @@ class ChassisController:
                     status=status,
                 )
 
-                # 只在移动时打印里程信息
-                _ = odom["x"] - last_odom_log["x"]
-                _ = odom["y"] - last_odom_log["y"]
                 dd = odom["distance"] - last_odom_log["distance"]
 
                 if dd > 0.01:
@@ -331,11 +310,12 @@ class ChassisController:
 
             time.sleep(dt)
 
-    def _send_frame(self, can_id, data, extended=False):
+    def _send_frame(
+        self, can_id: int, data: list[int] | bytes, extended: bool = False
+    ) -> bool:
         return send_can_frame(self.bus, self.log, can_id, data, extended)
 
-    def _recv_loop(self):
-        """CAN接收线程"""
+    def _recv_loop(self) -> None:
         last_time = time.time()
         while self._running.is_set():
             try:
@@ -344,21 +324,20 @@ class ChassisController:
                     self.log.can_rx(msg.arbitration_id, bytes(msg.data))
                     self._process_frame(msg)
 
-                # 更新里程计（基于轮速反馈）
                 current_time = time.time()
                 dt = current_time - last_time
-                if dt >= 0.02:  # 50Hz 更新频率
+                if dt >= 0.02:
                     self._update_odometry_real(dt)
                     last_time = current_time
             except Exception as e:
                 self._last_recv_error_log = throttle_error_log(
-                    self.log, self._last_recv_error_log,
+                    self.log,
+                    self._last_recv_error_log,
                     f"CAN receive loop error: {e}",
                 )
                 time.sleep(0.05)
 
-    def _process_frame(self, msg):
-        """处理接收到的CAN帧"""
+    def _process_frame(self, msg: Message) -> None:
         aid = msg.arbitration_id
         d = msg.data
 
@@ -375,8 +354,7 @@ class ChassisController:
         elif aid == CanId.RX_WHEEL_FR:
             self._parse_wheel(d, "FR")
 
-    def _parse_battery_info(self, data):
-        """解析电池基本信息"""
+    def _parse_battery_info(self, data: bytes) -> None:
         if len(data) < 8:
             return
         current_raw = (data[3] << 8) | data[2]
@@ -387,8 +365,7 @@ class ChassisController:
             self.battery["current"] = current_raw * 0.01
             self.battery["capacity"] = ((data[5] << 8) | data[4]) * 0.01
 
-    def _parse_battery_flag(self, data):
-        """解析电池状态标志"""
+    def _parse_battery_flag(self, data: bytes) -> None:
         if len(data) < 8:
             return
         high_temp_raw = ((data[3] << 4) | (data[4] >> 4)) & 0xFFF
@@ -408,8 +385,7 @@ class ChassisController:
             self.battery["high_temp"] = high_temp_raw * 0.1
             self.battery["low_temp"] = low_temp_raw * 0.1
 
-    def _parse_wheel(self, data, wheel):
-        """解析轮速反馈"""
+    def _parse_wheel(self, data: bytes, wheel: str) -> None:
         if len(data) < 8:
             return
         with self._lock:
@@ -419,9 +395,12 @@ class ChassisController:
             }
 
     def move(
-        self, gear: Gear, speed: float, steering_angle: float = 0.0, brake: int = 0
+        self,
+        gear: Gear,
+        speed: float,
+        steering_angle: float = 0.0,
+        brake: int = 0,
     ) -> bool:
-        """通用移动控制"""
         return self.send_control(gear, speed, steering_angle, brake)
 
     def _drive_with_duration(
@@ -430,9 +409,8 @@ class ChassisController:
         speed: float,
         steering_angle: float = 0.0,
         brake: int = 0,
-        duration: Optional[float] = None,
+        duration: float | None = None,
     ) -> None:
-        """驱动执行（带duration支持）"""
         if duration:
             start = time.time()
             while time.time() - start < duration:
@@ -442,9 +420,8 @@ class ChassisController:
             self.send_control(gear, speed, steering_angle, brake)
 
     def forward(
-        self, speed: float = Defaults.SPEED, duration: Optional[float] = None
+        self, speed: float = Defaults.SPEED, duration: float | None = None
     ) -> None:
-        """前进"""
         self.log.info(
             f"Forward: speed={speed:.2f}m/s"
             + (f" duration={duration:.1f}s" if duration else "")
@@ -452,133 +429,83 @@ class ChassisController:
         self._drive_with_duration(Gear.D, speed, 0, 0, duration)
 
     def backward(
-        self, speed: float = Defaults.SPEED, duration: Optional[float] = None
+        self, speed: float = Defaults.SPEED, duration: float | None = None
     ) -> None:
-        """后退"""
         self.log.info(
             f"Backward: speed={speed:.2f}m/s"
             + (f" duration={duration:.1f}s" if duration else "")
         )
         self._drive_with_duration(Gear.R, speed, 0, 0, duration)
 
-    def stop(self, duration: Optional[float] = None) -> None:
-        """停止"""
+    def stop(self, duration: float | None = None) -> None:
         self.log.info("Stopped")
         self._drive_with_duration(Gear.N, 0, 0, 0, duration)
 
     def get_battery(self) -> BatteryDict:
-        """获取电池状态（线程安全）"""
         with self._lock:
             return self.battery.copy()
 
     def get_wheels(self) -> WheelDict:
-        """获取轮速状态（线程安全）"""
         with self._lock:
             return self.wheels.copy()
 
     def get_state(self) -> ControlStateDict:
-        """获取最后发送的控制状态（线程安全）"""
         with self._lock:
             return self._last_state.copy()
 
-    # ==================== 里程计功能 ====================
-
-    def _update_odometry_sim(self, speed, steering_angle, dt):
-        """
-        仿真模式：更新里程计
-
-        Args:
-            speed: 当前速度 (m/s)
-            steering_angle: 当前转向角 (度)
-            dt: 时间间隔 (秒)
-        """
+    def _update_odometry_sim(
+        self, speed: float, steering_angle: float, dt: float
+    ) -> None:
         with self._lock:
-            # 初始化检查
             if not self._odom_initialized:
                 self._odom_initialized = True
 
-            # 转向角转弧度
             steering_rad = math.radians(steering_angle)
-
-            # 计算位移
             distance = speed * dt
-
-            # 更新航向角（简化模型：转向角直接影响航向变化）
-            # 假设转向角与航向变化率成正比
-            heading_change = steering_rad * dt * 0.1  # 缩放因子
+            heading_change = steering_rad * dt * 0.1
             self._odom["theta"] += heading_change
 
-            # 计算 X, Y 位移（基于当前航向角）
             theta = self._odom["theta"]
             self._odom["x"] += distance * math.cos(theta)
             self._odom["y"] += distance * math.sin(theta)
             self._odom["distance"] += abs(distance)
 
-    def _update_odometry_real(self, dt):
-        """
-        真实模式：基于轮速反馈更新里程计
-
-        Args:
-            dt: 时间间隔 (秒)
-        """
+    def _update_odometry_real(self, dt: float) -> None:
         with self._lock:
-            # 初始化检查
             if not self._odom_initialized:
                 self._odom_initialized = True
 
-            # 获取轮速（脉冲值，需要转换为 m/s）
-            # 假设：100 脉冲 = 1 m/s（与仿真一致）
             fl_speed = self.wheels["FL"]["speed"] / 100.0
             fr_speed = self.wheels["FR"]["speed"] / 100.0
             rl_speed = self.wheels["RL"]["speed"] / 100.0
             rr_speed = self.wheels["RR"]["speed"] / 100.0
 
-            # 计算平均速度和转向角
             avg_speed = (fl_speed + fr_speed + rl_speed + rr_speed) / 4.0
 
-            # 估算转向角（基于左右轮速差）
             left_avg = (fl_speed + rl_speed) / 2.0
             right_avg = (fr_speed + rr_speed) / 2.0
             if abs(avg_speed) > 0.01:
-                # 转向角与左右轮速差成正比
                 steering_estimate = (
                     (right_avg - left_avg) / abs(avg_speed) * 15.0
-                )  # 最大约15度
+                )
             else:
                 steering_estimate = 0.0
 
             steering_rad = math.radians(steering_estimate)
-
-            # 计算位移
             distance = avg_speed * dt
-
-            # 更新航向角
             heading_change = steering_rad * dt * 0.1
             self._odom["theta"] += heading_change
 
-            # 计算 X, Y 位移
             theta = self._odom["theta"]
             self._odom["x"] += distance * math.cos(theta)
             self._odom["y"] += distance * math.sin(theta)
             self._odom["distance"] += abs(distance)
 
     def get_odometry(self) -> OdomDict:
-        """
-        获取里程计数据（线程安全）
-
-        Returns:
-            dict: {
-                'x': X坐标 (m), 前进方向为正,
-                'y': Y坐标 (m), 左移方向为正,
-                'theta': 航向角 (rad), 相对于初始方向,
-                'distance': 总行驶距离 (m)
-            }
-        """
         with self._lock:
             return self._odom.copy()
 
     def reset_odometry(self) -> None:
-        """重置里程计（线程安全）"""
         with self._lock:
             self._odom = {
                 "x": 0.0,
@@ -589,8 +516,7 @@ class ChassisController:
             self._odom_initialized = False
         self.log.info("Odometry reset")
 
-    def close(self):
-        """关闭控制器"""
+    def close(self) -> None:
         self._running.clear()
         if self.simulation:
             if hasattr(self, "_sim_thread"):
@@ -602,8 +528,13 @@ class ChassisController:
             self.bus.shutdown()
         self.log.info("Closed")
 
-    def __enter__(self):
+    def __enter__(self) -> ChassisController:
         return self
 
-    def __exit__(self, *args):
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: Any | None,
+    ) -> None:
         self.close()

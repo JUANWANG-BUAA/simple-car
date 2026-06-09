@@ -1,12 +1,14 @@
 #!/usr/bin/env python
+from __future__ import annotations
 import rospy
 from geometry_msgs.msg import TwistStamped
 from sensor_msgs.msg import CompressedImage, Imu, NavSatFix, PointCloud2
 from std_msgs.msg import String
+from typing import Any
 
 
 class HealthNode(object):
-    def __init__(self):
+    def __init__(self) -> None:
         self.gps_fix = 0
         self.gps_vel = 0
         self.camera = 0
@@ -25,28 +27,28 @@ class HealthNode(object):
         rospy.Subscriber("/livox/lidar", PointCloud2, self._on_lidar)
         rospy.Subscriber("/livox/imu", Imu, self._on_imu)
 
-    def _on_gps_fix(self, _msg):
+    def _on_gps_fix(self, _msg: Any) -> None:
         self.gps_fix += 1
 
-    def _on_gps_vel(self, _msg):
+    def _on_gps_vel(self, _msg: Any) -> None:
         self.gps_vel += 1
 
-    def _on_camera(self, _msg):
+    def _on_camera(self, _msg: Any) -> None:
         self.camera += 1
 
-    def _on_left(self, _msg):
+    def _on_left(self, _msg: Any) -> None:
         self.zed_left += 1
 
-    def _on_right(self, _msg):
+    def _on_right(self, _msg: Any) -> None:
         self.zed_right += 1
 
-    def _on_lidar(self, _msg):
+    def _on_lidar(self, _msg: Any) -> None:
         self.lidar += 1
 
-    def _on_imu(self, _msg):
+    def _on_imu(self, _msg: Any) -> None:
         self.imu += 1
 
-    def publish(self):
+    def publish(self) -> None:
         msg = String()
         msg.data = (
             "gps_fix={gps_fix},gps_vel={gps_vel},camera={camera},"
@@ -63,7 +65,7 @@ class HealthNode(object):
         self.pub.publish(msg)
 
 
-def main():
+def main() -> None:
     rospy.init_node("sensor_health")
     rate_hz = float(rospy.get_param("~publish_rate", 2.0))
     node = HealthNode()

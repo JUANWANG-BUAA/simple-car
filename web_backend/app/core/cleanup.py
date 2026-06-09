@@ -1,35 +1,34 @@
-"""
-资源清理管理器
+"""Resource cleanup manager.
 
-SIGINT (Ctrl+C)：不拦截，完全交给 uvicorn 原生处理。
-uvicorn 会触发 lifespan shutdown → hardware.shutdown() → 日志输出 → 优雅退出。
-timeout_graceful_shutdown=3 作为兜底防止卡死。
+SIGINT (Ctrl+C): not intercepted, fully handled by native uvicorn.
+uvicorn triggers lifespan shutdown -> hardware.shutdown() -> log output -> graceful exit.
+timeout_graceful_shutdown=3 prevents hanging.
 
-SIGBREAK（Windows 控制台关闭/X 按钮）：uvicorn 无法处理，强制 os._exit。
+SIGBREAK (Windows console close/X button): uvicorn cannot handle it, force os._exit.
 """
+from __future__ import annotations
+
 import os
 import sys
 import signal
 import threading
+from typing import Callable
 
-_cleanup_func = None
-_registered = False
-_shutdown_requested = threading.Event()
+_cleanup_func: Callable[[], None] | None = None
+_registered: bool = False
+_shutdown_requested: threading.Event = threading.Event()
 
 
-def register_cleanup(func):
-    """注册非阻塞清理触发函数（供 lifespan startup 调用）。"""
+def register_cleanup(func: Callable[[], None]) -> None:
     global _cleanup_func
     _cleanup_func = func
 
 
 def shutdown_requested() -> bool:
-    """查询是否已收到退出请求。"""
     return _shutdown_requested.is_set()
 
 
-def _sigbreak_handler(signum, _frame):
-    """SIGBREAK（Windows 控制台关闭）：uvicorn 无法自行退出，强制 os._exit。"""
+def _sigbreak_handler(signum: int, _frame: object) -> None:
     if _shutdown_requested.is_set():
         return
 
@@ -47,8 +46,7 @@ def _sigbreak_handler(signum, _frame):
     os._exit(0)
 
 
-def setup():
-    """仅注册 SIGBREAK（Windows 特有）。SIGINT 留给 uvicorn。"""
+def setup() -> None:
     global _registered
     if _registered:
         return
@@ -58,5 +56,4 @@ def setup():
         signal.signal(signal.SIGBREAK, _sigbreak_handler)
 
 
-# 自动注册
 setup()

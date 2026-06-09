@@ -1,3 +1,5 @@
+from __future__ import annotations
+from typing import Any
 """Chassis controller pytest unit tests."""
 import pytest
 import time
@@ -10,7 +12,7 @@ from chassis.config import ControlParams
 class TestChassisSendControl:
     """send_control() 方法单元测试"""
 
-    def test_forward_sets_gear_d_and_positive_speed(self):
+    def test_forward_sets_gear_d_and_positive_speed(self) -> None:
         ctrl = ChassisController(simulation=True)
         try:
             ctrl.send_control(Gear.D, 0.5, 0.0)
@@ -20,7 +22,7 @@ class TestChassisSendControl:
         finally:
             ctrl.close()
 
-    def test_reverse_gear_r_sets_negative_speed(self):
+    def test_reverse_gear_r_sets_negative_speed(self) -> None:
         ctrl = ChassisController(simulation=True)
         try:
             ctrl.send_control(Gear.R, 0.5, 0.0)
@@ -30,7 +32,7 @@ class TestChassisSendControl:
         finally:
             ctrl.close()
 
-    def test_gear_d_with_negative_speed_auto_switches_to_r(self):
+    def test_gear_d_with_negative_speed_auto_switches_to_r(self) -> None:
         """D 档负速度自动转为 R 档"""
         ctrl = ChassisController(simulation=True)
         try:
@@ -41,7 +43,7 @@ class TestChassisSendControl:
         finally:
             ctrl.close()
 
-    def test_speed_zero_with_gear_n(self):
+    def test_speed_zero_with_gear_n(self) -> None:
         ctrl = ChassisController(simulation=True)
         try:
             ctrl.send_control(Gear.N, 0.0, 0.0)
@@ -51,7 +53,7 @@ class TestChassisSendControl:
         finally:
             ctrl.close()
 
-    def test_send_control_returns_true(self):
+    def test_send_control_returns_true(self) -> None:
         ctrl = ChassisController(simulation=True)
         try:
             result = ctrl.send_control(Gear.D, 0.3, 5.0)
@@ -59,7 +61,7 @@ class TestChassisSendControl:
         finally:
             ctrl.close()
 
-    def test_send_control_updates_last_state_atomically(self):
+    def test_send_control_updates_last_state_atomically(self) -> None:
         ctrl = ChassisController(simulation=True)
         try:
             ctrl.send_control(Gear.D, 1.5, 10.0)
@@ -70,7 +72,7 @@ class TestChassisSendControl:
         finally:
             ctrl.close()
 
-    def test_can_frame_lock_held_during_send(self):
+    def test_can_frame_lock_held_during_send(self) -> None:
         """验证 _alive_counter 递增（说明 send_control 正常执行）"""
         ctrl = ChassisController(simulation=True)
         try:
@@ -84,7 +86,7 @@ class TestChassisSendControl:
 class TestChassisStop:
     """stop() 方法测试"""
 
-    def test_stop_sets_speed_to_zero(self):
+    def test_stop_sets_speed_to_zero(self) -> None:
         ctrl = ChassisController(simulation=True)
         try:
             ctrl.send_control(Gear.D, 1.0, 0.0)
@@ -95,7 +97,7 @@ class TestChassisStop:
         finally:
             ctrl.close()
 
-    def test_stop_idempotent(self):
+    def test_stop_idempotent(self) -> None:
         """连续 stop 不抛出异常"""
         ctrl = ChassisController(simulation=True)
         try:
@@ -109,7 +111,7 @@ class TestChassisStop:
 class TestChassisState:
     """get_state/get_odometry/get_battery/get_wheels 测试"""
 
-    def test_get_state_returns_speed_gear_steering(self):
+    def test_get_state_returns_speed_gear_steering(self) -> None:
         ctrl = ChassisController(simulation=True)
         try:
             state = ctrl.get_state()
@@ -118,7 +120,7 @@ class TestChassisState:
         finally:
             ctrl.close()
 
-    def test_dummy_log_maps_gear_enum_values(self, capsys):
+    def test_dummy_log_maps_gear_enum_values(self, capsys: pytest.CaptureFixture[str]) -> None:
         log = _DummyLog()
 
         log.state(gear=Gear.P, speed=0.0, steering=0.0)
@@ -133,7 +135,7 @@ class TestChassisState:
         assert "Gear=D" in output
         assert "Gear=?" not in output
 
-    def test_format_gear_label_handles_runtime_forms(self):
+    def test_format_gear_label_handles_runtime_forms(self) -> None:
         assert _format_gear_label(Gear.P) == "P"
         assert _format_gear_label(Gear.R) == "R"
         assert _format_gear_label(Gear.N) == "N"
@@ -142,7 +144,7 @@ class TestChassisState:
         assert _format_gear_label(0) == "N"
         assert _format_gear_label(99) == "?"
 
-    def test_get_battery_returns_voltage_and_soc(self):
+    def test_get_battery_returns_voltage_and_soc(self) -> None:
         ctrl = ChassisController(simulation=True)
         try:
             battery = ctrl.get_battery()
@@ -152,7 +154,7 @@ class TestChassisState:
         finally:
             ctrl.close()
 
-    def test_get_wheels_returns_four_wheels(self):
+    def test_get_wheels_returns_four_wheels(self) -> None:
         ctrl = ChassisController(simulation=True)
         try:
             wheels = ctrl.get_wheels()
@@ -160,7 +162,7 @@ class TestChassisState:
         finally:
             ctrl.close()
 
-    def test_get_odometry_returns_coordinates(self):
+    def test_get_odometry_returns_coordinates(self) -> None:
         ctrl = ChassisController(simulation=True)
         try:
             odom = ctrl.get_odometry()
@@ -173,12 +175,12 @@ class TestChassisState:
 class TestChassisClose:
     """close() 线程安全测试"""
 
-    def test_close_cleans_up_running_flag(self):
+    def test_close_cleans_up_running_flag(self) -> None:
         ctrl = ChassisController(simulation=True)
         ctrl.close()
         assert not ctrl._running.is_set()
 
-    def test_double_close_is_safe(self):
+    def test_double_close_is_safe(self) -> None:
         ctrl = ChassisController(simulation=True)
         ctrl.close()
         ctrl.close()  # should not raise
@@ -187,7 +189,7 @@ class TestChassisClose:
 class TestChassisHighLevel:
     """高级接口 forward/backward/stop 测试"""
 
-    def test_forward_calls_send_control(self):
+    def test_forward_calls_send_control(self) -> None:
         ctrl = ChassisController(simulation=True)
         try:
             ctrl.forward(0.5, 0.1)
@@ -196,7 +198,7 @@ class TestChassisHighLevel:
         finally:
             ctrl.close()
 
-    def test_backward_sets_reverse_gear(self):
+    def test_backward_sets_reverse_gear(self) -> None:
         ctrl = ChassisController(simulation=True)
         try:
             ctrl.backward(0.3)
@@ -205,7 +207,7 @@ class TestChassisHighLevel:
         finally:
             ctrl.close()
 
-    def test_stop_after_forward(self):
+    def test_stop_after_forward(self) -> None:
         ctrl = ChassisController(simulation=True)
         try:
             ctrl.forward(0.5)
@@ -220,7 +222,7 @@ class TestChassisHighLevel:
 class TestChassisOdometry:
     """里程计测试"""
 
-    def test_odometry_starts_at_zero(self):
+    def test_odometry_starts_at_zero(self) -> None:
         ctrl = ChassisController(simulation=True)
         try:
             odom = ctrl.get_odometry()
@@ -230,7 +232,7 @@ class TestChassisOdometry:
         finally:
             ctrl.close()
 
-    def test_reset_odometry(self):
+    def test_reset_odometry(self) -> None:
         ctrl = ChassisController(simulation=True)
         try:
             ctrl.forward(0.5, 0.5)
@@ -242,7 +244,7 @@ class TestChassisOdometry:
         finally:
             ctrl.close()
 
-    def test_odometry_accumulates_distance(self):
+    def test_odometry_accumulates_distance(self) -> None:
         """前进后里程值应大于 0"""
         ctrl = ChassisController(simulation=True)
         try:

@@ -13,7 +13,7 @@ import http.client
 import json
 import os
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 try:
     import xmlrpc.client as xmlrpclib
@@ -37,9 +37,9 @@ class XmlRpcResult:
 class TimeoutTransport(xmlrpclib.Transport):
     """XML-RPC transport with a finite socket timeout."""
 
-    def __init__(self, timeout: float = DEFAULT_TIMEOUT, *args: Any, **kwargs: Any):
+    def __init__(self, timeout: float = DEFAULT_TIMEOUT, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        self.timeout = timeout
+        self.timeout: float = timeout
 
     def make_connection(self, host: str) -> http.client.HTTPConnection:
         connection = super().make_connection(host)
@@ -54,15 +54,15 @@ class RosMasterXmlRpcQuery:
 
     def __init__(
         self,
-        master_uri: Optional[str] = None,
+        master_uri: str | None = None,
         caller_id: str = DEFAULT_CALLER_ID,
         timeout: float = DEFAULT_TIMEOUT,
-    ):
-        self.master_uri = master_uri or os.environ.get("ROS_MASTER_URI", DEFAULT_MASTER_URI)
-        self.caller_id = caller_id
-        self.timeout = timeout
-        self._transport = TimeoutTransport(timeout=timeout)
-        self._proxy = self._make_proxy(self.master_uri)
+    ) -> None:
+        self.master_uri: str = master_uri or os.environ.get("ROS_MASTER_URI", DEFAULT_MASTER_URI)
+        self.caller_id: str = caller_id
+        self.timeout: float = timeout
+        self._transport: TimeoutTransport = TimeoutTransport(timeout=timeout)
+        self._proxy: Any = self._make_proxy(self.master_uri)
 
     def get_uri(self) -> XmlRpcResult:
         return self._call("getUri")
@@ -94,12 +94,12 @@ class RosMasterXmlRpcQuery:
 
         return XmlRpcResult(ok=(code == 1), code=code, message=message, value=value)
 
-    def list_nodes(self) -> List[str]:
+    def list_nodes(self) -> list[str]:
         result = self.get_system_state()
         if not result.ok or not result.value:
             return []
 
-        names = set()
+        names: set[str] = set()
         publishers, subscribers, services = result.value
         for items in (publishers, subscribers, services):
             for _, node_names in items:
@@ -107,19 +107,19 @@ class RosMasterXmlRpcQuery:
                     names.add(node_name)
         return sorted(names)
 
-    def list_topics(self) -> List[str]:
+    def list_topics(self) -> list[str]:
         result = self.get_topic_types()
         if not result.ok or not result.value:
             return []
         return sorted(topic_name for topic_name, _ in result.value)
 
-    def topic_type_map(self) -> Dict[str, str]:
+    def topic_type_map(self) -> dict[str, str]:
         result = self.get_topic_types()
         if not result.ok or not result.value:
             return {}
         return {topic_name: topic_type for topic_name, topic_type in result.value}
 
-    def system_state_map(self) -> Dict[str, Dict[str, List[str]]]:
+    def system_state_map(self) -> dict[str, dict[str, list[str]]]:
         result = self.get_system_state()
         if not result.ok or not result.value:
             return {"publishers": {}, "subscribers": {}, "services": {}}
@@ -131,12 +131,12 @@ class RosMasterXmlRpcQuery:
             "services": self._pairs_to_map(services),
         }
 
-    def probe(self, lookup_node_name: Optional[str] = None) -> Dict[str, Any]:
+    def probe(self, lookup_node_name: str | None = None) -> dict[str, Any]:
         uri_result = self.get_uri()
         system_state_result = self.get_system_state()
         topic_types_result = self.get_topic_types()
 
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "master_uri": self.master_uri,
             "caller_id": self.caller_id,
             "master": self._normalize(uri_result),
@@ -164,7 +164,7 @@ class RosMasterXmlRpcQuery:
     def _make_proxy(self, uri: str) -> Any:
         return xmlrpclib.ServerProxy(uri, transport=self._transport, allow_none=True)
 
-    def _normalize(self, result: XmlRpcResult) -> Dict[str, Any]:
+    def _normalize(self, result: XmlRpcResult) -> dict[str, Any]:
         return {
             "ok": result.ok,
             "code": result.code,
@@ -172,7 +172,7 @@ class RosMasterXmlRpcQuery:
             "value": result.value,
         }
 
-    def _build_summary(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def _build_summary(self, payload: dict[str, Any]) -> dict[str, Any]:
         system_state = payload["system_state"]["value"] if payload["system_state"]["ok"] else None
         topic_types = payload["topic_types"]["value"] if payload["topic_types"]["ok"] else None
 
@@ -191,8 +191,8 @@ class RosMasterXmlRpcQuery:
             "topic_types": topic_type_count,
         }
 
-    def _pairs_to_map(self, pairs: Any) -> Dict[str, List[str]]:
-        result: Dict[str, List[str]] = {}
+    def _pairs_to_map(self, pairs: Any) -> dict[str, list[str]]:
+        result: dict[str, list[str]] = {}
         if not pairs:
             return result
         for name, values in pairs:

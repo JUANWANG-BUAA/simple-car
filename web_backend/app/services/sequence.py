@@ -1,7 +1,9 @@
 """Sequence execution service extracted from HardwareManager."""
 
+from __future__ import annotations
+
 import asyncio
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 
 from orchestrator import Orchestrator
 
@@ -10,27 +12,27 @@ class SequenceService:
     """Coordinate orchestrator lifecycle and sequence execution state."""
 
     def __init__(self) -> None:
-        self._orchestrator: Optional[Orchestrator] = None
-        self._running = False
-        self._task: Optional[asyncio.Task] = None
-        self._current_file: Optional[str] = None
-        self._start_lock = asyncio.Lock()
-        self._stop_timeout = 5.0
-        self._logger = None
+        self._orchestrator: Orchestrator | None = None
+        self._running: bool = False
+        self._task: asyncio.Task[Any] | None = None
+        self._current_file: str | None = None
+        self._start_lock: asyncio.Lock = asyncio.Lock()
+        self._stop_timeout: float = 5.0
+        self._logger: Any | None = None
 
-    def set_logger(self, logger: Any) -> None:
+    def set_logger(self, logger: Any | None) -> None:
         self._logger = logger
 
     def is_running(self) -> bool:
         return self._running or (self._task is not None and not self._task.done())
 
-    def current_file(self) -> Optional[str]:
+    def current_file(self) -> str | None:
         return self._current_file
 
     async def _notify_status(
         self,
-        status_callback: Optional[Callable],
-        payload: dict,
+        status_callback: Callable[[dict[str, Any]], Any] | None,
+        payload: dict[str, Any],
     ) -> None:
         if not status_callback:
             return
@@ -51,7 +53,7 @@ class SequenceService:
         self,
         sequence_file: str,
         auto_enable: bool = True,
-        status_callback: Optional[Callable] = None,
+        status_callback: Callable[[dict[str, Any]], Any] | None = None,
     ) -> bool:
         async with self._start_lock:
             if self._task and not self._task.done():
@@ -67,7 +69,7 @@ class SequenceService:
             self._task.add_done_callback(self._on_task_done)
             return True
 
-    def _on_task_done(self, task: asyncio.Task) -> None:
+    def _on_task_done(self, task: asyncio.Task[Any]) -> None:
         if self._task is task:
             self._task = None
         try:
@@ -82,7 +84,7 @@ class SequenceService:
         self,
         sequence_file: str,
         auto_enable: bool = True,
-        status_callback: Optional[Callable] = None,
+        status_callback: Callable[[dict[str, Any]], Any] | None = None,
     ) -> None:
         if self._running:
             raise RuntimeError("Sequence already running")

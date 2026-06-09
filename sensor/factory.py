@@ -3,15 +3,16 @@
 Factory for the process-local sensor service singleton.
 """
 
+from __future__ import annotations
+
 import os
 import threading
-from typing import Optional
 
 from .core import SensorManagerV2
 from .interfaces import SensorService
 from .utils import _log_warning
 
-_sensor_service: Optional[SensorService] = None
+_sensor_service: SensorService | None = None
 _sensor_lock = threading.Lock()
 
 

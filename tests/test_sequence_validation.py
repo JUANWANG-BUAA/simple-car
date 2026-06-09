@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+from __future__ import annotations
+from typing import Any
 """Unit tests for shared sequence filename validation."""
 
 import sys
@@ -14,21 +16,21 @@ from web_backend.app.services.sequence_validation import (
 )
 
 
-def test_normalize_sequence_filename_accepts_plain_json_name():
+def test_normalize_sequence_filename_accepts_plain_json_name() -> None:
     assert normalize_sequence_filename("seq_demo.json") == "seq_demo.json"
 
 
-def test_normalize_sequence_filename_rejects_path_component():
+def test_normalize_sequence_filename_rejects_path_component() -> None:
     with pytest.raises(ValueError, match="plain filename"):
         normalize_sequence_filename("../seq_demo.json")
 
 
-def test_normalize_sequence_filename_rejects_non_json_suffix():
+def test_normalize_sequence_filename_rejects_non_json_suffix() -> None:
     with pytest.raises(ValueError, match=r"end with \.json"):
         normalize_sequence_filename("seq_demo")
 
 
-def test_normalize_sequence_filename_save_mode_auto_suffix_and_seq_prefix():
+def test_normalize_sequence_filename_save_mode_auto_suffix_and_seq_prefix() -> None:
     assert (
         normalize_sequence_filename(
             "landing",
@@ -39,7 +41,7 @@ def test_normalize_sequence_filename_save_mode_auto_suffix_and_seq_prefix():
     )
 
 
-def test_validate_and_normalize_sequence_data_accepts_legacy_gimbal_height():
+def test_validate_and_normalize_sequence_data_accepts_legacy_gimbal_height() -> None:
     timeline = validate_and_normalize_sequence_data(
         {
             "timeline": [
@@ -61,7 +63,7 @@ def test_validate_and_normalize_sequence_data_accepts_legacy_gimbal_height():
     assert timeline[1]["height"] == 20
 
 
-def test_validate_and_normalize_sequence_data_rejects_non_monotonic_time():
+def test_validate_and_normalize_sequence_data_rejects_non_monotonic_time() -> None:
     with pytest.raises(ValueError, match="monotonic"):
         validate_and_normalize_sequence_data(
             {
@@ -86,7 +88,7 @@ def test_validate_and_normalize_sequence_data_rejects_non_monotonic_time():
         )
 
 
-def test_validate_and_normalize_sequence_data_rejects_out_of_range_values():
+def test_validate_and_normalize_sequence_data_rejects_out_of_range_values() -> None:
     with pytest.raises(ValueError, match=r"car\.speed"):
         validate_and_normalize_sequence_data(
             {

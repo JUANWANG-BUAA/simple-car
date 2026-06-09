@@ -7,10 +7,12 @@ Strategy:
 - Fall back to shell commands only for details XML-RPC does not expose directly.
 """
 
+from __future__ import annotations
+
 import shlex
 import subprocess
 import time
-from typing import Dict, List, Optional
+from typing import Any
 
 from .providers.xmlrpc_query import RosMasterXmlRpcQuery
 from .utils import _log_warning
@@ -19,20 +21,20 @@ from .utils import _log_warning
 class RosQueryManager:
     """ROS query manager with XML-RPC-first behavior."""
 
-    def __init__(self, ros_path: str, master_uri: Optional[str] = None):
-        self.ros_path = ros_path
-        self._xmlrpc = RosMasterXmlRpcQuery(master_uri=master_uri)
+    def __init__(self, ros_path: str, master_uri: str | None = None) -> None:
+        self.ros_path: str = ros_path
+        self._xmlrpc: RosMasterXmlRpcQuery = RosMasterXmlRpcQuery(master_uri=master_uri)
 
     def _source_ros_cmd(self, command: str) -> str:
         return f"source {shlex.quote(self.ros_path)} && {command}"
 
-    def query_ros_nodes(self) -> List[Dict]:
+    def query_ros_nodes(self) -> list[dict[str, Any]]:
         """Query ROS nodes and their graph relationships."""
         system_state_getter = getattr(self._xmlrpc, "system_state_map", None)
         system_state = system_state_getter() if callable(system_state_getter) else {}
         if any(system_state.values()):
             node_map = self._build_node_graph(system_state)
-            nodes = []
+            nodes: list[dict[str, Any]] = []
             for node_name in sorted(node_map):
                 lookup = self._xmlrpc.lookup_node(node_name)
                 node_info = node_map[node_name]
@@ -54,7 +56,7 @@ class RosQueryManager:
 
         return self._query_ros_nodes_shell()
 
-    def list_node_names(self) -> List[str]:
+    def list_node_names(self) -> list[str]:
         """Return the current ROS node names when available."""
         return self._xmlrpc.list_nodes()
 
@@ -70,7 +72,7 @@ class RosQueryManager:
             time.sleep(0.2)
         return False
 
-    def query_ros_topics(self) -> List[Dict]:
+    def query_ros_topics(self) -> list[dict[str, Any]]:
         """Query ROS topics and their current publisher/subscriber sets."""
         topic_type_getter = getattr(self._xmlrpc, "topic_type_map", None)
         system_state_getter = getattr(self._xmlrpc, "system_state_map", None)
@@ -82,7 +84,7 @@ class RosQueryManager:
                 | set(system_state["publishers"])  # noqa: W503
                 | set(system_state["subscribers"])  # noqa: W503
             )
-            topics = []
+            topics: list[dict[str, Any]] = []
             for topic_name in topic_names[:50]:
                 topics.append(
                     {
@@ -96,7 +98,7 @@ class RosQueryManager:
 
         return self._query_ros_topics_shell()
 
-    def _get_topic_info(self, topic_name: str) -> Optional[Dict]:
+    def _get_topic_info(self, topic_name: str) -> dict[str, Any] | None:
         """Get a single topic's type and relationships."""
         topic_types = self._xmlrpc.topic_type_map()
         system_state = self._xmlrpc.system_state_map()
@@ -110,7 +112,7 @@ class RosQueryManager:
 
         return self._get_topic_info_shell(topic_name)
 
-    def _query_ros_nodes_shell(self) -> List[Dict]:
+    def _query_ros_nodes_shell(self) -> list[dict[str, Any]]:
         try:
             result = subprocess.run(
                 ["bash", "-c", self._source_ros_cmd("rosnode list")],
@@ -122,7 +124,7 @@ class RosQueryManager:
                 return []
 
             node_names = [name.strip() for name in result.stdout.strip().split("\n") if name.strip()]
-            nodes = []
+            nodes: list[dict[str, Any]] = []
             for node_name in node_names:
                 node_info = self._get_node_info_shell(node_name)
                 if node_info:
@@ -132,7 +134,7 @@ class RosQueryManager:
             _log_warning(f"Failed to query ROS nodes: {exc}")
             return []
 
-    def _get_node_info_shell(self, node_name: str) -> Optional[Dict]:
+    def _get_node_info_shell(self, node_name: str) -> dict[str, Any] | None:
         try:
             result = subprocess.run(
                 ["bash", "-c", self._source_ros_cmd(f"rosnode info {shlex.quote(node_name)}")],
@@ -143,10 +145,10 @@ class RosQueryManager:
             if result.returncode != 0:
                 return None
 
-            publishing: List[str] = []
-            subscribing: List[str] = []
-            services: List[str] = []
-            current_section = None
+            publishing: list[str] = []
+            subscribing: list[str] = []
+            services: list[str] = []
+            current_section: str | None = None
 
             for line in result.stdout.split("\n"):
                 stripped = line.strip()
@@ -175,7 +177,7 @@ class RosQueryManager:
         except (subprocess.TimeoutExpired, Exception):
             return None
 
-    def _query_ros_topics_shell(self) -> List[Dict]:
+    def _query_ros_topics_shell(self) -> list[dict[str, Any]]:
         try:
             result = subprocess.run(
                 ["bash", "-c", self._source_ros_cmd("rostopic list")],
@@ -187,7 +189,7 @@ class RosQueryManager:
                 return []
 
             topic_names = [name.strip() for name in result.stdout.strip().split("\n") if name.strip()]
-            topics = []
+            topics: list[dict[str, Any]] = []
             for topic_name in topic_names[:50]:
                 topic_info = self._get_topic_info_shell(topic_name)
                 if topic_info:
@@ -197,7 +199,7 @@ class RosQueryManager:
             _log_warning(f"Failed to query ROS topics: {exc}")
             return []
 
-    def _get_topic_info_shell(self, topic_name: str) -> Optional[Dict]:
+    def _get_topic_info_shell(self, topic_name: str) -> dict[str, Any] | None:
         try:
             info_result = subprocess.run(
                 ["bash", "-c", self._source_ros_cmd(f"rostopic info {shlex.quote(topic_name)}")],
@@ -207,10 +209,10 @@ class RosQueryManager:
             )
 
             msg_type = "unknown"
-            publishers: List[str] = []
-            subscribers: List[str] = []
+            publishers: list[str] = []
+            subscribers: list[str] = []
             if info_result.returncode == 0:
-                current_section = None
+                current_section: str | None = None
                 for line in info_result.stdout.split("\n"):
                     stripped = line.strip()
                     if stripped.startswith("Type:"):
@@ -245,17 +247,17 @@ class RosQueryManager:
         except (subprocess.TimeoutExpired, Exception):
             return None
 
-    def _filter_relationships(self, relation_map: Dict[str, List[str]], node_name: str) -> List[str]:
-        related = []
+    def _filter_relationships(self, relation_map: dict[str, list[str]], node_name: str) -> list[str]:
+        related: list[str] = []
         for relation_name, node_names in relation_map.items():
             if node_name in node_names:
                 related.append(relation_name)
         return related
 
-    def _build_node_graph(self, system_state: Dict[str, Dict[str, List[str]]]) -> Dict[str, Dict[str, List[str]]]:
-        node_map: Dict[str, Dict[str, List[str]]] = {}
+    def _build_node_graph(self, system_state: dict[str, dict[str, list[str]]]) -> dict[str, dict[str, list[str]]]:
+        node_map: dict[str, dict[str, list[str]]] = {}
 
-        def ensure_node(node_name: str) -> Dict[str, List[str]]:
+        def ensure_node(node_name: str) -> dict[str, list[str]]:
             if node_name not in node_map:
                 node_map[node_name] = {
                     "publishing": [],

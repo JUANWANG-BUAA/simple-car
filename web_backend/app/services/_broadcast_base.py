@@ -1,7 +1,9 @@
 """Shared callback-broadcast primitives for backend services."""
 
+from __future__ import annotations
+
 import asyncio
-from typing import Awaitable, Callable, Generic, List, Optional, TypeVar
+from typing import Any, Awaitable, Callable, Generic, TypeVar
 
 
 T = TypeVar("T")
@@ -18,13 +20,13 @@ class CallbackBroadcastService(Generic[T]):
         error_backoff: float,
         callback_timeout: float = 1.0,
     ) -> None:
-        self._interval = interval
-        self._callback_error_message = callback_error_message
-        self._loop_error_message = loop_error_message
-        self._error_backoff = error_backoff
-        self._callback_timeout = callback_timeout
-        self._callbacks: List[Callable[[T], None]] = []
-        self._task: Optional[asyncio.Task] = None
+        self._interval: float = interval
+        self._callback_error_message: str = callback_error_message
+        self._loop_error_message: str = loop_error_message
+        self._error_backoff: float = error_backoff
+        self._callback_timeout: float = callback_timeout
+        self._callbacks: list[Callable[[T], None]] = []
+        self._task: asyncio.Task[Any] | None = None
 
     def register_callback(self, callback: Callable[[T], None]) -> None:
         if callback not in self._callbacks:
@@ -34,7 +36,11 @@ class CallbackBroadcastService(Generic[T]):
         if callback in self._callbacks:
             self._callbacks.remove(callback)
 
-    def start(self, producer: Callable[[], Awaitable[T]], logger=None) -> asyncio.Task:
+    def start(
+        self,
+        producer: Callable[[], Awaitable[T]],
+        logger: Any | None = None,
+    ) -> asyncio.Task[Any]:
         self.stop_sync()
         self._task = asyncio.create_task(self._broadcast_loop(producer, logger))
         return self._task
@@ -57,7 +63,7 @@ class CallbackBroadcastService(Generic[T]):
     async def _broadcast_loop(
         self,
         producer: Callable[[], Awaitable[T]],
-        logger=None,
+        logger: Any | None = None,
     ) -> None:
         while True:
             try:
@@ -71,8 +77,12 @@ class CallbackBroadcastService(Generic[T]):
                     logger.error(f"{self._loop_error_message}: {exc}")
                 await asyncio.sleep(max(self._interval, self._error_backoff))
 
-    async def _notify_callbacks(self, payload: T, logger=None) -> None:
-        async_callbacks = []
+    async def _notify_callbacks(
+        self,
+        payload: T,
+        logger: Any | None = None,
+    ) -> None:
+        async_callbacks: list[asyncio.Task[Any]] = []
         for callback in list(self._callbacks):
             try:
                 if asyncio.iscoroutinefunction(callback):

@@ -1,6 +1,8 @@
 """Sensor control service extracted from HardwareManager."""
 
-from typing import Any, Callable, Optional
+from __future__ import annotations
+
+from typing import Any, Callable
 
 
 class SensorControlService:
@@ -8,11 +10,11 @@ class SensorControlService:
 
     def __init__(
         self,
-        exec_async: Callable,
-        sensor_service_getter: Callable[[], Optional[object]],
+        exec_async: Callable[..., Any],
+        sensor_service_getter: Callable[[], object | None],
         command_timeout: float = 60.0,
         status_timeout: float = 5.0,
-    ):
+    ) -> None:
         self._exec_async = exec_async
         self._get_sensor_service = sensor_service_getter
         self._command_timeout = command_timeout
@@ -21,9 +23,9 @@ class SensorControlService:
     async def _call(
         self,
         method_name: str,
-        *args,
+        *args: Any,
         default: Any = False,
-        timeout: Optional[float] = None,
+        timeout: float | None = None,
     ) -> Any:
         """Guard-and-delegate helper shared by all public methods.
 
@@ -40,32 +42,32 @@ class SensorControlService:
         )
 
     async def start(self) -> bool:
-        return await self._call('start', timeout=self._command_timeout)
+        return await self._call("start", timeout=self._command_timeout)
 
     async def stop(self) -> bool:
-        return await self._call('stop', timeout=self._command_timeout)
+        return await self._call("stop", timeout=self._command_timeout)
 
     async def record(self) -> bool:
-        return await self._call('record', timeout=self._command_timeout)
+        return await self._call("record", timeout=self._command_timeout)
 
     async def stop_record(self) -> bool:
-        return await self._call('stop_record', timeout=self._command_timeout)
+        return await self._call("stop_record", timeout=self._command_timeout)
 
-    async def replay(self, bag_file: str = None, loop: bool = False) -> bool:
-        return await self._call('replay', bag_file, loop)
+    async def replay(self, bag_file: str | None = None, loop: bool = False) -> bool:
+        return await self._call("replay", bag_file, loop)
 
     async def stop_replay(self) -> bool:
-        return await self._call('stop_replay')
+        return await self._call("stop_replay")
 
     async def kill_all(self) -> bool:
-        return await self._call('kill_all', timeout=self._command_timeout)
+        return await self._call("kill_all", timeout=self._command_timeout)
 
-    async def status(self) -> dict:
+    async def status(self) -> dict[str, Any]:
         svc = self._get_sensor_service()
         if not svc:
             return {"error": "Sensor manager not initialized"}
 
-        def _get_status():
+        def _get_status() -> dict[str, Any]:
             return svc.status().to_dict()
 
         return await self._exec_async(
@@ -74,8 +76,8 @@ class SensorControlService:
             op_name="sensor.status",
         )
 
-    async def get_recording_folders(self) -> list:
-        return await self._call('get_recording_folders', default=[])
+    async def get_recording_folders(self) -> list[str]:
+        return await self._call("get_recording_folders", default=[])
 
-    async def get_folder_contents(self, folder_name: str) -> Optional[dict]:
-        return await self._call('get_folder_contents', folder_name, default=None)
+    async def get_folder_contents(self, folder_name: str) -> dict[str, Any] | None:
+        return await self._call("get_folder_contents", folder_name, default=None)

@@ -1,4 +1,6 @@
+from __future__ import annotations
 """Extended tests for SequenceService — edge cases and error paths."""
+from typing import Any
 
 import asyncio
 import sys
@@ -13,44 +15,44 @@ from web_backend.app.services.sequence import SequenceService  # noqa: E402
 
 
 class _FakeOrchestrator:
-    def __init__(self, sequence_file: str):
+    def __init__(self, sequence_file: str) -> None:
         self.file = sequence_file
         self.started = False
         self.stopped = False
 
-    def load(self, sequence_file: str):
+    def load(self, sequence_file: str) -> None:
         self.file = sequence_file
 
-    def start(self):
+    def start(self) -> None:
         self.started = True
         return True
 
-    def stop(self):
+    def stop(self) -> None:
         self.stopped = True
 
-    def run(self):
+    def run(self) -> None:
         return {"status": "completed", "message": "Sequence completed successfully"}
 
 
 @pytest.fixture
-def service():
+def service() -> Any:
     return SequenceService()
 
 
 @pytest.mark.asyncio
-async def test_is_running_initially_false(service):
+async def test_is_running_initially_false(service: SequenceService) -> None:
     assert service.is_running() is False
 
 
 @pytest.mark.asyncio
-async def test_set_logger(service):
+async def test_set_logger(service: SequenceService) -> None:
     logger = MagicMock()
     service.set_logger(logger)
     assert service._logger is logger
 
 
 @pytest.mark.asyncio
-async def test_start_background_with_auto_enable(monkeypatch, service):
+async def test_start_background_with_auto_enable(monkeypatch: pytest.MonkeyPatch, service: SequenceService) -> None:
     monkeypatch.setattr(
         "web_backend.app.services.sequence.Orchestrator",
         _FakeOrchestrator,
@@ -62,7 +64,7 @@ async def test_start_background_with_auto_enable(monkeypatch, service):
 
 
 @pytest.mark.asyncio
-async def test_start_background_prevents_duplicate(monkeypatch, service):
+async def test_start_background_prevents_duplicate(monkeypatch: pytest.MonkeyPatch, service: SequenceService) -> None:
     monkeypatch.setattr(
         "web_backend.app.services.sequence.Orchestrator",
         _FakeOrchestrator,
@@ -75,14 +77,14 @@ async def test_start_background_prevents_duplicate(monkeypatch, service):
 
 
 @pytest.mark.asyncio
-async def test_start_background_with_sync_callback(monkeypatch, service):
+async def test_start_background_with_sync_callback(monkeypatch: pytest.MonkeyPatch, service: SequenceService) -> None:
     monkeypatch.setattr(
         "web_backend.app.services.sequence.Orchestrator",
         _FakeOrchestrator,
     )
     results = []
 
-    def sync_cb(payload):
+    def sync_cb(payload: Any) -> None:
         results.append(payload)
 
     started = await service.start_background("seq_test.json", auto_enable=False, status_callback=sync_cb)
@@ -94,14 +96,14 @@ async def test_start_background_with_sync_callback(monkeypatch, service):
 
 
 @pytest.mark.asyncio
-async def test_start_background_with_async_callback(monkeypatch, service):
+async def test_start_background_with_async_callback(monkeypatch: pytest.MonkeyPatch, service: SequenceService) -> None:
     monkeypatch.setattr(
         "web_backend.app.services.sequence.Orchestrator",
         _FakeOrchestrator,
     )
     results = []
 
-    async def async_cb(payload):
+    async def async_cb(payload: Any) -> None:
         results.append(payload)
 
     started = await service.start_background("seq_test.json", auto_enable=False, status_callback=async_cb)
@@ -113,17 +115,17 @@ async def test_start_background_with_async_callback(monkeypatch, service):
 
 
 @pytest.mark.asyncio
-async def test_stop_before_start_is_noop(service):
+async def test_stop_before_start_is_noop(service: SequenceService) -> None:
     await service.stop()
     assert service.is_running() is False
 
 
 @pytest.mark.asyncio
-async def test_on_task_done_handles_exception(service):
+async def test_on_task_done_handles_exception(service: SequenceService) -> None:
     logger = MagicMock()
     service.set_logger(logger)
 
-    async def failing_task():
+    async def failing_task() -> None:
         raise ValueError("test failure")
 
     task = asyncio.create_task(failing_task())
@@ -136,8 +138,8 @@ async def test_on_task_done_handles_exception(service):
 
 
 @pytest.mark.asyncio
-async def test_on_task_done_handles_cancelled(service):
-    async def cancelled_task():
+async def test_on_task_done_handles_cancelled(service: SequenceService) -> None:
+    async def cancelled_task() -> None:
         raise asyncio.CancelledError()
 
     task = asyncio.create_task(cancelled_task())

@@ -1,7 +1,8 @@
-"""
-日志核心实现 - 彩色控制台输出
-"""
+"""Logging core with colored console output."""
 
+from __future__ import annotations
+
+import io
 import logging
 import json
 import re
@@ -12,15 +13,12 @@ import threading
 import time
 import os
 import sys
-from typing import Optional
+from typing import Any, ClassVar
+
+FLUSH_INTERVAL: int = 20
 
 
-# 刷新间隔
-FLUSH_INTERVAL = 20
-
-
-# 尝试启用 Windows 虚拟终端处理
-def _enable_windows_colors():
+def _enable_windows_colors() -> bool:
     if sys.platform == "win32":
         try:
             import ctypes
@@ -39,30 +37,29 @@ def _enable_windows_colors():
     return True
 
 
-COLORS_ENABLED = _enable_windows_colors()
+COLORS_ENABLED: bool = _enable_windows_colors()
 
 
-# ANSI 颜色代码
 class Colors:
-    RESET = "\033[0m"
-    DIM = "\033[2m"
-    BOLD = "\033[1m"
+    RESET: ClassVar[str] = "\033[0m"
+    DIM: ClassVar[str] = "\033[2m"
+    BOLD: ClassVar[str] = "\033[1m"
 
-    RED = "\033[31m"
-    GREEN = "\033[32m"
-    YELLOW = "\033[33m"
-    BLUE = "\033[34m"
-    MAGENTA = "\033[35m"
-    CYAN = "\033[36m"
-    WHITE = "\033[37m"
+    RED: ClassVar[str] = "\033[31m"
+    GREEN: ClassVar[str] = "\033[32m"
+    YELLOW: ClassVar[str] = "\033[33m"
+    BLUE: ClassVar[str] = "\033[34m"
+    MAGENTA: ClassVar[str] = "\033[35m"
+    CYAN: ClassVar[str] = "\033[36m"
+    WHITE: ClassVar[str] = "\033[37m"
 
-    BRIGHT_RED = "\033[91m"
-    BRIGHT_GREEN = "\033[92m"
-    BRIGHT_YELLOW = "\033[93m"
-    BRIGHT_BLUE = "\033[94m"
-    BRIGHT_MAGENTA = "\033[95m"
-    BRIGHT_CYAN = "\033[96m"
-    BRIGHT_WHITE = "\033[97m"
+    BRIGHT_RED: ClassVar[str] = "\033[91m"
+    BRIGHT_GREEN: ClassVar[str] = "\033[92m"
+    BRIGHT_YELLOW: ClassVar[str] = "\033[93m"
+    BRIGHT_BLUE: ClassVar[str] = "\033[94m"
+    BRIGHT_MAGENTA: ClassVar[str] = "\033[95m"
+    BRIGHT_CYAN: ClassVar[str] = "\033[96m"
+    BRIGHT_WHITE: ClassVar[str] = "\033[97m"
 
 
 def colorize(text: str, color: str) -> str:
@@ -72,39 +69,40 @@ def colorize(text: str, color: str) -> str:
 
 
 class Logger:
-    """独立日志会话"""
+    """Independent logging session."""
 
-    _lock = threading.Lock()
+    _lock: ClassVar[threading.Lock] = threading.Lock()
+    _backend_module: ModuleInterface | None
 
     def __init__(
         self,
-        name: Optional[str] = None,
+        name: str | None = None,
         log_dir: str = "log_file",
         enable_can: bool = False,
         enable_sensor: bool = True,
-    ):
-        self._running = True
+    ) -> None:
+        self._running: bool = True
 
         if name is None:
-            self.session_name = datetime.now().strftime("%Y%m%d_%H%M%S")
+            self.session_name: str = datetime.now().strftime("%Y%m%d_%H%M%S")
         else:
-            self.session_name = name
+            self.session_name: str = name
 
         with Logger._lock:
-            root = Path(log_dir)
+            root: Path = Path(log_dir)
             root.mkdir(parents=True, exist_ok=True)
 
-            self.session_dir = root / self.session_name
-            counter = 1
+            self.session_dir: Path = root / self.session_name
+            counter: int = 1
             while self.session_dir.exists():
                 self.session_dir = root / f"{self.session_name}_{counter}"
                 counter += 1
             self.session_dir.mkdir(parents=True, exist_ok=True)
 
-        self.enable_can = enable_can
-        self.enable_sensor = enable_sensor
+        self.enable_can: bool = enable_can
+        self.enable_sensor: bool = enable_sensor
 
-        self.meta = {
+        self.meta: dict[str, Any] = {
             "session_name": self.session_name,
             "created": datetime.now().isoformat(),
             "pid": os.getpid(),
@@ -114,10 +112,10 @@ class Logger:
         with open(self.session_dir / "meta.json", "w") as f:
             json.dump(self.meta, f, indent=2)
 
-        self._modules = {}
+        self._modules: dict[str, ModuleInterface] = {}
         self._print_startup()
 
-    def _print_startup(self):
+    def _print_startup(self) -> None:
         print(colorize("=" * 60, Colors.BRIGHT_CYAN))
         print(colorize("[Logger] Session Created", Colors.BRIGHT_GREEN))
         print(colorize(f"  Path: {self.session_dir}", Colors.CYAN))
@@ -129,27 +127,24 @@ class Logger:
         )
         print(colorize("=" * 60, Colors.BRIGHT_CYAN))
 
-    def module(self, name: str) -> "ModuleInterface":
+    def module(self, name: str) -> ModuleInterface:
         if name not in self._modules:
-            module_dir = self.session_dir / name
-            # 如果同名文件存在（不是目录），先删除
+            module_dir: Path = self.session_dir / name
             if module_dir.exists() and not module_dir.is_dir():
                 module_dir.unlink()
             module_dir.mkdir(exist_ok=True)
             self._modules[name] = ModuleInterface(
                 self, name, module_dir, self.enable_can, self.enable_sensor
             )
-            # 如果创建了 backend 模块，设置它为汇总模块
             if name == "backend":
                 self._backend_module = self._modules[name]
         return self._modules[name]
 
-    def _log_to_backend(self, module_name: str, level: str, msg: str):
-        """将日志同时写入 backend 模块（如果存在）"""
+    def _log_to_backend(self, module_name: str, level: str, msg: str) -> None:
         if hasattr(self, "_backend_module") and module_name != "backend":
             self._backend_module._log_from_other(module_name, level, msg)
 
-    def close(self):
+    def close(self) -> None:
         self._running = False
         for module in self._modules.values():
             module.close()
@@ -163,17 +158,22 @@ class Logger:
         print(colorize(f"  Path: {self.session_dir}", Colors.CYAN))
         print(colorize("=" * 60, Colors.BRIGHT_CYAN))
 
-    def __enter__(self):
+    def __enter__(self) -> Logger:
         return self
 
-    def __exit__(self, *args):
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: Any,
+    ) -> None:
         self.close()
 
 
 class ModuleInterface:
-    """模块日志接口"""
+    """Per-module logging interface."""
 
-    MODULE_COLORS = {
+    MODULE_COLORS: ClassVar[dict[str, str]] = {
         "backend": Colors.BRIGHT_WHITE,
         "damiao": Colors.BRIGHT_MAGENTA,
         "lift": Colors.BRIGHT_BLUE,
@@ -184,13 +184,19 @@ class ModuleInterface:
         "default": Colors.WHITE,
     }
 
-    LEVEL_COLORS = {
+    LEVEL_COLORS: ClassVar[dict[str, str]] = {
         "DEBUG": Colors.CYAN,
         "INFO": Colors.GREEN,
         "WARNING": Colors.YELLOW,
         "ERROR": Colors.RED,
         "CRITICAL": Colors.BRIGHT_RED,
     }
+
+    state_file: io.TextIOWrapper | None
+    sensor_file: io.TextIOWrapper | None
+    can_file: io.TextIOWrapper | None
+    _can_thread: threading.Thread | None
+    _console_handler: ColoredConsoleHandler | None
 
     def __init__(
         self,
@@ -199,30 +205,29 @@ class ModuleInterface:
         module_dir: Path,
         enable_can: bool,
         enable_sensor: bool,
-    ):
-        self.logger = logger
-        self.name = name
-        self.module_dir = module_dir
-        self.module_color = self.MODULE_COLORS.get(name, self.MODULE_COLORS["default"])
+    ) -> None:
+        self.logger: Logger = logger
+        self.name: str = name
+        self.module_dir: Path = module_dir
+        self.module_color: str = self.MODULE_COLORS.get(name, self.MODULE_COLORS["default"])
 
         self._init_app_log()
         self._init_state_log()
 
-        self.sensor_enabled = enable_sensor
+        self.sensor_enabled: bool = enable_sensor
         if enable_sensor:
             self._init_sensor_log()
 
-        self.can_enabled = enable_can
+        self.can_enabled: bool = enable_can
         if enable_can:
             self._init_can_log()
 
-    def _init_app_log(self):
-        self.app_log = logging.getLogger(f"{self.logger.session_name}.{self.name}")
+    def _init_app_log(self) -> None:
+        self.app_log: logging.Logger = logging.getLogger(f"{self.logger.session_name}.{self.name}")
         self.app_log.setLevel(logging.INFO)
         self.app_log.handlers = []
 
-        # FileHandler - 文件输出（无颜色）
-        fh = logging.FileHandler(self.module_dir / "app.log", encoding="utf-8")
+        fh: logging.FileHandler = logging.FileHandler(self.module_dir / "app.log", encoding="utf-8")
         fh.setFormatter(
             logging.Formatter(
                 "%(asctime)s [%(name)s] %(levelname)s %(message)s", datefmt="%H:%M:%S"
@@ -231,16 +236,14 @@ class ModuleInterface:
         fh.setLevel(logging.INFO)
         self.app_log.addHandler(fh)
 
-        # backend 模块只写入文件（作为汇总日志），不输出到控制台
         if self.name != "backend":
-            # 自定义控制台处理器 - 带颜色
             self._console_handler = ColoredConsoleHandler(self.name, self.module_color)
             self.app_log.addHandler(self._console_handler)
 
-        self._app_count = 0
-        self._app_lock = threading.Lock()
+        self._app_count: int = 0
+        self._app_lock: threading.Lock = threading.Lock()
 
-    def _init_state_log(self):
+    def _init_state_log(self) -> None:
         try:
             self.state_file = open(self.module_dir / "state.log", "w", encoding="utf-8")
         except OSError as e:
@@ -248,10 +251,10 @@ class ModuleInterface:
 
             logging.warning(f"Failed to open state log: {e}")
             self.state_file = None
-        self.state_lock = threading.Lock()
-        self._state_count = 0
+        self.state_lock: threading.Lock = threading.Lock()
+        self._state_count: int = 0
 
-    def _init_sensor_log(self):
+    def _init_sensor_log(self) -> None:
         try:
             self.sensor_file = open(
                 self.module_dir / "sensor.log", "w", encoding="utf-8"
@@ -261,14 +264,14 @@ class ModuleInterface:
 
             logging.warning(f"Failed to open sensor log: {e}")
             self.sensor_file = None
-        self.sensor_lock = threading.Lock()
-        self._sensor_count = 0
+        self.sensor_lock: threading.Lock = threading.Lock()
+        self._sensor_count: int = 0
 
-    def _init_can_log(self):
-        self.can_buffer = deque(maxlen=10000)
-        self.can_lock = threading.Lock()
-        self.can_count = 0
-        self._can_flush_count = 0
+    def _init_can_log(self) -> None:
+        self.can_buffer: deque[str] = deque(maxlen=10000)
+        self.can_lock: threading.Lock = threading.Lock()
+        self.can_count: int = 0
+        self._can_flush_count: int = 0
         try:
             self.can_file = open(self.module_dir / "can.log", "w", encoding="utf-8")
         except OSError as e:
@@ -281,20 +284,19 @@ class ModuleInterface:
         self._can_thread = threading.Thread(target=self._can_flush_loop, daemon=True)
         self._can_thread.start()
 
-    def _can_flush_loop(self):
+    def _can_flush_loop(self) -> None:
         while self.logger._running:
             time.sleep(0.5)
             try:
                 self._flush_can()
             except Exception:
-                # 文件可能已关闭，退出循环
                 break
 
-    def _flush_can(self):
+    def _flush_can(self) -> None:
         with self.can_lock:
-            batch_count = 0
+            batch_count: int = 0
             while self.can_buffer:
-                line = self.can_buffer.popleft()
+                line: str = self.can_buffer.popleft()
                 self.can_file.write(line + "\n")
                 batch_count += 1
                 self._can_flush_count += 1
@@ -306,7 +308,7 @@ class ModuleInterface:
             if batch_count > 0:
                 self.can_file.flush()
 
-    def flush(self):
+    def flush(self) -> None:
         for handler in self.app_log.handlers:
             if isinstance(handler, logging.FileHandler):
                 handler.flush()
@@ -322,10 +324,8 @@ class ModuleInterface:
         if self.can_enabled and self.can_file:
             self._flush_can()
 
-    def close(self):
-        # 先标记logger停止，让线程自然退出
+    def close(self) -> None:
         if self.can_enabled and hasattr(self, "_can_thread"):
-            # 等待线程结束
             self._can_thread.join(timeout=1)
 
         self.flush()
@@ -347,7 +347,7 @@ class ModuleInterface:
             except Exception:
                 pass
 
-    def _log(self, level: str, msg: str):
+    def _log(self, level: str, msg: str) -> None:
         if level == "DEBUG":
             self.app_log.debug(msg)
         elif level == "INFO":
@@ -357,7 +357,6 @@ class ModuleInterface:
         elif level == "ERROR":
             self.app_log.error(msg)
 
-        # 同时写入 backend 模块（汇总日志）
         if self.logger and hasattr(self.logger, "_log_to_backend"):
             self.logger._log_to_backend(self.name, level, msg)
 
@@ -369,38 +368,34 @@ class ModuleInterface:
                         handler.flush()
                 self._app_count = 0
 
-    def _log_from_other(self, module_name: str, level: str, msg: str):
-        """接收来自其他模块的日志（用于 backend 汇总）"""
-        # 去掉 ANSI 颜色代码
+    def _log_from_other(self, module_name: str, level: str, msg: str) -> None:
         clean_msg = self._strip_ansi(msg)
-        # 使用 logging 的 log 方法直接记录，避免递归
         log_func = getattr(self.app_log, level.lower(), self.app_log.info)
         log_func(f"[{module_name.upper()}] {clean_msg}")
 
     def _strip_ansi(self, text: str) -> str:
-        """去除 ANSI 转义序列"""
-        ansi_escape = re.compile(r"\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])")
+        ansi_escape = re.compile(r"\x1B(?:[@-Z\-_]|\[[0-?]*[ -/]*[@-~])")
         return ansi_escape.sub("", text)
 
-    def info(self, msg: str):
+    def info(self, msg: str) -> None:
         self._log("INFO", msg)
 
-    def warning(self, msg: str):
+    def warning(self, msg: str) -> None:
         self._log("WARNING", msg)
 
-    def error(self, msg: str):
+    def error(self, msg: str) -> None:
         self.app_log.error(msg)
         for handler in self.app_log.handlers:
             if isinstance(handler, logging.FileHandler):
                 handler.flush()
 
-    def debug(self, msg: str):
+    def debug(self, msg: str) -> None:
         self._log("DEBUG", msg)
 
-    def state(self, **kwargs):
+    def state(self, **kwargs: Any) -> None:
         ts = datetime.now().strftime("%H:%M:%S.%f")[:-3]
 
-        def format_value(v):
+        def format_value(v: Any) -> str:
             if isinstance(v, float):
                 return f"{v:.3f}"
             elif isinstance(v, int):
@@ -417,12 +412,12 @@ class ModuleInterface:
                 self.state_file.flush()
                 self._state_count = 0
 
-    def sensor(self, **kwargs):
+    def sensor(self, **kwargs: Any) -> None:
         if not self.sensor_enabled:
             return
 
         ts = datetime.now().strftime("%H:%M:%S.%f")[:-3]
-        parts = []
+        parts: list[str] = []
         for k, v in kwargs.items():
             if isinstance(v, float):
                 parts.append(f"{k}={v:.6f}")
@@ -436,7 +431,7 @@ class ModuleInterface:
                 self.sensor_file.flush()
                 self._sensor_count = 0
 
-    def can_tx(self, can_id: int, data: bytes):
+    def can_tx(self, can_id: int, data: bytes) -> None:
         if not self.can_enabled:
             return
         ts = datetime.now().strftime("%H:%M:%S.%f")[:-3]
@@ -445,7 +440,7 @@ class ModuleInterface:
         with self.can_lock:
             self.can_buffer.append(f"{ts} TX 0x{can_id:03X} {hex_data}")
 
-    def can_rx(self, can_id: int, data: bytes):
+    def can_rx(self, can_id: int, data: bytes) -> None:
         if not self.can_enabled:
             return
         ts = datetime.now().strftime("%H:%M:%S.%f")[:-3]
@@ -456,9 +451,9 @@ class ModuleInterface:
 
 
 class ColoredConsoleHandler(logging.Handler):
-    """彩色控制台处理器 - 对消息内容进行着色"""
+    """Colored console handler with content-aware highlighting."""
 
-    LEVEL_COLORS = {
+    LEVEL_COLORS: ClassVar[dict[str, str]] = {
         "DEBUG": Colors.CYAN,
         "INFO": Colors.GREEN,
         "WARNING": Colors.YELLOW,
@@ -466,33 +461,25 @@ class ColoredConsoleHandler(logging.Handler):
         "CRITICAL": Colors.BRIGHT_RED,
     }
 
-    # 数字颜色
-    NUMBER_COLOR = Colors.BRIGHT_YELLOW
-    # 字符串值颜色
-    STRING_COLOR = Colors.BRIGHT_WHITE
-    # 关键字颜色
-    KEYWORD_COLOR = Colors.BRIGHT_CYAN
+    NUMBER_COLOR: ClassVar[str] = Colors.BRIGHT_YELLOW
+    STRING_COLOR: ClassVar[str] = Colors.BRIGHT_WHITE
+    KEYWORD_COLOR: ClassVar[str] = Colors.BRIGHT_CYAN
 
-    def __init__(self, module_name: str, module_color: str):
+    def __init__(self, module_name: str, module_color: str) -> None:
         super().__init__()
-        self.module_name = module_name
-        self.module_color = module_color
+        self.module_name: str = module_name
+        self.module_color: str = module_color
 
-    def emit(self, record):
+    def emit(self, record: logging.LogRecord) -> None:
         try:
-            # 解释器关闭阶段 sys.meta_path 为 None，此时不应尝试日志输出
             if sys.meta_path is None:
                 return
             ts = datetime.now().strftime("%H:%M:%S")
             level_color = self.LEVEL_COLORS.get(record.levelname, Colors.RESET)
 
-            # 获取原始消息
             msg = record.getMessage()
-
-            # 对消息内容进行着色
             colored_msg = self._colorize_message(msg)
 
-            # 构建输出
             colored_ts = colorize(ts, Colors.DIM)
             colored_module = colorize(
                 f"[{self.module_name.upper()}]", Colors.BOLD + self.module_color
@@ -502,16 +489,13 @@ class ColoredConsoleHandler(logging.Handler):
             output = f"{colored_ts} {colored_module} {colored_level} {colored_msg}"
             print(output)
 
-            # 广播到 WebSocket (保留 ANSI 颜色)
             self._broadcast_to_websocket(output)
 
         except Exception:
             self.handleError(record)
 
-    def _broadcast_to_websocket(self, message: str):
-        """广播到 WebSocket 客户端"""
+    def _broadcast_to_websocket(self, message: str) -> None:
         try:
-            # 使用全局变量存储广播器，避免循环导入
             import sys
 
             if hasattr(sys, "_log_broadcaster"):
@@ -519,14 +503,12 @@ class ColoredConsoleHandler(logging.Handler):
                 if broadcaster and getattr(broadcaster, "_enabled", False):
                     broadcaster.broadcast(message)
         except Exception:
-            pass  # 广播失败不影响正常日志
+            pass
 
     def _colorize_message(self, msg: str) -> str:
-        """对消息内容进行着色处理"""
-        result = msg
+        result: str = msg
 
-        # 着色特定状态词（先处理，避免被数字着色覆盖）
-        status_words = {
+        status_words: dict[str, str] = {
             "ARRIVED": Colors.BRIGHT_GREEN,
             "MOVING": Colors.BRIGHT_YELLOW,
             "IDLE": Colors.DIM,
@@ -541,19 +523,16 @@ class ColoredConsoleHandler(logging.Handler):
             pattern = r"\b" + word + r"\b"
             result = re.sub(pattern, colorize(word, color), result)
 
-        # 着色 key=value 中的 key
-        def keyword_replacer(match):
+        def keyword_replacer(match: re.Match[str]) -> str:
             key = match.group(1)
             return colorize(key, self.KEYWORD_COLOR) + "="
 
         result = re.sub(r"\b([a-zA-Z_][a-zA-Z0-9_]*)=", keyword_replacer, result)
 
-        # 着色数字（包括整数、小数、负数）
-        def number_replacer(match):
+        def number_replacer(match: re.Match[str]) -> str:
             num = match.group(0)
             return colorize(num, self.NUMBER_COLOR)
 
-        # 匹配数字模式：可选的负号，数字，可选的小数部分
         result = re.sub(r"(?<![\w.])-?\d+\.?\d*(?![\w.])", number_replacer, result)
 
         return result

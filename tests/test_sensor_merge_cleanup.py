@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
+from __future__ import annotations
 """Regression tests for remaining sensor merge-prep cleanups."""
+from typing import Any
+import pytest
 
 import sys
 import threading
@@ -13,7 +16,7 @@ from sensor.file_browser import RecordingFileBrowser
 from sensor.ros_query import RosQueryManager
 
 
-def _build_manager():
+def _build_manager() -> Any:
     manager = object.__new__(SensorManagerV2)
     manager._lock = threading.RLock()
     manager._cmd_locks = {
@@ -31,7 +34,7 @@ def _build_manager():
     return manager
 
 
-def test_start_returns_false_when_command_lock_busy():
+def test_start_returns_false_when_command_lock_busy() -> None:
     manager = _build_manager()
     manager._cmd_locks["start"].acquire()
 
@@ -40,7 +43,7 @@ def test_start_returns_false_when_command_lock_busy():
     manager._cmd_locks["start"].release()
 
 
-def test_stop_returns_false_when_command_lock_busy():
+def test_stop_returns_false_when_command_lock_busy() -> None:
     manager = _build_manager()
     manager._cmd_locks["stop"].acquire()
 
@@ -49,7 +52,7 @@ def test_stop_returns_false_when_command_lock_busy():
     manager._cmd_locks["stop"].release()
 
 
-def test_detect_mode_uses_subprocess_on_linux(monkeypatch):
+def test_detect_mode_uses_subprocess_on_linux(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _build_manager()
     manager.ros_path = "/opt/ros/melodic/setup.bash"
 
@@ -63,7 +66,7 @@ def test_detect_mode_uses_subprocess_on_linux(monkeypatch):
     assert manager._detect_mode() == "real"
 
 
-def test_detect_mode_uses_simulation_on_macos(monkeypatch):
+def test_detect_mode_uses_simulation_on_macos(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _build_manager()
     manager.ros_path = "/opt/ros/melodic/setup.bash"
 
@@ -72,7 +75,7 @@ def test_detect_mode_uses_simulation_on_macos(monkeypatch):
     assert manager._detect_mode() == "simulation"
 
 
-def test_record_family_returns_false_when_command_lock_busy():
+def test_record_family_returns_false_when_command_lock_busy() -> None:
     manager = _build_manager()
 
     for name, method_name in [
@@ -90,7 +93,7 @@ def test_record_family_returns_false_when_command_lock_busy():
             manager._cmd_locks[name].release()
 
 
-def test_kill_all_requires_each_stop_step_to_succeed(monkeypatch):
+def test_kill_all_requires_each_stop_step_to_succeed(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _build_manager()
     calls = []
 
@@ -102,7 +105,7 @@ def test_kill_all_requires_each_stop_step_to_succeed(monkeypatch):
     assert calls == ["stop_record", "stop_replay", "stop"]
 
 
-def test_sim_start_is_idempotent_when_sensors_are_already_running(monkeypatch):
+def test_sim_start_is_idempotent_when_sensors_are_already_running(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _build_manager()
     manager._mode = "simulation"
     manager._sim_state = {
@@ -119,7 +122,7 @@ def test_sim_start_is_idempotent_when_sensors_are_already_running(monkeypatch):
     assert started["auto_update"] == 1
 
 
-def test_sim_generate_pid_uses_monotonic_counter():
+def test_sim_generate_pid_uses_monotonic_counter() -> None:
     manager = _build_manager()
 
     assert manager._sim_generate_pid() == 1000
@@ -127,7 +130,7 @@ def test_sim_generate_pid_uses_monotonic_counter():
     assert manager._sim_generate_pid() == 1002
 
 
-def test_query_ros_topics_shell_limit_matches_xmlrpc(monkeypatch):
+def test_query_ros_topics_shell_limit_matches_xmlrpc(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = RosQueryManager("/opt/ros/melodic/setup.bash")
     manager._xmlrpc = SimpleNamespace(list_topics=lambda: [])
 
@@ -158,7 +161,7 @@ def test_query_ros_topics_shell_limit_matches_xmlrpc(monkeypatch):
     assert topics[-1]["name"] == "/topic_49"
 
 
-def test_file_browser_invalid_folder_uses_oldest_fallback():
+def test_file_browser_invalid_folder_uses_oldest_fallback() -> None:
     browser = RecordingFileBrowser(str(Path.cwd()))
 
     ts, created_str = browser._parse_folder_time("weird_name")

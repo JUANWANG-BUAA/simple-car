@@ -8,9 +8,11 @@
 4. 生命周期由FastAPI lifespan管理
 5. 传感器管理器支持模拟模式，在Windows/macOS/无ROS环境下正常运行
 """
+from __future__ import annotations
+
 import asyncio
 import threading
-from typing import Optional, Dict, List, Callable
+from typing import Any, Callable
 import sys
 from pathlib import Path
 
@@ -65,10 +67,10 @@ class HardwareManager:
     - 传感器状态广播
     """
 
-    _instance: Optional['HardwareManager'] = None
-    _lock = threading.Lock()
+    _instance: HardwareManager | None = None
+    _lock: threading.Lock = threading.Lock()
 
-    def __new__(cls):
+    def __new__(cls) -> HardwareManager:
         if cls._instance is None:
             with cls._lock:
                 if cls._instance is None:
@@ -76,33 +78,33 @@ class HardwareManager:
                     cls._instance._initialized = False
         return cls._instance
 
-    def __init__(self):
+    def __init__(self) -> None:
         if self._initialized:
             return
 
-        self._operation_lock: Optional[asyncio.Lock] = None
-        self._operation_lock_loop: Optional[asyncio.AbstractEventLoop] = None
-        self._blocking_serial_lock = threading.Lock()
-        self._exec_timeout = 5.0
-        self._emergency_timeout = 2.0
-        self._running = False
-        self._shutdown_started = False
-        self._shutdown_completed = False
-        self._shutdown_state_lock = threading.Lock()
-        self._logger: Optional[Logger] = None
-        self._hardware_mode = "unknown"
-        self._hardware_degraded = False
-        self._hardware_degraded_subsystems: List[str] = []
-        self._project_root = Path(__file__).parent.parent.parent.parent
-        self._broadcast_service = StateBroadcastService()
-        self._log_service = LogService(self._project_root)
-        self._sensor_broadcast_service = SensorBroadcastService()
-        self._sequence_service = SequenceService()
-        self._state_service = SystemStateService()
+        self._operation_lock: asyncio.Lock | None = None
+        self._operation_lock_loop: asyncio.AbstractEventLoop | None = None
+        self._blocking_serial_lock: threading.Lock = threading.Lock()
+        self._exec_timeout: float = 5.0
+        self._emergency_timeout: float = 2.0
+        self._running: bool = False
+        self._shutdown_started: bool = False
+        self._shutdown_completed: bool = False
+        self._shutdown_state_lock: threading.Lock = threading.Lock()
+        self._logger: Logger | None = None
+        self._hardware_mode: str = "unknown"
+        self._hardware_degraded: bool = False
+        self._hardware_degraded_subsystems: list[str] = []
+        self._project_root: Path = Path(__file__).parent.parent.parent.parent
+        self._broadcast_service: StateBroadcastService = StateBroadcastService()
+        self._log_service: LogService = LogService(self._project_root)
+        self._sensor_broadcast_service: SensorBroadcastService = SensorBroadcastService()
+        self._sequence_service: SequenceService = SequenceService()
+        self._state_service: SystemStateService = SystemStateService()
 
         # 传感器服务
-        self._sensor_service: Optional[SensorService] = None
-        self._sensor_control_service = SensorControlService(
+        self._sensor_service: SensorService | None = None
+        self._sensor_control_service: SensorControlService = SensorControlService(
             self._exec_async,
             lambda: self._sensor_service,
         )
@@ -127,13 +129,13 @@ class HardwareManager:
     # ==================== 通用异步包装器 ====================
     async def _run_blocking(
         self,
-        func: Callable,
-        *args,
-        timeout: Optional[float] = None,
-        op_name: Optional[str] = None,
+        func: Callable[..., Any],
+        *args: Any,
+        timeout: float | None = None,
+        op_name: str | None = None,
         serialize: bool = True,
-        **kwargs,
-    ):
+        **kwargs: Any,
+    ) -> Any:
         """在线程池中执行阻塞操作，并施加统一超时保护。"""
         loop = asyncio.get_running_loop()
         op_name = op_name or getattr(func, "__name__", "blocking_operation")
@@ -141,11 +143,11 @@ class HardwareManager:
         if serialize:
             serial_lock = self._get_blocking_serial_lock()
 
-            def _call():
+            def _call() -> Any:
                 with serial_lock:
                     return func(*args, **kwargs)
         else:
-            def _call():
+            def _call() -> Any:
                 return func(*args, **kwargs)
 
         future = loop.run_in_executor(None, _call)
@@ -160,7 +162,7 @@ class HardwareManager:
                     f"{op_name} timed out after {timeout:.1f}s"
                 )
 
-            def _log_late_result(done_future):
+            def _log_late_result(done_future: asyncio.Future[Any]) -> None:
                 if not self._logger:
                     return
                 try:
@@ -189,14 +191,14 @@ class HardwareManager:
 
     async def _exec_async(
         self,
-        func: Callable,
-        *args,
-        timeout: Optional[float] = None,
+        func: Callable[..., Any],
+        *args: Any,
+        timeout: float | None = None,
         use_lock: bool = True,
-        op_name: Optional[str] = None,
+        op_name: str | None = None,
         serialize: bool = True,
-        **kwargs,
-    ):
+        **kwargs: Any,
+    ) -> Any:
         """通用异步执行器 - 默认串行化，必要时可绕过全局锁。"""
         if use_lock:
             async with self._get_operation_lock():
@@ -226,7 +228,7 @@ class HardwareManager:
             self._shutdown_started = True
             return True
 
-    def _mark_shutdown_completed(self):
+    def _mark_shutdown_completed(self) -> None:
         with self._shutdown_state_lock:
             self._shutdown_completed = True
 
@@ -234,7 +236,7 @@ class HardwareManager:
         with self._shutdown_state_lock:
             return self._shutdown_started
 
-    def setup_logging(self, log_dir: str = None):
+    def setup_logging(self, log_dir: str | None = None) -> None:
         """设置日志系统"""
         if log_dir is None:
             # 使用项目根目录作为日志根目录
@@ -250,7 +252,7 @@ class HardwareManager:
         set_sensor_logger(self._logger.module('sensor'))
         self._logger.module('hardware').info("HardwareManager logging initialized")
 
-    async def initialize(self):
+    async def initialize(self) -> None:
         """异步初始化 - 关键：这里触发单例创建"""
         async with self._get_operation_lock():
             loop = asyncio.get_running_loop()
@@ -265,7 +267,7 @@ class HardwareManager:
             self._logger.module('hardware') if self._logger else None,
         )
 
-    def _do_initialize(self):
+    def _do_initialize(self) -> None:
         """同步初始化 - 在线程池中执行，创建单例"""
         policy = resolve_hardware_mode_policy()
         self._hardware_mode = policy.mode
@@ -332,7 +334,7 @@ class HardwareManager:
                 f"(sensor mode={mode} profile={profile} workspace={workspace} ros_path={ros_path})"
             )
 
-    async def shutdown(self):
+    async def shutdown(self) -> None:
         """关闭硬件"""
         if not self.request_shutdown():
             return
@@ -367,7 +369,7 @@ class HardwareManager:
                 self._logger.close()
             self._mark_shutdown_completed()
 
-    def _do_shutdown(self):
+    def _do_shutdown(self) -> None:
         """同步关闭"""
         if getattr(self, "_chassis", None):
             self._chassis.stop()
@@ -386,29 +388,29 @@ class HardwareManager:
             self._logger.module('hardware').info("HardwareManager: All hardware closed")
 
     # ==================== 云台控制 (degree) ====================
-    async def gimbal_set_pos(self, axis: str, degrees: float, velocity: Optional[float] = None) -> bool:
+    async def gimbal_set_pos(self, axis: str, degrees: float, velocity: float | None = None) -> bool:
         return await self._exec_async(
             self._motors.set_pos, axis, float(degrees), float(velocity) if velocity else None)
 
-    async def gimbal_set_multi(self, positions: Dict[str, float], velocity: Optional[float] = None) -> bool:
+    async def gimbal_set_multi(self, positions: dict[str, float], velocity: float | None = None) -> bool:
         return await self._exec_async(
             self._motors.set_multi, positions, float(velocity) if velocity else None)
 
-    async def gimbal_home(self):
+    async def gimbal_home(self) -> None:
         await self._exec_async(self._motors.home)
 
-    async def gimbal_stop(self):
+    async def gimbal_stop(self) -> None:
         await self._exec_async(self._motors.stop)
 
-    async def gimbal_enable(self):
+    async def gimbal_enable(self) -> None:
         """使能云台电机（不关闭CAN连接，用于手动重启）"""
         await self._exec_async(self._motors.enable)
 
-    async def gimbal_disable(self):
+    async def gimbal_disable(self) -> None:
         """禁用云台电机（不关闭CAN连接，用于手动停止）"""
         await self._exec_async(self._motors.disable)
 
-    async def gimbal_recover(self, level: str = "driver") -> Dict:
+    async def gimbal_recover(self, level: str = "driver") -> dict[str, Any]:
         """Recover gimbal driver or CAN bus."""
         if level == "driver":
             return await self._exec_async(
@@ -425,7 +427,7 @@ class HardwareManager:
         raise ValueError("level must be one of: driver, bus")
 
     # ==================== 升降控制 (mm, -500 to 1000) ====================
-    async def lift_move_to(self, position_mm: float, speed: Optional[int] = None) -> bool:
+    async def lift_move_to(self, position_mm: float, speed: int | None = None) -> bool:
         # 支持负位置：-500mm 到 1000mm
         position_mm = max(-500, min(1000, position_mm))
         if speed is not None:
@@ -433,13 +435,13 @@ class HardwareManager:
         return await self._exec_async(
             self._lift.move_to, mm_to_pulse(position_mm), speed)
 
-    async def lift_home(self):
+    async def lift_home(self) -> None:
         await self.lift_move_to(0)
 
-    async def lift_stop(self):
+    async def lift_stop(self) -> None:
         await self._exec_async(self._lift.stop)
 
-    async def lift_enable(self):
+    async def lift_enable(self) -> None:
         """使能升降驱动器（不关闭CAN连接，用于手动重启）"""
         await self._exec_async(self._lift.enable)
 
@@ -447,11 +449,11 @@ class HardwareManager:
         """获取升降驱动器使能状态"""
         return await self._exec_async(self._lift.is_enabled)
 
-    async def lift_disable(self):
+    async def lift_disable(self) -> None:
         """禁用升降驱动器（不关闭CAN连接，用于手动停止）"""
         await self._exec_async(self._lift.disable)
 
-    async def lift_recover(self, level: str = "driver") -> Dict:
+    async def lift_recover(self, level: str = "driver") -> dict[str, Any]:
         """Recover lift driver or CAN bus."""
         if level == "driver":
             return await self._exec_async(
@@ -468,23 +470,23 @@ class HardwareManager:
         raise ValueError("level must be one of: driver, bus")
 
     # ==================== 底盘控制 ====================
-    async def chassis_move(self, direction: str, speed: float, steering: float = 0.0):
+    async def chassis_move(self, direction: str, speed: float, steering: float = 0.0) -> None:
         if direction == 'stop':
             await self._exec_async(self._chassis.stop)
         else:
             gear = Gear.D if direction == 'forward' else Gear.R
             await self._exec_async(self._chassis.move, gear, float(speed), float(steering))
 
-    async def chassis_stop(self):
+    async def chassis_stop(self) -> None:
         await self._exec_async(self._chassis.stop)
 
-    async def chassis_reset_odometry(self):
+    async def chassis_reset_odometry(self) -> None:
         await self._exec_async(self._chassis.reset_odometry)
 
     # ==================== 紧急停止 ====================
-    async def emergency_stop(self):
-        def _stop():
-            errors = []
+    async def emergency_stop(self) -> None:
+        def _stop() -> None:
+            errors: list[str] = []
             for name, action in (
                 ("chassis", getattr(self, "_chassis", None) and self._chassis.stop),
                 ("gimbal", getattr(self, "_motors", None) and self._motors.stop),
@@ -508,13 +510,13 @@ class HardwareManager:
         )
 
     # ==================== 统一使能管理 ====================
-    async def enable_all(self) -> Dict[str, bool]:
+    async def enable_all(self) -> dict[str, bool]:
         """一键使能所有子系统
 
         Returns:
             dict: {"gimbal": bool, "lift": bool}
         """
-        results = {}
+        results: dict[str, bool] = {}
 
         # 使能云台
         try:
@@ -536,13 +538,13 @@ class HardwareManager:
 
         return results
 
-    async def disable_all(self) -> Dict[str, bool]:
+    async def disable_all(self) -> dict[str, bool]:
         """一键失能所有子系统
 
         Returns:
             dict: {"gimbal": bool, "lift": bool}
         """
-        results = {}
+        results: dict[str, bool] = {}
 
         # 失能云台
         try:
@@ -564,7 +566,7 @@ class HardwareManager:
 
         return results
 
-    async def get_enabled_status(self) -> Dict[str, bool]:
+    async def get_enabled_status(self) -> dict[str, bool]:
         """获取所有子系统使能状态
 
         Returns:
@@ -578,7 +580,12 @@ class HardwareManager:
         }
 
     # ==================== 序列执行 ====================
-    async def run_sequence(self, sequence_file: str, auto_enable: bool = True, status_callback=None):
+    async def run_sequence(
+        self,
+        sequence_file: str,
+        auto_enable: bool = True,
+        status_callback: Callable[[dict[str, Any]], Any] | None = None,
+    ) -> None:
         """运行序列
 
         Args:
@@ -588,7 +595,12 @@ class HardwareManager:
         """
         await self._sequence_service.run(sequence_file, auto_enable, status_callback)
 
-    async def start_sequence(self, sequence_file: str, auto_enable: bool = True, status_callback=None) -> bool:
+    async def start_sequence(
+        self,
+        sequence_file: str,
+        auto_enable: bool = True,
+        status_callback: Callable[[dict[str, Any]], Any] | None = None,
+    ) -> bool:
         """以原子方式启动后台序列任务。"""
         return await self._sequence_service.start_background(
             sequence_file,
@@ -596,14 +608,14 @@ class HardwareManager:
             status_callback,
         )
 
-    async def stop_sequence(self):
+    async def stop_sequence(self) -> None:
         """停止正在运行的序列"""
         await self._sequence_service.stop()
 
     def is_sequence_running(self) -> bool:
         return self._sequence_service.is_running()
 
-    def get_current_sequence_file(self) -> Optional[str]:
+    def get_current_sequence_file(self) -> str | None:
         return self._sequence_service.current_file()
 
     # ==================== 状态查询 ====================
@@ -620,7 +632,7 @@ class HardwareManager:
             selected_sequence_file=self._sequence_service.current_file(),
         )
 
-    def get_hardware_runtime(self) -> dict:
+    def get_hardware_runtime(self) -> dict[str, Any]:
         return {
             "mode": self._hardware_mode,
             "degraded": self._hardware_degraded,
@@ -628,14 +640,14 @@ class HardwareManager:
         }
 
     # ==================== 状态广播 ====================
-    def register_callback(self, callback: Callable[[dict], None]):
+    def register_callback(self, callback: Callable[[dict[str, Any]], None]) -> None:
         self._broadcast_service.register_callback(callback)
 
-    def unregister_callback(self, callback: Callable[[dict], None]):
+    def unregister_callback(self, callback: Callable[[dict[str, Any]], None]) -> None:
         self._broadcast_service.unregister_callback(callback)
 
     # ==================== 日志访问 ====================
-    def get_log_files(self) -> List[dict]:
+    def get_log_files(self) -> list[dict[str, Any]]:
         return self._log_service.get_log_files()
 
     def read_log_file(
@@ -643,7 +655,7 @@ class HardwareManager:
         path: str,
         lines: int = 100,
         offset_from_tail: int = 0,
-    ) -> List[str]:
+    ) -> list[str]:
         """读取日志文件（安全版本）"""
         return self._log_service.read_log_file(path, lines, offset_from_tail)
 
@@ -665,7 +677,7 @@ class HardwareManager:
         """停止录制"""
         return await self._sensor_control_service.stop_record()
 
-    async def sensor_replay(self, bag_file: str = None, loop: bool = False) -> bool:
+    async def sensor_replay(self, bag_file: str | None = None, loop: bool = False) -> bool:
         """开始回放"""
         return await self._sensor_control_service.replay(bag_file, loop)
 
@@ -677,29 +689,29 @@ class HardwareManager:
         """强制停止所有传感器"""
         return await self._sensor_control_service.kill_all()
 
-    async def sensor_status(self) -> dict:
+    async def sensor_status(self) -> dict[str, Any]:
         """获取传感器状态"""
         return await self._sensor_control_service.status()
 
-    async def get_recording_folders(self) -> list:
+    async def get_recording_folders(self) -> list[dict[str, Any]]:
         """获取录制文件夹列表"""
         return await self._sensor_control_service.get_recording_folders()
 
-    async def get_folder_contents(self, folder_name: str) -> Optional[dict]:
+    async def get_folder_contents(self, folder_name: str) -> dict[str, Any] | None:
         """获取文件夹内容"""
         return await self._sensor_control_service.get_folder_contents(folder_name)
 
-    def register_sensor_callback(self, callback: Callable[[dict], None]):
+    def register_sensor_callback(self, callback: Callable[[dict[str, Any]], None]) -> None:
         """注册传感器状态回调"""
         self._sensor_broadcast_service.register_callback(callback)
 
-    def unregister_sensor_callback(self, callback: Callable[[dict], None]):
+    def unregister_sensor_callback(self, callback: Callable[[dict[str, Any]], None]) -> None:
         """注销传感器状态回调"""
         self._sensor_broadcast_service.unregister_callback(callback)
 
 
 # 全局硬件管理器实例
-_hardware_manager: Optional[HardwareManager] = None
+_hardware_manager: HardwareManager | None = None
 
 
 def get_hardware_manager() -> HardwareManager:

@@ -1,9 +1,11 @@
 #!/usr/bin/env python
+from __future__ import annotations
+from typing import Any
 import rospy
 from sensor_msgs.msg import CameraInfo, CompressedImage, Image
 
 
-def main():
+def main() -> None:
     rospy.init_node("camera_publisher")
 
     rate_hz = float(rospy.get_param("~publish_rate", 5.0))

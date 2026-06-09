@@ -1,18 +1,22 @@
 """Log stream broadcaster for live backend log fan-out."""
 
+from __future__ import annotations
+
 import asyncio
 import threading
 from collections import deque
-from typing import Callable, Optional, Set
+from typing import Any, Callable
+
+from fastapi import WebSocket
 
 
 class LogStreamBroadcaster:
     """Singleton broadcaster that buffers recent log lines for new clients."""
 
-    _instance: Optional["LogStreamBroadcaster"] = None
+    _instance: LogStreamBroadcaster | None = None
     _lock = threading.Lock()
 
-    def __new__(cls):
+    def __new__(cls) -> LogStreamBroadcaster:
         if cls._instance is None:
             with cls._lock:
                 if cls._instance is None:
@@ -20,28 +24,28 @@ class LogStreamBroadcaster:
                     cls._instance._initialized = False
         return cls._instance
 
-    def __init__(self, max_buffer_size: int = 10000):
+    def __init__(self, max_buffer_size: int = 10000) -> None:
         if self._initialized:
             return
 
-        self._subscribers: Set[Callable[[str], None]] = set()
+        self._subscribers: set[Callable[[str], None]] = set()
         self._subscribers_lock = threading.Lock()
         self._buffer: deque[str] = deque(maxlen=max_buffer_size)
         self._buffer_lock = threading.Lock()
-        self._original_handlers = {}
+        self._original_handlers: dict[str, Any] = {}
         self._initialized = True
         self._enabled = False
 
-    def enable(self):
+    def enable(self) -> None:
         self._enabled = True
         import sys
 
         sys._log_broadcaster = self
 
-    def disable(self):
+    def disable(self) -> None:
         self._enabled = False
 
-    def get_recent_logs(self, limit: int = 200, offset: int = 0) -> dict:
+    def get_recent_logs(self, limit: int = 200, offset: int = 0) -> dict[str, Any]:
         """Return buffered history in newest-first order."""
         safe_limit = max(1, min(int(limit), 1000))
         safe_offset = max(0, int(offset))
@@ -60,7 +64,7 @@ class LogStreamBroadcaster:
             "has_more": start > 0,
         }
 
-    def clear_history(self):
+    def clear_history(self) -> None:
         with self._buffer_lock:
             self._buffer.clear()
 
@@ -70,7 +74,7 @@ class LogStreamBroadcaster:
         *,
         history_limit: int = 0,
         history_offset: int = 0,
-    ):
+    ) -> None:
         with self._subscribers_lock:
             self._subscribers.add(callback)
 
@@ -90,11 +94,11 @@ class LogStreamBroadcaster:
             except Exception:
                 pass
 
-    def unsubscribe(self, callback: Callable[[str], None]):
+    def unsubscribe(self, callback: Callable[[str], None]) -> None:
         with self._subscribers_lock:
             self._subscribers.discard(callback)
 
-    def broadcast(self, message: str):
+    def broadcast(self, message: str) -> None:
         if not self._enabled:
             return
 
@@ -111,7 +115,7 @@ class LogStreamBroadcaster:
             self._subscribers -= dead_subscribers
 
 
-_broadcaster: Optional[LogStreamBroadcaster] = None
+_broadcaster: LogStreamBroadcaster | None = None
 
 
 def get_log_broadcaster() -> LogStreamBroadcaster:
@@ -126,28 +130,29 @@ class WebSocketLogHandler:
 
     def __init__(
         self,
-        websocket,
-        broadcaster: LogStreamBroadcaster = None,
+        websocket: WebSocket,
+        broadcaster: LogStreamBroadcaster | None = None,
         *,
         history_limit: int = 0,
         history_offset: int = 0,
         queue_size: int = 2000,
-    ):
+    ) -> None:
         self.websocket = websocket
         self.broadcaster = broadcaster or get_log_broadcaster()
         self.history_limit = history_limit
         self.history_offset = history_offset
-        self._callback = None
-        self._message_queue = asyncio.Queue(maxsize=max(10, int(queue_size)))
-        self._running = False
-        self._sender_task = None
+        self._callback: Callable[[str], None] | None = None
+        self._message_queue: asyncio.Queue[str] = asyncio.Queue(maxsize=max(10, int(queue_size)))
+        self._running: bool = False
+        self._sender_task: asyncio.Task[Any] | None = None
+        self._loop: asyncio.AbstractEventLoop | None = None
 
-    async def start(self):
+    async def start(self) -> None:
         self._running = True
         self._sender_task = asyncio.create_task(self._sender_loop())
         self._loop = asyncio.get_event_loop()
 
-        def callback(message: str):
+        def callback(message: str) -> None:
             try:
                 self._loop.call_soon_threadsafe(self._enqueue_message, message)
             except Exception:
@@ -160,7 +165,7 @@ class WebSocketLogHandler:
             history_offset=self.history_offset,
         )
 
-    def _enqueue_message(self, message: str):
+    def _enqueue_message(self, message: str) -> None:
         if not self._running:
             return
 
@@ -175,7 +180,7 @@ class WebSocketLogHandler:
         except asyncio.QueueFull:
             pass
 
-    async def _sender_loop(self):
+    async def _sender_loop(self) -> None:
         while self._running:
             try:
                 message = await asyncio.wait_for(self._message_queue.get(), timeout=0.5)
@@ -185,13 +190,13 @@ class WebSocketLogHandler:
             except Exception:
                 break
 
-    async def _send_safe(self, message: str):
+    async def _send_safe(self, message: str) -> None:
         try:
             await self.websocket.send_text(message)
         except Exception:
             self._running = False
 
-    def stop(self):
+    def stop(self) -> None:
         self._running = False
         if self._sender_task:
             self._sender_task.cancel()
@@ -203,25 +208,25 @@ class WebSocketLogHandler:
 class StreamCapture:
     """Mirror stdout/stderr to the broadcaster."""
 
-    def __init__(self, stream, broadcaster: LogStreamBroadcaster = None):
+    def __init__(self, stream: Any, broadcaster: LogStreamBroadcaster | None = None) -> None:
         self.stream = stream
         self.broadcaster = broadcaster or get_log_broadcaster()
         self._line_buffer = ""
 
-    def write(self, data: str):
+    def write(self, data: str) -> None:
         self.stream.write(data)
         self.stream.flush()
         if data:
             self.broadcaster.broadcast(data)
 
-    def flush(self):
+    def flush(self) -> None:
         self.stream.flush()
 
-    def isatty(self):
+    def isatty(self) -> bool:
         return self.stream.isatty()
 
 
-def install_stream_capture():
+def install_stream_capture() -> None:
     """Install stdout/stderr wrappers that also broadcast output."""
     import sys
 
@@ -237,7 +242,7 @@ def install_stream_capture():
     sys.stderr = StreamCapture(sys._original_stderr, broadcaster)
 
 
-def uninstall_stream_capture():
+def uninstall_stream_capture() -> None:
     """Restore original stdout/stderr streams."""
     import sys
 

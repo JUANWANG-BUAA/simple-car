@@ -1,6 +1,8 @@
+from __future__ import annotations
 """
 test_lift.py - 升降控制器单元测试
 """
+from typing import Any
 
 import pytest
 import time
@@ -12,7 +14,7 @@ from lift.config import CanId, SDOCommands
 
 
 @pytest.fixture
-def mock_can_bus():
+def mock_can_bus() -> Any:
     bus = Mock()
     bus.send = Mock(return_value=None)
     bus.recv = Mock(return_value=None)
@@ -25,7 +27,7 @@ class TestLiftStop:
     @patch('can_utils.Bus')
     @patch('can_utils.subprocess.run')
     @patch('os.system')
-    def test_stop_in_absolute_mode_sends_hold_command(self, mock_os_system, mock_subprocess_run, mock_bus_class, mock_platform, mock_can_bus):
+    def test_stop_in_absolute_mode_sends_hold_command(self, mock_os_system: Any, mock_subprocess_run: Any, mock_bus_class: Any, mock_platform: Any, mock_can_bus: Mock) -> None:
         """验证绝对模式下 stop() 发送保持当前位置的指令"""
         mock_subprocess_run.return_value = Mock(returncode=0, stdout="")
         mock_os_system.return_value = 0
@@ -54,7 +56,7 @@ class TestLiftStop:
         ctrl._recv_thread.join(timeout=1.0)
         ctrl.close()
 
-    def test_stop_returns_false_when_driver_disabled_in_simulation(self):
+    def test_stop_returns_false_when_driver_disabled_in_simulation(self) -> None:
         ctrl = LiftController()
         ctrl.disable()
 
@@ -64,7 +66,7 @@ class TestLiftStop:
         assert ctrl.get_target() == ctrl.get_position()
         ctrl.close(disable_on_close=False)
 
-    def test_move_to_is_rejected_when_driver_disabled_in_simulation(self):
+    def test_move_to_is_rejected_when_driver_disabled_in_simulation(self) -> None:
         ctrl = LiftController()
         ctrl.disable()
         start_pos = ctrl.get_position()
@@ -76,7 +78,7 @@ class TestLiftStop:
         assert ctrl.get_target() == start_pos
         ctrl.close(disable_on_close=False)
 
-    def test_disable_stops_simulated_motion_and_blocks_new_motion(self):
+    def test_disable_stops_simulated_motion_and_blocks_new_motion(self) -> None:
         ctrl = LiftController()
         assert ctrl.move_to(200000, speed=200) is True
         time.sleep(0.05)
@@ -94,7 +96,7 @@ class TestLiftStop:
     @patch('can_utils.Bus')
     @patch('can_utils.subprocess.run')
     @patch('os.system')
-    def test_stop_in_relative_mode_sends_zero_distance(self, mock_os_system, mock_subprocess_run, mock_bus_class, mock_platform, mock_can_bus):
+    def test_stop_in_relative_mode_sends_zero_distance(self, mock_os_system: Any, mock_subprocess_run: Any, mock_bus_class: Any, mock_platform: Any, mock_can_bus: Mock) -> None:
         """验证相对模式下 stop() 发送距离为 0 的指令"""
         mock_subprocess_run.return_value = Mock(returncode=0, stdout="")
         mock_os_system.return_value = 0

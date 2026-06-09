@@ -1,16 +1,17 @@
-"""
-FastAPI主应用
-"""
+from __future__ import annotations
+
 from contextlib import asynccontextmanager
 import asyncio
 import os
 from pathlib import Path
 import time
 import sys
+from typing import Any, AsyncGenerator, Awaitable, Callable
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.responses import Response
 
 from .core.auth import ensure_auth_configuration, require_http_auth
 from .core.hardware import get_hardware_manager
@@ -18,16 +19,15 @@ from .core.log_stream import get_log_broadcaster
 from .core.cleanup import register_cleanup
 from .api import websocket, http
 
-_backend_logger = None
+_backend_logger: Any | None = None
 
 
-def get_backend_logger():
+def get_backend_logger() -> Any | None:
     global _backend_logger
     return _backend_logger
 
 
-def _request_shutdown():
-    """信号路径下仅请求关闭，由 lifespan 执行真正清理。"""
+def _request_shutdown() -> None:
     hardware = get_hardware_manager()
     hardware.request_shutdown()
 
@@ -60,16 +60,13 @@ def _resolve_static_asset(file: str) -> Path:
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
-    """应用生命周期管理"""
+async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     global _backend_logger
 
     ensure_auth_configuration()
 
-    # 注册清理函数
     register_cleanup(_request_shutdown)
 
-    # 启用日志流广播
     broadcaster = get_log_broadcaster()
     broadcaster.enable()
     sys._log_broadcaster = broadcaster
@@ -121,7 +118,7 @@ app.add_middleware(
 
 
 @app.middleware("http")
-async def log_requests(request: Request, call_next):
+async def log_requests(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
     start_time = time.time()
 
     if request.url.path.startswith("/api/") and request.url.path != "/api/auth/status":
@@ -174,21 +171,21 @@ async def log_requests(request: Request, call_next):
 app.include_router(websocket.router)
 app.include_router(http.router)
 
-static_path = Path(__file__).parent / "static"
+static_path: Path = Path(__file__).parent / "static"
 
 
 @app.get("/")
-async def root():
+async def root() -> FileResponse:
     return FileResponse(static_path / "index.html")
 
 
 @app.get("/assets/{file:path}")
-async def assets(file: str):
+async def assets(file: str) -> FileResponse:
     return FileResponse(_resolve_static_asset(file))
 
 
 @app.get("/{path:path}")
-async def spa_catch_all(path: str):
+async def spa_catch_all(path: str) -> FileResponse:
     if path.startswith("api/") or path.startswith("ws"):
         raise HTTPException(status_code=404, detail="Not found")
     return FileResponse(static_path / "index.html")

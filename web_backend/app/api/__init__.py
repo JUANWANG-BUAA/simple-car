@@ -1,1 +1,1 @@
-# API Routes
+"""API routes for the web backend."""

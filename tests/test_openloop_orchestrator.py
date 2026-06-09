@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+from __future__ import annotations
+from typing import Any
 """
 开环编排器测试
 
@@ -15,7 +17,7 @@ import math
 from orchestrator import Orchestrator, Point
 
 
-def test_gimbal_speed_calculation():
+def test_gimbal_speed_calculation() -> None:
     """测试云台速度计算"""
     print("=" * 50)
     print("测试云台速度计算")
@@ -64,7 +66,7 @@ def test_gimbal_speed_calculation():
     print()
 
 
-def test_lift_speed_calculation():
+def test_lift_speed_calculation() -> None:
     """测试升降速度计算"""
     print("=" * 50)
     print("测试升降速度计算")
@@ -121,7 +123,7 @@ def test_lift_speed_calculation():
     print()
 
 
-def test_unit_conversion():
+def test_unit_conversion() -> None:
     """测试单位换算"""
     print("=" * 50)
     print("测试单位换算")
@@ -154,7 +156,7 @@ def test_unit_conversion():
     print()
 
 
-def test_sequence_loading():
+def test_sequence_loading() -> None:
     """测试序列加载"""
     print("=" * 50)
     print("测试序列加载")
@@ -233,7 +235,7 @@ def test_sequence_loading():
     print()
 
 
-def test_edge_cases():
+def test_edge_cases() -> None:
     """测试边界情况"""
     print("=" * 50)
     print("测试边界情况")

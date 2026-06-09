@@ -1,3 +1,5 @@
+from __future__ import annotations
+from typing import Any
 """Regression tests for safe stop and close semantics."""
 
 import math
@@ -10,7 +12,7 @@ from damiao.controller import MotorController
 from lift.controller import LiftController
 
 
-def test_orchestrator_stop_stops_all_motion_subsystems():
+def test_orchestrator_stop_stops_all_motion_subsystems() -> None:
     calls = []
 
     orch = Orchestrator()
@@ -26,7 +28,7 @@ def test_orchestrator_stop_stops_all_motion_subsystems():
     assert calls == ["chassis", "motors", "lift"]
 
 
-def test_damiao_close_disables_before_stopping_recv_thread():
+def test_damiao_close_disables_before_stopping_recv_thread() -> None:
     calls = []
 
     ctrl = object.__new__(MotorController)
@@ -46,7 +48,7 @@ def test_damiao_close_disables_before_stopping_recv_thread():
     assert calls == ["safe_pitch", "stop", "disable", "clear", "join", "shutdown", "log"]
 
 
-def test_lift_close_stops_before_disable_and_shutdown():
+def test_lift_close_stops_before_disable_and_shutdown() -> None:
     calls = []
 
     ctrl = object.__new__(LiftController)
@@ -66,7 +68,7 @@ def test_lift_close_stops_before_disable_and_shutdown():
     assert calls == ["stop", "disable", "sleep", "clear", "join", "shutdown", "log"]
 
 
-def test_damiao_recover_bus_stops_and_disables_before_bus_shutdown():
+def test_damiao_recover_bus_stops_and_disables_before_bus_shutdown() -> None:
     calls = []
 
     ctrl = object.__new__(MotorController)
@@ -118,7 +120,7 @@ def test_damiao_recover_bus_stops_and_disables_before_bus_shutdown():
     assert result["enabled"] is True
 
 
-def test_lift_recover_bus_stops_without_disabling_before_bus_shutdown():
+def test_lift_recover_bus_stops_without_disabling_before_bus_shutdown() -> None:
     calls = []
 
     ctrl = object.__new__(LiftController)
@@ -146,7 +148,7 @@ def test_lift_recover_bus_stops_without_disabling_before_bus_shutdown():
     ctrl.stop = MethodType(lambda self: calls.append("stop") or True, ctrl)
     ctrl._start_runtime_thread = MethodType(lambda self: calls.append("start_thread"), ctrl)
 
-    def init_driver(self):
+    def init_driver(self) -> None:
         calls.append("init_driver")
         self._enabled = True
 
@@ -177,7 +179,7 @@ def test_lift_recover_bus_stops_without_disabling_before_bus_shutdown():
     assert result["position_mm"] == 12.0
 
 
-def test_damiao_close_runs_safe_pitch_guard_in_simulation_mode():
+def test_damiao_close_runs_safe_pitch_guard_in_simulation_mode() -> None:
     calls = []
 
     ctrl = object.__new__(MotorController)
@@ -195,7 +197,7 @@ def test_damiao_close_runs_safe_pitch_guard_in_simulation_mode():
     assert calls == ["safe_pitch", "clear", "join", "log"]
 
 
-def test_damiao_safe_pitch_guard_warns_and_sends_pitch_down_commands():
+def test_damiao_safe_pitch_guard_warns_and_sends_pitch_down_commands() -> None:
     warnings = []
     errors = []
     sent = []
@@ -217,7 +219,7 @@ def test_damiao_safe_pitch_guard_warns_and_sends_pitch_down_commands():
     ctrl.is_enabled = MethodType(lambda self: True, ctrl)
     ctrl.enable = MethodType(lambda self: True, ctrl)
 
-    def fake_set_pos_vel(self, motor_id, position, velocity):
+    def fake_set_pos_vel(self, motor_id: Any, position: int, velocity: float) -> Any:
         sent.append((motor_id, position, velocity))
         pitch_motor.pos = math.radians(-15.0)
         return True
@@ -236,7 +238,7 @@ def test_damiao_safe_pitch_guard_warns_and_sends_pitch_down_commands():
     assert sleep_calls == [0.1, 0.1, 0.1]
 
 
-def test_damiao_safe_pitch_guard_logs_error_after_timeout_and_returns_false():
+def test_damiao_safe_pitch_guard_logs_error_after_timeout_and_returns_false() -> None:
     warnings = []
     errors = []
     sent = []
@@ -274,7 +276,7 @@ def test_damiao_safe_pitch_guard_logs_error_after_timeout_and_returns_false():
     assert len(sent) == 3
 
 
-def test_damiao_safe_pitch_guard_reenables_before_moving_when_disabled():
+def test_damiao_safe_pitch_guard_reenables_before_moving_when_disabled() -> None:
     warnings = []
     errors = []
     sent = []
@@ -297,12 +299,12 @@ def test_damiao_safe_pitch_guard_reenables_before_moving_when_disabled():
     enabled_state = {"value": False}
     ctrl.is_enabled = MethodType(lambda self: enabled_state["value"], ctrl)
 
-    def fake_enable(self):
+    def fake_enable(self) -> Any:
         enable_calls.append("enable")
         enabled_state["value"] = True
         return True
 
-    def fake_set_pos_vel(self, motor_id, position, velocity):
+    def fake_set_pos_vel(self, motor_id: Any, position: int, velocity: float) -> Any:
         sent.append((motor_id, position, velocity))
         pitch_motor.pos = math.radians(-20.0)
         return True
@@ -320,7 +322,7 @@ def test_damiao_safe_pitch_guard_reenables_before_moving_when_disabled():
     assert len(sent) == 3
 
 
-def test_damiao_set_pos_vel_is_rejected_when_disabled():
+def test_damiao_set_pos_vel_is_rejected_when_disabled() -> None:
     warnings = []
 
     ctrl = object.__new__(MotorController)
@@ -337,7 +339,7 @@ def test_damiao_set_pos_vel_is_rejected_when_disabled():
     assert len(warnings) == 1
 
 
-def test_damiao_stop_returns_false_when_disabled():
+def test_damiao_stop_returns_false_when_disabled() -> None:
     warnings = []
 
     ctrl = object.__new__(MotorController)

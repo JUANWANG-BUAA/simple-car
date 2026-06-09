@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+from __future__ import annotations
+from typing import Any
 """Static regression checks for frontend runtime resilience guards."""
 
 from pathlib import Path
@@ -7,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_websocket_emit_isolates_handler_exceptions():
+def test_websocket_emit_isolates_handler_exceptions() -> None:
     source = (ROOT / "web_frontend" / "src" / "utils" / "websocket.ts").read_text(encoding="utf-8")
 
     assert "handlers.slice().forEach" in source
@@ -16,7 +18,7 @@ def test_websocket_emit_isolates_handler_exceptions():
     assert "WebSocket handler failed" in source
 
 
-def test_vue_app_has_global_error_boundaries():
+def test_vue_app_has_global_error_boundaries() -> None:
     source = (ROOT / "web_frontend" / "src" / "main.ts").read_text(encoding="utf-8")
 
     assert "app.config.errorHandler" in source
@@ -24,7 +26,7 @@ def test_vue_app_has_global_error_boundaries():
     assert "window.addEventListener('unhandledrejection'" in source
 
 
-def test_log_stream_view_uses_paged_history_and_incremental_websocket():
+def test_log_stream_view_uses_paged_history_and_incremental_websocket() -> None:
     source = (ROOT / "web_frontend" / "src" / "views" / "LogStreamView.vue").read_text(encoding="utf-8")
 
     assert "/api/log-stream?lines=" in source
@@ -33,7 +35,7 @@ def test_log_stream_view_uses_paged_history_and_incremental_websocket():
     assert "logStore.appendOlderLogs" in source
 
 
-def test_lift_view_separates_manual_jog_stop_from_absolute_move_stop():
+def test_lift_view_separates_manual_jog_stop_from_absolute_move_stop() -> None:
     source = (ROOT / "web_frontend" / "src" / "views" / "LiftView.vue").read_text(encoding="utf-8")
 
     assert "manualMoveActive" in source
@@ -44,7 +46,7 @@ def test_lift_view_separates_manual_jog_stop_from_absolute_move_stop():
     assert "sendLiftStop('operator-stop-button'" in source
 
 
-def test_sensor_view_mobile_folder_cards_use_grid_instead_of_horizontal_strip():
+def test_sensor_view_mobile_folder_cards_use_grid_instead_of_horizontal_strip() -> None:
     source = (ROOT / "web_frontend" / "src" / "views" / "SensorView.vue").read_text(encoding="utf-8")
 
     assert "sensorStore.recordingFolders.slice(0, 5)" not in source
@@ -59,7 +61,7 @@ def test_sensor_view_mobile_folder_cards_use_grid_instead_of_horizontal_strip():
     assert "border: 1px solid var(--separator);" in source
 
 
-def test_sensor_view_recording_folder_dropdown_is_visible_in_dark_mode():
+def test_sensor_view_recording_folder_dropdown_is_visible_in_dark_mode() -> None:
     source = (ROOT / "web_frontend" / "src" / "views" / "SensorView.vue").read_text(encoding="utf-8")
 
     assert ".folder-dropdown option" in source
@@ -72,7 +74,7 @@ def test_sensor_view_recording_folder_dropdown_is_visible_in_dark_mode():
     assert "background: var(--panel);" in source
 
 
-def test_sensor_view_uses_long_timeouts_for_slow_lifecycle_commands():
+def test_sensor_view_uses_long_timeouts_for_slow_lifecycle_commands() -> None:
     source = (ROOT / "web_frontend" / "src" / "views" / "SensorView.vue").read_text(encoding="utf-8")
     command_source = (ROOT / "web_frontend" / "src" / "composables" / "useCommandLifecycle.ts").read_text(
         encoding="utf-8"
@@ -90,7 +92,7 @@ def test_sensor_view_uses_long_timeouts_for_slow_lifecycle_commands():
     assert "onUnmounted(clearAllPendingCommands)" in command_source
 
 
-def test_sensor_view_hydrates_and_resubscribes_status_after_refresh():
+def test_sensor_view_hydrates_and_resubscribes_status_after_refresh() -> None:
     view_source = (ROOT / "web_frontend" / "src" / "views" / "SensorView.vue").read_text(encoding="utf-8")
     store_source = (ROOT / "web_frontend" / "src" / "stores" / "sensors.ts").read_text(encoding="utf-8")
     status_sync_source = (
@@ -108,7 +110,7 @@ def test_sensor_view_hydrates_and_resubscribes_status_after_refresh():
     assert view_source.index("Object.entries(handlers)") < view_source.index("void syncSensorStatusNow()")
 
 
-def test_sensor_view_exposes_resource_briefing_without_infinite_animation():
+def test_sensor_view_exposes_resource_briefing_without_infinite_animation() -> None:
     source = (ROOT / "web_frontend" / "src" / "views" / "SensorView.vue").read_text(encoding="utf-8")
 
     assert "sensor-briefing" in source
@@ -120,7 +122,7 @@ def test_sensor_view_exposes_resource_briefing_without_infinite_animation():
     assert "infinite" not in source
 
 
-def test_log_views_force_mobile_page_header_left_alignment():
+def test_log_views_force_mobile_page_header_left_alignment() -> None:
     logs_source = (ROOT / "web_frontend" / "src" / "views" / "LogsView.vue").read_text(encoding="utf-8")
     stream_source = (ROOT / "web_frontend" / "src" / "views" / "LogStreamView.vue").read_text(encoding="utf-8")
 
@@ -131,7 +133,7 @@ def test_log_views_force_mobile_page_header_left_alignment():
         assert "justify-content: flex-start;" in source
 
 
-def test_gimbal_view_uses_mobile_inline_euler_summary_and_hides_ball_overlay():
+def test_gimbal_view_uses_mobile_inline_euler_summary_and_hides_ball_overlay() -> None:
     gimbal_source = (ROOT / "web_frontend" / "src" / "views" / "GimbalView.vue").read_text(encoding="utf-8")
     ball_source = (ROOT / "web_frontend" / "src" / "components" / "ui" / "AttitudeBall.vue").read_text(
         encoding="utf-8"
@@ -146,7 +148,7 @@ def test_gimbal_view_uses_mobile_inline_euler_summary_and_hides_ball_overlay():
     assert 'v-if="showOverlay"' in ball_source
 
 
-def test_gimbal_and_lift_views_expose_recover_controls_and_results():
+def test_gimbal_and_lift_views_expose_recover_controls_and_results() -> None:
     gimbal_source = (ROOT / "web_frontend" / "src" / "views" / "GimbalView.vue").read_text(encoding="utf-8")
     lift_source = (ROOT / "web_frontend" / "src" / "views" / "LiftView.vue").read_text(encoding="utf-8")
 

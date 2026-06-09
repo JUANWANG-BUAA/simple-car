@@ -1,14 +1,18 @@
 """
 HTTP API路由
 """
+from __future__ import annotations
+
 import json
 import logging
 from pathlib import Path
+from typing import Any
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from ..core.auth import get_auth_status_payload
-from ..core.hardware import get_hardware_manager
+from ..core.hardware import HardwareManager, get_hardware_manager
 from ..core.log_stream import get_log_broadcaster
 from ..services.sequence_validation import (
     normalize_sequence_filename,
@@ -21,22 +25,22 @@ logger = logging.getLogger(__name__)
 
 class SequenceData(BaseModel):
     file: str
-    data: dict
+    data: dict[str, Any]
 
 
-def get_hw():
+def get_hw() -> HardwareManager:
     """获取硬件管理器实例"""
     return get_hardware_manager()
 
 
 @router.get("/api/auth/status")
-async def get_auth_status():
+async def get_auth_status() -> dict[str, bool]:
     """Expose whether API/WebSocket token auth is enabled."""
     return get_auth_status_payload()
 
 
 @router.get("/api/state")
-async def get_state():
+async def get_state() -> dict[str, Any]:
     """获取当前状态"""
     hw = get_hw()
     state = await hw.get_state()
@@ -46,26 +50,28 @@ async def get_state():
 
 
 @router.post("/api/emergency_stop")
-async def emergency_stop():
+async def emergency_stop() -> dict[str, bool]:
     """紧急停止"""
     await get_hw().emergency_stop()
     return {"success": True}
 
 
 @router.get("/api/logs")
-async def get_logs():
+async def get_logs() -> list[dict[str, Any]]:
     """获取日志文件列表"""
     return get_hw().get_log_files()
 
 
 @router.get("/api/log-stream")
-async def get_log_stream(lines: int = 200, offset: int = 0):
+async def get_log_stream(lines: int = 200, offset: int = 0) -> dict[str, Any]:
     """Return recent in-memory live logs for the realtime stream page."""
     return get_log_broadcaster().get_recent_logs(lines, offset)
 
 
 @router.get("/api/logs/{path:path}")
-async def read_log(path: str, lines: int = 100, offset_from_tail: int = 0):
+async def read_log(
+    path: str, lines: int = 100, offset_from_tail: int = 0
+) -> dict[str, Any]:
     """读取日志文件"""
     content = get_hw().read_log_file(path, lines, offset_from_tail)
     return {
@@ -75,16 +81,16 @@ async def read_log(path: str, lines: int = 100, offset_from_tail: int = 0):
     }
 
 
-def get_project_root():
+def get_project_root() -> Path:
     """获取项目根目录"""
     return Path(__file__).parent.parent.parent.parent
 
 
 @router.get("/api/sequences")
-async def get_sequences():
+async def get_sequences() -> list[dict[str, Any]]:
     """获取可用序列文件列表"""
     project_root = get_project_root()
-    sequences = []
+    sequences: list[dict[str, Any]] = []
     for file in project_root.glob("*.json"):
         if "seq" in file.name.lower():
             # 返回相对于项目根目录的路径
@@ -96,30 +102,32 @@ async def get_sequences():
             description = ""
             name = file.stem
             try:
-                with open(file, 'r', encoding='utf-8') as f:
+                with open(file, "r", encoding="utf-8") as f:
                     data = json.load(f)
-                    timeline = data.get('timeline', [])
+                    timeline = data.get("timeline", [])
                     steps = len(timeline)
                     if timeline:
-                        duration = timeline[-1].get('time', 0)
-                    description = data.get('description', '')
-                    name = data.get('name', file.stem)
+                        duration = timeline[-1].get("time", 0)
+                    description = data.get("description", "")
+                    name = data.get("name", file.stem)
             except Exception as e:
                 logger.warning("Failed to read sequence metadata from %s: %s", file.name, e)
 
-            sequences.append({
-                'name': name,
-                'file': str(rel_path).replace('\\', '/'),
-                'size': file.stat().st_size,
-                'steps': steps,
-                'duration': duration,
-                'description': description
-            })
+            sequences.append(
+                {
+                    "name": name,
+                    "file": str(rel_path).replace("\\", "/"),
+                    "size": file.stat().st_size,
+                    "steps": steps,
+                    "duration": duration,
+                    "description": description,
+                }
+            )
     return sequences
 
 
 @router.get("/api/sequence")
-async def get_sequence(file: str):
+async def get_sequence(file: str) -> dict[str, Any]:
     """获取单个序列文件内容
 
     Args:
@@ -143,7 +151,7 @@ async def get_sequence(file: str):
         raise HTTPException(status_code=404, detail="Sequence file not found")
 
     try:
-        with open(file_path, 'r', encoding='utf-8') as f:
+        with open(file_path, "r", encoding="utf-8") as f:
             data = json.load(f)
         validate_and_normalize_sequence_data(data)
         return data
@@ -156,7 +164,7 @@ async def get_sequence(file: str):
 
 
 @router.post("/api/sequences/save")
-async def save_sequence(sequence: SequenceData):
+async def save_sequence(sequence: SequenceData) -> dict[str, Any]:
     """保存序列文件"""
     project_root = get_project_root()
 
@@ -179,7 +187,7 @@ async def save_sequence(sequence: SequenceData):
 
     try:
         validate_and_normalize_sequence_data(sequence.data)
-        with open(file_path, 'w', encoding='utf-8') as f:
+        with open(file_path, "w", encoding="utf-8") as f:
             json.dump(sequence.data, f, ensure_ascii=False, indent=2)
         return {"success": True, "file": file_name}
     except Exception as e:
@@ -188,105 +196,109 @@ async def save_sequence(sequence: SequenceData):
 
 # ==================== 网络信息 API ====================
 
+
 @router.get("/api/network")
-async def get_network_info():
+async def get_network_info() -> dict[str, Any]:
     """获取网络接口信息"""
     import socket
     import psutil
 
     try:
         # 获取所有网络接口
-        interfaces = []
+        interfaces: list[dict[str, Any]] = []
         stats = psutil.net_if_addrs()
 
         for name, addrs in stats.items():
             for addr in addrs:
                 if addr.family == socket.AF_INET:  # IPv4
-                    interfaces.append({
-                        'name': name,
-                        'ip': addr.address,
-                        'is_up': True  # 简化处理
-                    })
+                    interfaces.append(
+                        {
+                            "name": name,
+                            "ip": addr.address,
+                            "is_up": True,  # 简化处理
+                        }
+                    )
 
         # 查找 Tailscale IP (通常以 100. 开头)
         tailscale_ip = None
         primary_ip = None
 
         for iface in interfaces:
-            if iface['ip'].startswith('100.'):
-                tailscale_ip = iface['ip']
-            elif not iface['ip'].startswith('127.'):
-                primary_ip = iface['ip']
+            if iface["ip"].startswith("100."):
+                tailscale_ip = iface["ip"]
+            elif not iface["ip"].startswith("127."):
+                primary_ip = iface["ip"]
 
         return {
-            'primary_ip': primary_ip or '127.0.0.1',
-            'tailscale_ip': tailscale_ip,
-            'all_interfaces': interfaces,
-            'has_tailscale': tailscale_ip is not None
+            "primary_ip": primary_ip or "127.0.0.1",
+            "tailscale_ip": tailscale_ip,
+            "all_interfaces": interfaces,
+            "has_tailscale": tailscale_ip is not None,
         }
     except Exception as e:
         return {
-            'primary_ip': '127.0.0.1',
-            'tailscale_ip': None,
-            'all_interfaces': [],
-            'has_tailscale': False,
-            'error': str(e)
+            "primary_ip": "127.0.0.1",
+            "tailscale_ip": None,
+            "all_interfaces": [],
+            "has_tailscale": False,
+            "error": str(e),
         }
 
 
 # ==================== 传感器管理 API ====================
 
+
 @router.get("/api/sensors/status")
-async def get_sensor_status():
+async def get_sensor_status() -> dict[str, Any]:
     """获取传感器状态"""
     status = await get_hw().sensor_status()
     return status
 
 
 @router.post("/api/sensors/start")
-async def start_sensors():
+async def start_sensors() -> dict[str, bool]:
     """启动传感器"""
     result = await get_hw().sensor_start()
     return {"success": result}
 
 
 @router.post("/api/sensors/stop")
-async def stop_sensors():
+async def stop_sensors() -> dict[str, bool]:
     """停止传感器"""
     result = await get_hw().sensor_stop()
     return {"success": result}
 
 
 @router.post("/api/sensors/record")
-async def start_recording():
+async def start_recording() -> dict[str, bool]:
     """开始录制"""
     result = await get_hw().sensor_record()
     return {"success": result}
 
 
 @router.post("/api/sensors/stop_record")
-async def stop_recording():
+async def stop_recording() -> dict[str, bool]:
     """停止录制"""
     result = await get_hw().sensor_stop_record()
     return {"success": result}
 
 
 @router.post("/api/sensors/replay")
-async def start_replay(bag_file: str = None, loop: bool = False):
+async def start_replay(bag_file: str | None = None, loop: bool = False) -> dict[str, bool]:
     """开始回放"""
     result = await get_hw().sensor_replay(bag_file, loop)
     return {"success": result}
 
 
 @router.post("/api/sensors/stop_replay")
-async def stop_replay():
+async def stop_replay() -> dict[str, bool]:
     """停止回放"""
     result = await get_hw().sensor_stop_replay()
     return {"success": result}
 
 
 @router.post("/api/sensors/kill_all")
-async def kill_all_sensors():
+async def kill_all_sensors() -> dict[str, bool]:
     """强制停止所有传感器"""
     result = await get_hw().sensor_kill_all()
     return {"success": result}
@@ -294,15 +306,16 @@ async def kill_all_sensors():
 
 # ==================== 录制文件浏览 API ====================
 
+
 @router.get("/api/recordings/folders")
-async def get_recording_folders():
+async def get_recording_folders() -> dict[str, list[str]]:
     """获取所有录制文件夹列表"""
     folders = await get_hw().get_recording_folders()
     return {"folders": folders}
 
 
 @router.get("/api/recordings/folder/{folder_name}")
-async def get_folder_contents(folder_name: str):
+async def get_folder_contents(folder_name: str) -> dict[str, Any]:
     """获取指定文件夹的详细内容"""
     contents = await get_hw().get_folder_contents(folder_name)
     if contents is None:

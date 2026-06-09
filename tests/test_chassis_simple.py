@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+from __future__ import annotations
+from typing import Any
 """
 test_chassis_simple.py - 底盘简单测试
 以 0.1 m/s 速度运行 1 秒后停止
@@ -17,7 +19,7 @@ set_chassis_logger(log.module('chassis'))
 from chassis import chassis
 
 
-def main():
+def main() -> None:
     print("=" * 60)
     print("Chassis 简单测试")
     print(f"平台: {platform.system()}")

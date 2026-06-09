@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
+from __future__ import annotations
 """Regression tests for sensor command spawning kwargs."""
+from typing import Any
+import pytest
 
 import sys
 import threading
@@ -14,18 +17,18 @@ from sensor.runtime import SensorRuntime
 from sensor import runtime as sensor_runtime
 
 
-def _build_manager():
+def _build_manager() -> Any:
     manager = object.__new__(SensorManagerV2)
     manager._lock = threading.RLock()
     manager._runtime = SensorRuntime(manager)
     return manager
 
 
-def test_cmd_uses_setsid_when_available(monkeypatch):
+def test_cmd_uses_setsid_when_available(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _build_manager()
     captured = {}
 
-    def fake_popen(cmd, **kwargs):
+    def fake_popen(cmd: Any, **kwargs: Any) -> Any:
         captured["cmd"] = cmd
         captured["kwargs"] = kwargs
         return SimpleNamespace(pid=1234)
@@ -42,11 +45,11 @@ def test_cmd_uses_setsid_when_available(monkeypatch):
     assert captured["kwargs"]["stderr"] is sensor_runtime.subprocess.DEVNULL
 
 
-def test_cmd_omits_setsid_when_unavailable(monkeypatch):
+def test_cmd_omits_setsid_when_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _build_manager()
     captured = {}
 
-    def fake_popen(cmd, **kwargs):
+    def fake_popen(cmd: Any, **kwargs: Any) -> Any:
         captured["cmd"] = cmd
         captured["kwargs"] = kwargs
         return SimpleNamespace(pid=5678)
@@ -63,14 +66,14 @@ def test_cmd_omits_setsid_when_unavailable(monkeypatch):
     assert captured["kwargs"]["stderr"] is sensor_runtime.subprocess.PIPE
 
 
-def test_runtime_rosrun_uses_path_based_workspace_setup(monkeypatch):
+def test_runtime_rosrun_uses_path_based_workspace_setup(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = object.__new__(SensorManagerV2)
     manager.workspace = "/tmp/ws/src/"
     manager.ros_path = "/opt/ros/melodic/setup.bash"
     runtime = SensorRuntime(manager)
     captured = {}
 
-    def fake_cmd(cmd, pipe=False):
+    def fake_cmd(cmd: Any, pipe: Any=False) -> Any:
         captured["cmd"] = cmd
         captured["pipe"] = pipe
         return None
@@ -86,7 +89,7 @@ def test_runtime_rosrun_uses_path_based_workspace_setup(monkeypatch):
     assert "../devel/setup.bash" not in shell_cmd
 
 
-def test_runtime_validate_ros_environment_rejects_zsh_setup_path():
+def test_runtime_validate_ros_environment_rejects_zsh_setup_path() -> None:
     manager = object.__new__(SensorManagerV2)
     manager.workspace = "/tmp/ws/src"
     manager.ros_path = "/opt/ros/melodic/setup.zsh"
@@ -98,7 +101,7 @@ def test_runtime_validate_ros_environment_rejects_zsh_setup_path():
     assert "setup.zsh" in error
 
 
-def test_runtime_validate_ros_environment_checks_package_visibility(tmp_path, monkeypatch):
+def test_runtime_validate_ros_environment_checks_package_visibility(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     workspace = tmp_path / "catkin_ws" / "src"
     workspace.mkdir(parents=True)
     workspace_setup = tmp_path / "catkin_ws" / "devel" / "setup.bash"
@@ -114,7 +117,7 @@ def test_runtime_validate_ros_environment_checks_package_visibility(tmp_path, mo
     runtime = SensorRuntime(manager)
     calls = []
 
-    def fake_run(cmd, **kwargs):
+    def fake_run(cmd: Any, **kwargs: Any) -> Any:
         calls.append((cmd, kwargs))
         return SimpleNamespace(returncode=1, stdout="", stderr="[rospack] Error: package not found")
 

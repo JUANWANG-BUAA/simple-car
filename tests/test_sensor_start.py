@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
+from __future__ import annotations
 """Regression tests for sensor real-mode startup validation."""
+from typing import Any
+import pytest
 
 import sys
 import threading
@@ -13,27 +16,27 @@ from sensor import core as sensor_core
 
 
 class FakeProcess:
-    def __init__(self, pid, alive=True):
+    def __init__(self, pid: int, alive: bool=True) -> None:
         self.pid = pid
         self.alive = alive
 
-    def poll(self):
+    def poll(self) -> Any:
         return None if self.alive else 1
 
 
 class FakeBridge:
-    def __init__(self, healthy=True):
+    def __init__(self, healthy: Any=True) -> None:
         self.healthy = healthy
         self.close_calls = 0
 
-    def close(self):
+    def close(self) -> None:
         self.close_calls += 1
 
-    def is_healthy(self):
+    def is_healthy(self) -> Any:
         return self.healthy
 
 
-def _build_manager():
+def _build_manager() -> Any:
     manager = object.__new__(SensorManagerV2)
     manager._lock = threading.RLock()
     manager.ros_path = "/opt/ros/melodic/setup.bash"
@@ -66,7 +69,7 @@ def _build_manager():
     return manager
 
 
-def _capture_sensor_logs(monkeypatch):
+def _capture_sensor_logs(monkeypatch: pytest.MonkeyPatch) -> Any:
     entries = {"info": [], "warning": [], "error": []}
     monkeypatch.setattr(sensor_core, "_log_info", entries["info"].append)
     monkeypatch.setattr(sensor_core, "_log_warning", entries["warning"].append)
@@ -74,7 +77,7 @@ def _capture_sensor_logs(monkeypatch):
     return entries
 
 
-def test_real_start_returns_false_when_roscore_process_fails_to_launch(monkeypatch):
+def test_real_start_returns_false_when_roscore_process_fails_to_launch(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _build_manager()
     manager._runtime = SimpleNamespace(cmd=lambda _cmd: None, rosrun=lambda _pkg, _launch: None)
     manager._active_sensor_nodes = lambda: [("sensorgps", "pkg", "launch")]
@@ -85,7 +88,7 @@ def test_real_start_returns_false_when_roscore_process_fails_to_launch(monkeypat
     assert manager._roscore is None
 
 
-def test_real_start_returns_false_when_roscore_exits_early(monkeypatch):
+def test_real_start_returns_false_when_roscore_exits_early(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _build_manager()
     manager._runtime = SimpleNamespace(cmd=lambda _cmd: SimpleNamespace(pid=1001, poll=lambda: 1), rosrun=lambda _pkg, _launch: None)
     manager._active_sensor_nodes = lambda: [("sensorgps", "pkg", "launch")]
@@ -96,16 +99,16 @@ def test_real_start_returns_false_when_roscore_exits_early(monkeypatch):
     assert manager._roscore is None
 
 
-def test_real_start_continues_when_roscore_is_alive(monkeypatch):
+def test_real_start_continues_when_roscore_is_alive(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _build_manager()
     manager._active_sensor_nodes = lambda: [("sensorgps", "pkg", "launch")]
     started = {"nodes": 0, "auto_update": 0}
 
-    def rosrun(_pkg, _launch):
+    def rosrun(_pkg: Any, _launch: Any) -> Any:
         started["nodes"] += 1
         return SimpleNamespace(pid=2001)
 
-    def start_auto_update():
+    def start_auto_update() -> None:
         started["auto_update"] += 1
 
     manager._runtime = SimpleNamespace(
@@ -121,7 +124,7 @@ def test_real_start_continues_when_roscore_is_alive(monkeypatch):
     assert manager._nodes["sensorgps"].pid == 2001
 
 
-def test_real_start_returns_false_when_sensor_node_fails_to_launch(monkeypatch):
+def test_real_start_returns_false_when_sensor_node_fails_to_launch(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _build_manager()
     manager._active_sensor_nodes = lambda: [("sensorgps", "pkg", "launch")]
     cleanup = {"stopped": 0, "auto_update": 0}
@@ -140,7 +143,7 @@ def test_real_start_returns_false_when_sensor_node_fails_to_launch(monkeypatch):
     assert manager._nodes == {}
 
 
-def test_real_start_returns_false_when_sensor_node_exits_early(monkeypatch):
+def test_real_start_returns_false_when_sensor_node_exits_early(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _build_manager()
     manager._active_sensor_nodes = lambda: [("sensorgps", "pkg", "launch")]
     cleanup = {"stopped": 0, "auto_update": 0}
@@ -161,7 +164,7 @@ def test_real_start_returns_false_when_sensor_node_exits_early(monkeypatch):
     assert any("exited early" in message for message in logs["error"])
 
 
-def test_real_start_rejects_invalid_ros_environment(monkeypatch):
+def test_real_start_rejects_invalid_ros_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _build_manager()
     manager._active_sensor_nodes = lambda: [("sensorgps", "pkg", "launch")]
     manager._runtime = SimpleNamespace(
@@ -176,7 +179,7 @@ def test_real_start_rejects_invalid_ros_environment(monkeypatch):
     assert logs["error"] == ["bad ROS environment"]
 
 
-def test_real_start_is_idempotent_when_ros_processes_are_alive(monkeypatch):
+def test_real_start_is_idempotent_when_ros_processes_are_alive(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _build_manager()
     manager._roscore = FakeProcess(1002)
     manager._nodes = {"sensorgps": FakeProcess(2001)}
@@ -196,7 +199,7 @@ def test_real_start_is_idempotent_when_ros_processes_are_alive(monkeypatch):
     assert started == {"roscore": 0, "nodes": 0, "auto_update": 1}
 
 
-def test_real_start_restarts_only_stale_node_references(monkeypatch):
+def test_real_start_restarts_only_stale_node_references(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _build_manager()
     manager._roscore = FakeProcess(1002)
     manager._nodes = {
@@ -209,7 +212,7 @@ def test_real_start_restarts_only_stale_node_references(monkeypatch):
     ]
     started = {"nodes": []}
 
-    def rosrun(pkg, launch):
+    def rosrun(pkg: Any, launch: Any) -> Any:
         started["nodes"].append((pkg, launch))
         return FakeProcess(3001)
 
@@ -226,7 +229,7 @@ def test_real_start_restarts_only_stale_node_references(monkeypatch):
     assert manager._nodes["camera_publisher"].pid == 3001
 
 
-def test_record_returns_false_when_recorder_process_fails():
+def test_record_returns_false_when_recorder_process_fails() -> None:
     manager = _build_manager()
     manager._mode = "real"
     manager._cmd_locks = {"record": threading.Lock()}
@@ -238,7 +241,7 @@ def test_record_returns_false_when_recorder_process_fails():
     assert "kitti_recorder" not in manager._nodes
 
 
-def test_replay_returns_false_when_subprocess_spawn_fails():
+def test_replay_returns_false_when_subprocess_spawn_fails() -> None:
     manager = _build_manager()
     manager._mode = "real"
     manager._cmd_locks = {"replay": threading.Lock()}
@@ -252,7 +255,7 @@ def test_replay_returns_false_when_subprocess_spawn_fails():
     assert manager._replay_proc is None
 
 
-def test_record_logs_start_and_success(monkeypatch):
+def test_record_logs_start_and_success(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _build_manager()
     manager._mode = "real"
     manager._cmd_locks = {"record": threading.Lock()}
@@ -271,7 +274,7 @@ def test_record_logs_start_and_success(monkeypatch):
     assert logs["error"] == []
 
 
-def test_record_refuses_to_start_when_bridge_is_unavailable(monkeypatch):
+def test_record_refuses_to_start_when_bridge_is_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _build_manager()
     manager._mode = "real"
     manager._cmd_locks = {"record": threading.Lock()}
@@ -291,7 +294,7 @@ def test_record_refuses_to_start_when_bridge_is_unavailable(monkeypatch):
     assert logs["error"] == ["Refusing to start recording because ROS bridge is unavailable"]
 
 
-def test_record_stops_recorder_when_bridge_drops_during_start(monkeypatch):
+def test_record_stops_recorder_when_bridge_drops_during_start(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _build_manager()
     manager._mode = "real"
     manager._cmd_locks = {"record": threading.Lock()}
@@ -316,7 +319,7 @@ def test_record_stops_recorder_when_bridge_drops_during_start(monkeypatch):
     assert logs["error"] == ["Recording bridge became unavailable while starting recorder"]
 
 
-def test_record_allows_start_when_bridge_disabled(monkeypatch):
+def test_record_allows_start_when_bridge_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _build_manager()
     manager._mode = "real"
     manager._cmd_locks = {"record": threading.Lock()}
@@ -335,7 +338,7 @@ def test_record_allows_start_when_bridge_disabled(monkeypatch):
     assert logs["error"] == []
 
 
-def test_real_stop_stops_recorder_before_bridge(monkeypatch):
+def test_real_stop_stops_recorder_before_bridge(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _build_manager()
     manager._mode = "real"
     manager._nodes = {
@@ -362,7 +365,7 @@ def test_real_stop_stops_recorder_before_bridge(monkeypatch):
     assert events.index("kill:kitti_recorder:3002") < events.index("shutdown:/gimbal_lift_bridge")
 
 
-def test_start_record_bridge_restarts_unhealthy_session(monkeypatch, tmp_path):
+def test_start_record_bridge_restarts_unhealthy_session(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     manager = _build_manager()
     manager._mode = "real"
     old_bridge = FakeBridge(healthy=False)
@@ -379,19 +382,19 @@ def test_start_record_bridge_restarts_unhealthy_session(monkeypatch, tmp_path):
     created = []
 
     class FakeBridgeSession:
-        def __init__(self, **kwargs):
+        def __init__(self, **kwargs: Any) -> None:
             self.kwargs = kwargs
             self.started = 0
             created.append(self)
 
-        def start(self):
+        def start(self) -> None:
             self.started += 1
             return True
 
-        def close(self):
+        def close(self) -> None:
             pass
 
-        def is_healthy(self):
+        def is_healthy(self) -> Any:
             return True
 
     monkeypatch.setattr(sensor_core, "resolve_bridge_config", lambda: SimpleNamespace(enabled=True))
@@ -405,7 +408,7 @@ def test_start_record_bridge_restarts_unhealthy_session(monkeypatch, tmp_path):
     assert shutdowns == [SensorManagerV2.EXPECTED_ROLE_NODES["bridge"]]
 
 
-def test_stop_record_logs_stop_and_cleanup(monkeypatch):
+def test_stop_record_logs_stop_and_cleanup(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _build_manager()
     manager._mode = "real"
     manager._cmd_locks = {"stop_record": threading.Lock()}
@@ -432,7 +435,7 @@ def test_stop_record_logs_stop_and_cleanup(monkeypatch):
     assert logs["error"] == []
 
 
-def test_replay_logs_start_and_success(monkeypatch):
+def test_replay_logs_start_and_success(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _build_manager()
     manager._mode = "real"
     manager._cmd_locks = {"replay": threading.Lock()}
@@ -452,7 +455,7 @@ def test_replay_logs_start_and_success(monkeypatch):
     assert logs["error"] == []
 
 
-def test_stop_replay_logs_stop_and_cleanup(monkeypatch):
+def test_stop_replay_logs_stop_and_cleanup(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _build_manager()
     manager._mode = "real"
     manager._cmd_locks = {"stop_replay": threading.Lock()}

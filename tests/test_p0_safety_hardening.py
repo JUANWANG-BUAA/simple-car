@@ -1,3 +1,4 @@
+from __future__ import annotations
 import asyncio
 import threading
 import time
@@ -5,6 +6,7 @@ from types import SimpleNamespace
 import sys
 from pathlib import Path
 from unittest.mock import Mock, patch
+from typing import Any
 
 import pytest
 from fastapi import HTTPException
@@ -31,18 +33,18 @@ from base import HardwareSingleton
 
 
 class CountingRLock:
-    def __init__(self):
+    def __init__(self) -> None:
         self._lock = threading.RLock()
         self.enter_count = 0
         self.held_count = 0
 
-    def __enter__(self):
+    def __enter__(self) -> Any:
         self._lock.acquire()
         self.enter_count += 1
         self.held_count += 1
         return self
 
-    def __exit__(self, exc_type, exc, tb):
+    def __exit__(self, exc_type: Any, exc: Exception, tb: Any) -> None:
         self.held_count -= 1
         self._lock.release()
 
@@ -63,10 +65,10 @@ def _build_manager() -> HardwareManager:
 
 
 @pytest.mark.asyncio
-async def test_exec_async_times_out_blocking_call():
+async def test_exec_async_times_out_blocking_call() -> None:
     manager = _build_manager()
 
-    def slow_call():
+    def slow_call() -> None:
         time.sleep(0.2)
 
     with pytest.raises(TimeoutError):
@@ -74,19 +76,19 @@ async def test_exec_async_times_out_blocking_call():
 
 
 @pytest.mark.asyncio
-async def test_exec_async_keeps_blocking_operations_serialized_after_timeout():
+async def test_exec_async_keeps_blocking_operations_serialized_after_timeout() -> None:
     manager = _build_manager()
     entered = threading.Event()
     release = threading.Event()
     order = []
 
-    def slow_call():
+    def slow_call() -> None:
         order.append("slow_enter")
         entered.set()
         release.wait(timeout=1.0)
         order.append("slow_exit")
 
-    def fast_call():
+    def fast_call() -> Any:
         order.append("fast_enter")
         return True
 
@@ -114,7 +116,7 @@ async def test_exec_async_keeps_blocking_operations_serialized_after_timeout():
 
 
 @pytest.mark.asyncio
-async def test_emergency_stop_bypasses_operation_lock():
+async def test_emergency_stop_bypasses_operation_lock() -> None:
     manager = _build_manager()
     stops = []
 
@@ -132,14 +134,14 @@ async def test_emergency_stop_bypasses_operation_lock():
     assert stops == ["chassis", "gimbal", "lift"]
 
 
-def test_request_shutdown_is_single_owner():
+def test_request_shutdown_is_single_owner() -> None:
     manager = _build_manager()
 
     assert manager.request_shutdown() is True
     assert manager.request_shutdown() is False
 
 
-def test_signal_handler_only_requests_shutdown(monkeypatch):
+def test_signal_handler_only_requests_shutdown(monkeypatch: pytest.MonkeyPatch) -> None:
     """SIGBREAK handler: sets event + calls callback + os._exit (mocked)."""
     import os as _os
 
@@ -157,7 +159,7 @@ def test_signal_handler_only_requests_shutdown(monkeypatch):
     cleanup._shutdown_requested.clear()
 
 
-def test_resolve_static_asset_rejects_path_traversal(monkeypatch):
+def test_resolve_static_asset_rejects_path_traversal(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("web_backend.app.main.static_path", Path(__file__).resolve().parents[1] / "web_backend" / "app" / "static")
 
     with pytest.raises(HTTPException) as exc_info:
@@ -166,7 +168,7 @@ def test_resolve_static_asset_rejects_path_traversal(monkeypatch):
     assert exc_info.value.status_code == 403
 
 
-def test_get_allowed_origins_defaults_and_env(monkeypatch):
+def test_get_allowed_origins_defaults_and_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("SIMPLECAR_ALLOWED_ORIGINS", raising=False)
     defaults = _get_allowed_origins()
     assert "http://localhost:5173" in defaults
@@ -175,7 +177,7 @@ def test_get_allowed_origins_defaults_and_env(monkeypatch):
     assert _get_allowed_origins() == ["http://a.test", "http://b.test"]
 
 
-def test_lift_query_returns_on_response_event_without_fixed_sleep():
+def test_lift_query_returns_on_response_event_without_fixed_sleep() -> None:
     ctrl = object.__new__(LiftController)
     ctrl.simulation = False
     ctrl._lock = threading.RLock()
@@ -184,8 +186,8 @@ def test_lift_query_returns_on_response_event_without_fixed_sleep():
     ctrl._position = 123456
     ctrl._query_response_event = threading.Event()
 
-    def delayed_response(*_args, **_kwargs):
-        def _wake():
+    def delayed_response(*_args: Any, **_kwargs: Any) -> Any:
+        def _wake() -> None:
             time.sleep(0.02)
             ctrl._query_response_event.set()
 
@@ -202,7 +204,7 @@ def test_lift_query_returns_on_response_event_without_fixed_sleep():
     assert elapsed < ControlParams.QUERY_TIMEOUT / 2
 
 
-def test_chassis_send_control_uses_single_atomic_lock_scope():
+def test_chassis_send_control_uses_single_atomic_lock_scope() -> None:
     ctrl = object.__new__(ChassisController)
     ctrl._lock = CountingRLock()
     ctrl._alive_counter = 0
@@ -224,7 +226,7 @@ def test_chassis_send_control_uses_single_atomic_lock_scope():
     assert ctrl._last_state["gear"] == Gear.D
 
 
-def test_chassis_parse_updates_are_lock_protected():
+def test_chassis_parse_updates_are_lock_protected() -> None:
     ctrl = object.__new__(ChassisController)
     ctrl._lock = CountingRLock()
     ctrl.battery = {}
@@ -237,7 +239,7 @@ def test_chassis_parse_updates_are_lock_protected():
     assert ctrl._lock.enter_count == 2
 
 
-def test_damiao_stop_calls_set_pos_vel_while_lock_is_held():
+def test_damiao_stop_calls_set_pos_vel_while_lock_is_held() -> None:
     ctrl = object.__new__(MotorController)
     ctrl._lock = CountingRLock()
     ctrl._enabled = True
@@ -246,7 +248,7 @@ def test_damiao_stop_calls_set_pos_vel_while_lock_is_held():
     ctrl.motors = {0x001: motor, 0x701: motor}
     calls = []
 
-    def fake_set_pos_vel(motor_id, position, velocity):
+    def fake_set_pos_vel(motor_id: Any, position: int, velocity: float) -> Any:
         calls.append((motor_id, position, velocity, ctrl._lock.held_count))
         return True
 
@@ -256,7 +258,7 @@ def test_damiao_stop_calls_set_pos_vel_while_lock_is_held():
     assert calls == [(0x001, 1.23, 0, 1)]
 
 
-def test_orchestrator_stopped_uses_event():
+def test_orchestrator_stopped_uses_event() -> None:
     orch = Orchestrator()
 
     assert hasattr(orch._stopped, "is_set")
@@ -267,9 +269,7 @@ def test_orchestrator_stopped_uses_event():
     assert orch._stopped.is_set() is True
 
 
-def test_orchestrator_gimbal_positioning_tolerates_missing_feedback_until_recovered(
-    monkeypatch,
-):
+def test_orchestrator_gimbal_positioning_tolerates_missing_feedback_until_recovered(monkeypatch: pytest.MonkeyPatch) -> None:
     orch = Orchestrator(
         logger=SimpleNamespace(
             info=lambda *_args, **_kwargs: None,
@@ -315,9 +315,7 @@ def test_orchestrator_gimbal_positioning_tolerates_missing_feedback_until_recove
     assert commands
 
 
-def test_orchestrator_gimbal_positioning_times_out_cleanly_on_missing_feedback(
-    monkeypatch,
-):
+def test_orchestrator_gimbal_positioning_times_out_cleanly_on_missing_feedback(monkeypatch: pytest.MonkeyPatch) -> None:
     orch = Orchestrator(
         logger=SimpleNamespace(
             info=lambda *_args, **_kwargs: None,
@@ -354,7 +352,7 @@ def test_orchestrator_gimbal_positioning_times_out_cleanly_on_missing_feedback(
     assert commands
 
 
-def test_hardware_mode_policy_defaults_by_platform(monkeypatch):
+def test_hardware_mode_policy_defaults_by_platform(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("SIMPLECAR_HARDWARE_MODE", raising=False)
 
     monkeypatch.setattr("web_backend.app.core.hardware_mode.platform.system", lambda: "Windows")
@@ -376,14 +374,14 @@ def test_hardware_mode_policy_defaults_by_platform(monkeypatch):
     assert policy.auto_sim_fallback is True
 
 
-def test_hardware_singleton_defaults_to_simulation_on_macos(monkeypatch):
+def test_hardware_singleton_defaults_to_simulation_on_macos(monkeypatch: pytest.MonkeyPatch) -> None:
     class DemoSingleton(HardwareSingleton):
         _instance = None
         _lock = threading.Lock()
         created_with = []
 
         @classmethod
-        def _create_controller(cls, simulation: bool):
+        def _create_controller(cls, simulation: bool) -> Any:
             cls.created_with.append(simulation)
             return SimpleNamespace(close=lambda: None)
 
@@ -396,7 +394,7 @@ def test_hardware_singleton_defaults_to_simulation_on_macos(monkeypatch):
         DemoSingleton.close()
 
 
-def test_hardware_mode_policy_real_strict_and_invalid(monkeypatch):
+def test_hardware_mode_policy_real_strict_and_invalid(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SIMPLECAR_HARDWARE_MODE", "real-strict")
     policy = resolve_hardware_mode_policy()
     assert policy.mode == "real-strict"
@@ -408,7 +406,7 @@ def test_hardware_mode_policy_real_strict_and_invalid(monkeypatch):
         resolve_hardware_mode_policy()
 
 
-def test_real_strict_mode_requires_auth_token(monkeypatch):
+def test_real_strict_mode_requires_auth_token(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SIMPLECAR_HARDWARE_MODE", "real-strict")
     monkeypatch.delenv("SIMPLECAR_AUTH_TOKEN", raising=False)
 
@@ -419,7 +417,7 @@ def test_real_strict_mode_requires_auth_token(monkeypatch):
         ensure_auth_configuration()
 
 
-def test_lift_close_defaults_to_safe_no_disable(monkeypatch):
+def test_lift_close_defaults_to_safe_no_disable(monkeypatch: pytest.MonkeyPatch) -> None:
     ctrl = object.__new__(LiftController)
     ctrl.simulation = True
     ctrl.log = SimpleNamespace(info=lambda *_args, **_kwargs: None)
@@ -435,7 +433,7 @@ def test_lift_close_defaults_to_safe_no_disable(monkeypatch):
     assert disabled == []
 
 
-def test_lift_sim_loop_clamps_position_limits():
+def test_lift_sim_loop_clamps_position_limits() -> None:
     ctrl = object.__new__(LiftController)
     ctrl._lock = threading.RLock()
     ctrl._running = threading.Event()
@@ -455,7 +453,7 @@ def test_lift_sim_loop_clamps_position_limits():
 
 
 @patch("subprocess.run")
-def test_chassis_can_init_can_fail_without_silent_simulation(mock_subprocess_run):
+def test_chassis_can_init_can_fail_without_silent_simulation(mock_subprocess_run: Any) -> None:
     mock_subprocess_run.return_value = Mock(returncode=1, stdout="")
 
     with pytest.raises(RuntimeError, match="CAN initialization failed"):
@@ -464,7 +462,7 @@ def test_chassis_can_init_can_fail_without_silent_simulation(mock_subprocess_run
 
 @patch("lift.controller.platform.system", return_value="Linux")
 @patch("subprocess.run")
-def test_lift_can_init_can_fail_without_silent_simulation(mock_subprocess_run, _mock_platform):
+def test_lift_can_init_can_fail_without_silent_simulation(mock_subprocess_run: Any, _mock_platform: Any) -> None:
     mock_subprocess_run.return_value = Mock(returncode=1, stdout="")
 
     with pytest.raises(RuntimeError, match="CAN initialization failed"):
@@ -472,7 +470,7 @@ def test_lift_can_init_can_fail_without_silent_simulation(mock_subprocess_run, _
 
 
 @patch("subprocess.run")
-def test_damiao_can_init_can_fail_without_silent_simulation(mock_subprocess_run):
+def test_damiao_can_init_can_fail_without_silent_simulation(mock_subprocess_run: Any) -> None:
     mock_subprocess_run.return_value = Mock(returncode=1, stdout="")
     motor_cfg = [SimpleNamespace(motor_type=DM_Motor_Type.DM10010L, mode=Control_Mode.POS_VEL_MODE, can_id=0x001, mst_id=0x701)]
 

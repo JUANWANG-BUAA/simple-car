@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from __future__ import annotations
 """
 毕业论文学实验脚本 - 系统稳定性与性能评估
 =============================================
@@ -10,6 +11,7 @@
 
 输出用于论文实验章节的表格和图表数据。
 """
+from typing import Any
 
 import time
 import json
@@ -37,12 +39,12 @@ NULL_OUTPUT = io.StringIO()
 
 class suppress_noise:
     """抑制CAN调试输出，实验只显示结果"""
-    def __enter__(self):
+    def __enter__(self) -> None:
         self._out = redirect_stdout(io.StringIO())
         self._err = redirect_stderr(io.StringIO())
         self._out.__enter__()
         self._err.__enter__()
-    def __exit__(self, *args):
+    def __exit__(self, *args: Any) -> None:
         self._out.__exit__(*args)
         self._err.__exit__(*args)
 
@@ -50,7 +52,7 @@ class suppress_noise:
 # ============================================================================
 # 实验 A: 命令吞吐量与成功率
 # ============================================================================
-def experiment_a_command_reliability():
+def experiment_a_command_reliability() -> dict[str, Any]:
     """测量各子系统在连续高频操作下的成功率与响应时延"""
     from chassis import chassis, Gear
     from damiao import motors
@@ -147,7 +149,7 @@ def experiment_a_command_reliability():
     # --- A4: 并发压力测试 ---
     print(f"\n[A4] 并发压力测试 ({CONCURRENT_WORKERS} 线程 x {STRESS_COUNT} 操作)...")
 
-    def _stress_worker(_):
+    def _stress_worker(_: Any) -> None:
         for _ in range(STRESS_COUNT // CONCURRENT_WORKERS):
             try:
                 chassis.forward(0.5, 0.05)
@@ -182,7 +184,7 @@ def experiment_a_command_reliability():
 # ============================================================================
 # 实验 B: 定位精度与收敛时间
 # ============================================================================
-def experiment_b_positioning_accuracy():
+def experiment_b_positioning_accuracy() -> dict[str, Any]:
     """测量云台在模拟模式下的定位精度和收敛速度"""
     from damiao import motors
     from lift import lift
@@ -290,7 +292,7 @@ def experiment_b_positioning_accuracy():
 # ============================================================================
 # 实验 C: 序列编排器性能
 # ============================================================================
-def experiment_c_sequence_timing():
+def experiment_c_sequence_timing() -> dict[str, Any]:
     """测量编排器的加载性能、验证效率和异常检测能力"""
     from orchestrator.core import Orchestrator
     from web_backend.app.services.sequence_validation import (
@@ -423,7 +425,7 @@ def experiment_c_sequence_timing():
 # ============================================================================
 # 实验 D: 长时运行稳定性
 # ============================================================================
-def experiment_d_long_running_stability():
+def experiment_d_long_running_stability() -> dict[str, Any]:
     """长时间持续运行测试，检测性能退化"""
     from chassis import chassis
     from damiao import motors
@@ -508,7 +510,7 @@ def experiment_d_long_running_stability():
 # ============================================================================
 # 汇总报告
 # ============================================================================
-def generate_thesis_report(all_results):
+def generate_thesis_report(all_results: Any) -> None:
     """生成论文格式的实验数据汇总"""
     print()
     print()

@@ -1,11 +1,10 @@
-"""
-达妙电机枚举类型
-"""
+"""Damiao motor type and control mode enumerations."""
+from __future__ import annotations
 from enum import IntEnum
 
 
 class DM_Motor_Type(IntEnum):
-    """电机类型"""
+    """Motor type."""
     DM3507 = 0
     DM4310 = 1
     DM4310_48V = 2
@@ -23,7 +22,7 @@ class DM_Motor_Type(IntEnum):
 
 
 class Control_Mode(IntEnum):
-    """控制模式"""
+    """Control mode."""
     MIT_MODE = 0x000
     POS_VEL_MODE = 0x100
     VEL_MODE = 0x200

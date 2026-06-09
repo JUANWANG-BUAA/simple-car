@@ -1,7 +1,9 @@
 """Shared sequence validation helpers for HTTP/WebSocket/Orchestrator."""
 
+from __future__ import annotations
+
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any
 
 # Sequence numeric boundaries (aligned with current hardware constraints)
 CHASSIS_SPEED_MIN = 0.0
@@ -50,7 +52,7 @@ def normalize_sequence_filename(
     return normalized
 
 
-def _require_dict(value: Any, field: str) -> Dict[str, Any]:
+def _require_dict(value: Any, field: str) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise ValueError(f"{field} must be an object")
     return value
@@ -63,7 +65,7 @@ def _require_number(value: Any, field: str) -> float:
 
 
 def _get_number(
-    obj: Dict[str, Any],
+    obj: dict[str, Any],
     key: str,
     field: str,
     default: float,
@@ -78,7 +80,7 @@ def _ensure_range(value: float, field: str, lower: float, upper: float) -> float
     return value
 
 
-def validate_and_normalize_sequence_data(data: Any) -> List[Dict[str, Any]]:
+def validate_and_normalize_sequence_data(data: Any) -> list[dict[str, Any]]:
     """Validate sequence payload and return a normalized timeline.
 
     Normalized point shape:
@@ -97,7 +99,7 @@ def validate_and_normalize_sequence_data(data: Any) -> List[Dict[str, Any]]:
     if not timeline_raw:
         raise ValueError("timeline must not be empty")
 
-    normalized: List[Dict[str, Any]] = []
+    normalized: list[dict[str, Any]] = []
     prev_time: float | None = None
 
     for idx, point_raw in enumerate(timeline_raw):

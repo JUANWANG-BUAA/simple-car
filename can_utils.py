@@ -1,12 +1,13 @@
-"""
-CAN bus utility functions shared across chassis/damiao/lift controllers.
+"""CAN bus utility functions shared across chassis/damiao/lift controllers.
 
 Consolidates repeated ip-link setup, Bus creation, and auto-simulation fallback.
 """
 
+from __future__ import annotations
+
 import time
 import subprocess
-from typing import Optional, Tuple
+from typing import Any
 from can import Bus, Message
 
 
@@ -26,14 +27,12 @@ def bring_up_can_interface(
     Raises:
         RuntimeError: If the interface doesn't exist or bring-up fails.
     """
-    # Verify the interface exists
     result = subprocess.run(
         ["ip", "link", "show", channel], capture_output=True, text=True
     )
     if result.returncode != 0:
         raise RuntimeError(f"CAN interface {channel} not found")
 
-    # Bring down → configure → bring up
     subprocess.run(
         ["sudo", "ip", "link", "set", channel, "down"],
         capture_output=True,
@@ -66,9 +65,9 @@ def init_can_with_fallback(
     channel: str,
     bitrate: int,
     auto_sim_fallback: bool,
-    log,  # Accepts .info()/.warning()/.error()
+    log: Any,
     check: bool = False,
-) -> Tuple[Optional[Bus], bool]:
+) -> tuple[Bus | None, bool]:
     """Initialize CAN bus with automatic simulation fallback.
 
     Returns:
@@ -88,7 +87,9 @@ def init_can_with_fallback(
         return None, True
 
 
-def throttle_error_log(log, last_log_time: float, message: str, interval: float = 1.0) -> float:
+def throttle_error_log(
+    log: Any, last_log_time: float, message: str, interval: float = 1.0
+) -> float:
     """Rate-limit error/warning log messages to at most once per ``interval`` seconds.
 
     Returns the updated ``last_log_time`` (or the original value if throttled).
@@ -101,7 +102,13 @@ def throttle_error_log(log, last_log_time: float, message: str, interval: float 
     return last_log_time
 
 
-def send_can_frame(bus, log, can_id: int, data, extended: bool = False) -> bool:
+def send_can_frame(
+    bus: Bus | None,
+    log: Any,
+    can_id: int,
+    data: list[int] | bytes,
+    extended: bool = False,
+) -> bool:
     """Send a CAN frame via ``bus``.  In simulation mode (bus is None) just logs and
     returns True.  Returns ``True`` on success, ``False`` on send failure.
     """

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from __future__ import annotations
 """Comprehensive shutdown and cleanup tests for SimpleCar.
 
 Covers:
@@ -10,6 +11,7 @@ Covers:
 - Sensor updater thread join timeouts
 - Cleanup module signal handler registration
 """
+from typing import Any
 
 import asyncio
 import sys
@@ -41,7 +43,7 @@ from web_backend.app.core.hardware import HardwareManager  # noqa: E402
 
 
 @pytest.mark.asyncio
-async def test_broadcast_service_double_stop_is_safe():
+async def test_broadcast_service_double_stop_is_safe() -> None:
     """Stopping an already-stopped service should be a no-op."""
     svc = CallbackBroadcastService[int](
         interval=0.05,
@@ -50,7 +52,7 @@ async def test_broadcast_service_double_stop_is_safe():
         error_backoff=0.1,
     )
 
-    async def producer():
+    async def producer() -> Any:
         return 42
 
     svc.start(producer)
@@ -60,7 +62,7 @@ async def test_broadcast_service_double_stop_is_safe():
 
 
 @pytest.mark.asyncio
-async def test_broadcast_service_stop_cancels_running_task():
+async def test_broadcast_service_stop_cancels_running_task() -> None:
     """stop() should cancel the broadcast loop task and await its completion."""
     svc = CallbackBroadcastService[int](
         interval=0.01,
@@ -71,7 +73,7 @@ async def test_broadcast_service_stop_cancels_running_task():
     started = threading.Event()
     cancelled = threading.Event()
 
-    async def slow_producer():
+    async def slow_producer() -> Any:
         started.set()
         await asyncio.sleep(60)  # would block forever if not cancelled
         return 42
@@ -87,7 +89,7 @@ async def test_broadcast_service_stop_cancels_running_task():
 
 
 @pytest.mark.asyncio
-async def test_broadcast_service_stop_clears_task_reference():
+async def test_broadcast_service_stop_clears_task_reference() -> None:
     """After stop(), _task must be None."""
     svc = CallbackBroadcastService[int](
         interval=0.01,
@@ -96,7 +98,7 @@ async def test_broadcast_service_stop_clears_task_reference():
         error_backoff=0.1,
     )
 
-    async def producer():
+    async def producer() -> Any:
         return 1
 
     svc.start(producer)
@@ -106,7 +108,7 @@ async def test_broadcast_service_stop_clears_task_reference():
 
 
 @pytest.mark.asyncio
-async def test_broadcast_service_callback_timeout_does_not_block_loop():
+async def test_broadcast_service_callback_timeout_does_not_block_loop() -> None:
     svc = CallbackBroadcastService[int](
         interval=0.01,
         callback_error_message="cb_err",
@@ -116,15 +118,15 @@ async def test_broadcast_service_callback_timeout_does_not_block_loop():
     )
 
     class Logger:
-        def __init__(self):
+        def __init__(self) -> None:
             self.errors = []
 
-        def error(self, message):
+        def error(self, message: Any) -> None:
             self.errors.append(message)
 
     logger = Logger()
 
-    async def slow_callback(_payload):
+    async def slow_callback(_payload: Any) -> None:
         await asyncio.sleep(0.2)
 
     svc.register_callback(slow_callback)
@@ -145,59 +147,59 @@ async def test_broadcast_service_callback_timeout_does_not_block_loop():
 class _FakeChassis:
     simulation = True
 
-    def stop(self):
+    def stop(self) -> None:
         pass
 
-    def close(self):
+    def close(self) -> None:
         pass
 
 
 class _FakeMotors:
     simulation = True
 
-    def stop(self):
+    def stop(self) -> None:
         pass
 
-    def close(self):
+    def close(self) -> None:
         pass
 
 
 class _FakeLift:
     simulation = True
 
-    def stop(self):
+    def stop(self) -> None:
         pass
 
-    def close(self):
+    def close(self) -> None:
         pass
 
 
 class _FakeSensorService:
     mode = "simulation"
 
-    def close(self):
+    def close(self) -> None:
         pass
 
 
 class _ModuleLogger:
-    def __init__(self):
+    def __init__(self) -> None:
         self.errors = []
         self.warnings = []
 
-    def module(self, _name):
+    def module(self, _name: str) -> Any:
         return self
 
-    def error(self, message):
+    def error(self, message: Any) -> None:
         self.errors.append(message)
 
-    def warning(self, message):
+    def warning(self, message: Any) -> None:
         self.warnings.append(message)
 
-    def close(self):
+    def close(self) -> None:
         pass
 
 
-def _make_minimal_hardware_manager():
+def _make_minimal_hardware_manager() -> Any:
     """Build a HardwareManager with minimal mock hardware for fast shutdown tests."""
     mgr = object.__new__(HardwareManager)
     mgr._initialized = True
@@ -241,12 +243,12 @@ def _make_minimal_hardware_manager():
 
 
 @pytest.mark.asyncio
-async def test_hardware_shutdown_clean_path():
+async def test_hardware_shutdown_clean_path() -> None:
     """Shutdown with no active connections should complete without error."""
     mgr = _make_minimal_hardware_manager()
 
     # Start broadcast services so they need stopping
-    async def state_producer():
+    async def state_producer() -> Any:
         return {"connected": True}
 
     mgr._broadcast_service.start(state_producer)
@@ -260,7 +262,7 @@ async def test_hardware_shutdown_clean_path():
 
 
 @pytest.mark.asyncio
-async def test_hardware_shutdown_idempotent():
+async def test_hardware_shutdown_idempotent() -> None:
     """Second call to shutdown() must return immediately without re-executing."""
     mgr = _make_minimal_hardware_manager()
 
@@ -272,7 +274,7 @@ async def test_hardware_shutdown_idempotent():
 
 
 @pytest.mark.asyncio
-async def test_hardware_shutdown_with_timeout_on_lock():
+async def test_hardware_shutdown_with_timeout_on_lock() -> None:
     """When operation lock is held, shutdown should proceed after timeout."""
     mgr = _make_minimal_hardware_manager()
     mgr._emergency_timeout = 0.1
@@ -294,11 +296,11 @@ async def test_hardware_shutdown_with_timeout_on_lock():
 
 
 @pytest.mark.asyncio
-async def test_hardware_shutdown_stops_broadcast_services():
+async def test_hardware_shutdown_stops_broadcast_services() -> None:
     """After shutdown, broadcast tasks must be stopped."""
     mgr = _make_minimal_hardware_manager()
 
-    async def producer():
+    async def producer() -> Any:
         return {"test": True}
 
     mgr._broadcast_service.start(producer)
@@ -312,13 +314,13 @@ async def test_hardware_shutdown_stops_broadcast_services():
 
 
 @pytest.mark.asyncio
-async def test_run_blocking_logs_operation_exception():
+async def test_run_blocking_logs_operation_exception() -> None:
     """Blocking operation failures should include operation context in logs."""
     mgr = _make_minimal_hardware_manager()
     logger = _ModuleLogger()
     mgr._logger = logger
 
-    def fail():
+    def fail() -> None:
         raise RuntimeError("hardware boom")
 
     with pytest.raises(RuntimeError, match="hardware boom"):
@@ -337,24 +339,24 @@ async def test_run_blocking_logs_operation_exception():
 class _FastOrchestrator:
     """Orchestrator that finishes immediately."""
 
-    def __init__(self, _sequence_file: str = ""):
+    def __init__(self, _sequence_file: str = "") -> None:
         pass
 
-    def load(self, _sequence_file: str):
+    def load(self, _sequence_file: str) -> Any:
         return None
 
-    def start(self):
+    def start(self) -> None:
         return True
 
-    def stop(self):
+    def stop(self) -> None:
         pass
 
-    def run(self):
+    def run(self) -> None:
         return {"status": "completed", "message": "done"}
 
 
 @pytest.mark.asyncio
-async def test_sequence_service_run_and_stop_cleanly():
+async def test_sequence_service_run_and_stop_cleanly() -> None:
     """Run a fast sequence — it should complete without error."""
     service = SequenceService()
     service._orchestrator = _FastOrchestrator()
@@ -365,7 +367,7 @@ async def test_sequence_service_run_and_stop_cleanly():
 
 
 @pytest.mark.asyncio
-async def test_sequence_service_stop_when_not_running_is_safe():
+async def test_sequence_service_stop_when_not_running_is_safe() -> None:
     """Calling stop() on an idle service must be a no-op."""
     service = SequenceService()
     service._stop_timeout = 1.0
@@ -374,7 +376,7 @@ async def test_sequence_service_stop_when_not_running_is_safe():
 
 
 @pytest.mark.asyncio
-async def test_sequence_service_start_background_then_stop():
+async def test_sequence_service_start_background_then_stop() -> None:
     """start_background + stop must cancel the task cleanly."""
     with patch("web_backend.app.services.sequence.Orchestrator", _FastOrchestrator):
         service = SequenceService()
@@ -393,7 +395,7 @@ async def test_sequence_service_start_background_then_stop():
 
 
 @pytest.mark.asyncio
-async def test_sequence_service_double_start_is_rejected():
+async def test_sequence_service_double_start_is_rejected() -> None:
     """Second start_background while first is running must return False."""
     with patch("web_backend.app.services.sequence.Orchestrator", _FastOrchestrator):
         service = SequenceService()
@@ -407,18 +409,18 @@ async def test_sequence_service_double_start_is_rejected():
 
 
 @pytest.mark.asyncio
-async def test_sequence_service_stop_timeout_on_stuck_run():
+async def test_sequence_service_stop_timeout_on_stuck_run() -> None:
     """When run() blocks for too long, stop() should raise TimeoutError."""
     class _BlockingOrchestrator:
-        def __init__(self, _=""):
+        def __init__(self, _: Any="") -> None:
             pass
-        def load(self, _):
+        def load(self, _: Any) -> Any:
             return None
-        def start(self):
+        def start(self) -> None:
             return True
-        def stop(self):
+        def stop(self) -> None:
             pass
-        def run(self):
+        def run(self) -> None:
             time.sleep(5.0)
             return {"status": "completed"}
 
@@ -439,17 +441,17 @@ async def test_sequence_service_stop_timeout_on_stuck_run():
 
 
 @pytest.mark.asyncio
-async def test_sensor_updater_close_stops_threads():
+async def test_sensor_updater_close_stops_threads() -> None:
     """Updater.close() should stop both status and auto-update threads."""
     from sensor.updater import SensorUpdater
 
     class _FakeOwner:
-        def is_closing_or_closed(self):
+        def is_closing_or_closed(self) -> Any:
             return False
 
-        def status(self):
+        def status(self) -> Any:
             class Status:
-                def to_dict(self):
+                def to_dict(self) -> Any:
                     return {"running": True}
             return Status()
 
@@ -458,7 +460,7 @@ async def test_sensor_updater_close_stops_threads():
         _ros_query = None
         _sim_state = {"roscore": False, "nodes": {}}
 
-        def _sim_get_topics(self, name):
+        def _sim_get_topics(self, name: str) -> Any:
             return []
 
     owner = _FakeOwner()
@@ -481,23 +483,23 @@ async def test_sensor_updater_close_stops_threads():
     assert not updater._auto_update_running
 
 
-def test_sensor_updater_close_idempotent():
+def test_sensor_updater_close_idempotent() -> None:
     """Calling close() twice must not raise."""
     from sensor.updater import SensorUpdater
 
     class _FakeOwner:
-        def is_closing_or_closed(self):
+        def is_closing_or_closed(self) -> Any:
             return False
-        def status(self):
+        def status(self) -> Any:
             class S:
-                def to_dict(self):
+                def to_dict(self) -> Any:
                     return {}
             return S()
         _mode = "simulation"
         _roscore = None
         _ros_query = None
         _sim_state = {"roscore": False, "nodes": {}}
-        def _sim_get_topics(self, n):
+        def _sim_get_topics(self, n: Any) -> Any:
             return []
 
     updater = SensorUpdater(_FakeOwner())
@@ -511,19 +513,19 @@ def test_sensor_updater_close_idempotent():
 # ============================================================
 
 
-def test_cleanup_registers_callback():
+def test_cleanup_registers_callback() -> None:
     """register_cleanup stores the function for later signal dispatch."""
     _shutdown_requested.clear()
     called = []
 
-    def my_cleanup():
+    def my_cleanup() -> None:
         called.append(True)
 
     register_cleanup(my_cleanup)
     assert called == []  # not called yet, only registered
 
 
-def test_cleanup_shutdown_requested_flag():
+def test_cleanup_shutdown_requested_flag() -> None:
     """shutdown_requested() reflects the event state."""
     _shutdown_requested.clear()
     assert not shutdown_requested()
@@ -535,7 +537,7 @@ def test_cleanup_shutdown_requested_flag():
     assert not shutdown_requested()
 
 
-def test_cleanup_setup_is_idempotent():
+def test_cleanup_setup_is_idempotent() -> None:
     """Calling setup() multiple times must not re-register handlers."""
     setup()  # already called at module import
     setup()  # second call — no-op
@@ -548,11 +550,11 @@ def test_cleanup_setup_is_idempotent():
 
 
 @pytest.mark.asyncio
-async def test_shutdown_respects_wait_for_timeout():
+async def test_shutdown_respects_wait_for_timeout() -> None:
     """Simulate lifespan shutdown with a timeout wrapper."""
     shutdown_completed = False
 
-    async def slow_shutdown():
+    async def slow_shutdown() -> None:
         nonlocal shutdown_completed
         await asyncio.sleep(2.0)
         shutdown_completed = True
@@ -564,11 +566,11 @@ async def test_shutdown_respects_wait_for_timeout():
 
 
 @pytest.mark.asyncio
-async def test_shutdown_completes_within_timeout():
+async def test_shutdown_completes_within_timeout() -> None:
     """When shutdown is fast, wait_for should succeed."""
     shutdown_completed = False
 
-    async def fast_shutdown():
+    async def fast_shutdown() -> None:
         nonlocal shutdown_completed
         await asyncio.sleep(0.01)
         shutdown_completed = True
@@ -583,7 +585,7 @@ async def test_shutdown_completes_within_timeout():
 
 
 @pytest.mark.asyncio
-async def test_hardware_request_shutdown_returns_true_once():
+async def test_hardware_request_shutdown_returns_true_once() -> None:
     """request_shutdown() returns True on first call, False on subsequent calls."""
     mgr = _make_minimal_hardware_manager()
 
@@ -601,7 +603,7 @@ async def test_hardware_request_shutdown_returns_true_once():
 # ============================================================
 
 
-def test_sensor_manager_close_is_thread_safe():
+def test_sensor_manager_close_is_thread_safe() -> None:
     """Concurrent close() calls must not cause race conditions."""
     from sensor.core import SensorManagerV2
 
@@ -613,13 +615,13 @@ def test_sensor_manager_close_is_thread_safe():
     manager._cmd_locks = {"stop": threading.Lock()}
     manager._updater = type("Fake", (), {"close": lambda: None})()
 
-    def close_runtime():
+    def close_runtime() -> None:
         pass
     manager._close_runtime = close_runtime
 
     errors = []
 
-    def do_close():
+    def do_close() -> None:
         try:
             manager.close()
         except Exception as e:
@@ -641,7 +643,7 @@ def test_sensor_manager_close_is_thread_safe():
 
 
 @pytest.mark.asyncio
-async def test_emergency_stop_bypasses_operation_lock():
+async def test_emergency_stop_bypasses_operation_lock() -> None:
     """Emergency stop uses use_lock=False, so it must work even when lock is held."""
     mgr = _make_minimal_hardware_manager()
 

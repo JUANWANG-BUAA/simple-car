@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
+from __future__ import annotations
+from typing import Any
 """Regression tests for runtime loop resilience and non-blocking monitoring."""
+import pytest
 
 import sys
 import threading
@@ -15,7 +18,7 @@ from lift.controller import LiftController
 from sensor.system_monitor import get_system_resources
 
 
-def test_chassis_recv_loop_logs_error_and_continues():
+def test_chassis_recv_loop_logs_error_and_continues() -> None:
     ctrl = object.__new__(ChassisController)
     warnings = []
     ctrl.log = SimpleNamespace(
@@ -30,7 +33,7 @@ def test_chassis_recv_loop_logs_error_and_continues():
 
     state = {"count": 0}
 
-    def recv(_timeout):
+    def recv(_timeout: float) -> Any:
         state["count"] += 1
         if state["count"] == 1:
             raise RuntimeError("boom")
@@ -45,7 +48,7 @@ def test_chassis_recv_loop_logs_error_and_continues():
     assert state["count"] == 2
 
 
-def test_damiao_recv_loop_logs_error_and_continues():
+def test_damiao_recv_loop_logs_error_and_continues() -> None:
     ctrl = object.__new__(MotorController)
     warnings = []
     ctrl.log = SimpleNamespace(
@@ -62,7 +65,7 @@ def test_damiao_recv_loop_logs_error_and_continues():
 
     state = {"count": 0}
 
-    def recv(_timeout):
+    def recv(_timeout: float) -> Any:
         state["count"] += 1
         if state["count"] == 1:
             raise RuntimeError("boom")
@@ -77,7 +80,7 @@ def test_damiao_recv_loop_logs_error_and_continues():
     assert state["count"] == 2
 
 
-def test_lift_recv_loop_logs_error_and_continues():
+def test_lift_recv_loop_logs_error_and_continues() -> None:
     ctrl = object.__new__(LiftController)
     warnings = []
     ctrl.log = SimpleNamespace(
@@ -92,7 +95,7 @@ def test_lift_recv_loop_logs_error_and_continues():
 
     state = {"count": 0}
 
-    def recv(_timeout):
+    def recv(_timeout: float) -> Any:
         state["count"] += 1
         if state["count"] == 1:
             raise RuntimeError("boom")
@@ -107,21 +110,21 @@ def test_lift_recv_loop_logs_error_and_continues():
     assert state["count"] == 2
 
 
-def test_system_monitor_uses_non_blocking_cpu_percent(monkeypatch):
+def test_system_monitor_uses_non_blocking_cpu_percent(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = []
 
     class FakePsutil:
         @staticmethod
-        def cpu_percent(interval=None):
+        def cpu_percent(interval: Any=None) -> Any:
             calls.append(interval)
             return 12.5
 
         @staticmethod
-        def virtual_memory():
+        def virtual_memory() -> Any:
             return SimpleNamespace(used=8 * 1024**3, total=16 * 1024**3, percent=50.0)
 
         @staticmethod
-        def disk_usage(_path):
+        def disk_usage(_path: str) -> Any:
             return SimpleNamespace(used=100 * 1024**3, total=200 * 1024**3, percent=50.0)
 
     monkeypatch.setattr("sensor.system_monitor.psutil", FakePsutil)
@@ -132,20 +135,20 @@ def test_system_monitor_uses_non_blocking_cpu_percent(monkeypatch):
     assert resources.cpu_percent == 12.5
 
 
-def test_system_monitor_falls_back_to_shutil_disk_usage(monkeypatch):
+def test_system_monitor_falls_back_to_shutil_disk_usage(monkeypatch: pytest.MonkeyPatch) -> None:
     disk_paths = []
 
     class FakePsutil:
         @staticmethod
-        def cpu_percent(interval=None):
+        def cpu_percent(interval: Any=None) -> Any:
             return 12.5
 
         @staticmethod
-        def virtual_memory():
+        def virtual_memory() -> Any:
             return SimpleNamespace(used=8 * 1024**3, total=16 * 1024**3, percent=50.0)
 
         @staticmethod
-        def disk_usage(path):
+        def disk_usage(path: str) -> None:
             disk_paths.append(path)
             raise SystemError("argument 1 (impossible<bad format char>)")
 

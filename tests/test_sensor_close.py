@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
+from __future__ import annotations
 """Regression tests for sensor close()/__del__ idempotency."""
+from typing import Any
+import pytest
 
 import sys
 import threading
@@ -10,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sensor.core import SensorManagerV2
 
 
-def _build_manager():
+def _build_manager() -> Any:
     manager = object.__new__(SensorManagerV2)
     manager._lock = threading.RLock()
     manager._close_lock = threading.Lock()
@@ -20,11 +23,11 @@ def _build_manager():
     return manager
 
 
-def test_close_is_idempotent():
+def test_close_is_idempotent() -> None:
     manager = _build_manager()
     calls = {"runtime_close": 0, "updater": 0}
 
-    def close_runtime():
+    def close_runtime() -> None:
         calls["runtime_close"] += 1
 
     manager._close_runtime = close_runtime
@@ -38,11 +41,11 @@ def test_close_is_idempotent():
     assert manager._closed is True
 
 
-def test_del_delegates_to_close_once():
+def test_del_delegates_to_close_once() -> None:
     manager = _build_manager()
     calls = {"close": 0}
 
-    def close():
+    def close() -> None:
         calls["close"] += 1
 
     manager.close = close
@@ -52,7 +55,7 @@ def test_del_delegates_to_close_once():
     assert calls["close"] == 1
 
 
-def test_close_skips_half_initialized_manager_without_warnings(monkeypatch):
+def test_close_skips_half_initialized_manager_without_warnings(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = object.__new__(SensorManagerV2)
     manager._closed = False
     manager._closing = False
@@ -67,12 +70,12 @@ def test_close_skips_half_initialized_manager_without_warnings(monkeypatch):
     assert warnings == []
 
 
-def test_close_is_single_owner_under_concurrency():
+def test_close_is_single_owner_under_concurrency() -> None:
     manager = _build_manager()
     gate = threading.Event()
     calls = {"runtime_close": 0}
 
-    def close_runtime():
+    def close_runtime() -> None:
         calls["runtime_close"] += 1
         gate.wait(timeout=1)
 

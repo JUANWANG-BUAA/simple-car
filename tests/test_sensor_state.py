@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
+from __future__ import annotations
+from typing import Any
 """Regression tests for sensor state snapshot assembly."""
+import pytest
 
 import sys
 import threading
@@ -13,19 +16,19 @@ from sensor.state import SensorStateView
 
 
 class TrackingLock:
-    def __init__(self):
+    def __init__(self) -> None:
         self.entered = False
 
-    def __enter__(self):
+    def __enter__(self) -> Any:
         self.entered = True
         return self
 
-    def __exit__(self, exc_type, exc, tb):
+    def __exit__(self, exc_type: Any, exc: Exception, tb: Any) -> Any:
         self.entered = False
         return False
 
 
-def _base_manager(mode: str):
+def _base_manager(mode: str) -> Any:
     manager = object.__new__(SensorManagerV2)
     manager._lock = threading.RLock()
     manager._mode = mode
@@ -36,7 +39,7 @@ def _base_manager(mode: str):
     return manager
 
 
-def test_sim_status_uses_cached_ros_graph_and_sim_processes(monkeypatch):
+def test_sim_status_uses_cached_ros_graph_and_sim_processes(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _base_manager("simulation")
     manager._state = SensorStateView(manager)
     manager._sim_state = {
@@ -68,7 +71,7 @@ def test_sim_status_uses_cached_ros_graph_and_sim_processes(monkeypatch):
     assert state.record_status == "recording"
 
 
-def test_real_status_uses_cached_ros_graph_and_runtime_processes(monkeypatch):
+def test_real_status_uses_cached_ros_graph_and_runtime_processes(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _base_manager("real")
     manager._state = SensorStateView(manager)
     manager._roscore = SimpleNamespace(pid=100, poll=lambda: None)
@@ -96,7 +99,7 @@ def test_real_status_uses_cached_ros_graph_and_runtime_processes(monkeypatch):
     assert state.bag_files == ["a.bag"]
 
 
-def test_status_runs_expensive_queries_outside_lock(monkeypatch):
+def test_status_runs_expensive_queries_outside_lock(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _base_manager("real")
     manager._state = SensorStateView(manager)
     manager._lock = TrackingLock()
@@ -105,14 +108,14 @@ def test_status_runs_expensive_queries_outside_lock(monkeypatch):
     manager._replay_proc = None
     manager._active_sensor_nodes = lambda: []
 
-    def get_bag_files():
+    def get_bag_files() -> Any:
         assert manager._lock.entered is False
         return ["b.bag"]
 
     manager._file_browser = SimpleNamespace(get_bag_files=get_bag_files)
     monkeypatch.setattr("sensor.state.os.getpgid", lambda pid: pid + 1, raising=False)
 
-    def fake_resources():
+    def fake_resources() -> Any:
         assert manager._lock.entered is False
         return SimpleNamespace(to_dict=lambda: {})
 
@@ -123,7 +126,7 @@ def test_status_runs_expensive_queries_outside_lock(monkeypatch):
     assert state.bag_files == ["b.bag"]
 
 
-def test_status_returns_shutdown_snapshot_while_closing(monkeypatch):
+def test_status_returns_shutdown_snapshot_while_closing(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _base_manager("real")
     manager._state = SensorStateView(manager)
     manager.is_closing_or_closed = lambda: True

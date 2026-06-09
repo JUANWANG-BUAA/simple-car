@@ -12,7 +12,7 @@ import signal
 import subprocess
 import threading
 import time
-from typing import Callable, Optional
+from typing import Any, Callable
 
 from .utils import _log_error, _log_info, _log_warning
 
@@ -42,28 +42,28 @@ class RecordingBridgeSession:
         py2_executable: str,
         launch_command_builder: Callable[[], str],
         config: BridgeConfig,
-    ):
-        self._project_root = Path(project_root)
-        self._py2_executable = py2_executable
-        self._launch_command_builder = launch_command_builder
-        self._config = config
-        self._server_socket: Optional[socket.socket] = None
-        self._client_socket: Optional[socket.socket] = None
-        self._accept_thread: Optional[threading.Thread] = None
-        self._sample_thread: Optional[threading.Thread] = None
-        self._sidecar_proc: Optional[subprocess.Popen] = None
-        self._sidecar_log_path = (
+    ) -> None:
+        self._project_root: Path = Path(project_root)
+        self._py2_executable: str = py2_executable
+        self._launch_command_builder: Callable[[], str] = launch_command_builder
+        self._config: BridgeConfig = config
+        self._server_socket: socket.socket | None = None
+        self._client_socket: socket.socket | None = None
+        self._accept_thread: threading.Thread | None = None
+        self._sample_thread: threading.Thread | None = None
+        self._sidecar_proc: subprocess.Popen[Any] | None = None
+        self._sidecar_log_path: Path = (
             self._project_root / "log_file" / "sensor_processes" / "gimbal_lift_bridge_sidecar.log"
         )
-        self._running = threading.Event()
-        self._client_ready = threading.Event()
-        self._client_lock = threading.Lock()
-        self._last_sample: Optional[dict] = None
-        self._sample_lock = threading.Lock()
-        self._prev_sample: Optional[dict] = None
+        self._running: threading.Event = threading.Event()
+        self._client_ready: threading.Event = threading.Event()
+        self._client_lock: threading.Lock = threading.Lock()
+        self._last_sample: dict[str, Any] | None = None
+        self._sample_lock: threading.Lock = threading.Lock()
+        self._prev_sample: dict[str, Any] | None = None
 
-    def _load_motion_sources(self):
-        from damiao import motors  # local import to avoid eager CAN dependency during tests
+    def _load_motion_sources(self) -> tuple[Any, Any, Any]:
+        from damiao import motors
         from lift import lift, pulse_to_mm
 
         return motors, lift, pulse_to_mm
@@ -248,7 +248,7 @@ class RecordingBridgeSession:
             elapsed = time.time() - started
             time.sleep(max(0.0, interval - elapsed))
 
-    def _build_sample(self, sample_ts_wall: float) -> dict:
+    def _build_sample(self, sample_ts_wall: float) -> dict[str, Any]:
         motors, lift, pulse_to_mm = self._load_motion_sources()
         gimbal = {
             axis: motors.get_pos(axis) or 0.0
@@ -267,7 +267,7 @@ class RecordingBridgeSession:
             roll_vel = (gimbal["roll"] - prev["roll_deg"]) / dt
             lift_vel = (lift_mm - prev["lift_mm"]) / dt
 
-        sample = {
+        sample: dict[str, Any] = {
             "sample_ts_wall": sample_ts_wall,
             "yaw_deg": float(gimbal["yaw"]),
             "pitch_deg": float(gimbal["pitch"]),
@@ -282,7 +282,7 @@ class RecordingBridgeSession:
         self._prev_sample = sample
         return sample
 
-    def _send_sample(self, sample: dict) -> None:
+    def _send_sample(self, sample: dict[str, Any]) -> None:
         if not self._client_ready.is_set():
             return
         payload = json.dumps(sample, separators=(",", ":")) + "\n"
@@ -317,7 +317,7 @@ class RecordingBridgeSession:
         except OSError:
             pgid = None
 
-        stop_sequence = [
+        stop_sequence: list[tuple[int, float]] = [
             (signal.SIGINT, 2.0),
             (signal.SIGTERM, 2.0),
             (getattr(signal, "SIGKILL", signal.SIGTERM), 1.0),

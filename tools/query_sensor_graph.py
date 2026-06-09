@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
+from __future__ import annotations
+from typing import Any
 import argparse
 
 from sensor.ros_query import RosQueryManager
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description="Query ROS sensor graph via SimpleCar sensor module.")
     parser.add_argument(
         "--ros-path",

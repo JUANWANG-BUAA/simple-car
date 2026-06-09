@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from ..services.sequence_validation import normalize_sequence_filename
 
 
@@ -9,27 +11,27 @@ class PayloadValidationError(ValueError):
     """Raised when a websocket command payload is invalid."""
 
 
-def ensure_data_dict(data: object) -> dict:
+def ensure_data_dict(data: object) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise PayloadValidationError("data must be an object")
     return data
 
 
-def require_string(data: dict, field: str) -> str:
+def require_string(data: dict[str, Any], field: str) -> str:
     value = data.get(field)
     if not isinstance(value, str) or not value.strip():
         raise PayloadValidationError(f"{field} must be a non-empty string")
     return value
 
 
-def require_number(data: dict, field: str) -> float:
+def require_number(data: dict[str, Any], field: str) -> float:
     value = data.get(field)
     if not isinstance(value, (int, float)) or isinstance(value, bool):
         raise PayloadValidationError(f"{field} must be a number")
     return float(value)
 
 
-def optional_number(data: dict, field: str):
+def optional_number(data: dict[str, Any], field: str) -> float | None:
     value = data.get(field)
     if value is None:
         return None
@@ -38,14 +40,14 @@ def optional_number(data: dict, field: str):
     return float(value)
 
 
-def optional_bool(data: dict, field: str, default: bool = False) -> bool:
+def optional_bool(data: dict[str, Any], field: str, default: bool = False) -> bool:
     value = data.get(field, default)
     if not isinstance(value, bool):
         raise PayloadValidationError(f"{field} must be a boolean")
     return value
 
 
-def optional_string(data: dict, field: str):
+def optional_string(data: dict[str, Any], field: str) -> str | None:
     value = data.get(field)
     if value is None:
         return None
@@ -54,14 +56,14 @@ def optional_string(data: dict, field: str):
     return value.strip()
 
 
-def require_dict(data: dict, field: str) -> dict:
+def require_dict(data: dict[str, Any], field: str) -> dict[str, Any]:
     value = data.get(field)
     if not isinstance(value, dict):
         raise PayloadValidationError(f"{field} must be an object")
     return value
 
 
-def validate_gimbal_set_pos(data: dict) -> dict:
+def validate_gimbal_set_pos(data: dict[str, Any]) -> dict[str, Any]:
     axis = require_string(data, "axis")
     if axis not in {"yaw", "pitch", "roll"}:
         raise PayloadValidationError("axis must be one of: yaw, pitch, roll")
@@ -72,11 +74,11 @@ def validate_gimbal_set_pos(data: dict) -> dict:
     }
 
 
-def validate_gimbal_set_multi(data: dict) -> dict:
+def validate_gimbal_set_multi(data: dict[str, Any]) -> dict[str, Any]:
     positions = require_dict(data, "positions")
     if not positions:
         raise PayloadValidationError("positions must not be empty")
-    normalized = {}
+    normalized: dict[str, float] = {}
     for axis, value in positions.items():
         if axis not in {"yaw", "pitch", "roll"}:
             raise PayloadValidationError("positions keys must be yaw, pitch, or roll")
@@ -89,7 +91,7 @@ def validate_gimbal_set_multi(data: dict) -> dict:
     }
 
 
-def validate_lift_move_to(data: dict) -> dict:
+def validate_lift_move_to(data: dict[str, Any]) -> dict[str, Any]:
     speed = data.get("speed")
     if speed is not None and (not isinstance(speed, int) or isinstance(speed, bool)):
         raise PayloadValidationError("speed must be an integer")
@@ -99,20 +101,20 @@ def validate_lift_move_to(data: dict) -> dict:
     }
 
 
-def validate_lift_stop(data: dict) -> dict:
+def validate_lift_stop(data: dict[str, Any]) -> dict[str, Any]:
     return {
         "reason": optional_string(data, "reason"),
     }
 
 
-def validate_recover_level(data: dict) -> dict:
+def validate_recover_level(data: dict[str, Any]) -> dict[str, Any]:
     level = data.get("level", "driver")
     if not isinstance(level, str) or level not in {"driver", "bus"}:
         raise PayloadValidationError("level must be one of: driver, bus")
     return {"level": level}
 
 
-def validate_chassis_move(data: dict) -> dict:
+def validate_chassis_move(data: dict[str, Any]) -> dict[str, Any]:
     direction = require_string(data, "direction")
     if direction not in {"forward", "backward", "stop"}:
         raise PayloadValidationError("direction must be one of: forward, backward, stop")
@@ -123,7 +125,7 @@ def validate_chassis_move(data: dict) -> dict:
     }
 
 
-def validate_sequence_run(data: dict) -> dict:
+def validate_sequence_run(data: dict[str, Any]) -> dict[str, Any]:
     file_name = require_string(data, "file")
     try:
         normalized = normalize_sequence_filename(file_name)
@@ -132,7 +134,7 @@ def validate_sequence_run(data: dict) -> dict:
     return {"file": normalized}
 
 
-def validate_sensor_replay(data: dict) -> dict:
+def validate_sensor_replay(data: dict[str, Any]) -> dict[str, Any]:
     bag_file = data.get("bag_file")
     if bag_file is not None and not isinstance(bag_file, str):
         raise PayloadValidationError("bag_file must be a string")

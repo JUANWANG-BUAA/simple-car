@@ -1,38 +1,38 @@
-"""
-底盘系统配置
-"""
+"""Chassis system configuration."""
 
-# CAN总线配置
-CAN_CHANNEL = 'can2'
-BITRATE = 500000
+from __future__ import annotations
+
+# CAN bus configuration
+CAN_CHANNEL: str = "can2"
+BITRATE: int = 500000
 
 
-# CAN帧ID定义
 class CanId:
-    """CAN ID定义"""
-    TX_CMD_ID = 0x98C4D2D0       # 控制命令发送ID
-    RX_BATTERY_INFO = 0x18C4E1EF  # 电池基本信息
-    RX_BATTERY_FLAG = 0x18C4E2EF  # 电池状态标志
-    RX_WHEEL_FL = 0x18C4D6EF      # 左前轮
-    RX_WHEEL_RL = 0x18C4D7EF      # 左后轮
-    RX_WHEEL_RR = 0x18C4D8EF      # 右后轮
-    RX_WHEEL_FR = 0x18C4D9EF      # 右前轮
+    """CAN ID definitions."""
+
+    TX_CMD_ID: int = 0x98C4D2D0
+    RX_BATTERY_INFO: int = 0x18C4E1EF
+    RX_BATTERY_FLAG: int = 0x18C4E2EF
+    RX_WHEEL_FL: int = 0x18C4D6EF
+    RX_WHEEL_RL: int = 0x18C4D7EF
+    RX_WHEEL_RR: int = 0x18C4D8EF
+    RX_WHEEL_FR: int = 0x18C4D9EF
 
 
-# 控制参数
 class ControlParams:
-    """控制参数"""
-    SPEED_PRECISION = 0.001       # 速度精度 (m/s)
-    STEERING_PRECISION = 0.01     # 转向角精度 (度)
-    STEERING_LIMIT = 32.0         # 转向角软限位 (度)
-    MAX_SPEED_VALUE = 65535       # 最大速度值
-    ALIVE_COUNTER_MAX = 15        # Alive计数器最大值
+    """Control parameters."""
+
+    SPEED_PRECISION: float = 0.001
+    STEERING_PRECISION: float = 0.01
+    STEERING_LIMIT: float = 32.0
+    MAX_SPEED_VALUE: int = 65535
+    ALIVE_COUNTER_MAX: int = 15
 
 
-# 默认值
 class Defaults:
-    """默认参数"""
-    SPEED = 0.5                   # 默认速度 (m/s)
-    STEERING_ANGLE = 15.0         # 默认转向角 (度)
-    DURATION = 1.0                # 默认持续时间 (秒)
-    SEND_INTERVAL = 0.01          # 命令发送间隔 (秒)
+    """Default parameters."""
+
+    SPEED: float = 0.5
+    STEERING_ANGLE: float = 15.0
+    DURATION: float = 1.0
+    SEND_INTERVAL: float = 0.01

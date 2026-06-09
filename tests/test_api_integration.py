@@ -1,8 +1,10 @@
+from __future__ import annotations
 """FastAPI integration tests — HTTP endpoints, WebSocket lifecycle, auth."""
 import sys
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
+from typing import Any
 
 import pytest
 
@@ -13,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 # Build a test app that re-uses the real routers but avoids hardware init
 # ---------------------------------------------------------------------------
 @pytest.fixture(scope="module")
-def mock_hardware():
+def mock_hardware() -> Any:
     hw = MagicMock()
     hw.get_state = AsyncMock()
     hw.emergency_stop = AsyncMock()
@@ -33,7 +35,7 @@ def mock_hardware():
 
 
 @pytest.fixture(scope="module")
-def test_app(mock_hardware):
+def test_app(mock_hardware: MagicMock) -> None:
     with patch(
         "web_backend.app.api.http.get_hardware_manager",
         return_value=mock_hardware,
@@ -69,7 +71,7 @@ def test_app(mock_hardware):
 # HTTP endpoint tests using httpx.AsyncClient
 # ---------------------------------------------------------------------------
 @pytest.mark.asyncio
-async def test_get_auth_status_returns_required_flag(test_app):
+async def test_get_auth_status_returns_required_flag(test_app: FastAPI) -> None:
     import httpx
 
     t = httpx.ASGITransport(app=test_app)
@@ -80,7 +82,7 @@ async def test_get_auth_status_returns_required_flag(test_app):
 
 
 @pytest.mark.asyncio
-async def test_get_state_returns_200(test_app):
+async def test_get_state_returns_200(test_app: FastAPI) -> None:
     import httpx
 
     t = httpx.ASGITransport(app=test_app)
@@ -90,7 +92,7 @@ async def test_get_state_returns_200(test_app):
 
 
 @pytest.mark.asyncio
-async def test_get_state_has_hardware_mode(test_app):
+async def test_get_state_has_hardware_mode(test_app: FastAPI) -> None:
     import httpx
 
     t = httpx.ASGITransport(app=test_app)
@@ -101,7 +103,7 @@ async def test_get_state_has_hardware_mode(test_app):
 
 
 @pytest.mark.asyncio
-async def test_get_state_has_subsystems(test_app):
+async def test_get_state_has_subsystems(test_app: FastAPI) -> None:
     import httpx
 
     t = httpx.ASGITransport(app=test_app)
@@ -114,7 +116,7 @@ async def test_get_state_has_subsystems(test_app):
 
 
 @pytest.mark.asyncio
-async def test_emergency_stop_returns_success(test_app):
+async def test_emergency_stop_returns_success(test_app: FastAPI) -> None:
     import httpx
 
     t = httpx.ASGITransport(app=test_app)
@@ -125,7 +127,7 @@ async def test_emergency_stop_returns_success(test_app):
 
 
 @pytest.mark.asyncio
-async def test_get_logs_returns_list(test_app):
+async def test_get_logs_returns_list(test_app: FastAPI) -> None:
     import httpx
 
     t = httpx.ASGITransport(app=test_app)
@@ -136,7 +138,7 @@ async def test_get_logs_returns_list(test_app):
 
 
 @pytest.mark.asyncio
-async def test_read_log_returns_content(test_app):
+async def test_read_log_returns_content(test_app: FastAPI) -> None:
     import httpx
 
     t = httpx.ASGITransport(app=test_app)
@@ -147,7 +149,7 @@ async def test_read_log_returns_content(test_app):
 
 
 @pytest.mark.asyncio
-async def test_read_log_default_lines(test_app):
+async def test_read_log_default_lines(test_app: FastAPI) -> None:
     import httpx
 
     t = httpx.ASGITransport(app=test_app)
@@ -157,12 +159,12 @@ async def test_read_log_default_lines(test_app):
 
 
 @pytest.mark.asyncio
-async def test_get_log_stream_returns_recent_history(test_app):
+async def test_get_log_stream_returns_recent_history(test_app: FastAPI) -> None:
     import httpx
     from web_backend.app.api import http as http_api
 
     class FakeBroadcaster:
-        def get_recent_logs(self, lines, offset):
+        def get_recent_logs(self, lines: Any, offset: Any) -> Any:
             return {
                 "content": ["latest", "older"],
                 "limit": lines,
@@ -188,7 +190,7 @@ async def test_get_log_stream_returns_recent_history(test_app):
 
 
 @pytest.mark.asyncio
-async def test_get_sequences_returns_list(test_app):
+async def test_get_sequences_returns_list(test_app: FastAPI) -> None:
     import httpx
 
     t = httpx.ASGITransport(app=test_app)
@@ -199,7 +201,7 @@ async def test_get_sequences_returns_list(test_app):
 
 
 @pytest.mark.asyncio
-async def test_get_sequences_logs_invalid_metadata_and_falls_back(test_app, caplog):
+async def test_get_sequences_logs_invalid_metadata_and_falls_back(test_app: FastAPI, caplog: pytest.LogCaptureFixture) -> None:
     import httpx
 
     bad_file = Path(__file__).resolve().parents[1] / "seq_bad_metadata.json"
@@ -220,7 +222,7 @@ async def test_get_sequences_logs_invalid_metadata_and_falls_back(test_app, capl
 
 
 @pytest.mark.asyncio
-async def test_get_sequence_missing_file(test_app):
+async def test_get_sequence_missing_file(test_app: FastAPI) -> None:
     import httpx
 
     t = httpx.ASGITransport(app=test_app)
@@ -230,7 +232,7 @@ async def test_get_sequence_missing_file(test_app):
 
 
 @pytest.mark.asyncio
-async def test_get_sequence_invalid_name(test_app):
+async def test_get_sequence_invalid_name(test_app: FastAPI) -> None:
     import httpx
 
     t = httpx.ASGITransport(app=test_app)
@@ -240,7 +242,7 @@ async def test_get_sequence_invalid_name(test_app):
 
 
 @pytest.mark.asyncio
-async def test_get_sequence_no_file_param(test_app):
+async def test_get_sequence_no_file_param(test_app: FastAPI) -> None:
     import httpx
 
     t = httpx.ASGITransport(app=test_app)
@@ -250,7 +252,7 @@ async def test_get_sequence_no_file_param(test_app):
 
 
 @pytest.mark.asyncio
-async def test_save_sequence_missing_body(test_app):
+async def test_save_sequence_missing_body(test_app: FastAPI) -> None:
     import httpx
 
     t = httpx.ASGITransport(app=test_app)
@@ -260,7 +262,7 @@ async def test_save_sequence_missing_body(test_app):
 
 
 @pytest.mark.asyncio
-async def test_save_sequence_valid(test_app):
+async def test_save_sequence_valid(test_app: FastAPI) -> None:
     import httpx
 
     t = httpx.ASGITransport(app=test_app)
@@ -284,7 +286,7 @@ async def test_save_sequence_valid(test_app):
 
 
 @pytest.mark.asyncio
-async def test_save_sequence_then_retrieve(test_app):
+async def test_save_sequence_then_retrieve(test_app: FastAPI) -> None:
     """Save a sequence and then GET it back."""
     import httpx
 
@@ -312,7 +314,7 @@ async def test_save_sequence_then_retrieve(test_app):
 
 
 @pytest.mark.asyncio
-async def test_save_sequence_path_traversal(test_app):
+async def test_save_sequence_path_traversal(test_app: FastAPI) -> None:
     import httpx
 
     t = httpx.ASGITransport(app=test_app)
@@ -323,7 +325,7 @@ async def test_save_sequence_path_traversal(test_app):
 
 
 @pytest.mark.asyncio
-async def test_cors_preflight(test_app):
+async def test_cors_preflight(test_app: FastAPI) -> None:
     import httpx
 
     t = httpx.ASGITransport(app=test_app)
@@ -339,7 +341,7 @@ async def test_cors_preflight(test_app):
 
 
 @pytest.mark.asyncio
-async def test_unknown_route_returns_404(test_app):
+async def test_unknown_route_returns_404(test_app: FastAPI) -> None:
     import httpx
 
     t = httpx.ASGITransport(app=test_app)
@@ -349,7 +351,7 @@ async def test_unknown_route_returns_404(test_app):
 
 
 @pytest.mark.asyncio
-async def test_http_middleware_logs_unhandled_request_exception(monkeypatch):
+async def test_http_middleware_logs_unhandled_request_exception(monkeypatch: pytest.MonkeyPatch) -> None:
     from web_backend.app import main as main_app
 
     logger = MagicMock()
@@ -359,7 +361,7 @@ async def test_http_middleware_logs_unhandled_request_exception(monkeypatch):
         client=SimpleNamespace(host="127.0.0.1"),
     )
 
-    async def failing_call_next(_request):
+    async def failing_call_next(_request: Any) -> None:
         raise RuntimeError("route boom")
 
     monkeypatch.setattr(main_app, "get_backend_logger", lambda: logger)
@@ -377,7 +379,7 @@ async def test_http_middleware_logs_unhandled_request_exception(monkeypatch):
 # WebSocket integration tests
 # ---------------------------------------------------------------------------
 @pytest.mark.asyncio
-async def test_websocket_connect_and_disconnect(test_app):
+async def test_websocket_connect_and_disconnect(test_app: FastAPI) -> None:
     import httpx
 
     t = httpx.ASGITransport(app=test_app)
@@ -387,7 +389,7 @@ async def test_websocket_connect_and_disconnect(test_app):
 
 
 @pytest.mark.asyncio
-async def test_websocket_connection_refused_on_hw_error(test_app, mock_hardware):
+async def test_websocket_connection_refused_on_hw_error(test_app: FastAPI, mock_hardware: MagicMock) -> None:
     import httpx
 
     mock_hardware.get_state = AsyncMock(side_effect=Exception("not ready"))

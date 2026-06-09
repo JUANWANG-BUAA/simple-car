@@ -1,1 +1,1 @@
-# SimpleCar Web Backend
+"""SimpleCar web backend package."""

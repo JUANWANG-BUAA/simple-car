@@ -1,1 +1,1 @@
-# Services
+"""Backend services package."""

@@ -1,54 +1,45 @@
-"""
-底盘控制模块 - 带全局单例
+"""Chassis control module with global singleton."""
 
-Usage:
-    from chassis import chassis, Gear
+from __future__ import annotations
 
-    # 直接使用单例
-    chassis.forward(speed=0.5, duration=2.0)
-    chassis.turn_left(angle=15, duration=1.0)
-    battery = chassis.get_battery()
-
-    # 里程计功能
-    odom = chassis.get_odometry()  # 获取当前位置
-    print(f"Position: x={odom['x']:.2f}m, y={odom['y']:.2f}m")
-    chassis.reset_odometry()       # 重置里程计
-
-    # 或使用控制器类自定义实例
-    from chassis import ChassisController
-    with ChassisController() as ctrl:
-        ctrl.forward(speed=0.5)
-        odom = ctrl.get_odometry()
-
-里程计说明:
-    - 坐标系：X轴向前为正，Y轴向左为正
-    - 原点：初始化时的位置
-    - 航向角：相对于初始化时的方向（弧度）
-    - 更新频率：50Hz（真实模式）/ 50Hz（仿真模式）
-"""
 import threading
-from typing import Optional, Any
+from typing import Any, ClassVar
 from base import HardwareSingleton
 from .enums import Gear
 from .config import CanId, ControlParams, Defaults, CAN_CHANNEL, BITRATE
-from .controller import ChassisController
+from .controller import (
+    ChassisController,
+    BatteryDict,
+    WheelDict,
+    OdomDict,
+    ControlStateDict,
+)
 
-__all__ = ['Gear', 'CanId', 'ControlParams', 'Defaults', 'CAN_CHANNEL', 'BITRATE',
-           'ChassisController', 'chassis', 'set_chassis_logger', 'configure_chassis_runtime']
+__all__ = [
+    "Gear",
+    "CanId",
+    "ControlParams",
+    "Defaults",
+    "CAN_CHANNEL",
+    "BITRATE",
+    "ChassisController",
+    "chassis",
+    "set_chassis_logger",
+    "configure_chassis_runtime",
+]
 
-
-# ==================== 全局单例 ====================
 
 class _ChassisSingleton(HardwareSingleton):
-    """底盘控制单例包装器（线程安全）"""
-    _instance: Optional[ChassisController] = None
-    _lock = threading.Lock()
-    _logger: Optional[Any] = None
-    _force_simulation: Optional[bool] = None
-    _auto_sim_fallback: bool = True
+    """Thread-safe chassis control singleton wrapper."""
+
+    _instance: ClassVar[ChassisController | None] = None
+    _lock: ClassVar[threading.Lock] = threading.Lock()
+    _logger: ClassVar[Any | None] = None
+    _force_simulation: ClassVar[bool | None] = None
+    _auto_sim_fallback: ClassVar[bool] = True
 
     @classmethod
-    def _create_controller(cls, simulation: bool):
+    def _create_controller(cls, simulation: bool) -> ChassisController:
         return ChassisController(
             simulation=simulation,
             auto_sim_fallback=cls._auto_sim_fallback,
@@ -56,61 +47,62 @@ class _ChassisSingleton(HardwareSingleton):
         )
 
     @classmethod
-    def move(cls, gear, speed, steering_angle=0.0, brake=0):
-        """通用移动控制"""
+    def move(
+        cls,
+        gear: Gear,
+        speed: float,
+        steering_angle: float = 0.0,
+        brake: int = 0,
+    ) -> bool:
         return cls._get_instance().move(gear, speed, steering_angle, brake)
 
     @classmethod
-    def forward(cls, speed=0.5, duration: Optional[float] = None):
-        """前进"""
+    def forward(
+        cls, speed: float = 0.5, duration: float | None = None
+    ) -> None:
         cls._get_instance().forward(speed, duration)
 
     @classmethod
-    def backward(cls, speed=0.5, duration: Optional[float] = None):
-        """后退"""
+    def backward(
+        cls, speed: float = 0.5, duration: float | None = None
+    ) -> None:
         cls._get_instance().backward(speed, duration)
 
     @classmethod
-    def stop(cls, duration: Optional[float] = None):
-        """停止"""
+    def stop(cls, duration: float | None = None) -> None:
         cls._get_instance().stop(duration)
 
     @classmethod
-    def get_battery(cls):
-        """获取电池状态"""
+    def get_battery(cls) -> BatteryDict:
         return cls._get_instance().get_battery()
 
     @classmethod
-    def get_wheels(cls):
-        """获取轮速状态"""
+    def get_wheels(cls) -> WheelDict:
         return cls._get_instance().get_wheels()
 
     @classmethod
-    def get_state(cls):
-        """获取当前状态"""
+    def get_state(cls) -> ControlStateDict:
         return cls._get_instance().get_state()
 
     @classmethod
-    def get_odometry(cls):
+    def get_odometry(cls) -> OdomDict:
         return cls._get_instance().get_odometry()
 
     @classmethod
-    def reset_odometry(cls):
-        """重置里程计"""
+    def reset_odometry(cls) -> None:
         cls._get_instance().reset_odometry()
 
 
-# 导出全局单例
 chassis = _ChassisSingleton
 
 
-def set_chassis_logger(logger):
-    """设置chassis模块的日志接口"""
+def set_chassis_logger(logger: Any) -> None:
     _ChassisSingleton.set_logger(logger)
 
 
-def configure_chassis_runtime(*, force_simulation: Optional[bool], auto_sim_fallback: bool):
-    """Configure singleton runtime mode before first initialization."""
+def configure_chassis_runtime(
+    *, force_simulation: bool | None, auto_sim_fallback: bool
+) -> None:
     _ChassisSingleton.configure_runtime(
         force_simulation=force_simulation,
         auto_sim_fallback=auto_sim_fallback,

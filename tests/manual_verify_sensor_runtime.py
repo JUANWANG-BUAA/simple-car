@@ -7,7 +7,7 @@ import argparse
 import json
 import subprocess
 import time
-from typing import Any, Dict
+from typing import Any
 
 from sensor.core import SensorManagerV2
 
@@ -17,7 +17,7 @@ PROCESS_GREP = (
 )
 
 
-def run_shell(command: str) -> Dict[str, Any]:
+def run_shell(command: str) -> dict[str, Any]:
     result = subprocess.run(
         ["bash", "-lc", command],
         capture_output=True,

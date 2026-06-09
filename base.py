@@ -1,17 +1,18 @@
-"""
-Shared base classes and utilities for SimpleCar hardware modules.
+"""Shared base classes and utilities for SimpleCar hardware modules.
 
 Provides:
   - BaseDummyLog: ANSI-color console fallback logger (parameterized by module name)
   - HardwareSingleton: Generic double-checked-locking singleton for CAN bus modules
 """
 
+from __future__ import annotations
+
 import platform
 import threading
 import time
-from typing import Optional, Any, ClassVar, TypeVar
+from typing import Any, ClassVar, TypeVar
 
-T = TypeVar('T')
+T = TypeVar("T")
 
 
 class HardwareSingleton:
@@ -20,31 +21,12 @@ class HardwareSingleton:
     Subclasses **must** override ``_create_controller()`` to instantiate their
     specific controller class.  Subclasses may add public convenience methods
     that delegate to the controller returned by ``_get_instance()``.
-
-    Usage::
-
-        class _ChassisSingleton(HardwareSingleton):
-            _instance: Optional[ChassisController] = None
-            _lock = threading.Lock()
-            _logger: Optional[Any] = None
-            _force_simulation: Optional[bool] = None
-            _auto_sim_fallback: bool = True
-
-            @classmethod
-            def _create_controller(cls, simulation: bool) -> Any:
-                return ChassisController(
-                    simulation=simulation,
-                    auto_sim_fallback=cls._auto_sim_fallback,
-                    logger=cls._logger,
-                )
-
-        chassis = _ChassisSingleton
     """
 
-    _instance: ClassVar[Optional[Any]] = None
-    _lock: ClassVar = threading.Lock()
-    _logger: ClassVar[Optional[Any]] = None
-    _force_simulation: ClassVar[Optional[bool]] = None
+    _instance: ClassVar[Any | None] = None
+    _lock: ClassVar[threading.Lock] = threading.Lock()
+    _logger: ClassVar[Any | None] = None
+    _force_simulation: ClassVar[bool | None] = None
     _auto_sim_fallback: ClassVar[bool] = True
 
     # ---- subclasses MUST override ----
@@ -57,14 +39,14 @@ class HardwareSingleton:
     # ---- singleton lifecycle (shared) ----
 
     @classmethod
-    def set_logger(cls, logger):
+    def set_logger(cls, logger: Any) -> None:
         """Set the logger interface for this singleton."""
         cls._logger = logger
         if cls._instance:
             cls._instance.log = logger
 
     @classmethod
-    def _get_instance(cls):
+    def _get_instance(cls) -> Any:
         """Double-checked-locking singleton getter."""
         if cls._instance is None:
             with cls._lock:
@@ -72,7 +54,7 @@ class HardwareSingleton:
                     sim = (
                         cls._force_simulation
                         if cls._force_simulation is not None
-                        else platform.system() in {'Windows', 'Darwin'}
+                        else platform.system() in {"Windows", "Darwin"}
                     )
                     cls._instance = cls._create_controller(simulation=sim)
         return cls._instance
@@ -81,10 +63,10 @@ class HardwareSingleton:
     def configure_runtime(
         cls,
         *,
-        force_simulation: Optional[bool],
+        force_simulation: bool | None,
         auto_sim_fallback: bool,
-    ):
-        """Configure runtime mode. Must be called before first ``_get_instance()``."""
+    ) -> None:
+        """Configure runtime mode. Must be called before first ``_get_instance()`` ."""
         with cls._lock:
             if cls._instance is not None:
                 raise RuntimeError(
@@ -94,7 +76,7 @@ class HardwareSingleton:
             cls._auto_sim_fallback = auto_sim_fallback
 
     @classmethod
-    def close(cls):
+    def close(cls) -> None:
         """Close the controller (thread-safe)."""
         with cls._lock:
             if cls._instance:
@@ -110,17 +92,17 @@ class BaseDummyLog:
     """
 
     # ANSI color codes
-    CYAN = "\033[96m"
-    GREEN = "\033[92m"
-    YELLOW = "\033[93m"
-    RED = "\033[91m"
-    MAGENTA = "\033[95m"
-    BLUE = "\033[94m"
-    DIM = "\033[2m"
-    RESET = "\033[0m"
-    BRIGHT_CYAN = "\033[96m"
+    CYAN: ClassVar[str] = "\033[96m"
+    GREEN: ClassVar[str] = "\033[92m"
+    YELLOW: ClassVar[str] = "\033[93m"
+    RED: ClassVar[str] = "\033[91m"
+    MAGENTA: ClassVar[str] = "\033[95m"
+    BLUE: ClassVar[str] = "\033[94m"
+    DIM: ClassVar[str] = "\033[2m"
+    RESET: ClassVar[str] = "\033[0m"
+    BRIGHT_CYAN: ClassVar[str] = "\033[96m"
 
-    def __init__(self, prefix: str = ""):
+    def __init__(self, prefix: str = "") -> None:
         self._prefix = prefix
 
     def info(self, msg: str) -> None:
@@ -152,7 +134,7 @@ class BaseDummyLog:
 class RepeatedLogLimiter:
     """Rate-limit repeated operational logs without hiding state changes."""
 
-    def __init__(self, interval: float = 1.0):
+    def __init__(self, interval: float = 1.0) -> None:
         self.interval = interval
         self._lock = threading.Lock()
         self._slots: dict[str, dict[str, Any]] = {}

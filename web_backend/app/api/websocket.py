@@ -2,7 +2,9 @@
 WebSocket路由 - 处理前端命令和日志流
 """
 
-from typing import Awaitable, Callable, Dict
+from __future__ import annotations
+
+from typing import Any, Awaitable, Callable
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
@@ -34,12 +36,12 @@ log_broadcaster = get_log_broadcaster()
 get_backend_logger = _get_backend_logger
 
 
-def broadcast_ws_log(message: str, msg_type: str = "INFO"):
+def broadcast_ws_log(message: str, msg_type: str = "INFO") -> None:
     _broadcast_ws_log(log_broadcaster, message, msg_type)
 
 
 @router.websocket("/ws")
-async def websocket_endpoint(websocket: WebSocket):
+async def websocket_endpoint(websocket: WebSocket) -> None:
     client_host = websocket.client.host if websocket.client else "unknown"
     logger = get_backend_logger()
     auth_required = is_auth_required()
@@ -115,7 +117,7 @@ async def websocket_endpoint(websocket: WebSocket):
 
 
 @router.websocket("/ws/logs")
-async def log_stream_endpoint(websocket: WebSocket):
+async def log_stream_endpoint(websocket: WebSocket) -> None:
     """日志流 WebSocket 端点 - 实时推送后端日志"""
     if is_auth_required() and not is_token_valid(_extract_websocket_token(websocket)):
         await websocket.accept()
@@ -166,11 +168,11 @@ async def log_stream_endpoint(websocket: WebSocket):
             logger.info("Log stream WebSocket disconnected")
 
 
-CommandHandler = Callable[[WebSocket, dict], Awaitable[None]]
-COMMAND_REGISTRY: Dict[str, CommandHandler] = {}
+CommandHandler = Callable[[WebSocket, dict[str, Any]], Awaitable[None]]
+COMMAND_REGISTRY: dict[str, CommandHandler] = {}
 
 
-def register_command(cmd_type: str):
+def register_command(cmd_type: str) -> Callable[[CommandHandler], CommandHandler]:
     def decorator(handler: CommandHandler) -> CommandHandler:
         COMMAND_REGISTRY[cmd_type] = handler
         return handler
@@ -178,11 +180,11 @@ def register_command(cmd_type: str):
     return decorator
 
 
-async def _send_message(websocket: WebSocket, msg_type: str, data: dict):
+async def _send_message(websocket: WebSocket, msg_type: str, data: dict[str, Any]) -> None:
     await manager.send_personal(websocket, {"type": msg_type, "data": data})
 
 
-async def _send_success_result(websocket: WebSocket, cmd_type: str, success: bool = True):
+async def _send_success_result(websocket: WebSocket, cmd_type: str, success: bool = True) -> None:
     await _send_message(websocket, f"{cmd_type}.result", {"success": success})
 
 
@@ -216,7 +218,7 @@ register_default_commands(
 )
 
 
-async def handle_command(websocket: WebSocket, message: dict):
+async def handle_command(websocket: WebSocket, message: dict[str, Any]) -> None:
     """处理前端命令"""
     cmd_type = message.get("type")
     data = ensure_data_dict(message.get("data") or {})
@@ -237,10 +239,10 @@ async def handle_command(websocket: WebSocket, message: dict):
         await _send_message(websocket, "error", {"message": str(e)})
 
 
-async def run_sequence_task(sequence_file: str):
+async def run_sequence_task(sequence_file: str) -> None:
     """兼容旧测试/旧调用路径的序列后台任务包装。"""
 
-    async def status_callback(update: dict):
+    async def status_callback(update: dict[str, Any]) -> None:
         await manager.broadcast({
             "type": "sequence.update",
             "data": update,

@@ -1,6 +1,9 @@
 """System state snapshot service extracted from HardwareManager."""
 
+from __future__ import annotations
+
 from dataclasses import asdict, dataclass
+from typing import Any
 import time
 
 from lift import pulse_to_mm
@@ -13,7 +16,7 @@ class GimbalState:
     roll: float = 0.0
     enabled: bool = False
 
-    def to_dict(self):
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -23,7 +26,7 @@ class LiftState:
     target_mm: float = 0.0
     enabled: bool = False
 
-    def to_dict(self):
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -38,7 +41,7 @@ class ChassisState:
     odom_y: float = 0.0
     odom_theta: float = 0.0
 
-    def to_dict(self):
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -51,7 +54,7 @@ class SystemState:
     sequence_running: bool = False
     selected_sequence_file: str | None = None
 
-    def to_dict(self):
+    def to_dict(self) -> dict[str, Any]:
         return {
             "gimbal": self.gimbal.to_dict(),
             "lift": self.lift.to_dict(),
@@ -67,9 +70,9 @@ class SystemStateService:
 
     def build_state(
         self,
-        motors,
-        lift,
-        chassis,
+        motors: Any,
+        lift: Any,
+        chassis: Any,
         *,
         sequence_running: bool = False,
         selected_sequence_file: str | None = None,

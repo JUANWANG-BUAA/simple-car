@@ -1,3 +1,5 @@
+from __future__ import annotations
+from typing import Any
 """编排器核心逻辑测试: stop, load, execute_point"""
 import pytest
 import json
@@ -7,20 +9,20 @@ from orchestrator import Orchestrator, Point
 
 
 class TestOrchestratorStop:
-    def test_stop_sets_event(self):
+    def test_stop_sets_event(self) -> None:
         orch = Orchestrator()
         orch._stopped.clear()
         orch.stop()
         assert orch._stopped.is_set()
 
-    def test_stop_does_not_raise_when_running_flag_unset(self):
+    def test_stop_does_not_raise_when_running_flag_unset(self) -> None:
         orch = Orchestrator()
         orch._running = False
         orch.stop()  # should not raise
 
 
 class TestOrchestratorLoad:
-    def test_load_from_file_path(self):
+    def test_load_from_file_path(self) -> None:
         seq_data = {
             "name": "test",
             "description": "load test",
@@ -44,12 +46,12 @@ class TestOrchestratorLoad:
         finally:
             seq_file.unlink(missing_ok=True)
 
-    def test_load_missing_file_raises(self):
+    def test_load_missing_file_raises(self) -> None:
         orch = Orchestrator()
         with pytest.raises((FileNotFoundError, OSError)):
             orch.load("seq_missing_test_file.json")
 
-    def test_load_rejects_absolute_path_outside_project_root(self):
+    def test_load_rejects_absolute_path_outside_project_root(self) -> None:
         orch = Orchestrator()
         outside_file = Path(__file__).resolve().parents[1].parent / "seq_outside_project.json"
         with pytest.raises(ValueError, match="project root"):
@@ -57,7 +59,7 @@ class TestOrchestratorLoad:
 
 
 class TestOrchestratorSpeedCalc:
-    def test_gimbal_speeds_within_limit(self):
+    def test_gimbal_speeds_within_limit(self) -> None:
         orch = Orchestrator()
         start = {"yaw": 0, "pitch": 0, "roll": 0}
         point = Point(time=0.5, car_speed=0, car_direction="forward",
@@ -65,7 +67,7 @@ class TestOrchestratorSpeedCalc:
         speeds = orch._calc_gimbal_speeds(start, point, 0.5)
         assert speeds["yaw"] <= orch.MAX_GIMBAL_VELOCITY_DEG
 
-    def test_lift_speed_within_range(self):
+    def test_lift_speed_within_range(self) -> None:
         from lift import mm_to_pulse
         orch = Orchestrator()
         pulses = mm_to_pulse(500)

@@ -1,4 +1,6 @@
+from __future__ import annotations
 """Regression tests for repeated control-log throttling."""
+from typing import Any
 
 import sys
 import time
@@ -16,32 +18,32 @@ from lift.controller import LiftController  # noqa: E402
 
 
 class MemoryLogger:
-    def __init__(self):
+    def __init__(self) -> None:
         self.info_messages = []
 
-    def info(self, msg: str):
+    def info(self, msg: str) -> None:
         self.info_messages.append(msg)
 
-    def warning(self, _msg: str):
+    def warning(self, _msg: str) -> None:
         pass
 
-    def error(self, _msg: str):
+    def error(self, _msg: str) -> None:
         pass
 
-    def state(self, **_kwargs):
+    def state(self, **_kwargs: Any) -> None:
         pass
 
-    def sensor(self, **_kwargs):
+    def sensor(self, **_kwargs: Any) -> None:
         pass
 
-    def can_tx(self, *_args, **_kwargs):
+    def can_tx(self, *_args: Any, **_kwargs: Any) -> None:
         pass
 
-    def can_rx(self, *_args, **_kwargs):
+    def can_rx(self, *_args: Any, **_kwargs: Any) -> None:
         pass
 
 
-def test_repeated_log_limiter_reports_suppressed_count():
+def test_repeated_log_limiter_reports_suppressed_count() -> None:
     limiter = RepeatedLogLimiter(interval=0.05)
 
     assert limiter.check("move", ("D", 0.1)) == (True, 0)
@@ -51,7 +53,7 @@ def test_repeated_log_limiter_reports_suppressed_count():
     assert limiter.check("move", ("D", 0.1)) == (True, 1)
 
 
-def test_chassis_control_log_is_throttled_for_duplicate_commands():
+def test_chassis_control_log_is_throttled_for_duplicate_commands() -> None:
     logger = MemoryLogger()
     ctrl = ChassisController(simulation=True, logger=logger)
     try:
@@ -71,7 +73,7 @@ def test_chassis_control_log_is_throttled_for_duplicate_commands():
         ctrl.close()
 
 
-def test_lift_move_to_log_is_throttled_for_duplicate_commands():
+def test_lift_move_to_log_is_throttled_for_duplicate_commands() -> None:
     logger = MemoryLogger()
     ctrl = LiftController(simulation=True, logger=logger)
     try:
@@ -91,7 +93,7 @@ def test_lift_move_to_log_is_throttled_for_duplicate_commands():
         ctrl.close()
 
 
-def test_damiao_move_log_is_throttled_for_duplicate_commands():
+def test_damiao_move_log_is_throttled_for_duplicate_commands() -> None:
     logger = MemoryLogger()
     configs = [
         DmActData(DM_Motor_Type.DM10010L, Control_Mode.POS_VEL_MODE, 0x001, 0x701),

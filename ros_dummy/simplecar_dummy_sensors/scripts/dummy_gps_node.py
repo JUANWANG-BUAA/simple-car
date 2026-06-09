@@ -1,4 +1,6 @@
 #!/usr/bin/env python
+from __future__ import annotations
+from typing import Any
 import math
 
 import rospy
@@ -7,7 +9,7 @@ from geometry_msgs.msg import TwistStamped
 from sensor_msgs.msg import NavSatFix, NavSatStatus
 
 
-def main():
+def main() -> None:
     rospy.init_node("sensorgps")
 
     rate_hz = float(rospy.get_param("~publish_rate", 5.0))

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
+from __future__ import annotations
 """Software-only runtime stress tests.
 
 These tests intentionally avoid real CAN, ROS, and device startup. They stress
 the backend control plane, state plane, callback isolation, and executor locks
 with bounded loops that are safe for normal pytest runs.
 """
+from typing import Any
 
 import asyncio
 import sys
@@ -25,52 +27,52 @@ from web_backend.app.services.sequence import SequenceService  # noqa: E402
 
 
 class _FakeState:
-    def to_dict(self):
+    def to_dict(self) -> Any:
         return {"gimbal": {}, "lift": {}, "chassis": {}}
 
 
 class _FakeCommandManager:
-    def __init__(self):
+    def __init__(self) -> None:
         self.personal_messages = []
 
-    async def send_personal(self, websocket, message):
+    async def send_personal(self, websocket: Any, message: Any) -> None:
         self.personal_messages.append((websocket, message))
 
 
 class _Logger:
-    def __init__(self):
+    def __init__(self) -> None:
         self.errors = []
         self.warnings = []
 
-    def error(self, message):
+    def error(self, message: Any) -> None:
         self.errors.append(message)
 
-    def warning(self, message):
+    def warning(self, message: Any) -> None:
         self.warnings.append(message)
 
 
 class _ModuleLogger:
-    def __init__(self):
+    def __init__(self) -> None:
         self.hardware = _Logger()
 
-    def module(self, _name):
+    def module(self, _name: str) -> Any:
         return self.hardware
 
 
 class _StoppableOrchestrator:
-    def __init__(self, _sequence_file: str):
+    def __init__(self, _sequence_file: str) -> None:
         self._stopped = threading.Event()
 
-    def load(self, _sequence_file: str):
+    def load(self, _sequence_file: str) -> Any:
         return None
 
-    def start(self):
+    def start(self) -> None:
         return True
 
-    def stop(self):
+    def stop(self) -> None:
         self._stopped.set()
 
-    def run(self):
+    def run(self) -> None:
         while not self._stopped.wait(timeout=0.001):
             pass
         return {"status": "stopped", "message": "Sequence stopped"}
@@ -86,7 +88,7 @@ def _make_executor_only_hardware_manager() -> HardwareManager:
 
 
 @pytest.mark.asyncio
-async def test_repeated_api_state_requests_stay_stable(monkeypatch):
+async def test_repeated_api_state_requests_stay_stable(monkeypatch: pytest.MonkeyPatch) -> None:
     """Repeated state polling should not require real hardware or leak failures."""
     import httpx
     from fastapi import FastAPI
@@ -116,7 +118,7 @@ async def test_repeated_api_state_requests_stay_stable(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_websocket_command_error_path_survives_repeated_failures(monkeypatch):
+async def test_websocket_command_error_path_survives_repeated_failures(monkeypatch: pytest.MonkeyPatch) -> None:
     """Command failures should return errors repeatedly without breaking dispatch."""
     manager = _FakeCommandManager()
     logger = _Logger()
@@ -146,7 +148,7 @@ async def test_websocket_command_error_path_survives_repeated_failures(monkeypat
 
 
 @pytest.mark.asyncio
-async def test_sequence_service_survives_repeated_start_stop_cycles(monkeypatch):
+async def test_sequence_service_survives_repeated_start_stop_cycles(monkeypatch: pytest.MonkeyPatch) -> None:
     """Rapid sequence start/stop cycles should leave the service reusable."""
     monkeypatch.setattr(
         "web_backend.app.services.sequence.Orchestrator",
@@ -164,13 +166,13 @@ async def test_sequence_service_survives_repeated_start_stop_cycles(monkeypatch)
 
 
 @pytest.mark.asyncio
-async def test_hardware_executor_serializes_concurrent_commands():
+async def test_hardware_executor_serializes_concurrent_commands() -> None:
     """The shared operation lock should serialize normal hardware commands."""
     manager = _make_executor_only_hardware_manager()
     state = {"active": 0, "max_active": 0, "calls": 0}
     state_lock = threading.Lock()
 
-    def blocking_command():
+    def blocking_command() -> Any:
         with state_lock:
             state["active"] += 1
             state["calls"] += 1
@@ -193,14 +195,14 @@ async def test_hardware_executor_serializes_concurrent_commands():
 
 
 @pytest.mark.asyncio
-async def test_hardware_executor_logs_late_completion_after_timeout():
+async def test_hardware_executor_logs_late_completion_after_timeout() -> None:
     """Timeouts must be visible, including delayed completion of the worker thread."""
     manager = _make_executor_only_hardware_manager()
     logger = _ModuleLogger()
     manager._logger = logger
     completed = threading.Event()
 
-    def slow_operation():
+    def slow_operation() -> Any:
         time.sleep(0.05)
         completed.set()
         return "late"
@@ -220,7 +222,7 @@ async def test_hardware_executor_logs_late_completion_after_timeout():
 
 
 @pytest.mark.asyncio
-async def test_broadcast_loop_keeps_running_through_repeated_callback_errors():
+async def test_broadcast_loop_keeps_running_through_repeated_callback_errors() -> None:
     """Bad subscribers must not prevent good subscribers from receiving updates."""
     service = CallbackBroadcastService[int](
         interval=0.001,
@@ -232,13 +234,13 @@ async def test_broadcast_loop_keeps_running_through_repeated_callback_errors():
     received = []
     counter = {"value": 0}
 
-    def bad_callback(_payload):
+    def bad_callback(_payload: Any) -> None:
         raise RuntimeError("subscriber boom")
 
-    def good_callback(payload):
+    def good_callback(payload: Any) -> None:
         received.append(payload)
 
-    async def producer():
+    async def producer() -> Any:
         counter["value"] += 1
         return counter["value"]
 

@@ -1,4 +1,6 @@
+from __future__ import annotations
 """Tests for CallbackBroadcastService base class."""
+from typing import Any
 
 import asyncio
 import sys
@@ -12,12 +14,12 @@ from web_backend.app.services._broadcast_base import CallbackBroadcastService  #
 
 
 @pytest.mark.asyncio
-async def test_no_ops_when_no_callbacks():
+async def test_no_ops_when_no_callbacks() -> None:
     svc = CallbackBroadcastService[int](
         interval=0.01, callback_error_message="cb_err",
         loop_error_message="loop_err", error_backoff=0.05)
 
-    async def producer():
+    async def producer() -> Any:
         return 42
 
     svc.start(producer)
@@ -26,18 +28,18 @@ async def test_no_ops_when_no_callbacks():
 
 
 @pytest.mark.asyncio
-async def test_calls_registered_callback():
+async def test_calls_registered_callback() -> None:
     svc = CallbackBroadcastService[int](
         interval=0.01, callback_error_message="cb_err",
         loop_error_message="loop_err", error_backoff=0.05)
     received = []
 
-    def cb(value):
+    def cb(value: Any) -> None:
         received.append(value)
 
     svc.register_callback(cb)
 
-    async def producer():
+    async def producer() -> Any:
         return 42
 
     svc.start(producer)
@@ -49,20 +51,20 @@ async def test_calls_registered_callback():
 
 
 @pytest.mark.asyncio
-async def test_multiple_callbacks_all_called():
+async def test_multiple_callbacks_all_called() -> None:
     svc = CallbackBroadcastService[int](
         interval=0.01, callback_error_message="cb_err",
         loop_error_message="loop_err", error_backoff=0.05)
     results = []
 
     for i in range(3):
-        def make_cb(idx):
-            def cb(value):
+        def make_cb(idx: Any) -> Any:
+            def cb(value: Any) -> None:
                 results.append((idx, value))
             return cb
         svc.register_callback(make_cb(i))
 
-    async def producer():
+    async def producer() -> Any:
         return 42
 
     svc.start(producer)
@@ -75,23 +77,23 @@ async def test_multiple_callbacks_all_called():
 
 
 @pytest.mark.asyncio
-async def test_unregister_callback():
+async def test_unregister_callback() -> None:
     svc = CallbackBroadcastService[int](
         interval=0.01, callback_error_message="cb_err",
         loop_error_message="loop_err", error_backoff=0.05)
     received = []
 
-    def cb1(value):
+    def cb1(value: Any) -> None:
         received.append(("cb1", value))
 
-    def cb2(value):
+    def cb2(value: Any) -> None:
         received.append(("cb2", value))
 
     svc.register_callback(cb1)
     svc.register_callback(cb2)
     svc.unregister_callback(cb1)
 
-    async def producer():
+    async def producer() -> Any:
         return 42
 
     svc.start(producer)
@@ -102,23 +104,23 @@ async def test_unregister_callback():
 
 
 @pytest.mark.asyncio
-async def test_error_isolation():
+async def test_error_isolation() -> None:
     """A callback that raises should not prevent other callbacks from running."""
     svc = CallbackBroadcastService[int](
         interval=0.01, callback_error_message="cb_err",
         loop_error_message="loop_err", error_backoff=0.05)
     ok_called = []
 
-    def bad_cb(value):
+    def bad_cb(value: Any) -> None:
         raise RuntimeError("callback error")
 
-    def ok_cb(value):
+    def ok_cb(value: Any) -> None:
         ok_called.append(value)
 
     svc.register_callback(bad_cb)
     svc.register_callback(ok_cb)
 
-    async def producer():
+    async def producer() -> Any:
         return 42
 
     svc.start(producer)
@@ -129,12 +131,12 @@ async def test_error_isolation():
 
 
 @pytest.mark.asyncio
-async def test_start_cancels_previous_task():
+async def test_start_cancels_previous_task() -> None:
     svc = CallbackBroadcastService[int](
         interval=0.02, callback_error_message="cb_err",
         loop_error_message="loop_err", error_backoff=0.05)
 
-    async def producer():
+    async def producer() -> Any:
         return 1
 
     t1 = svc.start(producer)
@@ -144,12 +146,12 @@ async def test_start_cancels_previous_task():
 
 
 @pytest.mark.asyncio
-async def test_stop_idempotent():
+async def test_stop_idempotent() -> None:
     svc = CallbackBroadcastService[int](
         interval=0.05, callback_error_message="cb_err",
         loop_error_message="loop_err", error_backoff=0.05)
 
-    async def producer():
+    async def producer() -> Any:
         return 42
 
     svc.start(producer)
@@ -158,19 +160,19 @@ async def test_stop_idempotent():
 
 
 @pytest.mark.asyncio
-async def test_async_callback_support():
+async def test_async_callback_support() -> None:
     """Test that async callbacks are properly awaited."""
     svc = CallbackBroadcastService[int](
         interval=0.01, callback_error_message="cb_err",
         loop_error_message="loop_err", error_backoff=0.05)
     results = []
 
-    async def async_cb(value):
+    async def async_cb(value: Any) -> None:
         results.append(value)
 
     svc.register_callback(async_cb)
 
-    async def producer():
+    async def producer() -> Any:
         return 99
 
     svc.start(producer)
@@ -182,13 +184,13 @@ async def test_async_callback_support():
 
 
 @pytest.mark.asyncio
-async def test_close_clears_callbacks():
+async def test_close_clears_callbacks() -> None:
     svc = CallbackBroadcastService[int](
         interval=0.05, callback_error_message="cb_err",
         loop_error_message="loop_err", error_backoff=0.05)
     svc.register_callback(lambda v: None)
 
-    async def producer():
+    async def producer() -> Any:
         return 42
 
     svc.start(producer)

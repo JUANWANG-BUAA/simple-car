@@ -58,7 +58,7 @@ def get_sensor_manager(
     return get_sensor_service(workspace, bag_path, ros_path)
 
 
-def reset_sensor_manager():
+def reset_sensor_manager() -> None:
     """重置单例（用于测试）"""
     reset_sensor_service()
 

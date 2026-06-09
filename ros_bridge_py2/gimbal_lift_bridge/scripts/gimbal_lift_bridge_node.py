@@ -3,6 +3,7 @@
 """Unix socket to ROS bridge for gimbal attitude and lift height."""
 
 from __future__ import print_function
+from typing import Any
 
 import json
 import os
@@ -15,7 +16,7 @@ from common_msgs.msg import GimbalAttitude, LiftHeight
 
 
 class BridgeNode(object):
-    def __init__(self):
+    def __init__(self) -> None:
         self.socket_path = rospy.get_param(
             "~socket_path",
             os.environ.get(
@@ -48,7 +49,7 @@ class BridgeNode(object):
         self._socket = None
         self._buffer = ""
 
-    def run(self):
+    def run(self) -> None:
         while not rospy.is_shutdown():
             rospy.loginfo("Waiting for bridge socket: %s", self.socket_path)
             self._connect_with_retry()
@@ -79,7 +80,7 @@ class BridgeNode(object):
             if not rospy.is_shutdown():
                 time.sleep(0.25)
 
-    def _connect_with_retry(self):
+    def _connect_with_retry(self) -> None:
         deadline = time.time() + 30.0
         while not rospy.is_shutdown():
             if time.time() > deadline:
@@ -95,7 +96,7 @@ class BridgeNode(object):
             except socket.error:
                 time.sleep(0.25)
 
-    def _handle_line(self, line):
+    def _handle_line(self, line: str) -> None:
         try:
             payload = json.loads(line)
         except ValueError as exc:
@@ -123,7 +124,7 @@ class BridgeNode(object):
         self.gimbal_pub.publish(gimbal)
         self.lift_pub.publish(lift)
 
-    def _close_socket(self):
+    def _close_socket(self) -> None:
         if self._socket is not None:
             try:
                 self._socket.close()
@@ -132,7 +133,7 @@ class BridgeNode(object):
             self._socket = None
 
 
-def main():
+def main() -> int:
     rospy.init_node("gimbal_lift_bridge")
     node = BridgeNode()
     try:

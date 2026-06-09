@@ -1,9 +1,11 @@
 #!/usr/bin/env python
+from __future__ import annotations
+from typing import Any
 import rospy
 from sensor_msgs.msg import Imu, PointCloud2, PointField
 
 
-def main():
+def main() -> None:
     rospy.init_node("livox")
 
     rate_hz = float(rospy.get_param("~publish_rate", 5.0))

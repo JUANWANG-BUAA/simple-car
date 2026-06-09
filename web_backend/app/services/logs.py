@@ -1,8 +1,10 @@
 """Log file access service extracted from HardwareManager."""
 
+from __future__ import annotations
+
 from collections import deque
 from pathlib import Path
-from typing import List
+from typing import Any
 
 
 class LogService:
@@ -14,12 +16,12 @@ class LogService:
     def get_log_base(self) -> Path:
         return self._project_root / "log_file"
 
-    def get_log_files(self) -> List[dict]:
+    def get_log_files(self) -> list[dict[str, Any]]:
         log_base = self.get_log_base()
         if not log_base.exists():
             return []
 
-        files = []
+        files: list[dict[str, Any]] = []
         for log_file in log_base.rglob("*.log"):
             rel_path = log_file.relative_to(log_base)
             parts = list(rel_path.parts)
@@ -45,7 +47,7 @@ class LogService:
         path: str,
         lines: int = 100,
         offset_from_tail: int = 0,
-    ) -> List[str]:
+    ) -> list[str]:
         if ".." in path or path.startswith("/") or path.startswith("\\"):
             return ["Error: Invalid path - directory traversal detected"]
 

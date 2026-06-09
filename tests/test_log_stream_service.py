@@ -1,3 +1,5 @@
+from __future__ import annotations
+from typing import Any
 """Tests for live log buffering and paginated history replay."""
 
 import asyncio
@@ -21,7 +23,7 @@ def _fresh_broadcaster() -> LogStreamBroadcaster:
     return broadcaster
 
 
-def test_get_recent_logs_returns_newest_first_page():
+def test_get_recent_logs_returns_newest_first_page() -> None:
     broadcaster = _fresh_broadcaster()
     try:
         for i in range(5):
@@ -39,7 +41,7 @@ def test_get_recent_logs_returns_newest_first_page():
         broadcaster.disable()
 
 
-def test_subscribe_skips_history_by_default_but_receives_live_logs():
+def test_subscribe_skips_history_by_default_but_receives_live_logs() -> None:
     broadcaster = _fresh_broadcaster()
     received = []
     callback = received.append
@@ -59,7 +61,7 @@ def test_subscribe_skips_history_by_default_but_receives_live_logs():
         broadcaster.disable()
 
 
-def test_subscribe_can_replay_tail_history_with_offset():
+def test_subscribe_can_replay_tail_history_with_offset() -> None:
     broadcaster = _fresh_broadcaster()
     received = []
     callback = received.append
@@ -83,8 +85,8 @@ async def _drain_queue(queue: asyncio.Queue) -> list[str]:
     return items
 
 
-def test_websocket_log_handler_queue_drops_oldest_when_full():
-    async def _run():
+def test_websocket_log_handler_queue_drops_oldest_when_full() -> None:
+    async def _run() -> None:
         handler = WebSocketLogHandler(
             websocket=None,
             broadcaster=_fresh_broadcaster(),

@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
+from __future__ import annotations
 """Regression tests for ROS query behavior."""
+from typing import Any
+import pytest
 
 import sys
 from pathlib import Path
@@ -11,7 +14,7 @@ from sensor.providers.xmlrpc_query import DEFAULT_CALLER_ID, RosMasterXmlRpcQuer
 from sensor.ros_query import RosQueryManager
 
 
-def test_query_ros_nodes_prefers_xmlrpc_structure():
+def test_query_ros_nodes_prefers_xmlrpc_structure() -> None:
     manager = RosQueryManager("/opt/ros/melodic/setup.bash")
     manager._xmlrpc = SimpleNamespace(
         list_nodes=lambda: ["/rosout"],
@@ -43,7 +46,7 @@ def test_query_ros_nodes_prefers_xmlrpc_structure():
     ]
 
 
-def test_query_ros_topics_prefers_xmlrpc_structure():
+def test_query_ros_topics_prefers_xmlrpc_structure() -> None:
     manager = RosQueryManager("/opt/ros/melodic/setup.bash")
     manager._xmlrpc = SimpleNamespace(
         list_topics=lambda: ["/rosout", "/rosout_agg"],
@@ -82,7 +85,7 @@ def test_query_ros_topics_prefers_xmlrpc_structure():
     ]
 
 
-def test_query_ros_nodes_falls_back_to_shell(monkeypatch):
+def test_query_ros_nodes_falls_back_to_shell(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = RosQueryManager("/opt/ros/melodic/setup.bash")
     manager._xmlrpc = SimpleNamespace(
         list_nodes=lambda: [],
@@ -106,7 +109,7 @@ def test_query_ros_nodes_falls_back_to_shell(monkeypatch):
         ]
     )
 
-    def fake_run(*args, **kwargs):
+    def fake_run(*args: Any, **kwargs: Any) -> Any:
         return next(outputs)
 
     monkeypatch.setattr("sensor.ros_query.subprocess.run", fake_run)
@@ -124,7 +127,7 @@ def test_query_ros_nodes_falls_back_to_shell(monkeypatch):
     ]
 
 
-def test_query_ros_topics_falls_back_to_shell(monkeypatch):
+def test_query_ros_topics_falls_back_to_shell(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = RosQueryManager("/opt/ros/melodic/setup.bash")
     manager._xmlrpc = SimpleNamespace(
         list_topics=lambda: [],
@@ -146,7 +149,7 @@ def test_query_ros_topics_falls_back_to_shell(monkeypatch):
         ]
     )
 
-    def fake_run(*args, **kwargs):
+    def fake_run(*args: Any, **kwargs: Any) -> Any:
         return next(outputs)
 
     monkeypatch.setattr("sensor.ros_query.subprocess.run", fake_run)
@@ -163,7 +166,7 @@ def test_query_ros_topics_falls_back_to_shell(monkeypatch):
     ]
 
 
-def test_query_ros_topics_shell_falls_back_to_type_command_when_info_lacks_type(monkeypatch):
+def test_query_ros_topics_shell_falls_back_to_type_command_when_info_lacks_type(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = RosQueryManager("/opt/ros/melodic/setup.bash")
     manager._xmlrpc = SimpleNamespace(
         list_topics=lambda: [],
@@ -185,7 +188,7 @@ def test_query_ros_topics_shell_falls_back_to_type_command_when_info_lacks_type(
         ]
     )
 
-    def fake_run(*args, **kwargs):
+    def fake_run(*args: Any, **kwargs: Any) -> Any:
         return next(outputs)
 
     monkeypatch.setattr("sensor.ros_query.subprocess.run", fake_run)
@@ -202,10 +205,10 @@ def test_query_ros_topics_shell_falls_back_to_type_command_when_info_lacks_type(
     ]
 
 
-def test_xmlrpc_query_uses_timeout_transport(monkeypatch):
+def test_xmlrpc_query_uses_timeout_transport(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = []
 
-    def fake_server_proxy(uri, transport=None, allow_none=False):
+    def fake_server_proxy(uri: Any, transport: Any=None, allow_none: Any=False) -> Any:
         calls.append((uri, transport, allow_none))
         return SimpleNamespace()
 
@@ -222,14 +225,14 @@ def test_xmlrpc_query_uses_timeout_transport(monkeypatch):
     assert query.timeout == 3.5
 
 
-def test_xmlrpc_shutdown_node_reuses_timeout_proxy(monkeypatch):
+def test_xmlrpc_shutdown_node_reuses_timeout_proxy(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = []
 
     class FakeNodeProxy:
-        def shutdown(self, caller_id, reason):
+        def shutdown(self, caller_id: Any, reason: str) -> Any:
             return 1, "shutdown requested", 0
 
-    def fake_server_proxy(uri, transport=None, allow_none=False):
+    def fake_server_proxy(uri: Any, transport: Any=None, allow_none: Any=False) -> Any:
         calls.append((uri, transport, allow_none))
         if uri == "http://localhost:11311":
             return SimpleNamespace(lookupNode=lambda caller_id, node_name: (1, "", "http://node:1234/"))

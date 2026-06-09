@@ -1,3 +1,5 @@
+from __future__ import annotations
+from typing import Any
 """Tests for SystemStateService and state dataclasses."""
 
 import sys
@@ -18,39 +20,39 @@ from web_backend.app.services.state import (  # noqa: E402
 
 
 class TestGimbalState:
-    def test_default_values(self):
+    def test_default_values(self) -> None:
         gs = GimbalState()
         assert gs.yaw == 0.0
         assert gs.pitch == 0.0
         assert gs.roll == 0.0
         assert gs.enabled is False
 
-    def test_to_dict(self):
+    def test_to_dict(self) -> None:
         gs = GimbalState(yaw=1.5, pitch=-2.0, roll=0.5, enabled=True)
         d = gs.to_dict()
         assert d == {"yaw": 1.5, "pitch": -2.0, "roll": 0.5, "enabled": True}
 
-    def test_custom_constructor(self):
+    def test_custom_constructor(self) -> None:
         gs = GimbalState(yaw=30.0, pitch=15.0, roll=-10.0, enabled=False)
         assert gs.yaw == 30.0
         assert gs.enabled is False
 
 
 class TestLiftState:
-    def test_default_values(self):
+    def test_default_values(self) -> None:
         ls = LiftState()
         assert ls.position_mm == 0.0
         assert ls.target_mm == 0.0
         assert ls.enabled is False
 
-    def test_to_dict(self):
+    def test_to_dict(self) -> None:
         ls = LiftState(position_mm=500.0, target_mm=750.0, enabled=True)
         d = ls.to_dict()
         assert d == {"position_mm": 500.0, "target_mm": 750.0, "enabled": True}
 
 
 class TestChassisState:
-    def test_default_values(self):
+    def test_default_values(self) -> None:
         cs = ChassisState()
         assert cs.speed == 0.0
         assert cs.gear == "P"
@@ -60,7 +62,7 @@ class TestChassisState:
         assert cs.odom_y == 0.0
         assert cs.odom_theta == 0.0
 
-    def test_to_dict(self):
+    def test_to_dict(self) -> None:
         cs = ChassisState(
             speed=1.5, steering=15.0, gear="D",
             battery_voltage=12.6, battery_soc=85.0,
@@ -74,7 +76,7 @@ class TestChassisState:
 
 
 class TestSystemState:
-    def test_to_dict(self):
+    def test_to_dict(self) -> None:
         gs = GimbalState(yaw=1.0, pitch=2.0, roll=3.0, enabled=True)
         ls = LiftState(position_mm=500.0, target_mm=600.0, enabled=True)
         cs = ChassisState(speed=0.5, gear="D", battery_voltage=12.0)
@@ -97,14 +99,14 @@ class TestSystemState:
 
 class TestSystemStateService:
     @pytest.fixture
-    def mock_motors(self):
+    def mock_motors(self) -> Any:
         m = MagicMock()
         m.get_all_pos.return_value = {"yaw": 15.0, "pitch": -5.0, "roll": 2.0}
         m.is_enabled.return_value = True
         return m
 
     @pytest.fixture
-    def mock_lift(self):
+    def mock_lift(self) -> Any:
         m = MagicMock()
         m.get_position.return_value = 5000  # pulses → 500mm
         m.get_target.return_value = 7500    # pulses → 750mm
@@ -112,14 +114,14 @@ class TestSystemStateService:
         return m
 
     @pytest.fixture
-    def mock_chassis(self):
+    def mock_chassis(self) -> Any:
         m = MagicMock()
         m.get_battery.return_value = {"voltage": 12.6, "soc": 85.0}
         m.get_odometry.return_value = {"x": 10.0, "y": 5.0, "theta": 90.0}
         m.get_state.return_value = {"speed": 1.5, "steering": 15.0, "gear": "D"}
         return m
 
-    def test_build_state(self, mock_motors, mock_lift, mock_chassis):
+    def test_build_state(self, mock_motors: MagicMock, mock_lift: MagicMock, mock_chassis: MagicMock) -> None:
         svc = SystemStateService()
         state = svc.build_state(
             mock_motors,
@@ -148,7 +150,7 @@ class TestSystemStateService:
 
         assert state.timestamp > 0
 
-    def test_build_state_with_none_returns(self, mock_motors, mock_lift, mock_chassis):
+    def test_build_state_with_none_returns(self, mock_motors: MagicMock, mock_lift: MagicMock, mock_chassis: MagicMock) -> None:
         """Hardware returns None — should use defaults."""
         mock_motors.get_all_pos.return_value = {}
         mock_lift.get_position.return_value = 0

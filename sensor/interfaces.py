@@ -3,7 +3,9 @@
 Sensor service abstractions used by the Python 3 application layer.
 """
 
-from typing import Optional, Protocol, runtime_checkable
+from __future__ import annotations
+
+from typing import Any, Protocol, runtime_checkable
 
 from .models import SensorManagerState
 
@@ -32,7 +34,7 @@ class SensorService(Protocol):
     def stop_record(self) -> bool:
         ...
 
-    def replay(self, bag_file: Optional[str] = None, loop: bool = False) -> bool:
+    def replay(self, bag_file: str | None = None, loop: bool = False) -> bool:
         ...
 
     def stop_replay(self) -> bool:
@@ -44,10 +46,10 @@ class SensorService(Protocol):
     def status(self) -> SensorManagerState:
         ...
 
-    def get_recording_folders(self) -> list:
+    def get_recording_folders(self) -> list[dict[str, Any]]:
         ...
 
-    def get_folder_contents(self, folder_name: str) -> Optional[dict]:
+    def get_folder_contents(self, folder_name: str) -> dict[str, Any] | None:
         ...
 
     def close(self) -> None:

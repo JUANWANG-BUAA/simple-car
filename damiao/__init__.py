@@ -1,27 +1,16 @@
-"""
-达妙电机控制模块 - 带全局单例
+"""Damiao motor control module with global singleton.
 
 Usage:
     from damiao import motors
 
-    # 直接使用单例（无日志，使用print）
     motors.set_pos('yaw', 15)
-
-    # 使用外部日志
-    from logger import Logger
-    log = Logger()
-    motors.set_logger(log.module('damiao'))
-
-    # 或使用控制器类自定义实例
-    from damiao import MotorController
-    from logger import Logger
-    log = Logger()
-    with MotorController(configs, logger=log.module('damiao')) as ctrl:
-        ctrl.set_pos_vel(0x001, 0.5, 0.2)
+    motors.set_multi({'yaw': 15, 'pitch': -10, 'roll': 5})
+    motors.home()
 """
+from __future__ import annotations
 import math
 import threading
-from typing import Dict, Optional, Any
+from typing import Any, ClassVar
 from base import HardwareSingleton
 from .enums import DM_Motor_Type, Control_Mode
 from .config import CanId, Commands, Defaults, LIMIT_PARAMS, CAN_CHANNEL, BITRATE, DmActData, GimbalLimits
@@ -32,20 +21,18 @@ __all__ = ['DM_Motor_Type', 'Control_Mode', 'CanId', 'Commands', 'Defaults',
            'MotorController', 'motors', 'set_damiao_logger', 'configure_damiao_runtime']
 
 
-# ==================== 全局单例 ====================
-
 class _MotorsSingleton(HardwareSingleton):
-    """电机控制单例包装器（线程安全）"""
-    _instance: Optional[MotorController] = None
-    _lock = threading.Lock()
-    _axis_map = {'yaw': 0x001, 'pitch': 0x002, 'roll': 0x003}
-    _vel_default = 0.5  # rad/s
-    _logger: Optional[Any] = None
-    _force_simulation: Optional[bool] = None
-    _auto_sim_fallback: bool = True
+    """Thread-safe motor singleton wrapper."""
+    _instance: ClassVar[MotorController | None] = None
+    _lock: ClassVar[threading.Lock] = threading.Lock()
+    _axis_map: ClassVar[dict[str, int]] = {'yaw': 0x001, 'pitch': 0x002, 'roll': 0x003}
+    _vel_default: ClassVar[float] = 0.5
+    _logger: ClassVar[Any | None] = None
+    _force_simulation: ClassVar[bool | None] = None
+    _auto_sim_fallback: ClassVar[bool] = True
 
     @classmethod
-    def _create_controller(cls, simulation: bool):
+    def _create_controller(cls, simulation: bool) -> MotorController:
         configs = [
             DmActData(DM_Motor_Type.DM10010L, Control_Mode.POS_VEL_MODE, 0x001, 0x701),
             DmActData(DM_Motor_Type.DM10010L, Control_Mode.POS_VEL_MODE, 0x002, 0x702),
@@ -59,35 +46,18 @@ class _MotorsSingleton(HardwareSingleton):
         )
 
     @classmethod
-    def _get_motor_id(cls, axis: str):
-        """获取电机 CAN ID，失败返回 None"""
+    def _get_motor_id(cls, axis: str) -> int | None:
         can_id = cls._axis_map.get(axis)
         if not can_id:
             cls._get_instance().log.error(f'Unknown axis: {axis}')
         return can_id
 
     @classmethod
-    def set_pos(cls, axis: str, degrees: float, velocity: Optional[float] = None) -> bool:
-        """
-        设置电机位置
-
-        Args:
-            axis: 'yaw', 'pitch', 或 'roll'
-            degrees: 目标角度(度), 范围由电机限制决定(通常±45°)
-            velocity: 速度(度/秒)，None使用默认值
-
-        Returns:
-            是否设置成功
-
-        Example:
-            >>> motors.set_pos('yaw', 15)                # 转到15度
-            >>> motors.set_pos('pitch', -10, velocity=5)  # -10度，速度5度/秒
-        """
+    def set_pos(cls, axis: str, degrees: float, velocity: float | None = None) -> bool:
         can_id = cls._get_motor_id(axis)
         if not can_id:
             return False
 
-        # 根据轴类型应用角度限制（与老代码integrate/remoteCtl.py保持一致）
         if axis == 'yaw':
             degrees = max(GimbalLimits.YAW_MIN_DEG, min(GimbalLimits.YAW_MAX_DEG, degrees))
         elif axis in ('pitch', 'roll'):
@@ -99,20 +69,12 @@ class _MotorsSingleton(HardwareSingleton):
         return cls._get_instance().set_pos_vel(can_id, pos_rad, vel_rad)
 
     @classmethod
-    def set_multi(cls, positions: Dict[str, float], velocity: Optional[float] = None):
-        """
-        批量设置多个轴位置
-
-        Args:
-            positions: {'yaw': 15, 'pitch': -10, ...}
-            velocity: 统一速度
-        """
+    def set_multi(cls, positions: dict[str, float], velocity: float | None = None) -> None:
         for axis, deg in positions.items():
             cls.set_pos(axis, deg, velocity)
 
     @classmethod
-    def get_pos(cls, axis: str) -> Optional[float]:
-        """获取当前角度(度) - 返回缓存值"""
+    def get_pos(cls, axis: str) -> float | None:
         can_id = cls._get_motor_id(axis)
         if not can_id:
             return None
@@ -122,70 +84,48 @@ class _MotorsSingleton(HardwareSingleton):
         return None
 
     @classmethod
-    def get_all_pos(cls) -> Dict[str, Optional[float]]:
-        """获取所有轴位置"""
+    def get_all_pos(cls) -> dict[str, float | None]:
         return {axis: cls.get_pos(axis) for axis in cls._axis_map}
 
     @classmethod
-    def home(cls, axes=None):
-        """回零位"""
+    def home(cls, axes: list[str] | None = None) -> None:
         axes = axes or ['yaw', 'pitch', 'roll']
         for axis in axes:
             cls.set_pos(axis, degrees=0, velocity=20)
 
     @classmethod
-    def stop(cls):
-        """停止所有电机"""
+    def stop(cls) -> None:
         cls._get_instance().stop()
 
     @classmethod
-    def enable(cls):
-        """使能所有电机（不关闭CAN连接，用于手动重启）"""
+    def enable(cls) -> None:
         cls._get_instance().enable()
 
     @classmethod
-    def disable(cls):
-        """禁用所有电机（不关闭CAN连接，用于手动停止）"""
+    def disable(cls) -> None:
         cls._get_instance().disable()
 
     @classmethod
-    def recover_driver(cls):
-        """Recover motor driver protocol without rebuilding CAN."""
+    def recover_driver(cls) -> dict[str, Any]:
         return cls._get_instance().recover_driver()
 
     @classmethod
-    def recover_bus(cls):
-        """Recover by rebuilding CAN and restarting feedback."""
+    def recover_bus(cls) -> dict[str, Any]:
         return cls._get_instance().recover_bus()
 
     @classmethod
-    def is_enabled(cls):
-        """获取电机使能状态"""
+    def is_enabled(cls) -> bool:
         return cls._get_instance().is_enabled()
 
 
-# 导出全局单例
 motors = _MotorsSingleton
 
 
-def set_damiao_logger(logger):
-    """设置damiao模块的日志接口
-
-    Args:
-        logger: 日志接口，需有 info/debug/warning/error/state/sensor/can_tx/can_rx 方法
-
-    Example:
-        from log import Logger
-        from damiao import set_damiao_logger
-
-        session = Logger("test")
-        set_damiao_logger(session.module('damiao'))
-    """
+def set_damiao_logger(logger: Any) -> None:
     _MotorsSingleton.set_logger(logger)
 
 
-def configure_damiao_runtime(*, force_simulation: Optional[bool], auto_sim_fallback: bool):
-    """Configure singleton runtime mode before first initialization."""
+def configure_damiao_runtime(*, force_simulation: bool | None, auto_sim_fallback: bool) -> None:
     _MotorsSingleton.configure_runtime(
         force_simulation=force_simulation,
         auto_sim_fallback=auto_sim_fallback,

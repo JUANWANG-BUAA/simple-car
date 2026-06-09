@@ -1,9 +1,11 @@
 #!/usr/bin/env python
+from __future__ import annotations
 import rospy
 from sensor_msgs.msg import CompressedImage
+from typing import Any
 
 
-def build_msg(stamp, frame_id, marker):
+def build_msg(stamp: Any, frame_id: str, marker: int) -> Any:
     msg = CompressedImage()
     msg.header.stamp = stamp
     msg.header.frame_id = frame_id
@@ -12,7 +14,7 @@ def build_msg(stamp, frame_id, marker):
     return msg
 
 
-def main():
+def main() -> None:
     rospy.init_node("zed2")
 
     rate_hz = float(rospy.get_param("~publish_rate", 5.0))

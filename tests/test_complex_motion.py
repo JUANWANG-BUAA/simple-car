@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+from __future__ import annotations
+from typing import Any
 """
 test_complex_motion.py - 复杂运动测试（damiao + lift）
 模拟数据采集场景的多轴联动
@@ -20,7 +22,7 @@ set_lift_logger(log.module('lift'))
 from damiao import motors
 
 
-def scan_line():
+def scan_line() -> None:
     """模拟扫描一条线：升降逐步上升，云台左右摆动"""
     print("\n  [扫描线] 升降逐步上升，Yaw左右摆动")
     
@@ -52,7 +54,7 @@ def scan_line():
               f"Yaw={pos['yaw']:.1f}°, Pitch={pos['pitch']:.1f}°")
 
 
-def circular_scan():
+def circular_scan() -> None:
     """圆形扫描：固定高度，云台画圆"""
     print("\n  [圆形扫描] 固定高度，云台画圆运动")
     
@@ -81,7 +83,7 @@ def circular_scan():
         print(f"    角度 {i*45}°: Yaw={pos['yaw']:.1f}°, Roll={pos['roll']:.1f}°")
 
 
-def spiral_motion():
+def spiral_motion() -> None:
     """螺旋运动：升降同时旋转"""
     print("\n  [螺旋运动] 升降下降同时云台旋转")
     
@@ -116,7 +118,7 @@ def spiral_motion():
               f"Yaw={pos['yaw']:.1f}°, Pitch={pos['pitch']:.1f}°")
 
 
-def rapid_positioning():
+def rapid_positioning() -> None:
     """快速定位测试：多位置快速切换"""
     print("\n  [快速定位] 多位置快速切换")
     
@@ -143,7 +145,7 @@ def rapid_positioning():
         time.sleep(2)
 
 
-def main():
+def main() -> None:
     print("=" * 70)
     print("复杂运动测试 - 模拟数据采集场景")
     print(f"平台: {platform.system()}")

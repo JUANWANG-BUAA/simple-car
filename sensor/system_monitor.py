@@ -3,10 +3,13 @@
 系统资源监控模块
 """
 
+from __future__ import annotations
+
 import os
 import platform
 import shutil
 import time
+from typing import Any
 
 try:
     import psutil  # type: ignore
@@ -64,7 +67,7 @@ def get_system_resources() -> SystemResources:
     )
 
 
-def _get_disk_usage():
+def _get_disk_usage() -> Any:
     """Return disk usage with a stdlib fallback for broken psutil builds."""
     disk_path = _disk_usage_path()
     try:
@@ -90,10 +93,10 @@ def _disk_usage_path() -> str:
 class SystemResourcesDiskUsage:
     """Small adapter matching the psutil disk_usage object shape."""
 
-    def __init__(self, *, used: int, total: int, percent: float):
-        self.used = used
-        self.total = total
-        self.percent = percent
+    def __init__(self, *, used: int, total: int, percent: float) -> None:
+        self.used: int = used
+        self.total: int = total
+        self.percent: float = percent
 
 
 def _throttled_warning(call_name: str, exc: Exception) -> None:

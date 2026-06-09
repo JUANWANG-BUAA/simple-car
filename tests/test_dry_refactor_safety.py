@@ -1,3 +1,5 @@
+from __future__ import annotations
+from typing import Any
 """
 Protective tests for DRY refactoring safety.
 
@@ -26,28 +28,28 @@ import time
 class TestDummyLogBehavior:
     """Verify _DummyLog across all three modules has consistent interface."""
 
-    def test_chassis_dummy_log_has_all_required_methods(self):
+    def test_chassis_dummy_log_has_all_required_methods(self) -> None:
         from chassis.controller import _DummyLog
         log = _DummyLog()
         required = ['info', 'debug', 'warning', 'error', 'state', 'sensor', 'can_tx', 'can_rx']
         for method in required:
             assert hasattr(log, method), f"Chassis _DummyLog missing method: {method}"
 
-    def test_damiao_dummy_log_has_all_required_methods(self):
+    def test_damiao_dummy_log_has_all_required_methods(self) -> None:
         from damiao.controller import _DummyLog
         log = _DummyLog()
         required = ['info', 'debug', 'warning', 'error', 'state', 'sensor', 'can_tx', 'can_rx']
         for method in required:
             assert hasattr(log, method), f"Damiao _DummyLog missing method: {method}"
 
-    def test_lift_dummy_log_has_all_required_methods(self):
+    def test_lift_dummy_log_has_all_required_methods(self) -> None:
         from lift.controller import _DummyLog
         log = _DummyLog()
         required = ['info', 'debug', 'warning', 'error', 'state', 'sensor', 'can_tx', 'can_rx']
         for method in required:
             assert hasattr(log, method), f"Lift _DummyLog missing method: {method}"
 
-    def test_dummy_log_methods_accept_correct_args(self):
+    def test_dummy_log_methods_accept_correct_args(self) -> None:
         """All _DummyLog variants must accept the same calling conventions."""
         from chassis.controller import _DummyLog as ChassisLog
         from damiao.controller import _DummyLog as DamiaoLog
@@ -64,7 +66,7 @@ class TestDummyLogBehavior:
             log.can_tx(0x100, b"\x01\x02")
             log.can_rx(0x100, b"\x01\x02")
 
-    def test_dummy_log_has_ansi_color_constants(self):
+    def test_dummy_log_has_ansi_color_constants(self) -> None:
         """Each _DummyLog must expose ANSI color constants."""
         from chassis.controller import _DummyLog as ChassisLog
         from damiao.controller import _DummyLog as DamiaoLog
@@ -87,12 +89,12 @@ class TestDummyLogBehavior:
 class TestChassisSingletonLifecycle:
     """Verify _ChassisSingleton contract."""
 
-    def test_initial_state_no_instance(self):
+    def test_initial_state_no_instance(self) -> None:
         from chassis import _ChassisSingleton
         cls = type('_TestCopy', (_ChassisSingleton,), {'_instance': None})
         assert cls._instance is None
 
-    def test_configure_before_init_does_not_raise(self):
+    def test_configure_before_init_does_not_raise(self) -> None:
         from chassis import configure_chassis_runtime
         from chassis import _ChassisSingleton
         # Reset to allow config
@@ -102,7 +104,7 @@ class TestChassisSingletonLifecycle:
         finally:
             _ChassisSingleton._instance = None
 
-    def test_set_logger_before_init(self):
+    def test_set_logger_before_init(self) -> None:
         from chassis import set_chassis_logger, _ChassisSingleton
         _ChassisSingleton._instance = None
         try:
@@ -110,7 +112,7 @@ class TestChassisSingletonLifecycle:
         finally:
             _ChassisSingleton._instance = None
 
-    def test_double_close_is_safe(self):
+    def test_double_close_is_safe(self) -> None:
         from chassis import _ChassisSingleton
         _ChassisSingleton._instance = None
         _ChassisSingleton.close()
@@ -120,7 +122,7 @@ class TestChassisSingletonLifecycle:
 class TestDamiaoSingletonLifecycle:
     """Verify _MotorsSingleton contract."""
 
-    def test_configure_before_init_does_not_raise(self):
+    def test_configure_before_init_does_not_raise(self) -> None:
         from damiao import configure_damiao_runtime, _MotorsSingleton
         _MotorsSingleton._instance = None
         try:
@@ -128,7 +130,7 @@ class TestDamiaoSingletonLifecycle:
         finally:
             _MotorsSingleton._instance = None
 
-    def test_set_logger_before_init(self):
+    def test_set_logger_before_init(self) -> None:
         from damiao import set_damiao_logger, _MotorsSingleton
         _MotorsSingleton._instance = None
         try:
@@ -136,7 +138,7 @@ class TestDamiaoSingletonLifecycle:
         finally:
             _MotorsSingleton._instance = None
 
-    def test_double_close_is_safe(self):
+    def test_double_close_is_safe(self) -> None:
         from damiao import _MotorsSingleton
         _MotorsSingleton._instance = None
         _MotorsSingleton.close()
@@ -146,7 +148,7 @@ class TestDamiaoSingletonLifecycle:
 class TestLiftSingletonLifecycle:
     """Verify _LiftSingleton contract."""
 
-    def test_configure_before_init_does_not_raise(self):
+    def test_configure_before_init_does_not_raise(self) -> None:
         from lift import configure_lift_runtime, _LiftSingleton
         _LiftSingleton._instance = None
         try:
@@ -154,7 +156,7 @@ class TestLiftSingletonLifecycle:
         finally:
             _LiftSingleton._instance = None
 
-    def test_set_logger_before_init(self):
+    def test_set_logger_before_init(self) -> None:
         from lift import set_lift_logger, _LiftSingleton
         _LiftSingleton._instance = None
         try:
@@ -162,7 +164,7 @@ class TestLiftSingletonLifecycle:
         finally:
             _LiftSingleton._instance = None
 
-    def test_double_close_is_safe(self):
+    def test_double_close_is_safe(self) -> None:
         from lift import _LiftSingleton
         _LiftSingleton._instance = None
         _LiftSingleton.close()
@@ -176,17 +178,17 @@ class TestLiftSingletonLifecycle:
 class TestModuleConvenienceFunctions:
     """Verify set_*_logger and configure_*_runtime exist and work."""
 
-    def test_chassis_convenience_functions_exist(self):
+    def test_chassis_convenience_functions_exist(self) -> None:
         from chassis import set_chassis_logger, configure_chassis_runtime
         assert callable(set_chassis_logger)
         assert callable(configure_chassis_runtime)
 
-    def test_damiao_convenience_functions_exist(self):
+    def test_damiao_convenience_functions_exist(self) -> None:
         from damiao import set_damiao_logger, configure_damiao_runtime
         assert callable(set_damiao_logger)
         assert callable(configure_damiao_runtime)
 
-    def test_lift_convenience_functions_exist(self):
+    def test_lift_convenience_functions_exist(self) -> None:
         from lift import set_lift_logger, configure_lift_runtime
         assert callable(set_lift_logger)
         assert callable(configure_lift_runtime)
@@ -199,7 +201,7 @@ class TestModuleConvenienceFunctions:
 class TestSendFrameBehavior:
     """Verify _send_frame returns True in simulation mode across all controllers."""
 
-    def test_chassis_send_frame_simulation_returns_true(self):
+    def test_chassis_send_frame_simulation_returns_true(self) -> None:
         from chassis.controller import ChassisController
         ctrl = ChassisController(simulation=True)
         try:
@@ -208,7 +210,7 @@ class TestSendFrameBehavior:
         finally:
             ctrl.close()
 
-    def test_damiao_send_frame_simulation_returns_true(self):
+    def test_damiao_send_frame_simulation_returns_true(self) -> None:
         from damiao.controller import MotorController
         from damiao.config import DmActData
         from damiao.enums import DM_Motor_Type, Control_Mode
@@ -220,7 +222,7 @@ class TestSendFrameBehavior:
         finally:
             ctrl.close()
 
-    def test_lift_send_frame_simulation_returns_true(self):
+    def test_lift_send_frame_simulation_returns_true(self) -> None:
         from lift.controller import LiftController
         ctrl = LiftController(simulation=True)
         try:
@@ -237,14 +239,14 @@ class TestSendFrameBehavior:
 class TestControllerContextManager:
     """Verify __enter__/__exit__ protocol works."""
 
-    def test_chassis_context_manager(self):
+    def test_chassis_context_manager(self) -> None:
         from chassis.controller import ChassisController
         with ChassisController(simulation=True) as ctrl:
             assert ctrl is not None
             assert ctrl.simulation is True
         assert not ctrl._running.is_set()
 
-    def test_damiao_context_manager(self):
+    def test_damiao_context_manager(self) -> None:
         from damiao.controller import MotorController
         from damiao.config import DmActData
         from damiao.enums import DM_Motor_Type, Control_Mode
@@ -253,7 +255,7 @@ class TestControllerContextManager:
             assert ctrl is not None
         assert not ctrl._running.is_set()
 
-    def test_orchestrator_context_manager(self):
+    def test_orchestrator_context_manager(self) -> None:
         from orchestrator.core import Orchestrator
         with Orchestrator() as orch:
             assert orch is not None
@@ -266,7 +268,7 @@ class TestControllerContextManager:
 class TestSimulationAutoDetection:
     """Verify controllers auto-detect simulation on Windows."""
 
-    def test_chassis_auto_simulation_on_windows(self):
+    def test_chassis_auto_simulation_on_windows(self) -> None:
         from chassis.controller import ChassisController
         ctrl = ChassisController(simulation=False, auto_sim_fallback=True)
         try:
@@ -276,7 +278,7 @@ class TestSimulationAutoDetection:
         finally:
             ctrl.close()
 
-    def test_chassis_no_fallback_raises_on_windows_when_no_can(self):
+    def test_chassis_no_fallback_raises_on_windows_when_no_can(self) -> None:
         """When auto_sim_fallback=False and no CAN hardware on Windows,
         the controller should raise RuntimeError (not silently fall back)."""
         from chassis.controller import ChassisController
@@ -284,7 +286,7 @@ class TestSimulationAutoDetection:
             with pytest.raises(RuntimeError, match="CAN initialization failed"):
                 ChassisController(simulation=False, auto_sim_fallback=False)
 
-    def test_damiao_auto_simulation_on_windows(self):
+    def test_damiao_auto_simulation_on_windows(self) -> None:
         from damiao.controller import MotorController
         from damiao.config import DmActData
         from damiao.enums import DM_Motor_Type, Control_Mode
@@ -296,7 +298,7 @@ class TestSimulationAutoDetection:
         finally:
             ctrl.close()
 
-    def test_lift_auto_simulation_on_windows(self):
+    def test_lift_auto_simulation_on_windows(self) -> None:
         from lift.controller import LiftController
         ctrl = LiftController(simulation=False)
         try:
@@ -313,7 +315,7 @@ class TestSimulationAutoDetection:
 class TestPublicSingletonAPI:
     """Verify the public singleton API remains functional."""
 
-    def test_chassis_singleton_forward_stop(self):
+    def test_chassis_singleton_forward_stop(self) -> None:
         from chassis import chassis, _ChassisSingleton
         _ChassisSingleton._instance = None
         try:
@@ -325,7 +327,7 @@ class TestPublicSingletonAPI:
         finally:
             _ChassisSingleton.close()
 
-    def test_motors_singleton_set_pos_get_pos(self):
+    def test_motors_singleton_set_pos_get_pos(self) -> None:
         from damiao import motors, _MotorsSingleton
         _MotorsSingleton._instance = None
         try:
@@ -335,7 +337,7 @@ class TestPublicSingletonAPI:
         finally:
             _MotorsSingleton.close()
 
-    def test_lift_singleton_basic_ops(self):
+    def test_lift_singleton_basic_ops(self) -> None:
         from lift import lift, _LiftSingleton
         _LiftSingleton._instance = None
         try:
@@ -354,12 +356,12 @@ class TestPublicSingletonAPI:
 class TestSingletonThreadSafety:
     """Verify double-checked locking works under concurrent access."""
 
-    def test_chassis_concurrent_get_instance(self):
+    def test_chassis_concurrent_get_instance(self) -> None:
         from chassis import _ChassisSingleton
         _ChassisSingleton._instance = None
         results = []
 
-        def get():
+        def get() -> None:
             inst = _ChassisSingleton._get_instance()
             results.append(id(inst))
 
@@ -374,12 +376,12 @@ class TestSingletonThreadSafety:
         assert len(unique) == 1, f"Expected 1 instance, got {len(unique)}"
         _ChassisSingleton.close()
 
-    def test_damiao_concurrent_get_instance(self):
+    def test_damiao_concurrent_get_instance(self) -> None:
         from damiao import _MotorsSingleton
         _MotorsSingleton._instance = None
         results = []
 
-        def get():
+        def get() -> None:
             inst = _MotorsSingleton._get_instance()
             results.append(id(inst))
 
@@ -393,12 +395,12 @@ class TestSingletonThreadSafety:
         assert len(unique) == 1, f"Expected 1 instance, got {len(unique)}"
         _MotorsSingleton.close()
 
-    def test_lift_concurrent_get_instance(self):
+    def test_lift_concurrent_get_instance(self) -> None:
         from lift import _LiftSingleton
         _LiftSingleton._instance = None
         results = []
 
-        def get():
+        def get() -> None:
             inst = _LiftSingleton._get_instance()
             results.append(id(inst))
 
@@ -421,7 +423,7 @@ class TestSensorControlServiceDelegation:
     """Verify SensorControlService method contracts."""
 
     @pytest.mark.asyncio
-    async def test_all_methods_exist(self):
+    async def test_all_methods_exist(self) -> None:
         """Verify all key methods exist on SensorControlService."""
         from web_backend.app.services.sensor_control import SensorControlService
         methods = [
@@ -439,7 +441,7 @@ class TestSensorControlServiceDelegation:
 class TestCanErrorRecovery:
     """Verify error rate-limiting pattern works in recv loops."""
 
-    def test_chassis_error_rate_limit_attr_exists(self):
+    def test_chassis_error_rate_limit_attr_exists(self) -> None:
         from chassis.controller import ChassisController
         ctrl = ChassisController(simulation=True)
         try:
@@ -448,7 +450,7 @@ class TestCanErrorRecovery:
         finally:
             ctrl.close()
 
-    def test_damiao_error_rate_limit_attr_exists(self):
+    def test_damiao_error_rate_limit_attr_exists(self) -> None:
         from damiao.controller import MotorController
         from damiao.config import DmActData
         from damiao.enums import DM_Motor_Type, Control_Mode
@@ -459,7 +461,7 @@ class TestCanErrorRecovery:
         finally:
             ctrl.close()
 
-    def test_lift_error_rate_limit_attr_exists(self):
+    def test_lift_error_rate_limit_attr_exists(self) -> None:
         from lift.controller import LiftController
         ctrl = LiftController(simulation=True)
         try:

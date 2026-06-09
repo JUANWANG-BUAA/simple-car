@@ -1,3 +1,5 @@
+from __future__ import annotations
+from typing import Any
 """Tests for ConnectionManager singleton and subscription methods."""
 
 import sys
@@ -10,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
 @pytest.fixture
-def mock_hardware():
+def mock_hardware() -> None:
     with patch("web_backend.app.services.websocket.get_hardware_manager") as mock:
         hw = MagicMock()
         hw.register_callback = MagicMock()
@@ -22,7 +24,7 @@ def mock_hardware():
         yield hw
 
 
-def test_connection_manager_singleton(mock_hardware):
+def test_connection_manager_singleton(mock_hardware: MagicMock) -> None:
     """get_connection_manager returns the same instance."""
     from web_backend.app.services.websocket import (  # noqa: E402
         get_connection_manager,
@@ -37,7 +39,7 @@ def test_connection_manager_singleton(mock_hardware):
     assert cm1 is cm2
 
 
-def test_has_sensor_subscription_initially_false(mock_hardware):
+def test_has_sensor_subscription_initially_false(mock_hardware: MagicMock) -> None:
     from web_backend.app.services.websocket import (  # noqa: E402
         ConnectionManager,
     )
@@ -47,7 +49,7 @@ def test_has_sensor_subscription_initially_false(mock_hardware):
     assert cm.has_sensor_subscription(fake_ws) is False
 
 
-def test_register_sensor_subscription(mock_hardware):
+def test_register_sensor_subscription(mock_hardware: MagicMock) -> None:
     from web_backend.app.services.websocket import (  # noqa: E402
         ConnectionManager,
     )
@@ -62,7 +64,7 @@ def test_register_sensor_subscription(mock_hardware):
     cm._hardware.register_sensor_callback.assert_called_once_with(callback)
 
 
-def test_register_sensor_subscription_duplicate(mock_hardware):
+def test_register_sensor_subscription_duplicate(mock_hardware: MagicMock) -> None:
     from web_backend.app.services.websocket import (  # noqa: E402
         ConnectionManager,
     )
@@ -76,7 +78,7 @@ def test_register_sensor_subscription_duplicate(mock_hardware):
     assert result is False  # Duplicate
 
 
-def test_unregister_sensor_subscription(mock_hardware):
+def test_unregister_sensor_subscription(mock_hardware: MagicMock) -> None:
     from web_backend.app.services.websocket import (  # noqa: E402
         ConnectionManager,
     )
@@ -91,7 +93,7 @@ def test_unregister_sensor_subscription(mock_hardware):
     cm._hardware.unregister_sensor_callback.assert_called_once_with(callback)
 
 
-def test_unregister_nonexistent_sensor_subscription(mock_hardware):
+def test_unregister_nonexistent_sensor_subscription(mock_hardware: MagicMock) -> None:
     from web_backend.app.services.websocket import (  # noqa: E402
         ConnectionManager,
     )
@@ -102,7 +104,7 @@ def test_unregister_nonexistent_sensor_subscription(mock_hardware):
     cm.unregister_sensor_subscription(fake_ws)
 
 
-def test_cleanup_state_callback(mock_hardware):
+def test_cleanup_state_callback(mock_hardware: MagicMock) -> None:
     from web_backend.app.services.websocket import (  # noqa: E402
         ConnectionManager,
     )
@@ -114,7 +116,7 @@ def test_cleanup_state_callback(mock_hardware):
     assert fake_ws not in cm._state_callbacks
 
 
-def test_cleanup_sensor_callback(mock_hardware):
+def test_cleanup_sensor_callback(mock_hardware: MagicMock) -> None:
     from web_backend.app.services.websocket import (  # noqa: E402
         ConnectionManager,
     )

@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
+from __future__ import annotations
 """Regression tests for sensor updater ROS graph consistency."""
+from typing import Any
 
 import sys
 from pathlib import Path
@@ -11,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sensor.updater import SensorUpdater
 
 
-def _build_updater():
+def _build_updater() -> Any:
     owner = SimpleNamespace(
         _mode="real",
         _roscore=object(),
@@ -25,7 +27,7 @@ def _build_updater():
     return updater
 
 
-def test_async_update_ros_info_commits_nodes_and_topics_together():
+def test_async_update_ros_info_commits_nodes_and_topics_together() -> None:
     updater = _build_updater()
     updater._owner._ros_query = SimpleNamespace(
         query_ros_nodes=lambda: [{"name": "new_node"}],
@@ -40,7 +42,7 @@ def test_async_update_ros_info_commits_nodes_and_topics_together():
     assert updater._ros_info_update_lock.locked() is True
 
 
-def test_async_update_ros_info_keeps_previous_snapshot_on_partial_failure():
+def test_async_update_ros_info_keeps_previous_snapshot_on_partial_failure() -> None:
     updater = _build_updater()
     updater._owner._ros_query = SimpleNamespace(
         query_ros_nodes=lambda: [{"name": "new_node"}],
@@ -55,7 +57,7 @@ def test_async_update_ros_info_keeps_previous_snapshot_on_partial_failure():
     assert updater._ros_info_update_lock.locked() is True
 
 
-def test_auto_update_loop_releases_lock_via_future_callback():
+def test_auto_update_loop_releases_lock_via_future_callback() -> None:
     updater = _build_updater()
     updater._auto_update_running = True
     updater._auto_update_interval = 0
@@ -64,15 +66,15 @@ def test_auto_update_loop_releases_lock_via_future_callback():
         query_ros_topics=lambda: [{"name": "new_topic"}],
     )
 
-    def run_update():
+    def run_update() -> None:
         updater._async_update_ros_info()
         updater._auto_update_running = False
 
     class FakeFuture:
-        def add_done_callback(self, callback):
+        def add_done_callback(self, callback: Any) -> None:
             callback(self)
 
-    def submit(_fn):
+    def submit(_fn: Any) -> Any:
         run_update()
         return FakeFuture()
 
@@ -87,12 +89,12 @@ def test_auto_update_loop_releases_lock_via_future_callback():
     assert updater._ros_info_update_lock.locked() is False
 
 
-def test_auto_update_loop_releases_lock_when_submit_fails():
+def test_auto_update_loop_releases_lock_when_submit_fails() -> None:
     updater = _build_updater()
     updater._auto_update_running = True
     updater._auto_update_interval = 0
 
-    def failing_submit(_fn):
+    def failing_submit(_fn: Any) -> None:
         updater._auto_update_running = False
         raise RuntimeError("executor rejected task")
 

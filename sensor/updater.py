@@ -9,7 +9,7 @@ import concurrent.futures
 import copy
 import threading
 import time
-from typing import TYPE_CHECKING, Callable, Dict, List
+from typing import TYPE_CHECKING, Any, Callable
 
 from .utils import _log_info, _log_warning
 
@@ -20,24 +20,24 @@ if TYPE_CHECKING:
 class SensorUpdater:
     """Encapsulates ROS graph refresh and status broadcasting."""
 
-    def __init__(self, owner: "SensorManagerV2"):
-        self._owner = owner
-        self._status_callbacks: List[Callable[[dict], None]] = []
-        self._callback_lock = threading.Lock()
+    def __init__(self, owner: SensorManagerV2) -> None:
+        self._owner: SensorManagerV2 = owner
+        self._status_callbacks: list[Callable[[dict], None]] = []
+        self._callback_lock: threading.Lock = threading.Lock()
         self._status_thread: threading.Thread | None = None
-        self._running = False
+        self._running: bool = False
 
         self._auto_update_thread: threading.Thread | None = None
-        self._auto_update_running = False
-        self._auto_update_interval = 1.0
+        self._auto_update_running: bool = False
+        self._auto_update_interval: float = 1.0
         self._executor: concurrent.futures.ThreadPoolExecutor | None = None
-        self._ros_info_update_lock = threading.Lock()
+        self._ros_info_update_lock: threading.Lock = threading.Lock()
 
-        self._graph_lock = threading.RLock()
-        self._ros_nodes: List[Dict] = []
-        self._ros_topics: List[Dict] = []
+        self._graph_lock: threading.RLock = threading.RLock()
+        self._ros_nodes: list[dict[str, Any]] = []
+        self._ros_topics: list[dict[str, Any]] = []
 
-    def get_ros_graph(self) -> Dict:
+    def get_ros_graph(self) -> dict[str, Any]:
         nodes, topics = self.get_ros_graph_snapshot()
         return {"nodes": nodes, "topics": topics}
 
@@ -47,11 +47,11 @@ class SensorUpdater:
             return False
         return checker()
 
-    def get_ros_graph_snapshot(self) -> tuple[List[Dict], List[Dict]]:
+    def get_ros_graph_snapshot(self) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         with self._graph_lock:
             return copy.deepcopy(self._ros_nodes), copy.deepcopy(self._ros_topics)
 
-    def set_ros_graph(self, nodes: List[Dict], topics: List[Dict]) -> None:
+    def set_ros_graph(self, nodes: list[dict[str, Any]], topics: list[dict[str, Any]]) -> None:
         if (nodes or topics) and self._owner_is_closing_or_closed():
             return
         with self._graph_lock:
@@ -134,7 +134,7 @@ class SensorUpdater:
         self._release_ros_info_update_lock()
         _log_info("Auto update thread stopped")
 
-    def _release_ros_info_update_lock(self, _future=None) -> None:
+    def _release_ros_info_update_lock(self, _future: concurrent.futures.Future[Any] | None = None) -> None:
         try:
             if self._ros_info_update_lock.locked():
                 self._ros_info_update_lock.release()
@@ -177,8 +177,8 @@ class SensorUpdater:
             _log_warning(f"Async ROS info update error: {e}")
 
     def _sim_update_ros_info(self) -> None:
-        sim_nodes = []
-        sim_topics = []
+        sim_nodes: list[dict[str, Any]] = []
+        sim_topics: list[dict[str, Any]] = []
 
         if self._owner._sim_state["roscore"]:
             sim_nodes.append(

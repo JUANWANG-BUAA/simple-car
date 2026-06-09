@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
+from __future__ import annotations
 """Regression tests for websocket command registry and subscription lifecycle."""
+from typing import Any
 
 import asyncio
 import sys
@@ -17,27 +19,27 @@ from web_backend.app.services.broadcast import StateBroadcastService
 from web_backend.app.services.websocket import ConnectionManager
 
 
-def run_async(coro):
+def run_async(coro: Any) -> Any:
     return asyncio.run(coro)
 
 
 class FakeManager:
-    def __init__(self):
+    def __init__(self) -> None:
         self.personal_messages = []
         self.broadcast_messages = []
         self.sensor_callbacks = {}
         self.sensor_register_count = 0
 
-    async def send_personal(self, websocket, message):
+    async def send_personal(self, websocket: Any, message: Any) -> None:
         self.personal_messages.append((websocket, message))
 
-    async def broadcast(self, message):
+    async def broadcast(self, message: Any) -> None:
         self.broadcast_messages.append(message)
 
-    def has_sensor_subscription(self, websocket):
+    def has_sensor_subscription(self, websocket: Any) -> Any:
         return websocket in self.sensor_callbacks
 
-    def register_sensor_subscription(self, websocket, callback):
+    def register_sensor_subscription(self, websocket: Any, callback: Any) -> Any:
         if websocket in self.sensor_callbacks:
             return False
         self.sensor_callbacks[websocket] = callback
@@ -46,84 +48,76 @@ class FakeManager:
 
 
 class FakeState:
-    def to_dict(self):
+    def to_dict(self) -> Any:
         return {"ok": True}
 
 
 class FakeHardwareForService:
-    def __init__(self):
+    def __init__(self) -> None:
         self.state_registered = []
         self.state_unregistered = []
         self.sensor_registered = []
         self.sensor_unregistered = []
 
-    async def get_state(self):
+    async def get_state(self) -> Any:
         return FakeState()
 
-    def register_callback(self, callback):
+    def register_callback(self, callback: Any) -> None:
         self.state_registered.append(callback)
 
-    def unregister_callback(self, callback):
+    def unregister_callback(self, callback: Any) -> None:
         self.state_unregistered.append(callback)
 
-    def register_sensor_callback(self, callback):
+    def register_sensor_callback(self, callback: Any) -> None:
         self.sensor_registered.append(callback)
 
-    def unregister_sensor_callback(self, callback):
+    def unregister_sensor_callback(self, callback: Any) -> None:
         self.sensor_unregistered.append(callback)
 
 
 class FakeWebSocket:
-    def __init__(self):
+    def __init__(self) -> None:
         self.accepted = False
         self.sent = []
 
-    async def accept(self):
+    async def accept(self) -> None:
         self.accepted = True
 
-    async def send_json(self, payload):
+    async def send_json(self, payload: Any) -> None:
         self.sent.append(payload)
 
 
 class FailingWebSocket(FakeWebSocket):
-    async def send_json(self, payload):
+    async def send_json(self, payload: Any) -> None:
         raise RuntimeError("send failed")
 
 
 class FakeEndpointManager:
-    def __init__(self):
+    def __init__(self) -> None:
         self.connected = []
         self.disconnected = []
 
-    async def connect(self, websocket):
+    async def connect(self, websocket: Any) -> None:
         self.connected.append(websocket)
 
-    async def disconnect(self, websocket):
+    async def disconnect(self, websocket: Any) -> None:
         self.disconnected.append(websocket)
 
 
 class EndpointWebSocket:
-    def __init__(self, messages=None, terminal_error=None):
+    def __init__(self, messages: Any=None, terminal_error: Any=None) -> None:
         self.client = SimpleNamespace(host="127.0.0.1")
         self._messages = list(messages or [])
         self._terminal_error = terminal_error or WebSocketDisconnect()
 
-    async def receive_json(self):
+    async def receive_json(self) -> Any:
         if self._messages:
             return self._messages.pop(0)
         raise self._terminal_error
 
 
 class AuthEndpointWebSocket(EndpointWebSocket):
-    def __init__(
-        self,
-        *,
-        json_messages=None,
-        text_messages=None,
-        query_params=None,
-        headers=None,
-        terminal_error=None,
-    ):
+    def __init__(self, *, json_messages: Any=None, text_messages: Any=None, query_params: Any=None, headers: Any=None, terminal_error: Any=None) -> None:
         super().__init__(messages=json_messages, terminal_error=terminal_error)
         self.query_params = query_params or {}
         self.headers = headers or {}
@@ -133,42 +127,42 @@ class AuthEndpointWebSocket(EndpointWebSocket):
         self.closed = None
         self._text_messages = list(text_messages or [])
 
-    async def accept(self):
+    async def accept(self) -> None:
         self.accepted = True
 
-    async def send_json(self, payload):
+    async def send_json(self, payload: Any) -> None:
         self.sent_json.append(payload)
 
-    async def close(self, code=1000, reason=""):
+    async def close(self, code: int=1000, reason: str="") -> None:
         self.closed = {"code": code, "reason": reason}
 
-    async def receive_text(self):
+    async def receive_text(self) -> Any:
         if self._text_messages:
             return self._text_messages.pop(0)
         raise self._terminal_error
 
-    async def send_text(self, text):
+    async def send_text(self, text: Any) -> None:
         self.sent_text.append(text)
 
 
 class FakeAuthEndpointManager:
-    def __init__(self):
+    def __init__(self) -> None:
         self.connected = []
         self.disconnected = []
         self.personal_messages = []
         self.state_subscriptions = []
 
-    async def connect(self, websocket, subscribe_state=True):
+    async def connect(self, websocket: Any, subscribe_state: Any=True) -> None:
         self.connected.append((websocket, subscribe_state))
 
-    async def disconnect(self, websocket):
+    async def disconnect(self, websocket: Any) -> None:
         self.disconnected.append(websocket)
 
-    async def send_personal(self, websocket, message):
+    async def send_personal(self, websocket: Any, message: Any) -> None:
         self.personal_messages.append((websocket, message))
         await websocket.send_json(message)
 
-    async def register_state_subscription(self, websocket):
+    async def register_state_subscription(self, websocket: Any) -> Any:
         self.state_subscriptions.append(websocket)
         await websocket.send_json({"type": "status", "data": {"ok": True}})
         return True
@@ -184,9 +178,7 @@ class FakeAuthEndpointManager:
         ("sensor.start", {}, "sensor_start", "sensor.start.result", True, {"success": True}),
     ],
 )
-def test_core_commands_dispatch_through_registry(
-    cmd_type, data, method_name, result_type, method_return, expected_data
-):
+def test_core_commands_dispatch_through_registry(cmd_type: Any, data: Any, method_name: Any, result_type: Any, method_return: Any, expected_data: Any) -> None:
     manager = FakeManager()
     method = AsyncMock(return_value=method_return)
     hardware = SimpleNamespace(**{method_name: method})
@@ -210,7 +202,7 @@ def test_core_commands_dispatch_through_registry(
         ws_api.hardware = old_hardware
 
 
-def test_command_registry_dispatches_payload_commands():
+def test_command_registry_dispatches_payload_commands() -> None:
     manager = FakeManager()
     hardware = SimpleNamespace(
         gimbal_set_pos=AsyncMock(return_value=True),
@@ -269,7 +261,7 @@ def test_command_registry_dispatches_payload_commands():
         ws_api.hardware = old_hardware
 
 
-def test_lift_stop_logs_reason_and_dispatches():
+def test_lift_stop_logs_reason_and_dispatches() -> None:
     manager = FakeManager()
     hardware = SimpleNamespace(lift_stop=AsyncMock(return_value=None))
     websocket = object()
@@ -301,7 +293,7 @@ def test_lift_stop_logs_reason_and_dispatches():
         ws_commands.get_backend_logger = old_get_logger
 
 
-def test_recover_commands_dispatch_with_level_and_return_result_payload():
+def test_recover_commands_dispatch_with_level_and_return_result_payload() -> None:
     manager = FakeManager()
     hardware = SimpleNamespace(
         gimbal_recover=AsyncMock(return_value={"success": True, "level": "driver"}),
@@ -341,7 +333,7 @@ def test_recover_commands_dispatch_with_level_and_return_result_payload():
         ws_api.hardware = old_hardware
 
 
-def test_recover_command_rejects_invalid_level():
+def test_recover_command_rejects_invalid_level() -> None:
     manager = FakeManager()
     hardware = SimpleNamespace(gimbal_recover=AsyncMock())
     websocket = object()
@@ -371,7 +363,7 @@ def test_recover_command_rejects_invalid_level():
         ws_api.hardware = old_hardware
 
 
-def test_sensor_replay_logs_request_context():
+def test_sensor_replay_logs_request_context() -> None:
     manager = FakeManager()
     hardware = SimpleNamespace(sensor_replay=AsyncMock(return_value=True))
     websocket = object()
@@ -403,7 +395,7 @@ def test_sensor_replay_logs_request_context():
         ws_commands.get_backend_logger = old_get_logger
 
 
-def test_websocket_endpoint_requires_auth_before_commands(monkeypatch):
+def test_websocket_endpoint_requires_auth_before_commands(monkeypatch: pytest.MonkeyPatch) -> None:
     websocket = AuthEndpointWebSocket(
         json_messages=[{"type": "chassis.stop", "data": {}}],
     )
@@ -435,7 +427,7 @@ def test_websocket_endpoint_requires_auth_before_commands(monkeypatch):
         ws_api.broadcast_ws_log = old_broadcast
 
 
-def test_websocket_endpoint_auth_flow_rejects_invalid_then_accepts_valid(monkeypatch):
+def test_websocket_endpoint_auth_flow_rejects_invalid_then_accepts_valid(monkeypatch: pytest.MonkeyPatch) -> None:
     websocket = AuthEndpointWebSocket(
         json_messages=[
             {"type": "auth", "data": {"token": "wrong-token"}},
@@ -471,7 +463,7 @@ def test_websocket_endpoint_auth_flow_rejects_invalid_then_accepts_valid(monkeyp
         ws_api.broadcast_ws_log = old_broadcast
 
 
-def test_websocket_endpoint_shortcut_query_token_skips_auth_prompt(monkeypatch):
+def test_websocket_endpoint_shortcut_query_token_skips_auth_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
     websocket = AuthEndpointWebSocket(query_params={"token": "secret-token"})
     manager = FakeAuthEndpointManager()
 
@@ -495,7 +487,7 @@ def test_websocket_endpoint_shortcut_query_token_skips_auth_prompt(monkeypatch):
         ws_api.broadcast_ws_log = old_broadcast
 
 
-def test_log_stream_endpoint_rejects_missing_token(monkeypatch):
+def test_log_stream_endpoint_rejects_missing_token(monkeypatch: pytest.MonkeyPatch) -> None:
     websocket = AuthEndpointWebSocket()
 
     old_logger = ws_api.get_backend_logger
@@ -514,7 +506,7 @@ def test_log_stream_endpoint_rejects_missing_token(monkeypatch):
         ws_api.broadcast_ws_log = old_broadcast
 
 
-def test_log_stream_endpoint_accepts_query_token_and_replies_to_ping(monkeypatch):
+def test_log_stream_endpoint_accepts_query_token_and_replies_to_ping(monkeypatch: pytest.MonkeyPatch) -> None:
     websocket = AuthEndpointWebSocket(
         query_params={"token": "secret-token"},
         text_messages=["ping", "close"],
@@ -522,13 +514,13 @@ def test_log_stream_endpoint_accepts_query_token_and_replies_to_ping(monkeypatch
     handler_events = []
 
     class FakeLogHandler:
-        def __init__(self, _websocket, history_limit=0, history_offset=0):
+        def __init__(self, _websocket: Any, history_limit: Any=0, history_offset: Any=0) -> None:
             handler_events.append(("init", history_limit, history_offset))
 
-        async def start(self):
+        async def start(self) -> None:
             handler_events.append("start")
 
-        def stop(self):
+        def stop(self) -> None:
             handler_events.append("stop")
 
     old_logger = ws_api.get_backend_logger
@@ -551,7 +543,7 @@ def test_log_stream_endpoint_accepts_query_token_and_replies_to_ping(monkeypatch
         ws_api.WebSocketLogHandler = old_handler
 
 
-def test_log_stream_endpoint_passes_history_query_params(monkeypatch):
+def test_log_stream_endpoint_passes_history_query_params(monkeypatch: pytest.MonkeyPatch) -> None:
     websocket = AuthEndpointWebSocket(
         query_params={
             "token": "secret-token",
@@ -563,13 +555,13 @@ def test_log_stream_endpoint_passes_history_query_params(monkeypatch):
     handler_events = []
 
     class FakeLogHandler:
-        def __init__(self, _websocket, history_limit=0, history_offset=0):
+        def __init__(self, _websocket: Any, history_limit: Any=0, history_offset: Any=0) -> None:
             handler_events.append((history_limit, history_offset))
 
-        async def start(self):
+        async def start(self) -> None:
             pass
 
-        def stop(self):
+        def stop(self) -> None:
             pass
 
     old_logger = ws_api.get_backend_logger
@@ -590,7 +582,7 @@ def test_log_stream_endpoint_passes_history_query_params(monkeypatch):
         ws_api.WebSocketLogHandler = old_handler
 
 
-def test_handle_command_returns_unknown_command_error():
+def test_handle_command_returns_unknown_command_error() -> None:
     manager = FakeManager()
     websocket = object()
 
@@ -613,7 +605,7 @@ def test_handle_command_returns_unknown_command_error():
         ws_api.hardware = old_hardware
 
 
-def test_handle_command_returns_standard_error_payload_on_exception():
+def test_handle_command_returns_standard_error_payload_on_exception() -> None:
     manager = FakeManager()
     websocket = object()
     hardware = SimpleNamespace(gimbal_home=AsyncMock(side_effect=RuntimeError("boom")))
@@ -637,7 +629,7 @@ def test_handle_command_returns_standard_error_payload_on_exception():
         ws_api.get_backend_logger = old_get_logger
 
 
-def test_sequence_run_returns_already_running_payload():
+def test_sequence_run_returns_already_running_payload() -> None:
     manager = FakeManager()
     websocket = object()
     hardware = SimpleNamespace(start_sequence=AsyncMock(return_value=False))
@@ -670,7 +662,7 @@ def test_sequence_run_returns_already_running_payload():
         ws_api.hardware = old_hardware
 
 
-def test_sequence_run_starts_via_atomic_service_entry():
+def test_sequence_run_starts_via_atomic_service_entry() -> None:
     manager = FakeManager()
     websocket = object()
     hardware = SimpleNamespace(start_sequence=AsyncMock(return_value=True))
@@ -702,7 +694,7 @@ def test_sequence_run_starts_via_atomic_service_entry():
         ws_api.hardware = old_hardware
 
 
-def test_sequence_status_and_sensor_status_payload_shape():
+def test_sequence_status_and_sensor_status_payload_shape() -> None:
     manager = FakeManager()
     websocket = object()
     hardware = SimpleNamespace(
@@ -732,7 +724,7 @@ def test_sequence_status_and_sensor_status_payload_shape():
         ws_api.hardware = old_hardware
 
 
-def test_sensor_command_result_includes_fresh_status_when_available():
+def test_sensor_command_result_includes_fresh_status_when_available() -> None:
     manager = FakeManager()
     websocket = object()
     hardware = SimpleNamespace(
@@ -765,7 +757,7 @@ def test_sensor_command_result_includes_fresh_status_when_available():
         ws_api.hardware = old_hardware
 
 
-def test_get_state_payload_includes_hardware_mode():
+def test_get_state_payload_includes_hardware_mode() -> None:
     manager = FakeManager()
     websocket = object()
     hardware = SimpleNamespace(
@@ -808,7 +800,7 @@ def test_get_state_payload_includes_hardware_mode():
         ("sensor.replay", {"bag_file": 123}, "Invalid payload: bag_file must be a string"),
     ],
 )
-def test_handle_command_rejects_invalid_payloads(cmd_type, data, expected_message):
+def test_handle_command_rejects_invalid_payloads(cmd_type: Any, data: Any, expected_message: Any) -> None:
     manager = FakeManager()
     websocket = object()
 
@@ -828,7 +820,7 @@ def test_handle_command_rejects_invalid_payloads(cmd_type, data, expected_messag
         ws_api.hardware = old_hardware
 
 
-def test_sensor_subscribe_is_deduplicated_per_connection():
+def test_sensor_subscribe_is_deduplicated_per_connection() -> None:
     manager = FakeManager()
     websocket = object()
 
@@ -854,7 +846,7 @@ def test_sensor_subscribe_is_deduplicated_per_connection():
         ws_api.hardware = old_hardware
 
 
-def test_sensor_subscribe_pushes_current_status_immediately():
+def test_sensor_subscribe_pushes_current_status_immediately() -> None:
     manager = FakeManager()
     websocket = object()
     hardware = SimpleNamespace(
@@ -887,7 +879,7 @@ def test_sensor_subscribe_pushes_current_status_immediately():
         ws_api.hardware = old_hardware
 
 
-def test_connection_manager_disconnect_unsubscribes_sensor_callback():
+def test_connection_manager_disconnect_unsubscribes_sensor_callback() -> None:
     fake_hardware = FakeHardwareForService()
     manager = object.__new__(ConnectionManager)
     manager.active_connections = set()
@@ -898,7 +890,7 @@ def test_connection_manager_disconnect_unsubscribes_sensor_callback():
     websocket = FakeWebSocket()
     run_async(manager.connect(websocket))
 
-    async def sensor_callback(_status):
+    async def sensor_callback(_status: Any) -> Any:
         return None
 
     assert manager.register_sensor_subscription(websocket, sensor_callback) is True
@@ -914,7 +906,7 @@ def test_connection_manager_disconnect_unsubscribes_sensor_callback():
     assert websocket not in manager.active_connections
 
 
-def test_connection_manager_broadcast_disconnects_failed_connections():
+def test_connection_manager_broadcast_disconnects_failed_connections() -> None:
     fake_hardware = FakeHardwareForService()
     manager = object.__new__(ConnectionManager)
     ok_websocket = FakeWebSocket()
@@ -930,22 +922,22 @@ def test_connection_manager_broadcast_disconnects_failed_connections():
     assert bad_websocket not in manager.active_connections
 
 
-def test_state_broadcast_service_notifies_sync_and_async_callbacks():
+def test_state_broadcast_service_notifies_sync_and_async_callbacks() -> None:
     service = StateBroadcastService(interval=0.001)
     sync_payloads = []
     async_payloads = []
 
-    def sync_callback(data):
+    def sync_callback(data: Any) -> None:
         sync_payloads.append(data)
 
-    async def async_callback(data):
+    async def async_callback(data: Any) -> None:
         async_payloads.append(data)
 
     logger_errors = []
     service.register_callback(sync_callback)
     service.register_callback(async_callback)
 
-    async def run_once():
+    async def run_once() -> Any:
         task = service.start(lambda: asyncio.sleep(0, result=SimpleNamespace(to_dict=lambda: {"ok": True})), logger=SimpleNamespace(error=logger_errors.append))
         await asyncio.sleep(0.02)
         await service.stop()
@@ -958,7 +950,7 @@ def test_state_broadcast_service_notifies_sync_and_async_callbacks():
     assert logger_errors == []
 
 
-def test_websocket_endpoint_disconnect_path_triggers_cleanup():
+def test_websocket_endpoint_disconnect_path_triggers_cleanup() -> None:
     endpoint_manager = FakeEndpointManager()
     websocket = EndpointWebSocket(
         messages=[{"type": "sensor.status", "data": {}}],
@@ -988,7 +980,7 @@ def test_websocket_endpoint_disconnect_path_triggers_cleanup():
         ws_api.broadcast_ws_log = old_ws_log
 
 
-def test_websocket_endpoint_exception_path_triggers_cleanup():
+def test_websocket_endpoint_exception_path_triggers_cleanup() -> None:
     endpoint_manager = FakeEndpointManager()
     websocket = EndpointWebSocket(messages=[], terminal_error=RuntimeError("broken receive"))
     handle_command = AsyncMock()

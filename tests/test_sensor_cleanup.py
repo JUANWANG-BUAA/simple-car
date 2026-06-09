@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
+from __future__ import annotations
 """Regression tests for sensor cleanup timeout behavior."""
+from typing import Any
+import pytest
 
 import sys
 from pathlib import Path
@@ -13,14 +16,14 @@ from sensor.core import SensorManagerV2
 from sensor.runtime import SensorRuntime
 
 
-def _build_manager():
+def _build_manager() -> Any:
     manager = SensorManagerV2(simulation=True) if False else object.__new__(SensorManagerV2)
     manager.LIMITED_CLEANUP_PATTERNS = ["roslaunch demo_pkg demo.launch", "rosbag play"]
     manager._runtime = SensorRuntime(manager)
     return manager
 
 
-def test_limited_cleanup_uses_timeout(monkeypatch):
+def test_limited_cleanup_uses_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _build_manager()
     calls = []
     communicate_calls = []
@@ -28,11 +31,11 @@ def test_limited_cleanup_uses_timeout(monkeypatch):
     class FakeProcess:
         pid = 1234
 
-        def communicate(self, timeout=None):
+        def communicate(self, timeout: float=None) -> Any:
             communicate_calls.append(timeout)
             return (b"", b"")
 
-    def fake_popen(*args, **kwargs):
+    def fake_popen(*args: Any, **kwargs: Any) -> Any:
         calls.append((args, kwargs))
         return FakeProcess()
 
@@ -50,7 +53,7 @@ def test_limited_cleanup_uses_timeout(monkeypatch):
     assert result == {"ok": True, "timed_out": False, "forced_kill": False}
 
 
-def test_limited_cleanup_swallows_timeout(monkeypatch):
+def test_limited_cleanup_swallows_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _build_manager()
     signals = []
     communicate_calls = []
@@ -58,13 +61,13 @@ def test_limited_cleanup_swallows_timeout(monkeypatch):
     class FakeProcess:
         pid = 5678
 
-        def communicate(self, timeout=None):
+        def communicate(self, timeout: float=None) -> Any:
             communicate_calls.append(timeout)
             if len(communicate_calls) == 1:
                 raise subprocess.TimeoutExpired(cmd="cleanup", timeout=timeout)
             return (b"", b"")
 
-    def fake_popen(*args, **kwargs):
+    def fake_popen(*args: Any, **kwargs: Any) -> Any:
         return FakeProcess()
 
     monkeypatch.setattr("sensor.runtime.subprocess.Popen", fake_popen)
@@ -78,7 +81,7 @@ def test_limited_cleanup_swallows_timeout(monkeypatch):
     assert result == {"ok": False, "timed_out": True, "forced_kill": False}
 
 
-def test_limited_cleanup_force_kills_after_term_timeout(monkeypatch):
+def test_limited_cleanup_force_kills_after_term_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _build_manager()
     signals = []
     communicate_calls = []
@@ -86,13 +89,13 @@ def test_limited_cleanup_force_kills_after_term_timeout(monkeypatch):
     class FakeProcess:
         pid = 9876
 
-        def communicate(self, timeout=None):
+        def communicate(self, timeout: float=None) -> Any:
             communicate_calls.append(timeout)
             if len(communicate_calls) <= 2:
                 raise subprocess.TimeoutExpired(cmd="cleanup", timeout=timeout)
             return (b"", b"")
 
-    def fake_popen(*args, **kwargs):
+    def fake_popen(*args: Any, **kwargs: Any) -> Any:
         return FakeProcess()
 
     monkeypatch.setattr("sensor.runtime.subprocess.Popen", fake_popen)
@@ -109,12 +112,12 @@ def test_limited_cleanup_force_kills_after_term_timeout(monkeypatch):
     assert result == {"ok": False, "timed_out": True, "forced_kill": True}
 
 
-def test_limited_cleanup_skips_when_no_patterns(monkeypatch):
+def test_limited_cleanup_skips_when_no_patterns(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _build_manager()
     manager.LIMITED_CLEANUP_PATTERNS = []
     called = {"popen": False}
 
-    def fake_popen(*args, **kwargs):
+    def fake_popen(*args: Any, **kwargs: Any) -> Any:
         called["popen"] = True
         return SimpleNamespace(returncode=0)
 

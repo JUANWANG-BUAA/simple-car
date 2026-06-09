@@ -1,12 +1,9 @@
-"""
-Authentication helpers for optional token-based protection.
-"""
+"""Authentication helpers for optional token-based protection."""
 
 from __future__ import annotations
 
 import hmac
 import os
-from typing import Optional
 
 from fastapi import HTTPException, Request
 
@@ -15,7 +12,7 @@ from .hardware_mode import HARDWARE_MODE_ENV, HARDWARE_MODE_REAL_STRICT
 AUTH_TOKEN_ENV = "SIMPLECAR_AUTH_TOKEN"
 
 
-def get_configured_auth_token() -> Optional[str]:
+def get_configured_auth_token() -> str | None:
     """Return the configured auth token, or None when auth is disabled."""
     token = os.getenv(AUTH_TOKEN_ENV, "").strip()
     return token or None
@@ -46,7 +43,7 @@ def get_auth_status_payload() -> dict[str, bool]:
     return {"required": is_auth_required()}
 
 
-def extract_bearer_token(header_value: Optional[str]) -> Optional[str]:
+def extract_bearer_token(header_value: str | None) -> str | None:
     """Parse a Bearer token from an Authorization header."""
     if not header_value:
         return None
@@ -59,7 +56,7 @@ def extract_bearer_token(header_value: Optional[str]) -> Optional[str]:
     return token or None
 
 
-def is_token_valid(token: Optional[str]) -> bool:
+def is_token_valid(token: str | None) -> bool:
     """Validate a token against the configured secret."""
     configured = get_configured_auth_token()
     if configured is None:

@@ -6,7 +6,7 @@ State snapshot helpers for sensor runtime status assembly.
 from __future__ import annotations
 
 import os
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from .enums import RecordStatus, SensorStatus
 from .models import ProcessInfo, SensorManagerState, SensorNodeInfo
@@ -19,8 +19,8 @@ if TYPE_CHECKING:
 class SensorStateView:
     """Builds public sensor state snapshots from manager internals."""
 
-    def __init__(self, owner: "SensorManagerV2"):
-        self._owner = owner
+    def __init__(self, owner: "SensorManagerV2") -> None:
+        self._owner: "SensorManagerV2" = owner
 
     def status(self) -> SensorManagerState:
         with self._owner._lock:
@@ -42,8 +42,8 @@ class SensorStateView:
             snapshot = self._collect_real_status_snapshot()
         return self._build_status(snapshot)
 
-    def _collect_shutdown_status_snapshot(self) -> dict:
-        nodes = {}
+    def _collect_shutdown_status_snapshot(self) -> dict[str, Any]:
+        nodes: dict[str, SensorNodeInfo] = {}
         for name, pkg, launch in self._owner._active_sensor_nodes():
             nodes[name] = SensorNodeInfo(
                 name=name,
@@ -67,12 +67,12 @@ class SensorStateView:
             "ros_topics": [],
         }
 
-    def _collect_sim_status_snapshot(self) -> dict:
+    def _collect_sim_status_snapshot(self) -> dict[str, Any]:
         ros_nodes, ros_topics = self._owner._updater.get_ros_graph_snapshot()
         roscore_alive = self._owner._sim_state["roscore"]
         roscore_info = self._owner._sim_get_process_info("roscore", roscore_alive)
 
-        nodes = {}
+        nodes: dict[str, SensorNodeInfo] = {}
         for name, pkg, launch in self._owner._active_sensor_nodes():
             node_state = self._owner._sim_state["nodes"].get(name, {})
             alive = node_state.get("alive", False)
@@ -118,16 +118,16 @@ class SensorStateView:
             "ros_topics": ros_topics,
         }
 
-    def _collect_real_status_snapshot(self) -> dict:
+    def _collect_real_status_snapshot(self) -> dict[str, Any]:
         ros_nodes, ros_topics = self._owner._updater.get_ros_graph_snapshot()
 
-        def is_alive(proc):
+        def is_alive(proc: Any) -> bool:
             return proc is not None and proc.poll() is None
 
-        def get_pid(proc):
+        def get_pid(proc: Any) -> int | None:
             return proc.pid if proc else None
 
-        def get_pgid(pid):
+        def get_pgid(pid: int | None) -> int | None:
             if pid is None:
                 return None
             try:
@@ -146,7 +146,7 @@ class SensorStateView:
             alive=roscore_alive,
         )
 
-        nodes = {}
+        nodes: dict[str, SensorNodeInfo] = {}
         for name, pkg, launch in self._owner._active_sensor_nodes():
             proc = self._owner._nodes.get(name)
             pid = get_pid(proc)
@@ -211,7 +211,7 @@ class SensorStateView:
             "ros_topics": ros_topics,
         }
 
-    def _build_status(self, snapshot: dict) -> SensorManagerState:
+    def _build_status(self, snapshot: dict[str, Any]) -> SensorManagerState:
         bag_files = snapshot["bag_files"]
         if callable(bag_files):
             bag_files = bag_files()

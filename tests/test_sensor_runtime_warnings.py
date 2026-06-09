@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
+from __future__ import annotations
 """Regression tests for sensor runtime warning paths."""
+from typing import Any
+import pytest
 
 import sys
 from pathlib import Path
@@ -15,23 +18,23 @@ from sensor import updater as sensor_updater
 from sensor.runtime import SensorRuntime
 
 
-def _set_closing_and_return(stage, value):
+def _set_closing_and_return(stage: Any, value: Any) -> Any:
     stage["closing"] = True
     return value
 
 
-def _build_manager():
+def _build_manager() -> Any:
     manager = object.__new__(SensorManagerV2)
     manager.is_closing_or_closed = lambda: False
     return manager
 
 
-def _build_updater():
+def _build_updater() -> Any:
     owner = SimpleNamespace(status=None, is_closing_or_closed=lambda: False)
     return SensorUpdater(owner)
 
 
-def test_shutdown_expected_nodes_handles_list_failure(monkeypatch):
+def test_shutdown_expected_nodes_handles_list_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _build_manager()
     manager._runtime = SensorRuntime(manager)
     manager._ros_query = SimpleNamespace(
@@ -45,7 +48,7 @@ def test_shutdown_expected_nodes_handles_list_failure(monkeypatch):
     assert warnings == ["Failed to list residual ROS nodes during stop: master down"]
 
 
-def test_shutdown_expected_nodes_handles_single_node_shutdown_failure(monkeypatch):
+def test_shutdown_expected_nodes_handles_single_node_shutdown_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _build_manager()
     manager._runtime = SensorRuntime(manager)
     manager._ros_query = SimpleNamespace(
@@ -65,23 +68,23 @@ def test_shutdown_expected_nodes_handles_single_node_shutdown_failure(monkeypatc
     assert infos == ["Requested ROS shutdown for residual node /livox"]
 
 
-def test_status_loop_logs_callback_failure_and_continues(monkeypatch):
+def test_status_loop_logs_callback_failure_and_continues(monkeypatch: pytest.MonkeyPatch) -> None:
     updater = _build_updater()
     updater._running = True
     warnings = []
     callback_data = []
 
-    def bad_callback(_data):
+    def bad_callback(_data: Any) -> None:
         raise RuntimeError("callback boom")
 
-    def good_callback(data):
+    def good_callback(data: Any) -> None:
         callback_data.append(data)
 
     updater.register_callback(bad_callback)
     updater.register_callback(good_callback)
     updater._owner.status = lambda: SimpleNamespace(to_dict=lambda: {"ok": True})
 
-    def fake_sleep(_interval):
+    def fake_sleep(_interval: Any) -> None:
         updater._running = False
 
     monkeypatch.setattr(sensor_updater, "_log_warning", warnings.append)
@@ -93,17 +96,17 @@ def test_status_loop_logs_callback_failure_and_continues(monkeypatch):
     assert callback_data == [{"ok": True}]
 
 
-def test_status_loop_logs_outer_error(monkeypatch):
+def test_status_loop_logs_outer_error(monkeypatch: pytest.MonkeyPatch) -> None:
     updater = _build_updater()
     updater._running = True
     warnings = []
     call_count = {"status": 0}
 
-    def bad_status():
+    def bad_status() -> None:
         call_count["status"] += 1
         raise RuntimeError("state boom")
 
-    def fake_sleep(_interval):
+    def fake_sleep(_interval: Any) -> None:
         updater._running = False
 
     updater._owner.status = bad_status
@@ -116,7 +119,7 @@ def test_status_loop_logs_outer_error(monkeypatch):
     assert warnings == ["Status loop error: state boom"]
 
 
-def test_status_loop_stops_when_owner_is_closing(monkeypatch):
+def test_status_loop_stops_when_owner_is_closing(monkeypatch: pytest.MonkeyPatch) -> None:
     owner = SimpleNamespace(
         status=lambda: (_ for _ in ()).throw(RuntimeError("should not run")),
         is_closing_or_closed=lambda: True,
@@ -124,7 +127,7 @@ def test_status_loop_stops_when_owner_is_closing(monkeypatch):
     updater = SensorUpdater(owner)
     updater._running = True
 
-    def fail_sleep(_interval):
+    def fail_sleep(_interval: Any) -> None:
         raise AssertionError("sleep should not be reached once closing starts")
 
     monkeypatch.setattr(sensor_updater.time, "sleep", fail_sleep)
@@ -134,7 +137,7 @@ def test_status_loop_stops_when_owner_is_closing(monkeypatch):
     assert updater._running is False
 
 
-def test_auto_update_loop_stops_when_owner_is_closing(monkeypatch):
+def test_auto_update_loop_stops_when_owner_is_closing(monkeypatch: pytest.MonkeyPatch) -> None:
     owner = SimpleNamespace(
         _mode="simulation",
         _roscore=None,
@@ -143,7 +146,7 @@ def test_auto_update_loop_stops_when_owner_is_closing(monkeypatch):
     updater = SensorUpdater(owner)
     updater._auto_update_running = True
 
-    def fail_sleep(_interval):
+    def fail_sleep(_interval: Any) -> None:
         raise AssertionError("sleep should not be reached once closing starts")
 
     monkeypatch.setattr(sensor_updater.time, "sleep", fail_sleep)
@@ -153,14 +156,14 @@ def test_auto_update_loop_stops_when_owner_is_closing(monkeypatch):
     assert updater._auto_update_running is False
 
 
-def test_runtime_cmd_refuses_spawn_while_closing(monkeypatch):
+def test_runtime_cmd_refuses_spawn_while_closing(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _build_manager()
     manager.is_closing_or_closed = lambda: True
     runtime = SensorRuntime(manager)
     warnings = []
     called = {"popen": False}
 
-    def fake_popen(*args, **kwargs):
+    def fake_popen(*args: Any, **kwargs: Any) -> None:
         called["popen"] = True
         raise AssertionError("popen should not be called while closing")
 
@@ -174,12 +177,12 @@ def test_runtime_cmd_refuses_spawn_while_closing(monkeypatch):
     assert warnings == ["Refusing to spawn sensor subprocess while manager is closing"]
 
 
-def test_runtime_cmd_logs_spawn_failure(monkeypatch):
+def test_runtime_cmd_logs_spawn_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = _build_manager()
     runtime = SensorRuntime(manager)
     warnings = []
 
-    def fake_popen(*args, **kwargs):
+    def fake_popen(*args: Any, **kwargs: Any) -> None:
         raise RuntimeError("spawn boom")
 
     monkeypatch.setattr(sensor_runtime, "_log_warning", warnings.append)
@@ -191,12 +194,12 @@ def test_runtime_cmd_logs_spawn_failure(monkeypatch):
     assert warnings == ["Failed to spawn sensor subprocess bash -c echo hi: spawn boom"]
 
 
-def test_stop_auto_update_logs_executor_shutdown_failure(monkeypatch):
+def test_stop_auto_update_logs_executor_shutdown_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     updater = _build_updater()
     warnings = []
 
     class BrokenExecutor:
-        def shutdown(self, wait=False):
+        def shutdown(self, wait: Any=False) -> None:
             raise RuntimeError("shutdown boom")
 
     updater._executor = BrokenExecutor()
@@ -208,7 +211,7 @@ def test_stop_auto_update_logs_executor_shutdown_failure(monkeypatch):
     assert warnings == ["Auto update executor shutdown failed: shutdown boom"]
 
 
-def test_set_ros_graph_ignores_late_write_while_closing():
+def test_set_ros_graph_ignores_late_write_while_closing() -> None:
     owner = SimpleNamespace(is_closing_or_closed=lambda: False)
     updater = SensorUpdater(owner)
 
@@ -222,7 +225,7 @@ def test_set_ros_graph_ignores_late_write_while_closing():
     assert topics == [{"name": "/topic_before"}]
 
 
-def test_clear_ros_graph_still_works_while_closing():
+def test_clear_ros_graph_still_works_while_closing() -> None:
     owner = SimpleNamespace(is_closing_or_closed=lambda: False)
     updater = SensorUpdater(owner)
 
@@ -236,7 +239,7 @@ def test_clear_ros_graph_still_works_while_closing():
     assert topics == []
 
 
-def test_async_update_ros_info_does_not_write_after_close():
+def test_async_update_ros_info_does_not_write_after_close() -> None:
     stage = {"closing": False}
     owner = SimpleNamespace(
         is_closing_or_closed=lambda: stage["closing"],
@@ -256,7 +259,7 @@ def test_async_update_ros_info_does_not_write_after_close():
     assert topics == [{"name": "/topic_before"}]
 
 
-def test_sensor_manager_destructor_logs_close_failure(monkeypatch):
+def test_sensor_manager_destructor_logs_close_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     manager = object.__new__(SensorManagerV2)
     warnings = []
     manager.close = lambda: (_ for _ in ()).throw(RuntimeError("close boom"))
