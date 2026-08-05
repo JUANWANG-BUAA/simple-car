@@ -1,9 +1,9 @@
 <template>
   <div class="lift-view">
-    <PageHeader eyebrow="LIFT" title="升降控制" subtitle="高度 0–1000 mm，支持负位">
+    <PageHeader eyebrow="LIFT" title="升降控制" subtitle="范围 −500 ~ +1000 mm">
       <template #actions>
         <Badge :variant="hardware.lift.enabled ? 'success' : 'danger'" dot>
-          {{ hardware.lift.enabled ? '已使能' : '已失能' }}
+          {{ hardware.lift.enabled ? '已使能' : '未使能' }}
         </Badge>
         <Button variant="secondary" size="sm" @click="enableLift" :disabled="hardware.lift.enabled">使能</Button>
         <Button variant="secondary" size="sm" @click="disableLift" :disabled="!hardware.lift.enabled">失能</Button>
@@ -43,7 +43,7 @@
             </div>
 
             <div class="limit-badges">
-              <span class="limit-badge">范围 -500 – 1000 mm</span>
+              <span class="limit-badge">范围 −500 ~ +1000 mm</span>
               <span class="limit-badge">0mm 基准</span>
               <span class="limit-badge" v-if="hardware.lift.position_mm < 0">负位置</span>
             </div>
@@ -150,21 +150,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 import { Button, Badge, Icon, PageHeader } from '../components/ui'
 import { useLocalStorage } from '../composables/useLocalStorage'
+import { useCommandSender } from '../composables/useCommandSender'
+import { useRecoverCommand, type RecoverLevel } from '../composables/useRecoverCommand'
 import { useHardwareStore } from '../stores/hardware'
 import { useToastStore } from '../stores/toast'
-import { clampHeight } from '../utils/helpers'
-import wsClient from '../utils/websocket'
+import { clampHeight, parseNumericInput } from '../utils/helpers'
 
 const hardware = useHardwareStore()
 const toastStore = useToastStore()
-type RecoverLevel = 'driver' | 'bus'
 
 const targetPosition = ref(0)
 const speed = ref(500)
-const recovering = ref(false)
 useLocalStorage('lift_settings', { position: targetPosition, speed }, { position: 0, speed: 500 })
 
 const MIN_HEIGHT = -500
@@ -194,20 +193,7 @@ const presets = [
   { name: '最高位', value: 1000 }
 ]
 
-function sendCommand(
-  commandType: string,
-  payload: Record<string, unknown> = {},
-  title = '命令发送失败',
-  notifyOnFailure = true
-) {
-  if (wsClient.send(commandType, payload)) {
-    return true
-  }
-  if (notifyOnFailure) {
-    toastStore.error(title, 'WebSocket 未连接，命令未发送')
-  }
-  return false
-}
+const { sendCommand } = useCommandSender()
 
 let moveInterval: ReturnType<typeof setInterval> | null = null
 let manualMoveActive = false
@@ -223,11 +209,13 @@ function cancelManualMove() {
 
 function moveToPosition() {
   cancelManualMove()
-  sendCommand(
-    'lift.move_to',
-    { position_mm: Number(targetPosition.value), speed: Math.round(speed.value) },
-    '升降移动失败'
-  )
+  const position = parseNumericInput(targetPosition.value)
+  const moveSpeed = parseNumericInput(speed.value)
+  if (position === null || moveSpeed === null) {
+    toastStore.warning('无效的输入', '请输入有效的目标位置与速度')
+    return
+  }
+  sendCommand('lift.move_to', { position_mm: position, speed: Math.round(moveSpeed) }, '升降移动失败')
 }
 
 function moveToPreset(position: number) {
@@ -243,7 +231,9 @@ function goHome() {
 }
 
 function startMove(direction: string, event?: PointerEvent) {
-  event?.currentTarget instanceof HTMLElement && event.currentTarget.setPointerCapture(event.pointerId)
+  if (event?.currentTarget instanceof HTMLElement) {
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
   // A jog session is distinct from absolute move_to. Late pointer events from
   // an earlier jog must not stop a later absolute move command.
   cancelManualMove()
@@ -288,49 +278,19 @@ function disableLift() {
   sendCommand('lift.disable', {}, '升降失能失败')
 }
 
-function recoverLift(level: RecoverLevel) {
-  cancelManualMove()
-  if (level === 'bus' && !window.confirm('CAN 重连会停止当前升降运动并重建总线连接，确认继续？')) {
-    return
-  }
-  recovering.value = true
-  if (!sendCommand('lift.recover', { level }, '升降恢复失败')) {
-    recovering.value = false
-  }
-}
-
-function onRecoverResult(data: {
-  success?: boolean
-  level?: RecoverLevel
-  enabled?: boolean
-  position_mm?: number | null
-}) {
-  recovering.value = false
-  const label = data.level === 'bus' ? 'CAN 重连' : '驱动恢复'
-  const positionText = typeof data.position_mm === 'number' ? `当前位置 ${data.position_mm.toFixed(1)} mm` : undefined
-  if (data.success) {
-    toastStore.success(`升降${label}完成`, positionText)
-    return
-  }
-  toastStore.error(`升降${label}失败`, '请检查驱动、电源和 CAN 接线状态')
-}
-
-function onRecoverError(data: { message?: string }) {
-  if (!recovering.value) {
-    return
-  }
-  recovering.value = false
-  toastStore.error('升降恢复失败', data.message || '后端返回错误')
-}
-
-onMounted(() => {
-  wsClient.on('lift.recover.result', onRecoverResult)
-  wsClient.on('error', onRecoverError)
+const { recovering, recover } = useRecoverCommand({
+  command: 'lift',
+  label: '升降',
+  successDetail: (data) =>
+    typeof data.position_mm === 'number' ? `当前位置 ${data.position_mm.toFixed(1)} mm` : undefined
 })
 
+function recoverLift(level: RecoverLevel) {
+  cancelManualMove()
+  recover(level)
+}
+
 onUnmounted(() => {
-  wsClient.off('lift.recover.result', onRecoverResult)
-  wsClient.off('error', onRecoverError)
   cancelManualMove()
 })
 </script>
@@ -342,41 +302,6 @@ onUnmounted(() => {
 .lift-view {
   @include page-container;
   gap: var(--space-4);
-}
-
-.page-heading {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-
-.eyebrow {
-  @include section-label;
-  color: var(--accent);
-  margin-bottom: var(--space-1);
-}
-
-h1 {
-  margin: 0;
-  font-size: clamp(34px, 4vw, var(--text-3xl));
-  font-weight: var(--weight-bold);
-  line-height: 1.04;
-  letter-spacing: 0;
-}
-
-.subtitle {
-  margin: var(--space-2) 0 0;
-  color: var(--text-soft);
-  font-family: var(--sans);
-  font-size: var(--text-base);
-}
-
-.heading-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
 }
 
 .control-grid {
@@ -572,7 +497,7 @@ h1 {
   transform: translateY(50%);
   color: var(--text-tertiary);
   font-family: var(--font-mono);
-  font-size: 15px;
+  font-size: var(--text-sm);
   line-height: 1;
 
   &.major {
@@ -743,20 +668,6 @@ h1 {
 }
 
 @include mobile {
-  .page-heading {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  h1 {
-    font-size: var(--text-2xl);
-  }
-
-  .heading-actions {
-    width: 100%;
-    justify-content: flex-start;
-  }
-
   .input-row {
     flex-direction: column;
     align-items: stretch;
@@ -766,7 +677,7 @@ h1 {
     width: 100%;
     height: 44px;
     text-align: center;
-    font-size: 16px;
+    font-size: var(--text-base);
   }
 
   .action-row {
@@ -828,7 +739,7 @@ h1 {
   .thermo-tick {
     grid-template-columns: 14px 44px;
     gap: var(--space-1);
-    font-size: 14px;
+    font-size: var(--text-xs);
   }
 
   .tick-line {
@@ -853,7 +764,7 @@ h1 {
       font-size: var(--text-sm);
     }
     small {
-      font-size: 15px;
+      font-size: var(--text-sm);
     }
   }
 }

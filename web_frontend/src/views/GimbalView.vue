@@ -120,18 +120,18 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue'
+import { computed, defineAsyncComponent, ref } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
 import { useToastStore } from '../stores/toast'
-import wsClient from '../utils/websocket'
 import { Badge, Button, Card, Icon, PageHeader } from '../components/ui'
 import { useLocalStorage } from '../composables/useLocalStorage'
-import { clampAngle } from '../utils/helpers'
+import { useCommandSender } from '../composables/useCommandSender'
+import { useRecoverCommand } from '../composables/useRecoverCommand'
+import { clampAngle, parseNumericInput } from '../utils/helpers'
 
 const AttitudeBall = defineAsyncComponent(() => import('../components/ui/AttitudeBall.vue'))
 
 type PresetKey = 'level' | 'look_up' | 'look_down' | 'look_left' | 'look_right'
-type RecoverLevel = 'driver' | 'bus'
 
 const hardware = useHardwareStore()
 const toastStore = useToastStore()
@@ -140,7 +140,6 @@ const yawValue = ref(0)
 const pitchValue = ref(0)
 const rollValue = ref(0)
 const velocity = ref(5)
-const recovering = ref(false)
 useLocalStorage(
   'gimbal_settings',
   { yaw: yawValue, pitch: pitchValue, roll: rollValue, velocity },
@@ -172,18 +171,24 @@ function axisPercent(value: number) {
   return ((clampAngle(value) + 30) / 60) * 100
 }
 
-function sendCommand(type: string, payload?: Record<string, unknown>) {
-  if (!wsClient.send(type, payload)) {
-    hardware.addLog(`${type} 发送失败：WebSocket 未连接`, 'error')
-    return false
-  }
-  return true
-}
+const { sendCommand } = useCommandSender()
+const { recovering, recover: recoverGimbal } = useRecoverCommand({
+  command: 'gimbal',
+  label: '云台',
+  successDetail: (data) => (data.enabled ? '云台已使能' : '云台仍未使能')
+})
 
 function sendBatch() {
-  const yaw = clampAngle(yawValue.value)
-  const pitch = clampAngle(pitchValue.value)
-  const roll = clampAngle(rollValue.value)
+  const yawInput = parseNumericInput(yawValue.value)
+  const pitchInput = parseNumericInput(pitchValue.value)
+  const rollInput = parseNumericInput(rollValue.value)
+  if (yawInput === null || pitchInput === null || rollInput === null) {
+    toastStore.warning('无效的角度输入', '请输入 -30° 到 30° 的有效数字')
+    return
+  }
+  const yaw = clampAngle(yawInput)
+  const pitch = clampAngle(pitchInput)
+  const roll = clampAngle(rollInput)
   yawValue.value = yaw
   pitchValue.value = pitch
   rollValue.value = roll
@@ -236,45 +241,6 @@ function enableMotors() {
 function disableMotors() {
   sendCommand('gimbal.disable')
 }
-
-function recoverGimbal(level: RecoverLevel) {
-  if (level === 'bus' && !window.confirm('CAN 重连会停止当前云台运动并重建总线连接，确认继续？')) {
-    return
-  }
-  recovering.value = true
-  if (!sendCommand('gimbal.recover', { level })) {
-    recovering.value = false
-    toastStore.error('云台恢复失败', 'WebSocket 未连接，命令未发送')
-  }
-}
-
-function onRecoverResult(data: { success?: boolean; level?: RecoverLevel; enabled?: boolean }) {
-  recovering.value = false
-  const label = data.level === 'bus' ? 'CAN 重连' : '驱动恢复'
-  if (data.success) {
-    toastStore.success(`云台${label}完成`, data.enabled ? '云台已使能' : '云台仍未使能')
-    return
-  }
-  toastStore.error(`云台${label}失败`, '请检查驱动、电源和 CAN 接线状态')
-}
-
-function onRecoverError(data: { message?: string }) {
-  if (!recovering.value) {
-    return
-  }
-  recovering.value = false
-  toastStore.error('云台恢复失败', data.message || '后端返回错误')
-}
-
-onMounted(() => {
-  wsClient.on('gimbal.recover.result', onRecoverResult)
-  wsClient.on('error', onRecoverError)
-})
-
-onUnmounted(() => {
-  wsClient.off('gimbal.recover.result', onRecoverResult)
-  wsClient.off('error', onRecoverError)
-})
 </script>
 
 <style scoped lang="scss">
@@ -284,41 +250,6 @@ onUnmounted(() => {
 .gimbal-view {
   @include page-container;
   gap: var(--space-4);
-}
-
-.page-heading {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-
-.eyebrow {
-  @include section-label;
-  color: var(--accent);
-  margin-bottom: var(--space-1);
-}
-
-h1 {
-  margin: 0;
-  font-size: clamp(34px, 4vw, var(--text-3xl));
-  font-weight: var(--weight-bold);
-  line-height: 1.04;
-  letter-spacing: 0;
-}
-
-.page-subtitle {
-  margin: var(--space-2) 0 0;
-  color: var(--text-soft);
-  font-family: var(--sans);
-  font-size: var(--text-base);
-}
-
-.heading-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
 }
 
 .console-grid {
@@ -680,20 +611,6 @@ h1 {
 @include mobile {
   .gimbal-view {
     padding: var(--space-4);
-  }
-
-  .page-heading {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  h1 {
-    font-size: 28px;
-  }
-
-  .heading-actions {
-    width: 100%;
-    justify-content: flex-start;
   }
 
   .attitude-row {

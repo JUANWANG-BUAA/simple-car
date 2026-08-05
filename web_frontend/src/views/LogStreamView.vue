@@ -43,11 +43,14 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useLogStreamStore } from '../stores/logStream'
+import { useToastStore } from '../stores/toast'
 import { Button, Badge, Icon, PageHeader } from '../components/ui'
 import { getToken } from '../utils/auth'
 import { apiFetch } from '../utils/api'
+import { escapeHtml } from '../utils/logFormat'
 
 const logStore = useLogStreamStore()
+const toastStore = useToastStore()
 const logContainer = ref<HTMLElement | null>(null)
 const loadingHistory = ref(false)
 const hasOlderLogs = ref(false)
@@ -87,7 +90,7 @@ const ansiToCss: Record<string, string> = {
 
 function renderAnsi(text: string) {
   if (!text) return ''
-  let html = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  let html = escapeHtml(text)
   for (const [ansi, css] of Object.entries(ansiToCss)) {
     html = html.split(ansi).join(css)
   }
@@ -126,6 +129,8 @@ async function loadHistoryPage(reset = false) {
 
     hasOlderLogs.value = Boolean(data.has_more)
   } catch (error) {
+    // 历史加载失败时复位分页游标，避免下一次“加载更早日志”基于错误偏移继续请求
+    console.error('Failed to load log history:', error)
     if (reset) {
       logStore.replaceLogs([])
       historyOffset.value = 0
@@ -175,13 +180,18 @@ function connect() {
     nextTick(() => scrollToTop())
   }
 
-  ws.onclose = () => {
+  ws.onclose = (event) => {
     logStore.setConnected(false)
     if (heartbeatTimer) {
       clearInterval(heartbeatTimer)
       heartbeatTimer = null
     }
     if (intentionallyClosed) return
+    // 1008 = 后端策略关闭（token 无效/缺失）：重连只会再次被拒，停止重试
+    if (event.code === 1008) {
+      toastStore.error('日志连接被拒绝', '认证失败，请重新输入访问 token 后手动重连')
+      return
+    }
     const delay = Math.min(RECONNECT_BASE_MS * 2 ** reconnectAttempts, RECONNECT_MAX_MS)
     reconnectAttempts += 1
     if (reconnectTimer) clearTimeout(reconnectTimer)
@@ -235,7 +245,6 @@ watch(
 )
 
 onMounted(async () => {
-  logStore.updateLastVisitTime()
   await loadHistoryPage(true)
   connect()
 })
@@ -253,33 +262,6 @@ onUnmounted(() => {
   @include page-container;
   gap: var(--space-3);
   height: calc(100vh - var(--nav-height) - var(--status-bar-height) - var(--space-6));
-}
-
-.page-heading {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-
-.eyebrow {
-  @include section-label;
-  color: var(--accent);
-  margin-bottom: var(--space-1);
-}
-
-h1 {
-  margin: 0;
-  font-size: clamp(34px, 4vw, var(--text-3xl));
-  font-weight: var(--weight-bold);
-  line-height: 1.04;
-  letter-spacing: 0;
-}
-
-.heading-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
 }
 
 .toolbar {
@@ -310,7 +292,7 @@ h1 {
   border: 1px solid var(--separator);
   border-radius: var(--radius-md);
   font-family: var(--font-mono);
-  font-size: 15px;
+  font-size: var(--text-sm);
   line-height: 1.6;
   @include scrollbar-thin;
 }
@@ -353,7 +335,8 @@ h1 {
 }
 
 :deep(.ansi-black) {
-  color: #333;
+  /* 终端“黑”需随主题取色，暗色背景下 #333 不可见 */
+  color: var(--text-secondary);
 }
 :deep(.ansi-red) {
   color: var(--danger);
@@ -368,10 +351,10 @@ h1 {
   color: var(--accent-blue);
 }
 :deep(.ansi-magenta) {
-  color: #bc3fbc;
+  color: var(--ansi-magenta);
 }
 :deep(.ansi-cyan) {
-  color: #11a8cd;
+  color: var(--ansi-cyan);
 }
 :deep(.ansi-white) {
   color: var(--text-primary);
@@ -392,13 +375,14 @@ h1 {
   color: var(--accent-blue);
 }
 :deep(.ansi-bright-magenta) {
-  color: #d670d6;
+  color: var(--ansi-bright-magenta);
 }
 :deep(.ansi-bright-cyan) {
-  color: #29b8db;
+  color: var(--ansi-bright-cyan);
 }
 :deep(.ansi-bright-white) {
-  color: #f8fafc;
+  /* 亮白走主题前景色，浅色主题下 #f8fafc 不可见 */
+  color: var(--text-primary);
 }
 :deep(.ansi-bold) {
   font-weight: var(--weight-bold);
@@ -408,33 +392,7 @@ h1 {
 }
 
 @include mobile {
-  :deep(.page-heading) {
-    align-items: flex-start;
-  }
-
-  :deep(.page-heading > div:first-child) {
-    width: 100%;
-    text-align: left;
-  }
-
-  :deep(.page-heading .eyebrow),
-  :deep(.page-heading h1),
-  :deep(.page-heading .subtitle) {
-    text-align: left;
-  }
-
-  :deep(.page-heading h1) {
-    font-size: var(--text-2xl);
-  }
-
-  :deep(.heading-actions) {
-    width: 100%;
-    justify-content: flex-start;
-    flex-wrap: wrap;
-  }
-
   .log-container {
-    font-size: 15px;
     padding: var(--space-3);
   }
 }

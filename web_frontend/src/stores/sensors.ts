@@ -2,6 +2,8 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { SensorManagerState, SensorNodeInfo, ProcessInfo, RosNodeInfo, RosTopicInfo } from '@/types'
 import { apiFetch } from '@/utils/api'
+import { createDefaultNodes, createStoppedProcess } from '@/stores/sensors/defaults'
+import { useRecordingTimer } from '@/composables/useRecordingTimer'
 
 // 格式化录制时长为 mm:ss
 function formatDuration(seconds: number): string {
@@ -10,20 +12,9 @@ function formatDuration(seconds: number): string {
   return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
 }
 
-function createStoppedProcess(name: string): ProcessInfo {
-  return {
-    pid: null,
-    pgid: null,
-    name,
-    alive: false,
-    start_time: null
-  }
-}
-
 export const useSensorStore = defineStore('sensors', () => {
   // ==================== State ====================
   const mode = ref<'real' | 'simulation'>('simulation')
-  const available = ref(true)
 
   const roscore = ref<ProcessInfo>({
     pid: null,
@@ -33,48 +24,7 @@ export const useSensorStore = defineStore('sensors', () => {
     start_time: null
   })
 
-  const nodes = ref<Record<string, SensorNodeInfo>>({
-    sensorgps: {
-      name: 'sensorgps',
-      package: 'sensorgps',
-      launch: 'sensorgps.launch',
-      status: 'stopped',
-      process: createStoppedProcess('sensorgps'),
-      topics: []
-    },
-    camera_publisher: {
-      name: 'camera_publisher',
-      package: 'opencv_camera_publisher',
-      launch: 'camera_publisher.launch',
-      status: 'stopped',
-      process: createStoppedProcess('camera_publisher'),
-      topics: []
-    },
-    zed2: {
-      name: 'zed2',
-      package: 'zed_wrapper',
-      launch: 'zed2.launch',
-      status: 'stopped',
-      process: createStoppedProcess('zed2'),
-      topics: []
-    },
-    camera_compress: {
-      name: 'camera_compress',
-      package: 'opencv_camera_publisher',
-      launch: 'camera_compress.launch',
-      status: 'stopped',
-      process: createStoppedProcess('camera_compress'),
-      topics: []
-    },
-    livox: {
-      name: 'livox',
-      package: 'livox_ros_driver2',
-      launch: 'rviz_HAP.launch',
-      status: 'stopped',
-      process: createStoppedProcess('livox'),
-      topics: []
-    }
-  })
+  const nodes = ref<Record<string, SensorNodeInfo>>(createDefaultNodes())
 
   const recordStatus = ref<'idle' | 'recording' | 'replaying'>('idle')
   const recordProcess = ref<ProcessInfo>(createStoppedProcess('kitti_recorder'))
@@ -97,13 +47,17 @@ export const useSensorStore = defineStore('sensors', () => {
   const errorMessage = ref<string | null>(null)
   const loading = ref(false)
   const pendingCommand = ref<string | null>(null)
-  const lastUpdate = ref(Date.now())
 
   // 录制计时
-  const recordingStartTime = ref<number | null>(null)
-  const recordingDuration = ref(0) // 秒
-  const recordingTimer = ref<ReturnType<typeof setInterval> | null>(null)
-  const lastRecordingDuration = ref(0) // 上次录制时长，用于停止后显示
+  const {
+    recordingStartTime,
+    recordingDuration,
+    recordingTimer,
+    lastRecordingDuration,
+    startRecordingTimer,
+    stopRecordingTimer,
+    clearRecordingDuration
+  } = useRecordingTimer()
 
   // 系统资源信息
   const systemResources = ref<{
@@ -124,7 +78,6 @@ export const useSensorStore = defineStore('sensors', () => {
 
   // ==================== Getters ====================
   const isSimulation = computed(() => mode.value === 'simulation')
-  const isReal = computed(() => mode.value === 'real')
   const isRecording = computed(() => recordStatus.value === 'recording')
   const isReplaying = computed(() => recordStatus.value === 'replaying')
   const runningNodesCount = computed(() => {
@@ -135,19 +88,6 @@ export const useSensorStore = defineStore('sensors', () => {
     return roscore.value.alive || runningNodesCount.value > 0
   })
   const isCommandPending = computed(() => pendingCommand.value !== null)
-
-  // 按包名分组的节点
-  const groupedNodes = computed(() => {
-    const groups: Record<string, SensorNodeInfo[]> = {}
-    Object.values(nodes.value).forEach((node) => {
-      const pkg = node.package
-      if (!groups[pkg]) {
-        groups[pkg] = []
-      }
-      groups[pkg].push(node)
-    })
-    return groups
-  })
 
   // 运行中的ROS节点数
   const runningRosNodesCount = computed(() => rosNodes.value.filter((n) => n.alive).length)
@@ -185,7 +125,6 @@ export const useSensorStore = defineStore('sensors', () => {
     if (!status) return
 
     if (status.mode) mode.value = status.mode
-    if (status.available !== undefined) available.value = status.available
     if (status.error_message !== undefined) errorMessage.value = status.error_message
 
     if (status.roscore) {
@@ -226,8 +165,6 @@ export const useSensorStore = defineStore('sensors', () => {
     if (status.system_resources) {
       systemResources.value = status.system_resources
     }
-
-    lastUpdate.value = Date.now()
   }
 
   function setLoading(value: boolean) {
@@ -237,12 +174,6 @@ export const useSensorStore = defineStore('sensors', () => {
   function setPendingCommand(command: string | null) {
     pendingCommand.value = command
     loading.value = command !== null
-  }
-
-  function setNodeStatus(nodeName: string, status: string) {
-    if (nodes.value[nodeName]) {
-      nodes.value[nodeName].status = status as 'stopped' | 'starting' | 'running' | 'error' | 'simulation'
-    }
   }
 
   function setRecordStatus(status: 'idle' | 'recording' | 'replaying') {
@@ -258,46 +189,6 @@ export const useSensorStore = defineStore('sensors', () => {
     // 停止录制 - 停止计时并保存时长
     else if (prevStatus === 'recording') {
       stopRecordingTimer()
-    }
-  }
-
-  // 启动录制计时
-  function startRecordingTimer() {
-    // 清除之前的时长记录
-    lastRecordingDuration.value = 0
-    recordingStartTime.value = Date.now()
-    recordingDuration.value = 0
-
-    // 每秒更新一次
-    recordingTimer.value = setInterval(() => {
-      if (recordingStartTime.value) {
-        recordingDuration.value = Math.floor((Date.now() - recordingStartTime.value) / 1000)
-      }
-    }, 1000)
-  }
-
-  // 停止录制计时
-  function stopRecordingTimer() {
-    if (recordingTimer.value) {
-      clearInterval(recordingTimer.value)
-      recordingTimer.value = null
-    }
-    // 保存本次录制时长
-    if (recordingDuration.value > 0) {
-      lastRecordingDuration.value = recordingDuration.value
-    }
-    recordingStartTime.value = null
-    recordingDuration.value = 0
-  }
-
-  // 清除录制时长记录（关闭传感器、强制停止或重新录制时调用）
-  function clearRecordingDuration() {
-    lastRecordingDuration.value = 0
-    recordingDuration.value = 0
-    recordingStartTime.value = null
-    if (recordingTimer.value) {
-      clearInterval(recordingTimer.value)
-      recordingTimer.value = null
     }
   }
 
@@ -321,34 +212,6 @@ export const useSensorStore = defineStore('sensors', () => {
     } finally {
       setLoading(false)
     }
-  }
-
-  function reset() {
-    mode.value = 'simulation'
-    available.value = true
-    roscore.value = {
-      pid: null,
-      pgid: null,
-      name: 'roscore',
-      alive: false,
-      start_time: null
-    }
-    for (const key of Object.keys(nodes.value)) {
-      nodes.value[key].status = 'stopped'
-      nodes.value[key].process = createStoppedProcess(key)
-    }
-    setRecordStatus('idle')
-    recordProcess.value = createStoppedProcess('kitti_recorder')
-    replayProcess.value = createStoppedProcess('rosbag_play')
-    errorMessage.value = null
-    loading.value = false
-    pendingCommand.value = null
-    rosNodes.value = []
-    rosTopics.value = []
-    expandedNodes.value.clear()
-    expandedTopics.value.clear()
-    // 清除录制计时
-    clearRecordingDuration()
   }
 
   // ROS节点展开/折叠
@@ -421,7 +284,6 @@ export const useSensorStore = defineStore('sensors', () => {
 
   return {
     mode,
-    available,
     roscore,
     nodes,
     recordStatus,
@@ -434,9 +296,6 @@ export const useSensorStore = defineStore('sensors', () => {
     errorMessage,
     loading,
     pendingCommand,
-    lastUpdate,
-    recordingStartTime,
-    recordingDuration,
     lastRecordingDuration,
     systemResources,
     rosNodes,
@@ -444,7 +303,6 @@ export const useSensorStore = defineStore('sensors', () => {
     expandedNodes,
     expandedTopics,
     isSimulation,
-    isReal,
     isRecording,
     isReplaying,
     runningNodesCount,
@@ -454,20 +312,15 @@ export const useSensorStore = defineStore('sensors', () => {
     statusText,
     statusClass,
     recordingDurationText,
-    groupedNodes,
     runningRosNodesCount,
     activeTopicsCount,
     updateStatus,
     setLoading,
     setPendingCommand,
-    setNodeStatus,
     setRecordStatus,
-    startRecordingTimer,
-    stopRecordingTimer,
     clearRecordingDuration,
     clearError,
     fetchStatus,
-    reset,
     toggleNodeExpand,
     isNodeExpanded,
     toggleTopicExpand,

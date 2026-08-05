@@ -38,7 +38,7 @@ const iconMap = {
   position: fixed;
   top: 80px;
   right: 20px;
-  z-index: 9999;
+  z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -111,7 +111,7 @@ const iconMap = {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
+  font-size: var(--text-xs);
   font-weight: 700;
   flex-shrink: 0;
 }
@@ -122,14 +122,14 @@ const iconMap = {
 }
 
 .toast-title {
-  font-size: 14px;
+  font-size: var(--text-sm);
   font-weight: 600;
   color: var(--text-primary);
   line-height: 1.4;
 }
 
 .toast-message {
-  font-size: 15px;
+  font-size: var(--text-sm);
   color: var(--text-tertiary);
   margin-top: 4px;
   line-height: 1.4;
@@ -138,7 +138,7 @@ const iconMap = {
 .toast-close {
   width: 24px;
   height: 24px;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   display: flex;
   align-items: center;
   justify-content: center;

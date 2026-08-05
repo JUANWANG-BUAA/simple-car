@@ -1,13 +1,17 @@
 <!doctype html>
-<html lang="zh-CN" data-theme-style="cool" data-density="standard">
+<html lang="zh-CN" data-theme-style="ink" data-density="standard">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>SimpleCar Control System</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%233d63f5'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='17' font-weight='700' fill='%23ffffff' text-anchor='middle'%3ES%3C/text%3E%3C/svg%3E"
+    />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Instrument+Serif&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
     <script>
@@ -36,7 +40,7 @@
 
         var theme = readStored() || readSystem()
         root.dataset.theme = theme
-        root.dataset.themeStyle = 'cool'
+        root.dataset.themeStyle = 'ink'
         root.dataset.density = 'standard'
         root.style.colorScheme = theme
       })()
@@ -48,14 +52,14 @@
         box-sizing: border-box;
       }
       body {
-        background: #edf1f4;
-        color: #0f172a;
+        background: #f4f6f8;
+        color: #1a1a1a;
         min-height: 100vh;
         font-family: 'Instrument Sans', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
       }
       html[data-theme='dark'] body {
-        background: #0f172a;
-        color: #f1f5f9;
+        background: #0f1419;
+        color: #e8e8e8;
       }
     </style>
   </head>

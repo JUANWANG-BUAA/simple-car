@@ -1,67 +1,81 @@
 /**
- * SimpleCar Design System v7.0 — Serif Editorial Console / Control Room / Cool
+ * SimpleCar Design System v9.0 — Ink + Serif Editorial Console
  *
- * Archetype: control-room (ops console, monitoring dashboard)
- * Color style: cool (slate-based, professional, crisp)
- * Density: standard, tuned for classroom projection and printed handouts
- * Dark mode: cool preset from dark-tokens.md
+ * Visual language: ink color style (print-inspired near-monochrome neutrals,
+ * cool charcoal accent), serif display headings, mono evidence values,
+ * thin 1px borders, modest radius, near-flat shadows, subtle paper atmosphere
+ * (26px grid + top-right accent radial), refined blue-black dark mode.
+ *
+ * Adapted from serif-editorial-console (control-room grammar + user-requested
+ * serif display tier). Density: standard (classroom projection tuned).
  *
  * Typography roles:
- *   --sans    → controls, nav, buttons, tabs, filters, form controls
- *   --serif   → none (control-room uses Sans + Mono only)
- *   --mono    → metrics, telemetry, time, status values, logs
- *   --mono-compact → dense tables, compact labels
+ *   --sans   → controls, nav, buttons, tabs, filters, form controls, tables
+ *   --serif  → page titles, section headings, brand, display numbers (≥22px)
+ *   --mono   → metrics, telemetry, time, status values, logs
+ *
+ * Interaction rhythm: 120/140/160/180/220ms (micro/fast/normal/slow/shadow).
  */
 
 :root {
   color-scheme: light;
 
-  /* === Surfaces (5-level hierarchy) === */
-  --bg: #edf1f4;
-  --panel: #fcfdfe;
-  --panel-soft: #e4eaef;
-  --line: #c8d1da;
-  --line-strong: #9daab7;
-  --surface-card: rgba(252, 253, 254, 0.97);
-  --surface-soft: rgba(228, 234, 239, 0.86);
-  --track: rgba(99, 112, 128, 0.14);
+  /* === Surfaces (ink: soft slate-tinted paper + paper atmosphere underneath) === */
+  --bg: #f4f6f8;
+  --panel: #fdfdfd;
+  --panel-soft: #eef1f4;
+  --line: #e3e7ec;
+  --line-strong: #cfd5dd;
+  --surface-card: rgba(253, 253, 253, 0.92);
+  --surface-soft: rgba(253, 253, 253, 0.64);
+  --track: rgba(15, 20, 25, 0.08);
 
-  /* === Text === */
-  --text: #0f172a;
-  --text-soft: #475569;
-  --text-faint: #64748b;
+  /* === Text (ink neutrals) === */
+  --text: #1a1a1a;
+  --text-soft: #4d4d4d;
+  --text-faint: #757575;
 
-  /* === Accent (low-saturation slate — cool professional) === */
-  --accent: #6b7d8f;
-  --accent-strong: #4f6070;
-  --accent-soft: rgba(107, 125, 143, 0.14);
+  /* === Accent (ink charcoal blue, subdued) === */
+  --accent: #36454f;
+  --accent-strong: #2b3941;
+  --accent-active: #232f36;
+  --accent-soft: rgba(54, 69, 79, 0.1);
+  /* 彩色按钮（primary/danger）前景：浅色主题 accent 为深色 → 白字 */
+  --on-accent: #ffffff;
 
-  /* === Signal colors === */
-  --signal-blue: #6b7d8f;
-  --signal-green: #5f7f68;
-  --signal-amber: #b98543;
-  --signal-ok: #5f7f68;
-  --signal-warn: #b98543;
-  --signal-danger: #c64f4f;
-  --danger: #b91c1c;
-  --danger-strong: #991b1b;
+  /* === Signal colors (desaturated, ink temperature; ≥4.5:1 on panel) === */
+  --signal-blue: #5c7cba;
+  --signal-green: #3e7c55;
+  --signal-amber: #8f6a20;
+  --signal-ok: #3e7c55;
+  --signal-warn: #8f6a20;
+  --signal-danger: #b14a4a;
+  --danger: #b14a4a;
+  --danger-strong: #993c3c;
 
   /* === Radius === */
+  --radius-xs: 8px;
+  --radius-sm: 12px;
   --radius: 16px;
-  --radius-sm: 10px;
   --radius-full: 9999px;
 
-  /* === Shadow (warm brown in light mode) === */
-  --shadow: 0 22px 46px rgba(50, 40, 29, 0.1);
-  --shadow-hover: 0 30px 72px rgba(50, 40, 29, 0.16);
+  /* === Shadow (near-flat; cool neutral, low opacity) === */
+  --shadow: 0 1px 2px rgba(24, 28, 33, 0.05);
+  --shadow-hover: 0 4px 14px rgba(24, 28, 33, 0.1);
+
+  /* === Overlay scrim (drawer/modal backdrop) === */
+  --scrim: rgba(0, 0, 0, 0.25);
+
+  /* === ANSI log colors (magenta/cyan 无语义 token 对应，随主题取色) === */
+  --ansi-magenta: #bc3fbc;
+  --ansi-bright-magenta: #d670d6;
+  --ansi-cyan: #11a8cd;
+  --ansi-bright-cyan: #29b8db;
 
   /* === Typography === */
   --sans: 'Instrument Sans', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  --serif-display: 'Fraunces', 'Noto Serif SC', serif;
-  --serif-text: 'Source Serif 4', 'Noto Serif SC', serif;
-  --serif: var(--serif-display);
+  --serif: 'Instrument Serif', 'Noto Serif SC', 'Songti SC', 'STSong', serif;
   --mono: 'JetBrains Mono', 'SF Mono', 'Cascadia Code', 'Consolas', monospace;
-  --mono-compact: 'Roboto Mono', monospace;
 
   /* === Typography scale === */
   --text-xs: 13px;
@@ -136,23 +150,23 @@
   --text-primary: var(--text);
   --text-secondary: var(--text-soft);
   --text-tertiary: var(--text-faint);
-  --text-quaternary: #94a3b8;
-  --text-inverse: #f8fafc;
+  --text-quaternary: #a3a3a3;
+  --text-inverse: #ffffff;
   --text-placeholder: var(--text-faint);
   --text-muted: var(--text-faint);
   --accent-hover: var(--accent-strong);
-  --accent-active: #284761;
+  --accent-active: #232f36;
   --accent-subtle: var(--accent-soft);
   --accent-blue: var(--signal-blue);
-  --accent-blue-subtle: rgba(95, 125, 155, 0.12);
+  --accent-blue-subtle: rgba(92, 124, 186, 0.12);
   --accent-green: var(--signal-green);
-  --accent-green-subtle: rgba(95, 127, 104, 0.12);
+  --accent-green-subtle: rgba(62, 124, 85, 0.12);
   --success: var(--signal-green);
-  --success-subtle: rgba(95, 127, 104, 0.12);
+  --success-subtle: rgba(62, 124, 85, 0.12);
   --warning: var(--signal-amber);
-  --warning-subtle: rgba(185, 133, 67, 0.14);
+  --warning-subtle: rgba(143, 106, 32, 0.14);
   --danger-hover: var(--danger-strong);
-  --danger-subtle: rgba(220, 38, 38, 0.1);
+  --danger-subtle: rgba(177, 74, 74, 0.1);
   --separator: var(--line);
   --separator-strong: var(--line-strong);
   --border-subtle: var(--line);
@@ -162,8 +176,7 @@
   --shadow-sm: var(--shadow);
   --shadow-nav: 0 1px 0 0 var(--line);
   --font-family: var(--sans);
-  --font-heading: var(--sans);
-  --font-serif: var(--serif);
+  --font-heading: var(--serif);
   --font-mono: var(--mono);
   --radius-md: var(--radius-sm);
   --radius-lg: var(--radius);
@@ -176,56 +189,64 @@
   --transition-fast: var(--duration-fast);
 }
 
-/* === Dark Mode — Cool preset === */
+/* === Dark Mode — ink blue-black (mineral slate, no pure black) === */
 html[data-theme='dark'] {
   color-scheme: dark;
 
-  --bg: #0f172a;
-  --panel: #1e293b;
-  --panel-soft: #334155;
-  --line: #475569;
-  --line-strong: #64748b;
-  --text: #f1f5f9;
-  --text-soft: #cbd5e1;
-  --text-faint: #94a3b8;
-  --accent: #7dd3fc;
-  --accent-strong: #a5f3fc;
-  --accent-soft: rgba(125, 211, 252, 0.14);
-  --signal-blue: #7dd3fc;
-  --signal-green: #86efac;
-  --signal-amber: #fcd34d;
-  --signal-ok: #86efac;
-  --signal-warn: #fcd34d;
-  --signal-danger: #fca5a5;
-  --danger: #f87171;
-  --danger-strong: #fca5a5;
-  --surface-card: rgba(30, 41, 59, 0.94);
-  --surface-soft: rgba(51, 65, 85, 0.94);
-  --track: rgba(203, 213, 225, 0.18);
-  --shadow: 0 24px 48px rgba(0, 0, 0, 0.32);
-  --shadow-hover: 0 26px 64px rgba(0, 0, 0, 0.38);
+  --bg: #0f1419;
+  --panel: #161d24;
+  --panel-soft: #1c252e;
+  --line: #26323c;
+  --line-strong: #34424e;
+  --text: #e8e8e8;
+  --text-soft: #a9b4bd;
+  --text-faint: #7d8a96;
+  --accent: #8899a6;
+  --accent-strong: #a5b3bf;
+  --accent-active: #bcc8d2;
+  --accent-soft: rgba(136, 153, 166, 0.14);
+  /* 彩色按钮前景：暗色主题 accent 为浅色 → 深字（对比达标） */
+  --on-accent: #171717;
+  --signal-blue: #8aa0d8;
+  --signal-green: #7fb08e;
+  --signal-amber: #c9a75f;
+  --signal-ok: #7fb08e;
+  --signal-warn: #c9a75f;
+  --signal-danger: #d98a8a;
+  --danger: #c96a6a;
+  --danger-strong: #d98a8a;
+  --surface-card: rgba(22, 29, 36, 0.94);
+  --surface-soft: rgba(22, 29, 36, 0.7);
+  --track: rgba(255, 255, 255, 0.1);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-hover: 0 4px 16px rgba(0, 0, 0, 0.5);
+  --scrim: rgba(0, 0, 0, 0.5);
+  --ansi-magenta: #d670d6;
+  --ansi-bright-magenta: #e8a2e8;
+  --ansi-cyan: #29b8db;
+  --ansi-bright-cyan: #6bd3ec;
 
   /* Backwards-compat */
   --bg-primary: var(--panel);
   --bg-secondary: var(--bg);
   --bg-tertiary: var(--panel-soft);
-  --bg-hover: color-mix(in srgb, var(--panel) 10%, transparent);
+  --bg-hover: rgba(255, 255, 255, 0.06);
   --bg-card: var(--surface-card);
   --text-primary: var(--text);
   --text-secondary: var(--text-soft);
   --text-tertiary: var(--text-faint);
-  --text-quaternary: #64748b;
-  --text-inverse: #0f172a;
+  --text-quaternary: #6b6b6b;
+  --text-inverse: #171717;
   --text-placeholder: var(--text-faint);
   --text-muted: var(--text-faint);
   --accent-hover: var(--accent-strong);
-  --accent-active: #bae6fd;
+  --accent-active: #bcc8d2;
   --accent-subtle: var(--accent-soft);
-  --accent-blue-subtle: rgba(125, 211, 252, 0.14);
-  --accent-green-subtle: rgba(134, 239, 172, 0.12);
-  --warning-subtle: rgba(252, 211, 77, 0.14);
+  --accent-blue-subtle: rgba(138, 160, 216, 0.14);
+  --accent-green-subtle: rgba(127, 176, 142, 0.12);
+  --warning-subtle: rgba(201, 167, 95, 0.14);
   --danger-hover: var(--danger-strong);
-  --danger-subtle: rgba(248, 113, 113, 0.1);
+  --danger-subtle: rgba(201, 106, 106, 0.12);
   --separator: var(--line);
   --separator-strong: var(--line-strong);
   --border-subtle: var(--line);
@@ -234,8 +255,4 @@ html[data-theme='dark'] {
   --shadow-card-hover: var(--shadow-hover);
   --shadow-sm: var(--shadow);
   --shadow-nav: 0 1px 0 0 var(--line);
-
-  /* Serif weight compensation for dark mode */
-  --serif-text-weight: 500;
-  --serif-display-weight: 700;
 }

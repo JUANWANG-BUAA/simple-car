@@ -52,6 +52,10 @@
                 @pointerup.prevent="stopMove"
                 @pointercancel.prevent="stopMove"
                 @pointerleave.prevent="stopMove"
+                @keydown.enter.prevent="startMove('forward')"
+                @keydown.space.prevent="startMove('forward')"
+                @keyup.enter="stopMove"
+                @keyup.space="stopMove"
                 @contextmenu.prevent
               >
                 ▲
@@ -65,6 +69,10 @@
                 @pointerup.prevent="stopMove"
                 @pointercancel.prevent="stopMove"
                 @pointerleave.prevent="stopMove"
+                @keydown.enter.prevent="startMove('left')"
+                @keydown.space.prevent="startMove('left')"
+                @keyup.enter="stopMove"
+                @keyup.space="stopMove"
                 @contextmenu.prevent
               >
                 ◀
@@ -77,6 +85,10 @@
                 @pointerup.prevent="stopMove"
                 @pointercancel.prevent="stopMove"
                 @pointerleave.prevent="stopMove"
+                @keydown.enter.prevent="startMove('right')"
+                @keydown.space.prevent="startMove('right')"
+                @keyup.enter="stopMove"
+                @keyup.space="stopMove"
                 @contextmenu.prevent
               >
                 ▶
@@ -142,15 +154,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
-import { useToastStore } from '../stores/toast'
 import wsClient from '../utils/websocket'
 import { Button, Icon, PageHeader } from '../components/ui'
 import { useLocalStorage } from '../composables/useLocalStorage'
+import { useCommandSender } from '../composables/useCommandSender'
 
 const hardware = useHardwareStore()
-const toastStore = useToastStore()
 
 const speed = ref(0.5)
 const steering = ref(0)
@@ -158,16 +169,14 @@ const activeDirection = ref<string | null>(null)
 
 useLocalStorage('chassis_settings', { speed, steering }, { speed: 0.5, steering: 0 })
 
-function sendCommand(commandType: string, payload: Record<string, unknown> = {}, title = '命令发送失败') {
-  if (wsClient.send(commandType, payload)) {
-    return true
-  }
-  toastStore.error(title, 'WebSocket 未连接，命令未发送')
-  return false
-}
+const { sendCommand } = useCommandSender()
 
 function startMove(direction: string, event?: PointerEvent) {
-  event?.currentTarget instanceof HTMLElement && event.currentTarget.setPointerCapture(event.pointerId)
+  if (event?.currentTarget instanceof HTMLElement) {
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+  // 键盘长按会重复触发 keydown，后端 move 为锁存语义，同向不重复下发
+  if (activeDirection.value === direction) return
   activeDirection.value = direction
   let moveSteering = 0
   if (direction === 'left') moveSteering = -steering.value
@@ -207,6 +216,28 @@ function setSteering(val: number) {
 function resetOdometry() {
   sendCommand('chassis.reset_odometry', {}, '重置里程计失败')
 }
+
+// 页面隐藏/卸载时后端仍在锁存运动，必须显式下发停止
+function stopIfMoving() {
+  if (activeDirection.value !== null) {
+    stopMove()
+  }
+}
+
+function handleVisibilityChange() {
+  if (document.hidden) {
+    stopIfMoving()
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
+  stopIfMoving()
+})
 </script>
 
 <style scoped lang="scss">
@@ -261,6 +292,9 @@ function resetOdometry() {
 .strip-label,
 .strip-meta {
   color: var(--text-tertiary);
+
+  /* 标签禁止换行（窄屏下避免 "里 程" 逐字断行） */
+  white-space: nowrap;
 }
 
 .control-grid {
@@ -409,25 +443,15 @@ function resetOdometry() {
     gap: var(--space-3);
   }
 
-  .page-heading {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
-
-  h1 {
-    font-size: var(--text-2xl);
-  }
-
-  .heading-actions {
-    width: 100%;
-    justify-content: flex-start;
-  }
-
   .state-strip {
     grid-template-columns: 1fr 1fr;
     padding: var(--space-2);
     gap: var(--space-1);
+  }
+
+  /* 里程项内容最长，移动端独占一行避免挤压换行 */
+  .strip-item.wide {
+    grid-column: 1 / -1;
   }
 
   .strip-item {

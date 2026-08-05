@@ -25,12 +25,12 @@ defineProps({
 @use '../../styles/design-system.scss' as *;
 
 .badge {
-  font-family: var(--mono-compact);
+  font-family: var(--mono);
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   font-weight: var(--weight-medium);
   letter-spacing: 0;
   text-transform: uppercase;
@@ -38,17 +38,17 @@ defineProps({
 
   &.sm {
     padding: 2px 6px;
-    font-size: 13px;
+    font-size: var(--text-xs);
   }
 
   &.md {
     padding: 2px 8px;
-    font-size: 14px;
+    font-size: var(--text-sm);
   }
 
   &.lg {
     padding: var(--space-1) var(--space-2);
-    font-size: 15px;
+    font-size: var(--text-sm);
   }
 
   &.default {

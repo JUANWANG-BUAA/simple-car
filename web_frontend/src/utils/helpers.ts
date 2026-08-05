@@ -10,29 +10,20 @@ export function clampPercent(value: number): number {
   return Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0))
 }
 
+/**
+ * Parse a v-model number input that may be an empty string.
+ * number 输入清空后 v-model 为 ''，Number('')===0 会误按 0 执行
+ */
+export function parseNumericInput(value: number | string): number | null {
+  if (String(value).trim() === '') return null
+  const num = Number(value)
+  return Number.isFinite(num) ? num : null
+}
+
 export function clampAngle(value: number, min = -30, max = 30): number {
   return Math.max(min, Math.min(max, Number.isFinite(value) ? value : 0))
 }
 
 export function clampHeight(value: number, min = -500, max = 1000): number {
   return Math.max(min, Math.min(max, Number.isFinite(value) ? value : 0))
-}
-
-export function escapeHtml(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-}
-
-export function formatDate(timestamp: string): string {
-  const d = new Date(timestamp)
-  return d.toLocaleDateString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  })
-}
-
-export function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }

@@ -7,7 +7,7 @@ export function getCurrentTheme(): 'light' | 'dark' {
 
 export function applyTheme(theme: 'light' | 'dark', persist = true) {
   document.documentElement.dataset.theme = theme
-  document.documentElement.dataset.themeStyle = 'cool'
+  document.documentElement.dataset.themeStyle = 'ink'
   document.documentElement.dataset.density = 'standard'
   document.documentElement.style.colorScheme = theme
   if (persist) {

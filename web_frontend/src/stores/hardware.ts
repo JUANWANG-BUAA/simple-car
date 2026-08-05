@@ -30,7 +30,6 @@ export const useHardwareStore = defineStore(
 
     const sequenceRunning = ref(false)
     const selectedSequenceFile = ref<string | null>(null)
-    const logs = ref<Array<{ time: string; message: string; level: string }>>([])
 
     // ==================== Getters ====================
     const gimbal = computed<GimbalState>(() => state.value.gimbal)
@@ -64,31 +63,18 @@ export const useHardwareStore = defineStore(
       selectedSequenceFile.value = file
     }
 
-    function addLog(message: string, level: string = 'info') {
-      const time = new Date().toLocaleTimeString()
-      logs.value.push({ time, message, level })
-      if (logs.value.length > 500) logs.value.shift()
-    }
-
-    function clearLogs() {
-      logs.value = []
-    }
-
     return {
       connected,
       state,
       sequenceRunning,
       selectedSequenceFile,
-      logs,
       gimbal,
       lift,
       chassis,
       updateState,
       setConnected,
       setSequenceRunning,
-      setSelectedSequenceFile,
-      addLog,
-      clearLogs
+      setSelectedSequenceFile
     }
   },
   {

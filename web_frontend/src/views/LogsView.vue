@@ -60,7 +60,11 @@
                   :key="file.path"
                   class="file-item"
                   :class="{ active: selectedFile?.path === file.path }"
+                  role="button"
+                  tabindex="0"
                   @click="selectFile(file)"
+                  @keydown.enter.prevent="selectFile(file)"
+                  @keydown.space.prevent="selectFile(file)"
                 >
                   <div class="file-icon" :class="'icon-' + file.type">
                     <Icon :name="getFileIcon(file.type)" size="sm" />
@@ -69,8 +73,6 @@
                     <span class="file-name">{{ file.displayName }}</span>
                     <span class="file-meta">{{ file.module }} · {{ formatSize(file.size) }}</span>
                   </div>
-                  <span v-if="file.hasError" class="status-dot error"></span>
-                  <span v-else-if="file.hasWarn" class="status-dot warn"></span>
                 </div>
               </div>
             </div>
@@ -126,7 +128,24 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { apiFetch } from '../utils/api'
+import { useToastStore } from '../stores/toast'
 import { Button, Icon, PageHeader } from '../components/ui'
+import {
+  parseLogLine,
+  formatColoredText,
+  formatLogDate as formatDate,
+  formatSize,
+  type LogLine
+} from '../utils/logFormat'
+import type { LogFile } from '../types'
+
+interface LogFileEntry extends LogFile {
+  date: string
+  type: string
+  displayName: string
+}
+
+const toastStore = useToastStore()
 const STORAGE_KEYS = {
   filters: 'logs_view_filters',
   expandedDates: 'logs_view_expanded',
@@ -165,10 +184,10 @@ const searchKeyword = ref('')
 const autoScroll = ref(false)
 const showTimestamp = ref(true)
 
-const logFiles = ref<any[]>([])
+const logFiles = ref<LogFileEntry[]>([])
 const expandedDates = ref<Record<string, boolean>>(cached.expanded || {})
-const selectedFile = ref<any>(null)
-const logLines = ref<any[]>([])
+const selectedFile = ref<LogFileEntry | null>(null)
+const logLines = ref<LogLine[]>([])
 const displayedCount = ref(200)
 const loading = ref(false)
 const logViewer = ref<HTMLElement | null>(null)
@@ -188,7 +207,7 @@ const filteredFiles = computed(() => {
 })
 
 const groupedFiles = computed(() => {
-  const groups: Record<string, any[]> = {}
+  const groups: Record<string, LogFileEntry[]> = {}
   filteredFiles.value.forEach((file) => {
     if (!groups[file.date]) groups[file.date] = []
     groups[file.date].push(file)
@@ -197,7 +216,8 @@ const groupedFiles = computed(() => {
     .sort(([a], [b]) => b.localeCompare(a))
     .map(([date, files]) => ({
       date,
-      files: files.sort((a: any, b: any) => b.mtime - a.mtime)
+      // 后端不返回 mtime；文件名内含时间戳，按文件名倒序即最新在前
+      files: files.sort((a, b) => String(b.file).localeCompare(String(a.file)))
     }))
 })
 
@@ -216,16 +236,14 @@ async function fetchLogFiles() {
   try {
     const response = await apiFetch('/api/logs')
     const files = await response.json()
-    logFiles.value = files.map((file: any) => {
+    logFiles.value = files.map((file: LogFile) => {
       const parts = file.path.split('/')
       return {
         ...file,
         date: parts[parts.length - 3] || 'unknown',
         module: parts[parts.length - 2] || 'unknown',
         type: getFileType(parts[parts.length - 1] || ''),
-        displayName: parts[parts.length - 1] || '',
-        hasError: false,
-        hasWarn: false
+        displayName: parts[parts.length - 1] || ''
       }
     })
     if (cached.lastFile) {
@@ -236,7 +254,8 @@ async function fetchLogFiles() {
       expandedDates.value[groupedFiles.value[0].date] = true
     }
   } catch (e) {
-    /* ignore */
+    // 后端不可用时给出明确提示，而不是只显示空列表
+    toastStore.error('日志列表加载失败', '无法连接后端，请检查服务状态后重试')
   }
 }
 
@@ -264,7 +283,7 @@ function toggleDate(date: string) {
   saveCachedState()
 }
 
-async function selectFile(file: any) {
+async function selectFile(file: LogFileEntry) {
   selectedFile.value = file
   displayedCount.value = 200
   logLines.value = []
@@ -276,12 +295,11 @@ async function selectFile(file: any) {
     const total = (data.content || []).length
     logLines.value = (data.content || []).map((text: string, idx: number) => {
       const line = parseLogLine(text, idx + 1)
-      line.originalNumber = idx + 1
       line.displayNumber = total - idx
       return line
     })
   } catch (e) {
-    logLines.value = [{ number: 1, text: 'Error: Failed to load log file', level: 'ERROR' }]
+    logLines.value = [{ number: 1, text: 'Error: Failed to load log file', level: 'ERROR', timestamp: '', original: 'Error: Failed to load log file' }]
   } finally {
     loading.value = false
   }
@@ -292,54 +310,11 @@ async function flushLogFile() {
   await selectFile(selectedFile.value)
 }
 
-function parseLogLine(text: string, number: number) {
-  const line: any = { number, text, timestamp: '', level: '', original: text }
-  const timeMatch = text.match(/^(\d{2}:\d{2}:\d{2})/)
-  if (timeMatch) line.timestamp = timeMatch[1]
-  const levelMatch = text.match(/\b(ERROR|WARN|INFO|DEBUG)\b/)
-  if (levelMatch) line.level = levelMatch[1]
-  line.text = text
-    .replace(/^\d{2}:\d{2}:\d{2}\s*/, '')
-    .replace(/\[\d{8}_\d+\.\w+\]\s*/, '')
-    .replace(/\b(ERROR|WARN|INFO|DEBUG)\b\s*/, '')
-    .trim()
-  return line
-}
-
-function getLineLevel(line: any) {
+function getLineLevel(line: LogLine) {
   return line.level?.toLowerCase() || ''
 }
 
-function formatColoredText(text: string) {
-  if (!text) return ''
-  let html = escapeHtml(text)
-  html = html.replace(/\[([A-Z_]+)\]/g, '<span class="log-module">[$1]</span>')
-  html = html.replace(/(-?\d+\.?\d*)/g, '<span class="log-number">$1</span>')
-  const statusWords: Record<string, string> = {
-    ARRIVED: 'log-status-arrived',
-    MOVING: 'log-status-moving',
-    IDLE: 'log-status-idle',
-    UP: 'log-status-up',
-    DOWN: 'log-status-down',
-    STOP: 'log-status-stop',
-    FWD: 'log-status-fwd',
-    REV: 'log-status-rev',
-    ON: 'log-status-on',
-    OFF: 'log-status-off'
-  }
-  for (const [word, cls] of Object.entries(statusWords)) {
-    html = html.replace(new RegExp(`\\b${word}\\b`, 'g'), `<span class="${cls}">${word}</span>`)
-  }
-  return html
-}
-
-function escapeHtml(text: string) {
-  const div = document.createElement('div')
-  div.textContent = text
-  return div.innerHTML
-}
-
-function isHighlighted(line: any) {
+function isHighlighted(line: LogLine) {
   if (!searchKeyword.value) return false
   return line.original.toLowerCase().includes(searchKeyword.value.toLowerCase())
 }
@@ -350,9 +325,11 @@ function searchInFile() {
     l.original.toLowerCase().includes(searchKeyword.value.toLowerCase())
   )
   if (matchIndex >= 0) {
-    if (matchIndex >= displayedCount.value) displayedCount.value = matchIndex + 50
+    // logLines 为正序、DOM 为倒序渲染：DOM 序号 = 总数 - 1 - 正序下标
+    const domIndex = logLines.value.length - 1 - matchIndex
+    if (domIndex >= displayedCount.value) displayedCount.value = domIndex + 50
     nextTick(() => {
-      const lineEl = logViewer.value?.querySelector(`.log-line:nth-child(${matchIndex + 1})`)
+      const lineEl = logViewer.value?.querySelector(`.log-line:nth-child(${domIndex + 1})`)
       lineEl?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     })
   }
@@ -363,12 +340,13 @@ function loadMoreLines() {
 }
 function downloadLog() {
   if (!selectedFile.value || !logLines.value.length) return
-  const content = logLines.value.map((l: any) => l.original).join('\n')
+  const content = logLines.value.map((l) => l.original).join('\n')
   const blob = new Blob([content], { type: 'text/plain' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = selectedFile.value.name
+  // 后端 /api/logs 条目字段为 file（文件名），不存在 name 字段
+  a.download = selectedFile.value.file
   a.click()
   URL.revokeObjectURL(url)
 }
@@ -379,17 +357,6 @@ function clearFilters() {
   selectedType.value = ''
   searchKeyword.value = ''
   saveCachedState()
-}
-function formatDate(dateStr: string) {
-  if (!dateStr || dateStr === 'unknown') return '未知日期'
-  const str = dateStr.replace(/-/g, '')
-  if (str.length === 8) return `${str.slice(0, 4)}-${str.slice(4, 6)}-${str.slice(6, 8)}`
-  return dateStr
-}
-function formatSize(bytes: number) {
-  if (bytes < 1024) return bytes + ' B'
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB'
-  return (bytes / (1024 * 1024)).toFixed(1) + ' MB'
 }
 
 watch([selectedDate, selectedModule, selectedType], () => {
@@ -410,33 +377,6 @@ onMounted(() => {
   @include page-container;
   gap: var(--space-3);
   height: calc(100vh - var(--nav-height) - var(--status-bar-height) - var(--space-6));
-}
-
-.page-heading {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-
-.eyebrow {
-  @include section-label;
-  color: var(--accent);
-  margin-bottom: var(--space-1);
-}
-
-h1 {
-  margin: 0;
-  font-size: clamp(34px, 4vw, var(--text-3xl));
-  font-weight: var(--weight-bold);
-  line-height: 1.04;
-  letter-spacing: 0;
-}
-
-.heading-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
 }
 
 .filter-toolbar {
@@ -556,7 +496,7 @@ h1 {
 }
 
 .toggle-icon {
-  font-size: 14px;
+  font-size: var(--text-xs);
   color: var(--text-tertiary);
 }
 .date-label {
@@ -564,7 +504,7 @@ h1 {
 }
 .date-count {
   color: var(--text-quaternary);
-  font-size: 15px;
+  font-size: var(--text-sm);
 }
 
 .file-item {
@@ -632,22 +572,8 @@ h1 {
 }
 
 .file-meta {
-  font-size: 14px;
+  font-size: var(--text-xs);
   color: var(--text-quaternary);
-}
-
-.status-dot {
-  @include status-dot-indicator;
-  width: 6px;
-  height: 6px;
-  background: transparent;
-
-  &.error {
-    background: var(--danger);
-  }
-  &.warn {
-    background: var(--warning);
-  }
 }
 
 .content-area {
@@ -663,7 +589,7 @@ h1 {
   flex: 1;
   overflow: auto;
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: var(--text-xs);
   line-height: 1.7;
   @include scrollbar-thin;
 }
@@ -834,30 +760,6 @@ h1 {
 }
 
 @include mobile {
-  :deep(.page-heading) {
-    align-items: flex-start;
-  }
-
-  :deep(.page-heading > div:first-child) {
-    width: 100%;
-    text-align: left;
-  }
-
-  :deep(.page-heading .eyebrow),
-  :deep(.page-heading h1),
-  :deep(.page-heading .subtitle) {
-    text-align: left;
-  }
-
-  :deep(.page-heading h1) {
-    font-size: var(--text-2xl);
-  }
-
-  :deep(.heading-actions) {
-    width: 100%;
-    justify-content: flex-start;
-  }
-
   .filter-toolbar {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -866,7 +768,7 @@ h1 {
 
   .filter-select {
     min-width: 0;
-    font-size: 14px;
+    font-size: var(--text-xs);
     padding: 8px 10px;
   }
 
@@ -874,7 +776,7 @@ h1 {
     grid-column: 1 / 3;
     width: auto;
     min-width: 0;
-    font-size: 14px;
+    font-size: var(--text-xs);
     padding: 8px 10px;
   }
 
@@ -888,7 +790,7 @@ h1 {
 
   .checkbox-option {
     justify-self: start;
-    font-size: 15px;
+    font-size: var(--text-sm);
   }
 
   .logs-layout {
@@ -908,16 +810,16 @@ h1 {
   .line-num {
     width: 40px;
     margin-right: var(--space-2);
-    font-size: 14px;
+    font-size: var(--text-xs);
   }
   .line-time {
     margin-right: var(--space-2);
-    font-size: 14px;
+    font-size: var(--text-xs);
   }
   .line-level {
     width: 40px;
     margin-right: var(--space-2);
-    font-size: 14px;
+    font-size: var(--text-xs);
   }
   .line-text {
     flex-basis: 100%;

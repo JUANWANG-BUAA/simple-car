@@ -44,6 +44,11 @@ defineProps({
     border-color var(--duration-slow) ease,
     box-shadow var(--duration-shadow) ease;
 
+  &:hover {
+    border-color: var(--line-strong);
+    box-shadow: var(--shadow-hover);
+  }
+
   &:not(.no-padding) {
     padding: var(--card-padding);
   }
@@ -85,7 +90,7 @@ defineProps({
   }
   .subtitle {
     font-family: var(--mono);
-    font-size: 15px;
+    font-size: var(--text-sm);
     letter-spacing: 0;
     color: var(--text-faint);
     margin: var(--space-1) 0 0;

@@ -3,6 +3,8 @@ import { computed, ref } from 'vue'
 
 const MAX_LOGS = 5000
 const KEEP_LOGS = 4000
+// 暂停期间的缓冲上限，超出丢弃最旧条目，防止长时间暂停撑爆内存
+const MAX_BUFFERED = 2000
 
 function trimNewestFirst(logs: string[]) {
   if (logs.length <= MAX_LOGS) return logs
@@ -15,31 +17,22 @@ export const useLogStreamStore = defineStore('logStream', () => {
   const isPaused = ref(false)
   const autoScroll = ref(true)
   const pendingCount = ref(0)
-  const lastVisitTime = ref<number>(Date.now())
+  // 暂停期间缓存新日志（最新在前），恢复时补回，不再静默丢弃
+  const bufferedLogs = ref<string[]>([])
 
   const logCount = computed(() => logs.value.length)
-  const hasLogs = computed(() => logs.value.length > 0)
+
+  function bufferWhilePaused(newLogs: string[]) {
+    bufferedLogs.value = [...newLogs, ...bufferedLogs.value].slice(0, MAX_BUFFERED)
+    pendingCount.value = bufferedLogs.value.length
+  }
 
   function addLog(log: string) {
     if (isPaused.value) {
-      pendingCount.value += 1
+      bufferWhilePaused([log])
       return
     }
     logs.value = trimNewestFirst([log, ...logs.value])
-  }
-
-  function addLogs(newLogs: string[]) {
-    if (newLogs.length === 0) return
-    if (isPaused.value) {
-      pendingCount.value += newLogs.length
-      return
-    }
-    logs.value = trimNewestFirst([...newLogs, ...logs.value])
-  }
-
-  function prependHistory(historyLogs: string[]) {
-    if (historyLogs.length === 0) return
-    logs.value = trimNewestFirst([...historyLogs, ...logs.value])
   }
 
   function appendOlderLogs(olderLogs: string[]) {
@@ -53,6 +46,7 @@ export const useLogStreamStore = defineStore('logStream', () => {
 
   function clearLogs() {
     logs.value = []
+    bufferedLogs.value = []
     pendingCount.value = 0
   }
 
@@ -62,31 +56,22 @@ export const useLogStreamStore = defineStore('logStream', () => {
 
   function setPaused(paused: boolean) {
     isPaused.value = paused
-    if (!paused) pendingCount.value = 0
+    if (!paused) {
+      // 恢复时把暂停期间缓存的日志补回列表头部
+      if (bufferedLogs.value.length > 0) {
+        logs.value = trimNewestFirst([...bufferedLogs.value, ...logs.value])
+        bufferedLogs.value = []
+      }
+      pendingCount.value = 0
+    }
   }
 
   function togglePause() {
     setPaused(!isPaused.value)
   }
 
-  function setAutoScroll(value: boolean) {
-    autoScroll.value = value
-  }
-
   function setPendingCount(count: number) {
     pendingCount.value = count
-  }
-
-  function updateLastVisitTime() {
-    lastVisitTime.value = Date.now()
-  }
-
-  function reset() {
-    logs.value = []
-    isConnected.value = false
-    isPaused.value = false
-    autoScroll.value = true
-    pendingCount.value = 0
   }
 
   return {
@@ -95,21 +80,14 @@ export const useLogStreamStore = defineStore('logStream', () => {
     isPaused,
     autoScroll,
     pendingCount,
-    lastVisitTime,
     logCount,
-    hasLogs,
     addLog,
-    addLogs,
-    prependHistory,
     appendOlderLogs,
     replaceLogs,
     clearLogs,
     setConnected,
     setPaused,
     togglePause,
-    setAutoScroll,
-    setPendingCount,
-    updateLastVisitTime,
-    reset
+    setPendingCount
   }
 })

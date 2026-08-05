@@ -92,45 +92,6 @@ export interface SensorManagerState {
   }
 }
 
-// 序列
-export interface SequencePoint {
-  time: number
-  car: {
-    speed: number
-    direction: 'forward' | 'backward'
-    steering: number
-  }
-  gimbal: {
-    yaw: number
-    pitch: number
-    roll: number
-  }
-  lift: {
-    height: number
-  }
-}
-
-export interface SequenceData {
-  name: string
-  description: string
-  timeline: SequencePoint[]
-}
-
-export interface SequenceInfo {
-  name: string
-  file: string
-  size: number
-  steps: number
-  duration: number
-  description: string
-}
-
-// WebSocket 消息
-export interface WSMessage {
-  type: string
-  data?: Record<string, any>
-}
-
 // 日志
 export interface LogFile {
   session: string
@@ -138,28 +99,4 @@ export interface LogFile {
   file: string
   path: string
   size: number
-}
-
-// 设置
-export interface GimbalSettings {
-  yaw: number
-  pitch: number
-  roll: number
-  velocity: number
-}
-
-export interface LiftSettings {
-  position_mm: number
-  speed: number
-}
-
-export interface ChassisSettings {
-  speed: number
-  steering: number
-}
-
-export interface UserSettings {
-  gimbal: GimbalSettings
-  lift: LiftSettings
-  chassis: ChassisSettings
 }

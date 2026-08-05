@@ -66,6 +66,12 @@ const routes: Array<RouteRecordRaw & { meta: RouteMeta }> = [
     name: 'log-stream',
     component: viewLoaders.LogStreamView,
     meta: { title: '实时日志', shortTitle: '终端', icon: 'terminal' }
+  },
+  {
+    // 未匹配路径回退到总览页，避免渲染空白 main
+    path: '/:pathMatch(.*)*',
+    redirect: '/',
+    meta: { title: '总览', shortTitle: '总览', icon: 'dashboard' }
   }
 ]
 

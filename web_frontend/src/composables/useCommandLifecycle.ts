@@ -28,6 +28,8 @@ export function useCommandLifecycle(config: CommandLifecycleConfig) {
   function clearAllPendingCommands() {
     commandTimeouts.forEach((timer) => clearTimeout(timer))
     commandTimeouts.clear()
+    // 卸载时同步清空 store 的 pending 标记，避免切页后按钮永久禁用
+    config.setPendingCommand(null)
   }
 
   function sendCommand(command: string, data: Record<string, any> = {}, timeoutMs = 30000): boolean {

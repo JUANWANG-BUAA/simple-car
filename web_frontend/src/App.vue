@@ -35,7 +35,7 @@
           <button v-if="isMobile" class="icon-button" :class="{ active: menuOpen }" @click="toggleMenu">
             <Icon name="menu" />
           </button>
-          <button class="btn-emergency" @click="emergencyStop">
+          <button class="btn-emergency" aria-label="紧急停止" @click="emergencyStop">
             <Icon name="stop" size="sm" />
             <span class="btn-text">急停</span>
           </button>
@@ -51,109 +51,9 @@
       </router-view>
     </main>
 
-    <footer v-if="!isMobile" class="status-bar">
-      <div class="status-bar-inner">
-        <div class="status-group">
-          <div class="status-item">
-            <span class="status-dot" :class="{ connected: hardware.connected }"></span>
-            <span>{{ hardware.connected ? '已连接' : '未连接' }}</span>
-          </div>
+    <AppStatusBar :is-mobile="isMobile" />
 
-          <span class="status-sep">·</span>
-
-          <div class="status-item">
-            <span>电池</span>
-            <div class="battery-bar">
-              <div class="battery-fill" :style="{ width: clampPercent(hardware.chassis.battery_soc) + '%' }"></div>
-            </div>
-            <span class="status-value">{{ formatNumber(hardware.chassis.battery_soc, 0) }}%</span>
-          </div>
-
-          <span class="status-sep">·</span>
-
-          <div class="status-item">
-            <span class="status-value">{{ formatNumber(hardware.chassis.battery_voltage, 1) }}V</span>
-          </div>
-
-          <template v-if="systemResources">
-            <span class="status-sep">·</span>
-
-            <div class="status-item">
-              <span>CPU</span>
-              <div class="mini-bar">
-                <div class="mini-fill" :style="{ width: clampPercent(systemResources.cpu_percent) + '%' }"></div>
-              </div>
-              <span class="status-value">{{ formatNumber(systemResources.cpu_percent, 0) }}%</span>
-            </div>
-
-            <span class="status-sep">·</span>
-
-            <div class="status-item">
-              <span>内存</span>
-              <div class="mini-bar">
-                <div class="mini-fill" :style="{ width: clampPercent(systemResources.memory_percent) + '%' }"></div>
-              </div>
-              <span class="status-value">{{ formatNumber(systemResources.memory_used_gb, 1) }}G</span>
-            </div>
-          </template>
-        </div>
-
-        <div class="status-item">
-          <span class="status-value font-mono">{{ currentTime }}</span>
-        </div>
-      </div>
-    </footer>
-
-    <footer v-else class="status-bar-mobile">
-      <div class="status-bar-mobile-inner" @click="toggleStatusExpanded">
-        <div class="status-compact">
-          <span class="status-dot" :class="{ connected: hardware.connected }"></span>
-          <span class="battery-compact">{{ formatNumber(hardware.chassis.battery_soc, 0) }}%</span>
-          <span class="expand-hint">{{ statusExpanded ? '收起' : '详情' }}</span>
-        </div>
-        <div v-if="statusExpanded" class="status-expanded">
-          <div class="status-row">
-            <span>电压</span><span>{{ formatNumber(hardware.chassis.battery_voltage, 1) }}V</span>
-          </div>
-          <div class="status-row">
-            <span>IP</span><span class="font-mono">{{ localIP }}</span>
-          </div>
-          <div class="status-row">
-            <span>时间</span><span>{{ currentTime }}</span>
-          </div>
-        </div>
-      </div>
-    </footer>
-
-    <!-- Mobile nav drawer -->
-    <Teleport to="body">
-      <Transition name="fade">
-        <div v-if="isMobile && menuOpen" class="menu-overlay" @click="closeMenu"></div>
-      </Transition>
-      <Transition name="slide">
-        <nav v-if="isMobile && menuOpen" class="mobile-drawer">
-          <div class="drawer-header">
-            <span class="drawer-title">SimpleCar</span>
-            <button class="drawer-close" @click="closeMenu">
-              <Icon name="close" />
-            </button>
-          </div>
-          <div class="drawer-content">
-            <router-link
-              v-for="route in routes"
-              :key="route.path"
-              :to="route.path"
-              class="drawer-item"
-              :class="{ active: $route.path === route.path }"
-              @click="closeMenu"
-            >
-              <Icon :name="String(route.meta.icon)" />
-              <span>{{ route.meta.title }}</span>
-            </router-link>
-          </div>
-        </nav>
-      </Transition>
-    </Teleport>
+    <AppMobileDrawer :open="isMobile && menuOpen" :routes="routes" @close="closeMenu" />
 
     <ToastContainer />
   </div>
@@ -165,140 +65,39 @@ import { useHardwareStore } from './stores/hardware'
 import { useSensorStore } from './stores/sensors'
 import { useToastStore } from './stores/toast'
 import wsClient from './utils/websocket'
-import { apiFetch } from './utils/api'
 import { fetchAuthStatus, getToken, promptForToken } from './utils/auth'
 import router from './router'
 import ToastContainer from './components/ui/ToastContainer.vue'
+import AppStatusBar from './components/layout/AppStatusBar.vue'
+import AppMobileDrawer from './components/layout/AppMobileDrawer.vue'
+import { useAppWebSocket } from './composables/useAppWebSocket'
 import { Icon } from './components/ui'
-import { formatNumber, clampPercent } from './utils/helpers'
 import { getCurrentTheme, toggleTheme as toggleAppTheme } from './utils/theme'
 
 const hardware = useHardwareStore()
 const sensorStore = useSensorStore()
 const toastStore = useToastStore()
-const routes = router.getRoutes().filter((r) => r.meta?.title)
+const routes = router.getRoutes().filter((r) => r.meta?.title && r.name)
 
 const isMobile = ref(false)
 const isDark = ref(getCurrentTheme() === 'dark')
-const statusExpanded = ref(false)
 const menuOpen = ref(false)
-const localIP = ref('-')
-const currentTime = ref('')
-let timeTimer: ReturnType<typeof setInterval> | null = null
 
-const handlers: Record<string, (data?: unknown) => void> = {
-  status: (data) => hardware.updateState(data as Record<string, unknown>),
-  connected: () => hardware.setConnected(true),
-  disconnected: () => hardware.setConnected(false),
-  emergency_stop: () => hardware.addLog('急停已触发', 'warn'),
-  'sequence.update': (data) => syncSequenceState(data),
-  'sequence.run.result': (data) => {
-    const payload = (data || {}) as { success?: boolean; error?: string }
-    if (payload.success === false) {
-      hardware.setSequenceRunning(false)
-      toastStore.error('序列未启动', payload.error || '请检查当前序列状态')
-    }
-  },
-  'sequence.stop.result': (data) => {
-    const payload = (data || {}) as { success?: boolean }
-    if (payload.success) {
-      hardware.setSequenceRunning(false)
-    }
-  },
-  error: (data) => handleBackendError(data),
-  'send-failed': (data) => handleSendFailed(data),
-  message: (data) => handleGenericCommandResult(data),
-  'auth.required': () => retryWebSocketAuth('请输入访问 token'),
-  'auth.result': (data) => {
-    const payload = (data || {}) as { success?: boolean; error?: string }
-    if (payload.success === false) {
-      retryWebSocketAuth(payload.error || 'Token 已失效，请重新输入')
-    }
-  }
-}
+// 传感器命令的错误由 SensorView 的 error handler 认领，App 不重复弹
+const { registerHandlers, unregisterHandlers } = useAppWebSocket(
+  hardware,
+  toastStore,
+  wsClient,
+  () => sensorStore.pendingCommand?.startsWith('sensor.') ?? false
+)
 
 const currentRouteTitle = computed(() => {
   const current = routes.find((r) => r.path === router.currentRoute.value.path)
   return String(current?.meta?.title || 'SimpleCar')
 })
 
-const systemResources = computed(() => sensorStore.systemResources)
-
-function syncSequenceState(data?: unknown) {
-  const payload = (data || {}) as {
-    running?: boolean
-    file?: string | null
-    status?: string
-  }
-
-  if (typeof payload.running === 'boolean') {
-    hardware.setSequenceRunning(payload.running)
-  }
-
-  if (payload.file !== undefined) {
-    hardware.setSelectedSequenceFile(payload.file ?? null)
-  }
-
-  if (payload.status === 'completed' || payload.status === 'stopped') {
-    hardware.setSequenceRunning(false)
-  }
-}
-
-function retryWebSocketAuth(message: string) {
-  const token = promptForToken(message)
-  if (token) {
-    wsClient.send('auth', { token })
-  }
-}
-
-function handleBackendError(data?: unknown) {
-  const payload = (data || {}) as { message?: string }
-  const message = payload.message || '后端未返回详细错误信息'
-  hardware.addLog(message, 'error')
-  toastStore.error('命令执行失败', message)
-}
-
-function handleSendFailed(data?: unknown) {
-  const payload = (data || {}) as { commandType?: string; reason?: string }
-  const commandType = payload.commandType || 'unknown'
-  const reason = payload.reason || 'WebSocket not connected'
-  hardware.addLog(`${commandType} 发送失败：${reason}`, 'error')
-}
-
-function handleGenericCommandResult(data?: unknown) {
-  const payload = (data || {}) as {
-    type?: string
-    data?: { success?: boolean; error?: string; message?: string }
-  }
-  const messageType = payload.type || ''
-  if (!messageType.endsWith('.result')) {
-    return
-  }
-
-  if (
-    messageType === 'auth.result' ||
-    messageType === 'sequence.run.result' ||
-    messageType === 'sequence.stop.result' ||
-    messageType.startsWith('sensor.')
-  ) {
-    return
-  }
-
-  if (payload.data?.success !== false) {
-    return
-  }
-
-  const message = payload.data.error || payload.data.message || '命令执行失败'
-  hardware.addLog(`${messageType} 失败：${message}`, 'error')
-  toastStore.error('命令执行失败', message)
-}
-
 function checkMobile() {
   isMobile.value = window.innerWidth <= 768
-}
-
-function toggleStatusExpanded() {
-  statusExpanded.value = !statusExpanded.value
 }
 
 function toggleMenu() {
@@ -307,20 +106,6 @@ function toggleMenu() {
 
 function closeMenu() {
   menuOpen.value = false
-}
-
-async function fetchNetworkInfo() {
-  try {
-    const response = await apiFetch('/api/network')
-    if (response.ok) {
-      const data = await response.json()
-      localIP.value = data.tailscale_ip || data.primary_ip || window.location.hostname
-      return
-    }
-  } catch (e) {
-    /* fall through */
-  }
-  localIP.value = window.location.hostname
 }
 
 async function initializeAuth() {
@@ -332,17 +117,6 @@ async function initializeAuth() {
   }
 }
 
-function updateTime() {
-  const now = new Date()
-  currentTime.value = now.toLocaleString('zh-CN', {
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit'
-  })
-}
-
 function toggleTheme() {
   toggleAppTheme()
   isDark.value = getCurrentTheme() === 'dark'
@@ -350,7 +124,7 @@ function toggleTheme() {
 
 function emergencyStop() {
   if (!wsClient.send('emergency_stop')) {
-    hardware.addLog('急停命令发送失败：WebSocket 未连接', 'error')
+    toastStore.error('急停发送失败', 'WebSocket 未连接，命令未发送')
   }
 }
 
@@ -358,21 +132,13 @@ onMounted(async () => {
   checkMobile()
   window.addEventListener('resize', checkMobile)
   await initializeAuth()
-  fetchNetworkInfo()
-  updateTime()
-  timeTimer = setInterval(updateTime, 1000)
-  Object.entries(handlers).forEach(([type, handler]) => {
-    wsClient.on(type, handler)
-  })
+  registerHandlers()
   wsClient.connect()
 })
 
 onUnmounted(() => {
   window.removeEventListener('resize', checkMobile)
-  if (timeTimer) clearInterval(timeTimer)
-  Object.entries(handlers).forEach(([type, handler]) => {
-    wsClient.off(type, handler)
-  })
+  unregisterHandlers()
   wsClient.disconnect()
 })
 </script>
@@ -429,9 +195,9 @@ onUnmounted(() => {
 }
 
 .brand-text {
-  font-family: var(--mono);
-  font-size: 16px;
-  font-weight: var(--weight-semibold);
+  font-family: var(--serif);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-normal);
   letter-spacing: 0;
 }
 
@@ -476,9 +242,15 @@ onUnmounted(() => {
 .page-title-mobile {
   flex: 1;
   text-align: center;
-  font-size: 17px;
+  font-size: var(--text-base);
   font-weight: var(--weight-bold);
   color: var(--text-primary);
+
+  /* 防止页面名在窄屏被挤压逐字换行 */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 /* ---- Top actions ---- */
@@ -489,8 +261,7 @@ onUnmounted(() => {
   gap: var(--space-2);
 }
 
-.icon-button,
-.drawer-close {
+.icon-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -525,17 +296,16 @@ onUnmounted(() => {
   font-size: var(--text-sm);
   font-weight: 600;
   transition:
-    transform var(--duration-fast) var(--ease-out),
-    border-color var(--duration-fast) var(--ease-out);
+    border-color var(--duration-fast) var(--ease-out),
+    background var(--duration-fast) var(--ease-out);
 
   &:hover {
-    transform: translateY(-1px);
     border-color: var(--line-strong);
   }
 
   .theme-label {
     font-family: var(--mono);
-    font-size: 15px;
+    font-size: var(--text-sm);
     letter-spacing: 0;
     text-transform: uppercase;
   }
@@ -568,237 +338,7 @@ onUnmounted(() => {
   }
 }
 
-/* ---- Status bar (desktop) ---- */
-.status-bar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: var(--z-fixed);
-  height: var(--status-bar-height);
-  background: var(--surface-card);
-  border-top: 1px solid var(--line);
-}
-
-.status-bar-inner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 100%;
-  max-width: var(--content-max-width);
-  margin: 0 auto;
-  padding: 0 var(--page-padding);
-}
-
-.status-group {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  color: var(--text-tertiary);
-}
-
-.status-item {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  white-space: nowrap;
-}
-
-.status-sep {
-  color: var(--text-quaternary);
-  margin: 0 var(--space-1);
-  user-select: none;
-}
-
-.status-value {
-  color: var(--text-secondary);
-  font-weight: var(--weight-semibold);
-}
-
-.font-mono {
-  font-family: var(--font-mono);
-  font-size: var(--text-base);
-}
-
-.status-dot {
-  @include status-dot-indicator;
-  width: 7px;
-  height: 7px;
-  background: var(--danger);
-
-  &.connected {
-    background: var(--success);
-  }
-}
-
-/* ---- Battery bar ---- */
-.battery-bar {
-  position: relative;
-  width: 42px;
-  height: 6px;
-  background: var(--track);
-  border-radius: 3px;
-  overflow: hidden;
-}
-
-.battery-fill {
-  height: 100%;
-  border-radius: 3px;
-  background: var(--success);
-  transition: width var(--duration-normal) var(--ease-out);
-}
-
-.mini-bar {
-  width: 32px;
-  height: 4px;
-  background: var(--track);
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.mini-fill {
-  height: 100%;
-  border-radius: 2px;
-  background: var(--text-quaternary);
-  transition: width var(--duration-normal) var(--ease-out);
-}
-
-.battery-compact {
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-  color: var(--text-secondary);
-}
-
-.expand-hint {
-  font-size: var(--text-sm);
-  color: var(--text-quaternary);
-}
-
-/* ---- Mobile status ---- */
-.status-bar-mobile {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: var(--z-fixed);
-  background: var(--surface-card);
-  border-top: 1px solid var(--line);
-  padding-bottom: env(safe-area-inset-bottom, 0);
-}
-
-.status-bar-mobile-inner {
-  padding: var(--space-2) var(--space-4);
-}
-
-.status-compact {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.status-expanded {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: var(--space-1);
-  margin-top: var(--space-2);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--separator);
-}
-
-.status-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: var(--text-sm);
-  color: var(--text-tertiary);
-}
-
-/* ---- Mobile drawer ---- */
-.menu-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-overlay);
-  background: rgba(0, 0, 0, 0.2);
-}
-
-.mobile-drawer {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  z-index: var(--z-modal);
-  display: flex;
-  flex-direction: column;
-  width: 280px;
-  max-width: 82vw;
-  background: var(--bg-primary);
-  border-left: 1px solid var(--separator);
-  box-shadow: -8px 0 24px rgba(50, 40, 29, 0.08);
-}
-
-.drawer-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-4) var(--space-5);
-  border-bottom: 1px solid var(--separator);
-}
-
-.drawer-title {
-  font-size: 18px;
-  font-weight: var(--weight-bold);
-}
-
-.drawer-content {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-3);
-}
-
-.drawer-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-lg);
-  color: var(--text-secondary);
-  font-size: 15px;
-  font-weight: var(--weight-semibold);
-
-  &:hover {
-    color: var(--text-primary);
-    background: var(--bg-secondary);
-  }
-  &.active {
-    color: var(--accent);
-    background: var(--accent-subtle);
-  }
-}
-
 /* ---- Transitions ---- */
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity var(--duration-fast) var(--ease-out);
-}
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-}
-
-.slide-enter-active,
-.slide-leave-active {
-  transition: transform var(--duration-normal) var(--ease-out);
-}
-.slide-enter-from,
-.slide-leave-to {
-  transform: translateX(100%);
-}
-
 .page-enter-active,
 .page-leave-active {
   transition:

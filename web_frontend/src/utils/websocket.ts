@@ -2,11 +2,6 @@ import { ref } from 'vue'
 import { getToken } from './auth'
 
 export type MessageHandler = (data: any) => void
-export interface SendFailedEvent {
-  commandType: string
-  payload: Record<string, any>
-  reason: string
-}
 
 const RECONNECT_BASE_MS = 1000
 const RECONNECT_MAX_MS = 30000
@@ -97,11 +92,6 @@ class WebSocketClient {
 
   send(type: string, data: Record<string, any> = {}): boolean {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
-      this.emit('send-failed', {
-        commandType: type,
-        payload: data,
-        reason: 'WebSocket not connected'
-      } satisfies SendFailedEvent)
       return false
     }
 
@@ -109,13 +99,7 @@ class WebSocketClient {
       this.ws.send(JSON.stringify({ type, data }))
       return true
     } catch (err) {
-      const reason = err instanceof Error ? err.message : 'WebSocket send failed'
       console.error(`WebSocket send failed (${type}):`, err)
-      this.emit('send-failed', {
-        commandType: type,
-        payload: data,
-        reason
-      } satisfies SendFailedEvent)
       return false
     }
   }
@@ -169,10 +153,6 @@ class WebSocketClient {
     }
 
     this.connected.value = false
-  }
-
-  clearHandlers() {
-    this.messageHandlers.clear()
   }
 }
 

@@ -76,7 +76,7 @@
         <div class="panel-header">
           <div>
             <h2>升降位置</h2>
-            <span>0 - 1000 mm</span>
+            <span>范围 −500 ~ +1000 mm</span>
           </div>
           <router-link to="/lift" class="panel-link">控制</router-link>
         </div>
@@ -89,8 +89,8 @@
             <div class="progress-fill" :style="{ width: liftPercent + '%' }"></div>
           </div>
           <div class="scale-row">
-            <span>0</span>
-            <span>500</span>
+            <span>−500</span>
+            <span>250</span>
             <span>1000</span>
           </div>
         </div>
@@ -145,7 +145,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue'
 import { useHardwareStore } from '../stores/hardware'
 import { Badge, Icon } from '../components/ui'
@@ -153,14 +153,15 @@ import { formatNumber, clampPercent } from '../utils/helpers'
 
 const hardware = useHardwareStore()
 
-const axes = [
+const axes: Array<{ key: 'yaw' | 'pitch' | 'roll'; label: string }> = [
   { key: 'yaw', label: 'Yaw' },
   { key: 'pitch', label: 'Pitch' },
   { key: 'roll', label: 'Roll' }
 ]
 
 const liftPercent = computed(() => {
-  return clampPercent((hardware.lift.position_mm / 1000) * 100)
+  // 全量程 −500~+1000mm（支持负位），与 LiftView 温度计语义一致
+  return clampPercent(((hardware.lift.position_mm + 500) / 1500) * 100)
 })
 
 const stats = computed(() => [
@@ -169,30 +170,26 @@ const stats = computed(() => [
     label: '云台',
     value: hardware.gimbal.enabled ? '运行中' : '已停止',
     badge: hardware.gimbal.enabled ? '在线' : '离线',
-    badgeVariant: hardware.gimbal.enabled ? 'success' : 'default',
-    color: 'accent'
+    badgeVariant: hardware.gimbal.enabled ? 'success' : 'default'
   },
   {
     icon: 'lift',
     label: '升降',
     value: hardware.lift.position_mm.toFixed(0) + ' mm',
     badge: hardware.lift.enabled ? '运行' : '停止',
-    badgeVariant: hardware.lift.enabled ? 'success' : 'default',
-    color: 'blue'
+    badgeVariant: hardware.lift.enabled ? 'success' : 'default'
   },
   {
     icon: 'vehicle',
     label: '底盘',
     value: hardware.chassis.speed.toFixed(2) + ' m/s',
-    meta: '档位 ' + hardware.chassis.gear,
-    color: 'green'
+    meta: '档位 ' + hardware.chassis.gear
   },
   {
     icon: 'battery',
     label: '电池',
     value: hardware.chassis.battery_soc.toFixed(0) + '%',
-    meta: hardware.chassis.battery_voltage.toFixed(1) + 'V',
-    color: 'accent'
+    meta: hardware.chassis.battery_voltage.toFixed(1) + 'V'
   }
 ])
 </script>
@@ -225,10 +222,10 @@ const stats = computed(() => [
 
 h1 {
   margin: 0;
-  font-family: var(--sans);
-  font-size: clamp(34px, 4vw, var(--text-3xl));
-  font-weight: var(--weight-bold);
-  line-height: 1;
+  font-family: var(--serif);
+  font-size: clamp(36px, 4.5vw, var(--text-3xl));
+  font-weight: var(--weight-normal);
+  line-height: 1.1;
   letter-spacing: 0;
 }
 
@@ -265,12 +262,11 @@ h1 {
   text-decoration: none;
   cursor: pointer;
   transition:
-    transform var(--duration-fast) ease,
-    border-color var(--duration-fast) ease;
+    border-color var(--duration-fast) ease,
+    background var(--duration-fast) ease;
 
   &:hover {
     border-color: var(--line-strong);
-    transform: translateY(-1px);
   }
 }
 
@@ -297,12 +293,10 @@ h1 {
   flex-direction: column;
   gap: var(--space-1);
   transition:
-    transform var(--duration-slow) ease,
     border-color var(--duration-normal) ease,
     box-shadow var(--duration-shadow) ease;
 
   &:hover {
-    transform: translateY(-2px);
     border-color: var(--line-strong);
     box-shadow: var(--shadow-hover);
   }
@@ -317,7 +311,7 @@ h1 {
 
   .tile-main span {
     font-family: var(--sans);
-    font-size: 14px;
+    font-size: var(--text-sm);
     font-weight: var(--weight-semibold);
     letter-spacing: 0;
     color: var(--text-soft);
@@ -326,12 +320,13 @@ h1 {
 
   .tile-main strong {
     display: block;
-    font-family: var(--mono);
-    font-size: 22px;
-    line-height: 1;
+    font-family: var(--serif);
+    font-size: 24px;
+    line-height: 1.1;
     letter-spacing: 0;
+    font-variant-numeric: lining-nums;
     color: var(--text);
-    font-weight: var(--weight-semibold);
+    font-weight: var(--weight-normal);
   }
 
   :deep(.badge),
@@ -340,7 +335,7 @@ h1 {
   }
 
   .tile-meta {
-    font-family: var(--mono-compact);
+    font-family: var(--mono);
     color: var(--text-soft);
     font-size: var(--text-xs);
   }
@@ -359,12 +354,10 @@ h1 {
   font-size: var(--text-sm);
   font-family: var(--sans);
   transition:
-    transform var(--duration-slow) ease,
     border-color var(--duration-normal) ease,
     box-shadow var(--duration-shadow) ease;
 
   &:hover {
-    transform: translateY(-1px);
     border-color: var(--line-strong);
     box-shadow: var(--shadow-hover);
   }
@@ -376,6 +369,16 @@ h1 {
   color: var(--text-faint);
 }
 
+/* 摘要条标签禁止换行，窄屏下保持 "档位 N" 单行 */
+.strip-item {
+  min-width: 0;
+
+  .strip-label,
+  .strip-meta {
+    white-space: nowrap;
+  }
+}
+
 .strip-item strong {
   color: var(--text);
   font-family: var(--mono);
@@ -383,7 +386,7 @@ h1 {
 }
 
 .strip-meta {
-  font-family: var(--mono-compact);
+  font-family: var(--mono);
   color: var(--text-faint);
   font-size: var(--text-xs);
 }
@@ -410,12 +413,10 @@ h1 {
   box-shadow: var(--shadow);
   padding: var(--space-3);
   transition:
-    transform var(--duration-slow) ease,
     border-color var(--duration-normal) ease,
     box-shadow var(--duration-shadow) ease;
 
   &:hover {
-    transform: translateY(-2px);
     border-color: var(--line-strong);
     box-shadow: var(--shadow-hover);
   }
@@ -433,7 +434,7 @@ h1 {
   h2 {
     margin: 0;
     font-family: var(--sans);
-    font-size: 16px;
+    font-size: var(--text-base);
     font-weight: var(--weight-bold);
     line-height: 1.1;
     letter-spacing: 0;
@@ -443,7 +444,7 @@ h1 {
     display: block;
     margin-top: 2px;
     font-family: var(--mono);
-    font-size: 15px;
+    font-size: var(--text-sm);
     letter-spacing: 0;
     color: var(--text-faint);
   }
@@ -473,8 +474,8 @@ h1 {
   background: var(--surface-soft);
 
   span {
-    font-family: var(--mono-compact);
-    font-size: 15px;
+    font-family: var(--mono);
+    font-size: var(--text-sm);
     letter-spacing: 0;
     color: var(--text-faint);
     text-transform: uppercase;
@@ -507,9 +508,9 @@ h1 {
   justify-content: space-between;
 
   span {
-    font-family: var(--mono-compact);
+    font-family: var(--mono);
     color: var(--text-faint);
-    font-size: 15px;
+    font-size: var(--text-sm);
   }
 
   strong {
@@ -563,7 +564,7 @@ h1 {
   }
 
   h1 {
-    font-size: 26px;
+    font-size: var(--text-xl);
   }
 
   .header-links {
@@ -574,8 +575,12 @@ h1 {
     justify-content: center;
   }
 
+  /* 摘要条/状态卡保持 2 列，避免 8 行全宽条目挤占首屏 */
   .summary-strip,
-  .summary-grid,
+  .summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .console-grid,
   .axis-grid,
   .data-grid {
