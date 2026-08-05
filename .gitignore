@@ -57,3 +57,7 @@ web_backend/app/static/
 analysis/*
 !analysis/architecture_advantage_report.py
 .worktrees/
+
+# Local tool / experimental worktrees (not part of the shipped project)
+.qwen/
+damiao-rust/
