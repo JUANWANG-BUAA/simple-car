@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Awaitable, Callable
+from typing import Any, Awaitable, Callable, Protocol, cast
 
 from fastapi import WebSocket
 
@@ -17,13 +17,28 @@ from .websocket_payloads import (
     validate_sequence_run,
 )
 from .websocket_runtime import get_backend_logger
+from ..services.state import build_state_payload
 
 RegisterCommand = Callable[
     [str],
     Callable[[Callable[[WebSocket, dict[str, Any]], Awaitable[None]]], Callable[[WebSocket, dict[str, Any]], Awaitable[None]]],
 ]
 SendMessage = Callable[[WebSocket, str, dict[str, Any]], Awaitable[None]]
-SendSuccessResult = Callable[[WebSocket, str, bool], Awaitable[None]]
+
+
+class SendSuccessResult(Protocol):
+    """Send a ``<cmd>.result`` reply; ``success`` defaults to ``True``."""
+
+    async def __call__(
+        self, websocket: WebSocket, cmd_type: str, success: bool = True
+    ) -> None: ...
+
+
+def _log_info(msg: str) -> None:
+    """Log an info line to the backend logger when it is available."""
+    log = get_backend_logger()
+    if log:
+        log.info(msg)
 
 
 def register_default_commands(
@@ -38,12 +53,10 @@ def register_default_commands(
         data: dict[str, Any] = {"success": success}
         if success:
             hardware = hardware_getter()
-            status_getter = getattr(hardware, "sensor_status", None)
-            if callable(status_getter):
-                try:
-                    data["status"] = await status_getter()
-                except Exception as exc:
-                    data["status_error"] = str(exc)
+            try:
+                data["status"] = await hardware.sensor_status()
+            except Exception as exc:
+                data["status_error"] = str(exc)
         await send_message(websocket, f"{cmd_type}.result", data)
 
     @register_command("gimbal.set_pos")
@@ -76,27 +89,21 @@ def register_default_commands(
     @register_command("gimbal.stop")
     async def handle_gimbal_stop(websocket: WebSocket, _data: dict[str, Any]) -> None:
         hardware = hardware_getter()
-        log = get_backend_logger()
-        if log:
-            log.info("[WS] gimbal.stop")
+        _log_info("[WS] gimbal.stop")
         await hardware.gimbal_stop()
         await send_success_result(websocket, "gimbal.stop")
 
     @register_command("gimbal.enable")
     async def handle_gimbal_enable(websocket: WebSocket, _data: dict[str, Any]) -> None:
         hardware = hardware_getter()
-        log = get_backend_logger()
-        if log:
-            log.info("[WS] gimbal.enable")
+        _log_info("[WS] gimbal.enable")
         await hardware.gimbal_enable()
         await send_success_result(websocket, "gimbal.enable")
 
     @register_command("gimbal.disable")
     async def handle_gimbal_disable(websocket: WebSocket, _data: dict[str, Any]) -> None:
         hardware = hardware_getter()
-        log = get_backend_logger()
-        if log:
-            log.info("[WS] gimbal.disable")
+        _log_info("[WS] gimbal.disable")
         await hardware.gimbal_disable()
         await send_success_result(websocket, "gimbal.disable")
 
@@ -111,9 +118,7 @@ def register_default_commands(
     async def handle_lift_move_to(websocket: WebSocket, data: dict[str, Any]) -> None:
         hardware = hardware_getter()
         data = validate_lift_move_to(data)
-        log = get_backend_logger()
-        if log:
-            log.info(f"[WS] lift.move_to pos={data['position_mm']}mm speed={data.get('speed')}")
+        _log_info(f"[WS] lift.move_to pos={data['position_mm']}mm speed={data.get('speed')}")
         result = await hardware.lift_move_to(
             position_mm=data["position_mm"],
             speed=data.get("speed"),
@@ -130,10 +135,8 @@ def register_default_commands(
     async def handle_lift_stop(websocket: WebSocket, data: dict[str, Any]) -> None:
         hardware = hardware_getter()
         data = validate_lift_stop(data)
-        log = get_backend_logger()
-        if log:
-            reason = data.get("reason") or "unspecified"
-            log.info(f"[WS] lift.stop reason={reason}")
+        reason = data.get("reason") or "unspecified"
+        _log_info(f"[WS] lift.stop reason={reason}")
         await hardware.lift_stop()
         await send_success_result(websocket, "lift.stop")
 
@@ -160,12 +163,10 @@ def register_default_commands(
     async def handle_chassis_move(websocket: WebSocket, data: dict[str, Any]) -> None:
         hardware = hardware_getter()
         data = validate_chassis_move(data)
-        log = get_backend_logger()
-        if log:
-            log.info(
-                f"[WS] chassis.move dir={data['direction']}"
-                f" speed={data['speed']} steer={data.get('steering', 0)}"
-            )
+        _log_info(
+            f"[WS] chassis.move dir={data['direction']}"
+            f" speed={data['speed']} steer={data.get('steering', 0)}"
+        )
         await hardware.chassis_move(
             direction=data["direction"],
             speed=data["speed"],
@@ -176,9 +177,7 @@ def register_default_commands(
     @register_command("chassis.stop")
     async def handle_chassis_stop(websocket: WebSocket, _data: dict[str, Any]) -> None:
         hardware = hardware_getter()
-        log = get_backend_logger()
-        if log:
-            log.info("[WS] chassis.stop")
+        _log_info("[WS] chassis.stop")
         await hardware.chassis_stop()
         await send_success_result(websocket, "chassis.stop")
 
@@ -261,10 +260,7 @@ def register_default_commands(
     @register_command("get_state")
     async def handle_get_state(websocket: WebSocket, _data: dict[str, Any]) -> None:
         hardware = hardware_getter()
-        state = await hardware.get_state()
-        payload = state.to_dict()
-        payload["hardware_mode"] = hardware.get_hardware_runtime()
-        await send_message(websocket, "state", payload)
+        await send_message(websocket, "state", await build_state_payload(hardware))
 
     @register_command("sensor.start")
     async def handle_sensor_start(websocket: WebSocket, _data: dict[str, Any]) -> None:
@@ -281,18 +277,14 @@ def register_default_commands(
     @register_command("sensor.record")
     async def handle_sensor_record(websocket: WebSocket, _data: dict[str, Any]) -> None:
         hardware = hardware_getter()
-        log = get_backend_logger()
-        if log:
-            log.info("[WS] sensor.record")
+        _log_info("[WS] sensor.record")
         result = await hardware.sensor_record()
         await send_sensor_result(websocket, "sensor.record", result)
 
     @register_command("sensor.stop_record")
     async def handle_sensor_stop_record(websocket: WebSocket, _data: dict[str, Any]) -> None:
         hardware = hardware_getter()
-        log = get_backend_logger()
-        if log:
-            log.info("[WS] sensor.stop_record")
+        _log_info("[WS] sensor.stop_record")
         result = await hardware.sensor_stop_record()
         await send_sensor_result(websocket, "sensor.stop_record", result)
 
@@ -300,11 +292,9 @@ def register_default_commands(
     async def handle_sensor_replay(websocket: WebSocket, data: dict[str, Any]) -> None:
         hardware = hardware_getter()
         data = validate_sensor_replay(data)
-        log = get_backend_logger()
-        if log:
-            log.info(
-                f"[WS] sensor.replay bag_file={data.get('bag_file')} loop={data.get('loop', False)}"
-            )
+        _log_info(
+            f"[WS] sensor.replay bag_file={data.get('bag_file')} loop={data.get('loop', False)}"
+        )
         result = await hardware.sensor_replay(
             bag_file=data.get("bag_file"),
             loop=data.get("loop", False),
@@ -314,9 +304,7 @@ def register_default_commands(
     @register_command("sensor.stop_replay")
     async def handle_sensor_stop_replay(websocket: WebSocket, _data: dict[str, Any]) -> None:
         hardware = hardware_getter()
-        log = get_backend_logger()
-        if log:
-            log.info("[WS] sensor.stop_replay")
+        _log_info("[WS] sensor.stop_replay")
         result = await hardware.sensor_stop_replay()
         await send_sensor_result(websocket, "sensor.stop_replay", result)
 
@@ -348,6 +336,7 @@ def register_default_commands(
 
         status_getter = getattr(hardware, "sensor_status", None)
         if callable(status_getter):
-            status = await status_getter()
+            sensor_status_fn = cast("Callable[[], Awaitable[Any]]", status_getter)
+            status = await sensor_status_fn()
             await send_message(websocket, "sensor.status.update", status)
         await send_success_result(websocket, "sensor.subscribe")

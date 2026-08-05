@@ -113,6 +113,16 @@ class SensorUpdater:
         if self._auto_update_thread is not None and self._auto_update_thread.is_alive():
             return
 
+        # 上一轮循环可能已自行退出（如 owner 进入关闭态），先回收残留线程池，
+        # 避免反复 start 时每次都新建 executor 造成工作线程泄漏
+        self._auto_update_thread = None
+        if self._executor is not None:
+            try:
+                self._executor.shutdown(wait=False)
+            except Exception as e:
+                _log_warning(f"Auto update executor shutdown failed: {e}")
+            self._executor = None
+
         self._auto_update_running = True
         self._executor = concurrent.futures.ThreadPoolExecutor(max_workers=2)
         self._auto_update_thread = threading.Thread(target=self._auto_update_loop)

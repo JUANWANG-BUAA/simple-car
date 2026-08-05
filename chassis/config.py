@@ -33,6 +33,4 @@ class Defaults:
     """Default parameters."""
 
     SPEED: float = 0.5
-    STEERING_ANGLE: float = 15.0
-    DURATION: float = 1.0
     SEND_INTERVAL: float = 0.01

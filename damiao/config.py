@@ -63,11 +63,6 @@ class Commands:
     QUERY: int = 0xCC
 
 
-class Defaults:
-    """Default parameters."""
-    VELOCITY: float = 0.5
-
-
 @dataclass
 class DmActData:
     """Motor configuration data."""

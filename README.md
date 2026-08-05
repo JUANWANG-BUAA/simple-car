@@ -1,6 +1,17 @@
 # SimpleCar 数据采集车控制系统
 
+<!--
+  CI 徽章为占位 URL：仓库推到 GitHub 后，把 <owner>/<repo> 替换为实际
+  的 owner/repo（如 octocat/simple-car），徽章即会点亮并反映最新流水线状态。
+-->
+![CI - Python](https://github.com/<owner>/<repo>/actions/workflows/ci.yml/badge.svg)
+![CI - Frontend](https://github.com/<owner>/<repo>/actions/workflows/frontend.yml/badge.svg)
+![License](https://img.shields.io/badge/license-MIT-blue)
+
 SimpleCar 是一个面向数据采集车平台的 Python 控制系统，核心目标是把底盘、云台、升降和传感器管理统一到一个可观测、可测试、可远程操作的 Web 控制台里。
+
+> 文档导航与时效说明见 [docs/DOCUMENTATION_GUIDE.md](./docs/DOCUMENTATION_GUIDE.md)；
+> 开发/贡献约定见 [CONTRIBUTING.md](./CONTRIBUTING.md)、[AGENTS.md](./AGENTS.md)。
 
 当前仓库已经具备以下主线能力：
 
@@ -95,14 +106,14 @@ python -m pytest tests -q
 
 ```bash
 cd web_frontend
-npm.cmd run type-check
+npm run type-check
 ```
 
 前端构建：
 
 ```bash
 cd web_frontend
-npm.cmd run build
+npm run build
 ```
 
 ## 运行模式与认证
@@ -160,12 +171,20 @@ Linux + ROS Melodic 环境下，当前桥接链路已经固定为：
 6. [API 参考](./docs/API_REFERENCE.md)
 7. [项目优化路线图](./docs/PROJECT_OPTIMIZATION_TODOLIST.md)
 
-## 当前状态判断
+## 项目状态与验证
 
-截至 `2026-05-07`，仓库主线验证状态为：
+截至 `2026-08-05`，仓库主线验证状态为：
 
-- `python -m pytest tests -q`：通过
-- `npm.cmd run type-check`：通过
-- `npm.cmd run build`：通过
+- `python -m pytest tests -q`：**928 passed**（模拟模式，约 2 分钟）
+- 覆盖率基线：**99%**（6079 stmts / 20 miss，按模块明细见 [docs/COVERAGE_BASELINE.md](./docs/COVERAGE_BASELINE.md)）
+- `ruff check .`：全仓（含 tests/）全绿（仅 E9/F 规则，见 `ruff.toml`）；`pyright` 0 errors
+- 前端门禁（type-check / lint / stylelint / build / quality）：通过
+- CI：Python（3.10 + 3.13）+ Frontend（Node 20）双流水线，见 `.github/workflows/`（顶部徽章为占位 URL，推送后替换 `<owner>/<repo>` 即点亮）
 
-这意味着项目已经处于“可演示、可答辩、可继续小步收口”的状态，后续重点应放在高 ROI 收口，而不是大规模重写。
+> 注：`test_api_integration.py` 运行时会创建并清理根目录 `seq_test_save.json` / `seq_test_roundtrip.json`。这两个文件仍被 git 跟踪但属测试产物，提交时应删除跟踪（`git rm --cached`）。
+
+项目已经处于“可演示、可答辩、可继续小步收口”的状态，后续重点放在高 ROI 收口与覆盖率攻坚，而不是大规模重写。
+
+## 社区文档
+
+- [贡献指南](./CONTRIBUTING.md) ｜ [行为准则](./CODE_OF_CONDUCT.md) ｜ [安全策略](./SECURITY.md) ｜ [License（MIT）](./LICENSE)

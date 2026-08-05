@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 from __future__ import annotations
-from typing import Any
 """
 test_chassis_simple.py - 底盘简单测试
 以 0.1 m/s 速度运行 1 秒后停止

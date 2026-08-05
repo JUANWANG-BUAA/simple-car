@@ -21,8 +21,12 @@ EOF
 
 call_api() {
   local path="$1"
+  local curl_args=(-X POST)
+  if [[ -n "${SIMPLECAR_AUTH_TOKEN:-}" ]]; then
+    curl_args+=(-H "Authorization: Bearer ${SIMPLECAR_AUTH_TOKEN}")
+  fi
   echo "[vm-record] POST ${API_BASE}${path}"
-  curl --fail --silent --show-error -X POST "${API_BASE}${path}"
+  curl --fail --silent --show-error "${curl_args[@]}" "${API_BASE}${path}"
   echo
 }
 

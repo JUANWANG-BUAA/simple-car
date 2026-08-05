@@ -6,7 +6,7 @@ import math
 import threading
 import types
 from typing import Any, ClassVar
-from can import Bus, Message
+from can import BusABC, Message
 from base import BaseDummyLog, RepeatedLogLimiter
 from can_utils import init_can_with_fallback, send_can_frame, throttle_error_log
 
@@ -63,7 +63,6 @@ class Motor:
         self.pos: float = 0.0
         self.vel: float = 0.0
         self.tau: float = 0.0
-        self._cmd_time: float = 0.0
         self._cmd_pos: float = 0.0
         self._cmd_vel: float = 0.0
 
@@ -71,7 +70,7 @@ class Motor:
 class MotorController:
     """Multi-motor controller for yaw/pitch/roll gimbal."""
 
-    log: ClassVar[Any] = _DummyLog()
+    log: Any = _DummyLog()
 
     SAFE_CLOSE_PITCH_THRESHOLD_DEG: ClassVar[float] = -10.0
     SAFE_CLOSE_PITCH_TARGET_DEG: ClassVar[float] = -30.0
@@ -110,7 +109,7 @@ class MotorController:
             self.motors[cfg.mst_id] = motor
 
         if simulation:
-            self.bus: Bus | None = None
+            self.bus: BusABC | None = None
             self.log.info("Simulation mode")
             self._running.set()
             self._sim_thread: threading.Thread = threading.Thread(target=self._sim_loop, daemon=True)
@@ -144,6 +143,14 @@ class MotorController:
 
     def _send_frame(self, can_id: int, data: list[int], extended: bool = False) -> bool:
         return send_can_frame(self.bus, self.log, can_id, data, extended)
+
+    def _unique_motors(self) -> list[Motor]:
+        """Return each physical motor exactly once.
+
+        ``self.motors`` maps both ``can_id`` and ``master_id`` to the same
+        ``Motor`` object, so deduplicate by object identity.
+        """
+        return list({id(m): m for m in self.motors.values()}.values())
 
     def _start_runtime_thread(self) -> None:
         self._running.set()
@@ -282,6 +289,9 @@ class MotorController:
             return
 
         d = msg.data
+        if len(d) < 6:
+            # 解析需要 d[1]..d[5]，短帧直接丢弃
+            return
 
         pos_uint = (d[1] << 8) | d[2]
         vel_uint = (d[3] << 4) | (d[4] >> 4)
@@ -354,6 +364,12 @@ class MotorController:
             return self._enabled
 
     def set_pos_vel(self, motor_id: int, position: float, velocity: float) -> bool:
+        """Command one motor to ``position`` (rad) at ``velocity`` (rad/s).
+
+        Returns:
+            ``True`` if the command frame was sent successfully, ``False``
+            if the motor is unknown, the gimbal is disabled, or the send failed.
+        """
         motor: Motor | None = self.motors.get(motor_id)
         if not motor:
             return False
@@ -369,7 +385,6 @@ class MotorController:
         velocity = max(-motor.limit[1], min(motor.limit[1], velocity))
 
         with self._lock:
-            motor._cmd_time = time.time()
             motor._cmd_pos = position
             motor._cmd_vel = velocity
 
@@ -392,9 +407,7 @@ class MotorController:
                 f"Motor 0x{motor_id:03X}: pos={pos_deg:.1f}deg"
                 f" vel={vel_deg:.1f}deg/s{suffix}"
             )
-        self._send_frame(can_id, data)
-
-        return True
+        return self._send_frame(can_id, data)
 
     def _sim_loop(self) -> None:
         dt: float = 0.01
@@ -404,42 +417,49 @@ class MotorController:
 
         while self._running.is_set():
             with self._lock:
-                if not self._enabled:
-                    for motor in self.motors.values():
+                enabled = self._enabled
+                if not enabled:
+                    # 去重：self.motors 双键指向同一 Motor，避免重复清零
+                    for motor in self._unique_motors():
                         motor._cmd_pos = motor.pos
                         motor._cmd_vel = 0.0
                         motor.vel = 0.0
-                    time.sleep(dt)
-                    continue
-                for motor in self.motors.values():
-                    error = motor._cmd_pos - motor.pos
-                    step = motor._cmd_vel * dt
+                else:
+                    # 去重遍历，避免同一电机每拍积分两次（仿真速度翻倍）
+                    for motor in self._unique_motors():
+                        error = motor._cmd_pos - motor.pos
+                        step = motor._cmd_vel * dt
 
-                    if abs(error) <= step or abs(error) < 0.001:
-                        if motor.vel != 0:
-                            pos_deg = math.degrees(motor.pos)
-                            self.log.state(
-                                motor_id=f"0x{motor.can_id:03X}",
-                                position=pos_deg,
-                                velocity=0.0,
-                                torque=motor.tau,
-                                status="ARRIVED",
-                            )
-                            self.log.info(
-                                f"Motor 0x{motor.can_id:03X} arrived at {math.degrees(motor._cmd_pos):.2f} deg"
-                            )
-                        motor.pos = motor._cmd_pos
-                        motor.vel = 0.0
-                    else:
-                        direction = 1 if error > 0 else -1
-                        motor.vel = motor._cmd_vel
-                        motor.pos += step * direction
-                        motor.pos = max(-motor.limit[0], min(motor.limit[0], motor.pos))
+                        if abs(error) <= step or abs(error) < 0.001:
+                            if motor.vel != 0:
+                                pos_deg = math.degrees(motor.pos)
+                                self.log.state(
+                                    motor_id=f"0x{motor.can_id:03X}",
+                                    position=pos_deg,
+                                    velocity=0.0,
+                                    torque=motor.tau,
+                                    status="ARRIVED",
+                                )
+                                self.log.info(
+                                    f"Motor 0x{motor.can_id:03X} arrived at {math.degrees(motor._cmd_pos):.2f} deg"
+                                )
+                            motor.pos = motor._cmd_pos
+                            motor.vel = 0.0
+                        else:
+                            direction = 1 if error > 0 else -1
+                            motor.vel = motor._cmd_vel
+                            motor.pos += step * direction
+                            motor.pos = max(-motor.limit[0], min(motor.limit[0], motor.pos))
+
+            if not enabled:
+                # 休眠放在锁外，避免长时间阻塞命令线程
+                time.sleep(dt)
+                continue
 
             current_time = time.time()
             if current_time - last_status_time >= 2.0:
                 with self._lock:
-                    for motor in self.motors.values():
+                    for motor in self._unique_motors():
                         status = "MOVING" if motor.vel != 0 else "IDLE"
                         self.log.state(
                             motor_id=f"0x{motor.can_id:03X}",
@@ -461,25 +481,27 @@ class MotorController:
     def get_status(self, motor_id: int) -> dict[str, float] | None:
         motor: Motor | None = self.motors.get(motor_id)
         if not motor:
-            print(f"[Damiao ERR] Motor 0x{motor_id:03X} not found")
+            self.log.error(f"Motor 0x{motor_id:03X} not found")
             return None
 
         with self._lock:
             return {"position": motor.pos, "velocity": motor.vel, "torque": motor.tau}
 
     def stop(self) -> bool:
+        """Hold current positions on all motors; True only if every frame sent."""
         if not self.is_enabled():
             self.log.warning(
                 "Gimbal stop requested while motors are disabled; no hold-stop command sent"
             )
             return False
         self.log.info("Stopped")
+        ok = True
         with self._lock:
             for can_id in self.motors:
                 motor: Motor = self.motors[can_id]
                 if motor.can_id == can_id:
-                    self.set_pos_vel(can_id, motor.pos, 0)
-        return True
+                    ok = self.set_pos_vel(can_id, motor.pos, 0) and ok
+        return ok
 
     def _get_pitch_degrees(self) -> float | None:
         pitch_motor = self.motors.get(0x002)

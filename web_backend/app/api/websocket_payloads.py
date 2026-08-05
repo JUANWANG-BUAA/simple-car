@@ -4,7 +4,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..services.sequence_validation import normalize_sequence_filename
+from ..services.sequence_validation import (
+    CHASSIS_SPEED_MAX,
+    CHASSIS_SPEED_MIN,
+    normalize_sequence_filename,
+)
 
 
 class PayloadValidationError(ValueError):
@@ -118,10 +122,16 @@ def validate_chassis_move(data: dict[str, Any]) -> dict[str, Any]:
     direction = require_string(data, "direction")
     if direction not in {"forward", "backward", "stop"}:
         raise PayloadValidationError("direction must be one of: forward, backward, stop")
+    # 与序列校验安全包线对齐：手动指令速度同样截断到 0-2.0 m/s；
+    # 转向角 ±32° 已由底盘控制器内部截断，无需重复
+    speed = require_number(data, "speed")
+    speed = min(max(speed, CHASSIS_SPEED_MIN), CHASSIS_SPEED_MAX)
+    # steering 为 null 时与缺省等价，统一归一为 0.0，
+    # 避免下游 chassis_move 对 float(None) 抛 TypeError
     return {
         "direction": direction,
-        "speed": require_number(data, "speed"),
-        "steering": optional_number(data, "steering") if "steering" in data else 0.0,
+        "speed": speed,
+        "steering": optional_number(data, "steering") if data.get("steering") is not None else 0.0,
     }
 
 

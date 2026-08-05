@@ -16,13 +16,12 @@ import itertools
 import os
 import platform
 import shlex
-import signal
 import subprocess
 import sys
 import threading
 import time
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterator, cast
 
 from .bridge_runtime import RecordingBridgeSession, resolve_bridge_config
 from .file_browser import RecordingFileBrowser
@@ -103,8 +102,8 @@ class SensorManagerV2:
 
         try:
             os.makedirs(self.bag_path, exist_ok=True)
-        except OSError:
-            pass
+        except OSError as e:
+            _log_warning(f"Failed to create bag directory {self.bag_path}: {e}")
 
         self._mode: str = self._detect_mode()
         self._available: bool = True
@@ -135,7 +134,7 @@ class SensorManagerV2:
             'stop_replay': threading.Lock(),
             'kill_all': threading.Lock(),
         }
-        self._sim_pid_counter = itertools.count(start=1000)
+        self._sim_pid_counter: Iterator[int] = itertools.count(start=1000)
 
         self._file_browser: RecordingFileBrowser = RecordingFileBrowser(bag_path)
         self._ros_query: RosQueryManager = RosQueryManager(ros_path)
@@ -244,9 +243,7 @@ class SensorManagerV2:
             f"Process '{name}' exited early with code {exit_code}; "
             "check log_file/sensor_processes for ROS launch output"
         )
-        process_log_path = getattr(self._runtime, "process_log_path", None)
-        if callable(process_log_path):
-            self._log_process_tail(name)
+        self._log_process_tail(name)
         return False
 
     def _log_process_tail(self, name: str, lines: int = 8) -> None:
@@ -269,6 +266,7 @@ class SensorManagerV2:
         try:
             return self._runtime.rosrun(pkg, launch, name=name)
         except TypeError as exc:
+            # 兼容注入的旧签名 runtime 实现（如测试替身未声明 name 参数）
             if "name" not in str(exc):
                 raise
             return self._runtime.rosrun(pkg, launch)
@@ -291,38 +289,44 @@ class SensorManagerV2:
             return False
 
         try:
+            if self._mode == 'simulation':
+                # 仿真延迟不持锁，避免阻塞并发的 status/stop
+                return self._sim_start()
             with self._lock:
-                if self._mode == 'simulation':
-                    return self._sim_start()
                 return self._real_start()
         finally:
             self._release_cmd_lock('start')
 
     def _sim_start(self) -> bool:
-        if self._sim_state.get('roscore') or any(
-            node.get('alive') for node in self._sim_state.get('nodes', {}).values()
-        ):
+        with self._lock:
+            already_running = self._sim_state.get('roscore') or any(
+                node.get('alive') for node in self._sim_state.get('nodes', {}).values()
+            )
+        if already_running:
             _log_warning("[SIMULATION] Sensors already running; start request ignored")
             self._start_auto_update()
             return True
 
         _log_info("[SIMULATION] Starting sensors...")
         time.sleep(0.5)
-        self._sim_state['roscore'] = True
+        with self._lock:
+            self._sim_state['roscore'] = True
 
         for name, _pkg, _launch in self._active_sensor_nodes():
             time.sleep(0.2)
             pid = self._sim_generate_pid()
-            self._sim_state['nodes'][name] = {
-                'alive': True,
-                'pid': pid,
-                'pgid': pid,
-                'start_time': time.time()
-            }
+            with self._lock:
+                self._sim_state['nodes'][name] = {
+                    'alive': True,
+                    'pid': pid,
+                    'pgid': pid,
+                    'start_time': time.time()
+                }
             _log_info(f"[SIMULATION] Node '{name}' started (PID: {pid})")
 
         if not self._start_record_bridge():
-            self._sim_stop()
+            with self._lock:
+                self._sim_stop()
             return False
 
         self._start_auto_update()
@@ -332,7 +336,10 @@ class SensorManagerV2:
     def _real_start(self) -> bool:
         try:
             active_nodes = self._active_sensor_nodes()
-            validate_environment = getattr(self._runtime, "validate_ros_environment", None)
+            validate_environment = cast(
+                "Callable[..., str | None] | None",
+                getattr(self._runtime, "validate_ros_environment", None),
+            )
             if callable(validate_environment):
                 validation_error = validate_environment(pkg for _name, pkg, _launch in active_nodes)
                 if validation_error:
@@ -358,6 +365,9 @@ class SensorManagerV2:
 
                 _log_info(f"roscore started (PID: {self._roscore.pid})")
                 time.sleep(2)
+            # 上面两条分支都保证 roscore 已就绪：复用分支仅在存活时进入，
+            # 新建分支在 None 时提前返回
+            assert self._roscore is not None
             roscore_exit_code = self._roscore.poll()
             if roscore_exit_code is not None:
                 _log_error(f"roscore exited early with code {roscore_exit_code}")
@@ -376,15 +386,15 @@ class SensorManagerV2:
                     self._nodes.pop(name, None)
 
                 _log_info(f"Starting node '{name}' ({pkg}/{launch})...")
-                self._nodes[name] = self._rosrun_process(pkg, launch, name)
-                if self._nodes[name]:
-                    _log_info(f"Node '{name}' started (PID: {self._nodes[name].pid})")
-                else:
+                proc = self._rosrun_process(pkg, launch, name)
+                if proc is None:
                     _log_error(f"Failed to start node '{name}' ({pkg}/{launch})")
                     self._nodes.pop(name, None)
                     self._real_stop()
                     return False
-                if not self._wait_for_process_start(self._nodes[name], name):
+                self._nodes[name] = proc
+                _log_info(f"Node '{name}' started (PID: {proc.pid})")
+                if not self._wait_for_process_start(proc, name):
                     self._nodes.pop(name, None)
                     self._real_stop()
                     return False
@@ -398,6 +408,11 @@ class SensorManagerV2:
             return True
         except Exception as e:
             _log_error(f"Failed to start sensors: {e}")
+            # Clean up any processes started before the failure.
+            try:
+                self._real_stop()
+            except Exception as stop_error:
+                _log_warning(f"Cleanup after failed sensor start raised: {stop_error}")
             return False
 
     def stop(self) -> bool:
@@ -476,7 +491,10 @@ class SensorManagerV2:
                     _log_warning("Recording already active; record request ignored")
                     return False
 
-                validate_environment = getattr(self._runtime, "validate_ros_environment", None)
+                validate_environment = cast(
+                    "Callable[..., str | None] | None",
+                    getattr(self._runtime, "validate_ros_environment", None),
+                )
                 if callable(validate_environment):
                     validation_error = validate_environment(["kitti_recorder"])
                     if validation_error:
@@ -537,10 +555,20 @@ class SensorManagerV2:
         try:
             with self._lock:
                 if self._mode == 'simulation':
+                    if self._sim_state['replaying']:
+                        _log_warning("[SIMULATION] Replay already active; replay request ignored")
+                        return False
                     _log_info(f"[SIMULATION] Starting replay loop={loop}")
                     self._sim_state['replaying'] = True
                     _log_info("[SIMULATION] Replay started")
                     return True
+
+                if self._process_alive(self._replay_proc):
+                    _log_warning("rosbag replay already running; replay request ignored")
+                    return False
+                if self._replay_proc is not None:
+                    _log_warning("Dropping stale replay process reference before restart")
+                    self._replay_proc = None
 
                 if bag_file is None:
                     files = self._file_browser.get_bag_files()
@@ -552,7 +580,8 @@ class SensorManagerV2:
                 loop_flag = "-l" if loop else ""
                 _log_info(f"Starting rosbag replay: file={bag_file} loop={loop}")
                 cmd = f"source {shlex.quote(self.ros_path)} && rosbag play {loop_flag} {shlex.quote(bag_file)}"
-                proc = self._runtime.cmd(["bash", "-c", cmd], pipe=True)
+                replay_log = self._runtime.process_log_path("rosbag_play")
+                proc = self._runtime.cmd(["bash", "-c", cmd], log_path=replay_log)
                 if proc is None:
                     _log_error("Failed to start rosbag replay process")
                     return False
@@ -579,10 +608,7 @@ class SensorManagerV2:
 
                 if self._replay_proc:
                     _log_info("Stopping rosbag replay...")
-                    try:
-                        os.killpg(os.getpgid(self._replay_proc.pid), signal.SIGINT)
-                    except OSError:
-                        pass
+                    self._runtime.kill(self._replay_proc, "rosbag_play")
                     self._replay_proc = None
                     _log_info("Replay stopped")
                 else:
@@ -609,16 +635,13 @@ class SensorManagerV2:
     def _close_runtime(self) -> None:
         with self._lock:
             if self._mode == 'simulation':
-                self._sim_state['recording'] = False
-                self._sim_state['replaying'] = False
                 self._sim_stop()
                 return
 
             if self._replay_proc:
-                try:
-                    os.killpg(os.getpgid(self._replay_proc.pid), signal.SIGINT)
-                except OSError:
-                    pass
+                # 与 stop_replay 一致：经 runtime.kill 走 SIGINT→SIGTERM→SIGKILL
+                # 阶梯并逐级 wait，避免只发信号不回收导致的僵尸进程
+                self._runtime.kill(self._replay_proc, "rosbag_play")
                 self._replay_proc = None
 
             self._real_stop()
@@ -772,29 +795,33 @@ class SensorManagerV2:
             close_lock = threading.Lock()
             self._close_lock = close_lock
 
+        # Hold the lock for the whole body so concurrent callers block until
+        # cleanup has fully finished instead of returning while resources are
+        # still being released.
         with close_lock:
-            if getattr(self, "_closed", False) or getattr(self, "_closing", False):
+            if getattr(self, "_closed", False):
                 return
             self._closing = True
-
-        _log_info("Closing sensor manager...")
-
-        updater = getattr(self, "_updater", None)
-        if updater is not None and hasattr(updater, "close"):
             try:
-                updater.close()
-            except Exception as e:
-                _log_warning(f"Close updater during close failed: {e}")
+                _log_info("Closing sensor manager...")
 
-        if getattr(self, "_cmd_locks", None) is not None:
-            try:
-                self._close_runtime()
-            except Exception as e:
-                _log_warning(f"Sensor manager stop during close failed: {e}")
+                updater = getattr(self, "_updater", None)
+                if updater is not None and hasattr(updater, "close"):
+                    try:
+                        updater.close()
+                    except Exception as e:
+                        _log_warning(f"Close updater during close failed: {e}")
 
-        self._closed = True
-        self._closing = False
-        _log_info("Sensor manager closed")
+                if getattr(self, "_cmd_locks", None) is not None:
+                    try:
+                        self._close_runtime()
+                    except Exception as e:
+                        _log_warning(f"Sensor manager stop during close failed: {e}")
+
+                self._closed = True
+            finally:
+                self._closing = False
+            _log_info("Sensor manager closed")
 
     def __del__(self) -> None:
         try:

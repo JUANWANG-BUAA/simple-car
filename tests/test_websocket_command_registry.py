@@ -175,13 +175,16 @@ class FakeAuthEndpointManager:
         ("lift.stop", {}, "lift_stop", "lift.stop.result", None, {"success": True}),
         ("chassis.stop", {}, "chassis_stop", "chassis.stop.result", None, {"success": True}),
         ("sequence.stop", {}, "stop_sequence", "sequence.stop.result", None, {"success": True}),
-        ("sensor.start", {}, "sensor_start", "sensor.start.result", True, {"success": True}),
+        ("sensor.start", {}, "sensor_start", "sensor.start.result", True, {"success": True, "status": {"mode": "simulation"}}),
     ],
 )
 def test_core_commands_dispatch_through_registry(cmd_type: Any, data: Any, method_name: Any, result_type: Any, method_return: Any, expected_data: Any) -> None:
     manager = FakeManager()
     method = AsyncMock(return_value=method_return)
     hardware = SimpleNamespace(**{method_name: method})
+    if method_name.startswith("sensor_"):
+        # HardwareManager 契约保证有 sensor_status，mock 也需补齐
+        hardware.sensor_status = AsyncMock(return_value={"mode": "simulation"})
     websocket = object()
 
     old_manager = ws_api.manager
@@ -365,7 +368,10 @@ def test_recover_command_rejects_invalid_level() -> None:
 
 def test_sensor_replay_logs_request_context() -> None:
     manager = FakeManager()
-    hardware = SimpleNamespace(sensor_replay=AsyncMock(return_value=True))
+    hardware = SimpleNamespace(
+        sensor_replay=AsyncMock(return_value=True),
+        sensor_status=AsyncMock(return_value={"mode": "simulation"}),
+    )
     websocket = object()
     logged = []
 
@@ -387,7 +393,7 @@ def test_sensor_replay_logs_request_context() -> None:
         hardware.sensor_replay.assert_awaited_once_with(bag_file="demo.bag", loop=True)
         assert logged == ["[WS] sensor.replay bag_file=demo.bag loop=True"]
         assert manager.personal_messages == [
-            (websocket, {"type": "sensor.replay.result", "data": {"success": True}})
+            (websocket, {"type": "sensor.replay.result", "data": {"success": True, "status": {"mode": "simulation"}}})
         ]
     finally:
         ws_api.manager = old_manager
@@ -620,8 +626,9 @@ def test_handle_command_returns_standard_error_payload_on_exception() -> None:
 
         run_async(ws_api.handle_command(websocket, {"type": "gimbal.home", "data": {}}))
 
+        # 内部异常详情不外泄：统一返回通用错误文案，细节只记后端日志
         assert manager.personal_messages == [
-            (websocket, {"type": "error", "data": {"message": "boom"}})
+            (websocket, {"type": "error", "data": {"message": "Command failed"}})
         ]
     finally:
         ws_api.manager = old_manager
@@ -798,6 +805,15 @@ def test_get_state_payload_includes_hardware_mode() -> None:
         ("lift.stop", {"reason": ""}, "Invalid payload: reason must be a non-empty string"),
         ("chassis.move", {"direction": "forward", "speed": "fast"}, "Invalid payload: speed must be a number"),
         ("sensor.replay", {"bag_file": 123}, "Invalid payload: bag_file must be a string"),
+        ("gimbal.set_multi", {"positions": {}}, "Invalid payload: positions must not be empty"),
+        ("gimbal.set_multi", {"positions": "yaw"}, "Invalid payload: positions must be an object"),
+        ("gimbal.set_multi", {"positions": {"bad": 1}}, "Invalid payload: positions keys must be yaw, pitch, or roll"),
+        ("gimbal.set_multi", {"positions": {"yaw": "x"}}, "Invalid payload: positions.yaw must be a number"),
+        ("chassis.move", {"direction": "sideways", "speed": 1}, "Invalid payload: direction must be one of: forward, backward, stop"),
+        ("chassis.move", {"direction": "forward", "speed": 1, "steering": "wide"}, "Invalid payload: steering must be a number"),
+        ("lift.move_to", {"position_mm": 100, "speed": 2.5}, "Invalid payload: speed must be an integer"),
+        ("sensor.replay", {"bag_file": "x.bag", "loop": "yes"}, "Invalid payload: loop must be a boolean"),
+        ("chassis.stop", 5, "Invalid payload: data must be an object"),
     ],
 )
 def test_handle_command_rejects_invalid_payloads(cmd_type: Any, data: Any, expected_message: Any) -> None:
@@ -1005,3 +1021,527 @@ def test_websocket_endpoint_exception_path_triggers_cleanup() -> None:
         ws_api.handle_command = old_handle_command
         ws_api.get_backend_logger = old_get_logger
         ws_api.broadcast_ws_log = old_ws_log
+
+
+# ---------------------------------------------------------------------------
+# 覆盖率攻坚：剩余命令处理器 + 失败/日志分支
+# ---------------------------------------------------------------------------
+class _RecordingLogger:
+    def __init__(self) -> None:
+        self.infos: list[str] = []
+        self.errors: list[str] = []
+        self.warnings: list[str] = []
+
+    def info(self, message: Any) -> None:
+        self.infos.append(str(message))
+
+    def error(self, message: Any) -> None:
+        self.errors.append(str(message))
+
+    def warning(self, message: Any) -> None:
+        self.warnings.append(str(message))
+
+
+def _swap_command_context(manager: Any, hardware: Any) -> Any:
+    """Swap ws_api globals, returning a restore callable."""
+    old_manager = ws_api.manager
+    old_hardware = ws_api.hardware
+    ws_api.manager = manager
+    ws_api.hardware = hardware
+    return lambda: (setattr(ws_api, "manager", old_manager), setattr(ws_api, "hardware", old_hardware))
+
+
+def test_gimbal_set_multi_dispatch_normalizes_positions() -> None:
+    manager = FakeManager()
+    hardware = SimpleNamespace(gimbal_set_multi=AsyncMock(return_value=True))
+    websocket = object()
+    restore = _swap_command_context(manager, hardware)
+    try:
+        run_async(
+            ws_api.handle_command(
+                websocket,
+                {"type": "gimbal.set_multi", "data": {"positions": {"yaw": 5, "pitch": -3}}},
+            )
+        )
+        hardware.gimbal_set_multi.assert_awaited_once_with(
+            positions={"yaw": 5.0, "pitch": -3.0}, velocity=None
+        )
+        assert manager.personal_messages == [
+            (websocket, {"type": "gimbal.set_multi.result", "data": {"success": True}})
+        ]
+    finally:
+        restore()
+
+
+def test_gimbal_set_pos_without_velocity_passes_none() -> None:
+    manager = FakeManager()
+    hardware = SimpleNamespace(gimbal_set_pos=AsyncMock(return_value=True))
+    websocket = object()
+    restore = _swap_command_context(manager, hardware)
+    try:
+        run_async(
+            ws_api.handle_command(
+                websocket,
+                {"type": "gimbal.set_pos", "data": {"axis": "roll", "degrees": 10}},
+            )
+        )
+        hardware.gimbal_set_pos.assert_awaited_once_with(axis="roll", degrees=10, velocity=None)
+    finally:
+        restore()
+
+
+def test_gimbal_stop_enable_disable_dispatch() -> None:
+    manager = FakeManager()
+    hardware = SimpleNamespace(
+        gimbal_stop=AsyncMock(return_value=None),
+        gimbal_enable=AsyncMock(return_value=None),
+        gimbal_disable=AsyncMock(return_value=None),
+    )
+    websocket = object()
+    restore = _swap_command_context(manager, hardware)
+    try:
+        for cmd in ("gimbal.stop", "gimbal.enable", "gimbal.disable"):
+            run_async(ws_api.handle_command(websocket, {"type": cmd, "data": {}}))
+        hardware.gimbal_stop.assert_awaited_once_with()
+        hardware.gimbal_enable.assert_awaited_once_with()
+        hardware.gimbal_disable.assert_awaited_once_with()
+        assert [m[1]["type"] for m in manager.personal_messages] == [
+            "gimbal.stop.result",
+            "gimbal.enable.result",
+            "gimbal.disable.result",
+        ]
+    finally:
+        restore()
+
+
+def test_lift_home_enable_disable_dispatch() -> None:
+    manager = FakeManager()
+    hardware = SimpleNamespace(
+        lift_home=AsyncMock(return_value=None),
+        lift_enable=AsyncMock(return_value=None),
+        lift_disable=AsyncMock(return_value=None),
+    )
+    websocket = object()
+    restore = _swap_command_context(manager, hardware)
+    try:
+        for cmd in ("lift.home", "lift.enable", "lift.disable"):
+            run_async(ws_api.handle_command(websocket, {"type": cmd, "data": {}}))
+        hardware.lift_home.assert_awaited_once_with()
+        hardware.lift_enable.assert_awaited_once_with()
+        hardware.lift_disable.assert_awaited_once_with()
+    finally:
+        restore()
+
+
+def test_chassis_reset_odometry_dispatch() -> None:
+    manager = FakeManager()
+    hardware = SimpleNamespace(chassis_reset_odometry=AsyncMock(return_value=None))
+    websocket = object()
+    restore = _swap_command_context(manager, hardware)
+    try:
+        run_async(ws_api.handle_command(websocket, {"type": "chassis.reset_odometry", "data": {}}))
+        hardware.chassis_reset_odometry.assert_awaited_once_with()
+        assert manager.personal_messages == [
+            (websocket, {"type": "chassis.reset_odometry.result", "data": {"success": True}})
+        ]
+    finally:
+        restore()
+
+
+def test_emergency_stop_broadcasts_and_logs_warning() -> None:
+    manager = FakeManager()
+    hardware = SimpleNamespace(emergency_stop=AsyncMock(return_value=None))
+    websocket = object()
+    logger = _RecordingLogger()
+    restore = _swap_command_context(manager, hardware)
+    old_get_logger = ws_commands.get_backend_logger
+    try:
+        ws_commands.get_backend_logger = lambda: logger
+        run_async(ws_api.handle_command(websocket, {"type": "emergency_stop", "data": {}}))
+        hardware.emergency_stop.assert_awaited_once_with()
+        assert manager.broadcast_messages == [
+            {"type": "emergency_stop", "data": {"triggered": True, "by": "user"}}
+        ]
+        assert logger.warnings == ["[WS] EMERGENCY STOP triggered by user"]
+    finally:
+        restore()
+        ws_commands.get_backend_logger = old_get_logger
+
+
+def test_enable_all_disable_all_enabled_status_dispatch() -> None:
+    manager = FakeManager()
+    hardware = SimpleNamespace(
+        enable_all=AsyncMock(return_value={"chassis": True, "gimbal": True}),
+        disable_all=AsyncMock(return_value={"chassis": False, "gimbal": False}),
+        get_enabled_status=AsyncMock(return_value={"chassis": True, "gimbal": True}),
+    )
+    websocket = object()
+    restore = _swap_command_context(manager, hardware)
+    try:
+        for cmd in ("enable_all", "disable_all", "get_enabled_status"):
+            run_async(ws_api.handle_command(websocket, {"type": cmd, "data": {}}))
+        assert manager.personal_messages == [
+            (websocket, {"type": "enable_all.result", "data": {"chassis": True, "gimbal": True}}),
+            (websocket, {"type": "disable_all.result", "data": {"chassis": False, "gimbal": False}}),
+            (websocket, {"type": "enabled_status", "data": {"chassis": True, "gimbal": True}}),
+        ]
+    finally:
+        restore()
+
+
+def test_sensor_stop_stop_record_stop_replay_kill_all_dispatch() -> None:
+    manager = FakeManager()
+    hardware = SimpleNamespace(
+        sensor_stop=AsyncMock(return_value=True),
+        sensor_stop_record=AsyncMock(return_value=True),
+        sensor_stop_replay=AsyncMock(return_value=True),
+        sensor_kill_all=AsyncMock(return_value=True),
+        sensor_status=AsyncMock(return_value={"mode": "simulation"}),
+    )
+    websocket = object()
+    restore = _swap_command_context(manager, hardware)
+    try:
+        for cmd in ("sensor.stop", "sensor.stop_record", "sensor.stop_replay", "sensor.kill_all"):
+            run_async(ws_api.handle_command(websocket, {"type": cmd, "data": {}}))
+        hardware.sensor_stop.assert_awaited_once_with()
+        hardware.sensor_stop_record.assert_awaited_once_with()
+        hardware.sensor_stop_replay.assert_awaited_once_with()
+        hardware.sensor_kill_all.assert_awaited_once_with()
+        assert [m[1]["type"] for m in manager.personal_messages] == [
+            "sensor.stop.result",
+            "sensor.stop_record.result",
+            "sensor.stop_replay.result",
+            "sensor.kill_all.result",
+        ]
+        assert all(m[1]["data"]["success"] is True for m in manager.personal_messages)
+    finally:
+        restore()
+
+
+def test_send_sensor_result_includes_status_error_on_failure() -> None:
+    manager = FakeManager()
+    hardware = SimpleNamespace(
+        sensor_record=AsyncMock(return_value=True),
+        sensor_status=AsyncMock(side_effect=RuntimeError("sensor down")),
+    )
+    websocket = object()
+    restore = _swap_command_context(manager, hardware)
+    try:
+        run_async(ws_api.handle_command(websocket, {"type": "sensor.record", "data": {}}))
+        assert manager.personal_messages == [
+            (
+                websocket,
+                {
+                    "type": "sensor.record.result",
+                    "data": {"success": True, "status_error": "sensor down"},
+                },
+            )
+        ]
+    finally:
+        restore()
+
+
+def test_sequence_run_status_callback_broadcasts_updates() -> None:
+    manager = FakeManager()
+    hardware = SimpleNamespace(start_sequence=AsyncMock(return_value=True))
+    websocket = object()
+    restore = _swap_command_context(manager, hardware)
+    try:
+        run_async(
+            ws_api.handle_command(
+                websocket,
+                {"type": "sequence.run", "data": {"file": "seq_demo.json"}},
+            )
+        )
+        status_cb = hardware.start_sequence.await_args.kwargs["status_callback"]
+        run_async(status_cb({"status": "running", "running": True}))
+        assert manager.broadcast_messages == [
+            {"type": "sequence.update", "data": {"status": "running", "running": True}}
+        ]
+    finally:
+        restore()
+
+
+# ---------------------------------------------------------------------------
+# 覆盖率攻坚：websocket 端点 logger / 参数解析 / 超时分支
+# ---------------------------------------------------------------------------
+def test_websocket_endpoint_logs_connect_recv_disconnect() -> None:
+    endpoint_manager = FakeEndpointManager()
+    websocket = EndpointWebSocket(
+        messages=[{"type": "sensor.status", "data": {}}],
+        terminal_error=WebSocketDisconnect(),
+    )
+    handle_command = AsyncMock()
+    logger = _RecordingLogger()
+
+    old_manager = ws_api.manager
+    old_handle_command = ws_api.handle_command
+    old_get_logger = ws_api.get_backend_logger
+    old_ws_log = ws_api.broadcast_ws_log
+    try:
+        ws_api.manager = endpoint_manager
+        ws_api.handle_command = handle_command
+        ws_api.get_backend_logger = lambda: logger
+        ws_api.broadcast_ws_log = lambda *_args, **_kwargs: None
+
+        run_async(ws_api.websocket_endpoint(websocket))
+
+        assert "WebSocket connected: 127.0.0.1" in logger.infos
+        assert "WebSocket recv: sensor.status from 127.0.0.1" in logger.infos
+        assert "WebSocket disconnected: 127.0.0.1" in logger.infos
+    finally:
+        ws_api.manager = old_manager
+        ws_api.handle_command = old_handle_command
+        ws_api.get_backend_logger = old_get_logger
+        ws_api.broadcast_ws_log = old_ws_log
+
+
+def test_websocket_endpoint_exception_logged_with_logger() -> None:
+    endpoint_manager = FakeEndpointManager()
+    websocket = EndpointWebSocket(messages=[], terminal_error=RuntimeError("broken receive"))
+    handle_command = AsyncMock()
+    logger = _RecordingLogger()
+
+    old_manager = ws_api.manager
+    old_handle_command = ws_api.handle_command
+    old_get_logger = ws_api.get_backend_logger
+    old_ws_log = ws_api.broadcast_ws_log
+    try:
+        ws_api.manager = endpoint_manager
+        ws_api.handle_command = handle_command
+        ws_api.get_backend_logger = lambda: logger
+        ws_api.broadcast_ws_log = lambda *_args, **_kwargs: None
+
+        run_async(ws_api.websocket_endpoint(websocket))
+
+        assert any("WebSocket error: broken receive" in e for e in logger.errors)
+    finally:
+        ws_api.manager = old_manager
+        ws_api.handle_command = old_handle_command
+        ws_api.get_backend_logger = old_get_logger
+        ws_api.broadcast_ws_log = old_ws_log
+
+
+def test_websocket_endpoint_connection_error_logged() -> None:
+    class _RaisingConnectManager:
+        def __init__(self) -> None:
+            self.disconnected: list[Any] = []
+
+        async def connect(self, _websocket: Any) -> None:
+            raise RuntimeError("connect boom")
+
+        async def disconnect(self, websocket: Any) -> None:
+            self.disconnected.append(websocket)
+
+    manager = _RaisingConnectManager()
+    websocket = EndpointWebSocket()
+    logger = _RecordingLogger()
+
+    old_manager = ws_api.manager
+    old_handle_command = ws_api.handle_command
+    old_get_logger = ws_api.get_backend_logger
+    old_ws_log = ws_api.broadcast_ws_log
+    try:
+        ws_api.manager = manager
+        ws_api.handle_command = AsyncMock()
+        ws_api.get_backend_logger = lambda: logger
+        ws_api.broadcast_ws_log = lambda *_args, **_kwargs: None
+
+        run_async(ws_api.websocket_endpoint(websocket))
+
+        assert any("WebSocket connection error: connect boom" in e for e in logger.errors)
+        assert manager.disconnected == [websocket]
+    finally:
+        ws_api.manager = old_manager
+        ws_api.handle_command = old_handle_command
+        ws_api.get_backend_logger = old_get_logger
+        ws_api.broadcast_ws_log = old_ws_log
+
+
+def test_websocket_endpoint_auth_invalid_payload(monkeypatch: pytest.MonkeyPatch) -> None:
+    websocket = AuthEndpointWebSocket(json_messages=[{"type": "auth", "data": {}}])
+    manager = FakeAuthEndpointManager()
+
+    old_manager = ws_api.manager
+    old_logger = ws_api.get_backend_logger
+    old_broadcast = ws_api.broadcast_ws_log
+    try:
+        monkeypatch.setenv("SIMPLECAR_AUTH_TOKEN", "secret-token")
+        ws_api.manager = manager
+        ws_api.get_backend_logger = lambda: None
+        ws_api.broadcast_ws_log = lambda *args, **kwargs: None
+
+        run_async(ws_api.websocket_endpoint(websocket))
+
+        assert websocket.sent_json == [
+            {"type": "auth.required", "data": {"required": True}},
+            {
+                "type": "auth.result",
+                "data": {"success": False, "error": "Invalid payload: token must be a non-empty string"},
+            },
+        ]
+    finally:
+        ws_api.manager = old_manager
+        ws_api.get_backend_logger = old_logger
+        ws_api.broadcast_ws_log = old_broadcast
+
+
+def test_log_stream_endpoint_invalid_history_params(monkeypatch: pytest.MonkeyPatch) -> None:
+    websocket = AuthEndpointWebSocket(
+        query_params={
+            "token": "secret-token",
+            "history_limit": "abc",
+            "history_offset": "def",
+        },
+        text_messages=["close"],
+    )
+    handler_events = []
+
+    class FakeLogHandler:
+        def __init__(self, _websocket: Any, history_limit: Any = 0, history_offset: Any = 0) -> None:
+            handler_events.append((history_limit, history_offset))
+
+        async def start(self) -> None:
+            pass
+
+        def stop(self) -> None:
+            pass
+
+    old_logger = ws_api.get_backend_logger
+    old_broadcast = ws_api.broadcast_ws_log
+    old_handler = ws_api.WebSocketLogHandler
+    try:
+        monkeypatch.setenv("SIMPLECAR_AUTH_TOKEN", "secret-token")
+        ws_api.get_backend_logger = lambda: None
+        ws_api.broadcast_ws_log = lambda *args, **kwargs: None
+        ws_api.WebSocketLogHandler = FakeLogHandler
+
+        run_async(ws_api.log_stream_endpoint(websocket))
+
+        assert handler_events == [(0, 0)]
+    finally:
+        ws_api.get_backend_logger = old_logger
+        ws_api.broadcast_ws_log = old_broadcast
+        ws_api.WebSocketLogHandler = old_handler
+
+
+def test_log_stream_endpoint_logs_connect_and_disconnect(monkeypatch: pytest.MonkeyPatch) -> None:
+    websocket = AuthEndpointWebSocket(
+        query_params={"token": "secret-token"},
+        text_messages=["close"],
+    )
+    logger = _RecordingLogger()
+
+    class FakeLogHandler:
+        def __init__(self, _websocket: Any, history_limit: Any = 0, history_offset: Any = 0) -> None:
+            pass
+
+        async def start(self) -> None:
+            pass
+
+        def stop(self) -> None:
+            pass
+
+    old_logger = ws_api.get_backend_logger
+    old_broadcast = ws_api.broadcast_ws_log
+    old_handler = ws_api.WebSocketLogHandler
+    try:
+        monkeypatch.setenv("SIMPLECAR_AUTH_TOKEN", "secret-token")
+        ws_api.get_backend_logger = lambda: logger
+        ws_api.broadcast_ws_log = lambda *args, **kwargs: None
+        ws_api.WebSocketLogHandler = FakeLogHandler
+
+        run_async(ws_api.log_stream_endpoint(websocket))
+
+        assert "Log stream WebSocket connected" in logger.infos
+        assert "Log stream WebSocket disconnected" in logger.infos
+    finally:
+        ws_api.get_backend_logger = old_logger
+        ws_api.broadcast_ws_log = old_broadcast
+        ws_api.WebSocketLogHandler = old_handler
+
+
+def test_log_stream_endpoint_disconnect_and_error_paths(monkeypatch: pytest.MonkeyPatch) -> None:
+    class FakeLogHandler:
+        def __init__(self, _websocket: Any, history_limit: Any = 0, history_offset: Any = 0) -> None:
+            pass
+
+        async def start(self) -> None:
+            pass
+
+        def stop(self) -> None:
+            pass
+
+    old_logger = ws_api.get_backend_logger
+    old_broadcast = ws_api.broadcast_ws_log
+    old_handler = ws_api.WebSocketLogHandler
+    try:
+        monkeypatch.setenv("SIMPLECAR_AUTH_TOKEN", "secret-token")
+
+        # WebSocketDisconnect 静默收尾
+        ws_disconnect = AuthEndpointWebSocket(
+            query_params={"token": "secret-token"},
+            terminal_error=WebSocketDisconnect(),
+        )
+        ws_api.get_backend_logger = lambda: None
+        ws_api.broadcast_ws_log = lambda *args, **kwargs: None
+        ws_api.WebSocketLogHandler = FakeLogHandler
+        run_async(ws_api.log_stream_endpoint(ws_disconnect))
+        assert ws_disconnect.accepted is True
+
+        # 通用异常记录到后端日志
+        ws_error = AuthEndpointWebSocket(
+            query_params={"token": "secret-token"},
+            terminal_error=RuntimeError("stream boom"),
+        )
+        logger = _RecordingLogger()
+        ws_api.get_backend_logger = lambda: logger
+        run_async(ws_api.log_stream_endpoint(ws_error))
+        assert any("Log stream error: stream boom" in e for e in logger.errors)
+    finally:
+        ws_api.get_backend_logger = old_logger
+        ws_api.broadcast_ws_log = old_broadcast
+        ws_api.WebSocketLogHandler = old_handler
+
+
+def test_handle_command_timeout_error_returns_operation_message() -> None:
+    manager = FakeManager()
+    websocket = object()
+    hardware = SimpleNamespace(
+        gimbal_home=AsyncMock(side_effect=TimeoutError("gimbal.home timed out after 5.0s"))
+    )
+    logger = _RecordingLogger()
+    restore = _swap_command_context(manager, hardware)
+    old_get_logger = ws_api.get_backend_logger
+    try:
+        ws_api.get_backend_logger = lambda: logger
+        run_async(ws_api.handle_command(websocket, {"type": "gimbal.home", "data": {}}))
+        assert manager.personal_messages == [
+            (
+                websocket,
+                {"type": "error", "data": {"message": "gimbal.home timed out after 5.0s"}},
+            )
+        ]
+        assert any("Command timed out (gimbal.home)" in e for e in logger.errors)
+    finally:
+        restore()
+        ws_api.get_backend_logger = old_get_logger
+
+
+def test_handle_command_exception_logs_detail_with_logger() -> None:
+    manager = FakeManager()
+    websocket = object()
+    hardware = SimpleNamespace(gimbal_home=AsyncMock(side_effect=RuntimeError("boom")))
+    logger = _RecordingLogger()
+    restore = _swap_command_context(manager, hardware)
+    old_get_logger = ws_api.get_backend_logger
+    try:
+        ws_api.get_backend_logger = lambda: logger
+        run_async(ws_api.handle_command(websocket, {"type": "gimbal.home", "data": {}}))
+        assert manager.personal_messages == [
+            (websocket, {"type": "error", "data": {"message": "Command failed"}})
+        ]
+        assert any("Command error (gimbal.home): RuntimeError: boom" in e for e in logger.errors)
+    finally:
+        restore()
+        ws_api.get_backend_logger = old_get_logger

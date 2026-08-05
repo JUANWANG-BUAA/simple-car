@@ -6,7 +6,34 @@ from dataclasses import asdict, dataclass
 from typing import Any
 import time
 
+from chassis import Gear
 from lift import pulse_to_mm
+
+# Gear 枚举/整型原始值 -> 字母标签（前端契约为 'P'|'R'|'N'|'D'，
+# 直接把 IntEnum 序列化会得到 1-4 的裸数字）
+_GEAR_LABELS: dict[int, str] = {
+    int(Gear.P): "P",
+    int(Gear.R): "R",
+    int(Gear.N): "N",
+    int(Gear.D): "D",
+}
+
+
+def _gear_label(raw: Any) -> str:
+    if isinstance(raw, str):
+        return raw if raw in {"P", "R", "N", "D"} else "?"
+    try:
+        return _GEAR_LABELS.get(int(raw), "?")
+    except (TypeError, ValueError):
+        return "?"
+
+
+async def build_state_payload(hw: Any) -> dict[str, Any]:
+    """Build the state payload shared by /api/state and the WS get_state command."""
+    state = await hw.get_state()
+    payload = state.to_dict()
+    payload["hardware_mode"] = hw.get_hardware_runtime()
+    return payload
 
 
 @dataclass
@@ -97,7 +124,7 @@ class SystemStateService:
         chassis_state = ChassisState(
             speed=chassis_raw.get("speed", 0.0) or 0.0,
             steering=chassis_raw.get("steering", 0.0) or 0.0,
-            gear=chassis_raw.get("gear", "P"),
+            gear=_gear_label(chassis_raw.get("gear", "P")),
             battery_voltage=battery.get("voltage", 0.0) or 0.0,
             battery_soc=battery.get("soc", 0.0) or 0.0,
             odom_x=odom.get("x", 0.0) or 0.0,

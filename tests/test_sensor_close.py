@@ -4,11 +4,7 @@ from __future__ import annotations
 from typing import Any
 import pytest
 
-import sys
 import threading
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sensor.core import SensorManagerV2
 

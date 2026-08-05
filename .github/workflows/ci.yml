@@ -1,0 +1,63 @@
+# Python 后端 CI —— 单元测试 + 静态检查 + 覆盖率门禁
+#
+# 说明：
+#   - 显式设置 SIMPLECAR_HARDWARE_MODE=simulation，确保流水线在无硬件环境全绿。
+#   - pytest 覆盖门禁 --cov-fail-under=95：R3 后实测 99%（见 docs/COVERAGE_BASELINE.md）。
+#     95 为高要求下限并预留平台差异缓冲（Linux/3.10 与 macOS/3.13 的少数平台分支），
+#     首次 GitHub Actions 跑通后可按实测微调，勿下调到 90 以下。
+#   - pyright：R3「类型错误清零」后已启用为门禁（basic 模式，与本地同一命令），
+#     失败即红，勿下调阈值。
+
+name: CI - Python
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-python-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SIMPLECAR_HARDWARE_MODE: simulation
+
+jobs:
+  test:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Ruff check (E9 / F)
+        run: ruff check .
+
+      - name: Pyright type check
+        run: pyright
+
+      - name: Run tests with coverage gate
+        run: |
+          python -m pytest tests -q \
+            --cov=chassis --cov=damiao --cov=lift --cov=sensor \
+            --cov=web_backend --cov=orchestrator --cov=log \
+            --cov=base --cov=can_utils \
+            --cov-report=term \
+            --cov-fail-under=95

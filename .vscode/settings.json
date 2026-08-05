@@ -1,4 +1,6 @@
 {
     "python-envs.defaultEnvManager": "ms-python.python:conda",
-    "python-envs.defaultPackageManager": "ms-python.python:conda"
+    "python-envs.defaultPackageManager": "ms-python.python:conda",
+    "Codegeex.RepoIndex": true,
+    "cmake.sourceDirectory": "/Users/juanwang/code/project_python/graduate/simple-car/ros_bridge_py2/gimbal_lift_bridge"
 }

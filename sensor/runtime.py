@@ -57,7 +57,7 @@ class SensorRuntime:
             if log_handle is not None:
                 log_handle.close()
 
-    def kill(self, proc: subprocess.Popen[Any], name: str = "") -> None:
+    def kill(self, proc: subprocess.Popen[Any] | None, name: str = "") -> None:
         if proc is None:
             return
 
@@ -80,9 +80,14 @@ class SensorRuntime:
                 pass
 
             os.killpg(pgid, signal.SIGKILL)
-            proc.wait(timeout=1)
+            try:
+                proc.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                _log_warning(f"[{name}] process {proc.pid} did not exit after SIGKILL")
         except OSError as e:
             _log_warning(f"[{name}] stop failed: {e}")
+            # Reap the child in case it already exited to avoid a zombie.
+            proc.poll()
 
     def shutdown_expected_nodes(self, expected_nodes: list[str]) -> None:
         try:
@@ -106,9 +111,11 @@ class SensorRuntime:
 
     def limited_cleanup(self) -> dict[str, bool]:
         cleanup_parts: list[str] = []
+        # Restrict pkill to the current user so other sessions' processes survive.
+        user_scope = f" -u {os.getuid()}" if hasattr(os, "getuid") else ""
         for pattern in self._owner.LIMITED_CLEANUP_PATTERNS:
             quoted_pattern = shlex.quote(pattern)
-            cleanup_parts.append(f"pkill -15 -f {quoted_pattern} 2>/dev/null || true")
+            cleanup_parts.append(f"pkill -15{user_scope} -f {quoted_pattern} 2>/dev/null || true")
         if not cleanup_parts:
             return {"ok": True, "timed_out": False, "forced_kill": False}
 
@@ -169,12 +176,15 @@ class SensorRuntime:
 
         setup_cmd = self.ros_setup_command()
         for package in sorted(set(packages)):
-            result = subprocess.run(
-                ["bash", "-c", f"{setup_cmd} && rospack find {shlex.quote(package)}"],
-                capture_output=True,
-                text=True,
-                timeout=5,
-            )
+            try:
+                result = subprocess.run(
+                    ["bash", "-c", f"{setup_cmd} && rospack find {shlex.quote(package)}"],
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                )
+            except subprocess.TimeoutExpired:
+                return f"Timed out while checking ROS package '{package}' visibility"
             if result.returncode != 0:
                 stderr = (result.stderr or result.stdout or "").strip()
                 detail = f": {stderr}" if stderr else ""
@@ -183,7 +193,9 @@ class SensorRuntime:
 
     def process_log_path(self, name: str) -> Path:
         safe_name = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in name)
-        return Path("log_file") / "sensor_processes" / f"{safe_name}.log"
+        # Anchor at the project root so the path is independent of the CWD.
+        project_root = Path(__file__).resolve().parents[1]
+        return project_root / "log_file" / "sensor_processes" / f"{safe_name}.log"
 
     def rosrun(self, pkg: str, launch: str, name: str | None = None) -> subprocess.Popen[Any] | None:
         cmd = (
@@ -194,6 +206,7 @@ class SensorRuntime:
         try:
             proc = self.cmd(["bash", "-c", cmd], log_path=log_path)
         except TypeError as exc:
+            # 兼容注入的旧签名 cmd 实现（如测试替身未声明 log_path 参数）
             if "log_path" not in str(exc):
                 raise
             proc = self.cmd(["bash", "-c", cmd])

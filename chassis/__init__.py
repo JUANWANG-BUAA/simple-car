@@ -58,19 +58,22 @@ class _ChassisSingleton(HardwareSingleton):
 
     @classmethod
     def forward(
-        cls, speed: float = 0.5, duration: float | None = None
-    ) -> None:
-        cls._get_instance().forward(speed, duration)
+        cls, speed: float = Defaults.SPEED, duration: float | None = None
+    ) -> bool:
+        """Drive forward; returns True if all command frames were sent."""
+        return cls._get_instance().forward(speed, duration)
 
     @classmethod
     def backward(
-        cls, speed: float = 0.5, duration: float | None = None
-    ) -> None:
-        cls._get_instance().backward(speed, duration)
+        cls, speed: float = Defaults.SPEED, duration: float | None = None
+    ) -> bool:
+        """Drive backward; returns True if all command frames were sent."""
+        return cls._get_instance().backward(speed, duration)
 
     @classmethod
-    def stop(cls, duration: float | None = None) -> None:
-        cls._get_instance().stop(duration)
+    def stop(cls, duration: float | None = None) -> bool:
+        """Stop the vehicle; returns True if the stop frame(s) were sent."""
+        return cls._get_instance().stop(duration)
 
     @classmethod
     def get_battery(cls) -> BatteryDict:

@@ -10,9 +10,7 @@ from __future__ import annotations
 import platform
 import threading
 import time
-from typing import Any, ClassVar, TypeVar
-
-T = TypeVar("T")
+from typing import Any, ClassVar
 
 
 class HardwareSingleton:
@@ -77,11 +75,18 @@ class HardwareSingleton:
 
     @classmethod
     def close(cls) -> None:
-        """Close the controller (thread-safe)."""
+        """Close the controller (thread-safe).
+
+        The instance reference is cleared even if ``close()`` raises, so a
+        later ``_get_instance()`` rebuilds a fresh controller instead of
+        returning a half-closed one.
+        """
         with cls._lock:
             if cls._instance:
-                cls._instance.close()
-                cls._instance = None
+                try:
+                    cls._instance.close()
+                finally:
+                    cls._instance = None
 
 
 class BaseDummyLog:

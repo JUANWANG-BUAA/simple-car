@@ -8,6 +8,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
+from anyio import to_thread
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
@@ -18,6 +19,7 @@ from ..services.sequence_validation import (
     normalize_sequence_filename,
     validate_and_normalize_sequence_data,
 )
+from ..services.state import build_state_payload
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -42,11 +44,7 @@ async def get_auth_status() -> dict[str, bool]:
 @router.get("/api/state")
 async def get_state() -> dict[str, Any]:
     """获取当前状态"""
-    hw = get_hw()
-    state = await hw.get_state()
-    payload = state.to_dict()
-    payload["hardware_mode"] = hw.get_hardware_runtime()
-    return payload
+    return await build_state_payload(get_hw())
 
 
 @router.post("/api/emergency_stop")
@@ -73,7 +71,10 @@ async def read_log(
     path: str, lines: int = 100, offset_from_tail: int = 0
 ) -> dict[str, Any]:
     """读取日志文件"""
-    content = get_hw().read_log_file(path, lines, offset_from_tail)
+    # 文件 IO 为同步阻塞调用，卸载到线程池避免阻塞事件循环
+    content = await to_thread.run_sync(
+        get_hw().read_log_file, path, lines, offset_from_tail
+    )
     return {
         "content": content,
         "lines": lines,
@@ -84,6 +85,16 @@ async def read_log(
 def get_project_root() -> Path:
     """获取项目根目录"""
     return Path(__file__).parent.parent.parent.parent
+
+
+def _resolve_sequence_path(project_root: Path, file_name: str) -> Path:
+    """Resolve a sequence path, rejecting anything outside the project root."""
+    file_path = project_root / file_name
+    try:
+        file_path.resolve().relative_to(project_root.resolve())
+    except ValueError:
+        raise HTTPException(status_code=403, detail="Access denied")
+    return file_path
 
 
 @router.get("/api/sequences")
@@ -139,13 +150,8 @@ async def get_sequence(file: str) -> dict[str, Any]:
         file_name = normalize_sequence_filename(file)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    file_path = project_root / file_name
-
     # 安全检查：确保文件在项目根目录内
-    try:
-        file_path.resolve().relative_to(project_root.resolve())
-    except ValueError:
-        raise HTTPException(status_code=403, detail="Access denied")
+    file_path = _resolve_sequence_path(project_root, file_name)
 
     if not file_path.exists() or not file_path.is_file():
         raise HTTPException(status_code=404, detail="Sequence file not found")
@@ -160,7 +166,9 @@ async def get_sequence(file: str) -> dict[str, Any]:
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        # 内部错误细节只记日志，不回传客户端
+        logger.error("Failed to read sequence %s: %s", file_name, e)
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 @router.post("/api/sequences/save")
@@ -177,21 +185,21 @@ async def save_sequence(sequence: SequenceData) -> dict[str, Any]:
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
-    file_path = project_root / file_name
-
-    # 安全检查：确保文件在项目根目录内
-    try:
-        file_path.resolve().relative_to(project_root.resolve())
-    except ValueError:
-        raise HTTPException(status_code=403, detail="Access denied")
+    file_path = _resolve_sequence_path(project_root, file_name)
 
     try:
         validate_and_normalize_sequence_data(sequence.data)
+    except ValueError as e:
+        # 校验失败与 get_sequence 一致返回 400（前端按 !res.ok 处理，契约兼容）
+        raise HTTPException(status_code=400, detail=str(e))
+
+    try:
         with open(file_path, "w", encoding="utf-8") as f:
             json.dump(sequence.data, f, ensure_ascii=False, indent=2)
         return {"success": True, "file": file_name}
     except Exception as e:
-        return {"success": False, "message": str(e)}
+        logger.error("Failed to save sequence %s: %s", file_name, e)
+        raise HTTPException(status_code=500, detail="Failed to save sequence")
 
 
 # ==================== 网络信息 API ====================
@@ -236,12 +244,13 @@ async def get_network_info() -> dict[str, Any]:
             "has_tailscale": tailscale_ip is not None,
         }
     except Exception as e:
+        logger.error("Failed to query network interfaces: %s", e)
         return {
             "primary_ip": "127.0.0.1",
             "tailscale_ip": None,
             "all_interfaces": [],
             "has_tailscale": False,
-            "error": str(e),
+            "error": "Failed to query network interfaces",
         }
 
 
@@ -308,7 +317,7 @@ async def kill_all_sensors() -> dict[str, bool]:
 
 
 @router.get("/api/recordings/folders")
-async def get_recording_folders() -> dict[str, list[str]]:
+async def get_recording_folders() -> dict[str, list[dict[str, Any]]]:
     """获取所有录制文件夹列表"""
     folders = await get_hw().get_recording_folders()
     return {"folders": folders}
@@ -320,6 +329,4 @@ async def get_folder_contents(folder_name: str) -> dict[str, Any]:
     contents = await get_hw().get_folder_contents(folder_name)
     if contents is None:
         raise HTTPException(status_code=404, detail="Folder not found")
-    return contents
-
     return contents

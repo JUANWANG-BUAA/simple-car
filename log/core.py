@@ -17,6 +17,9 @@ from typing import Any, ClassVar
 
 FLUSH_INTERVAL: int = 20
 
+# Matches ANSI escape sequences; used to strip color codes before file logging
+_ANSI_ESCAPE_RE: re.Pattern[str] = re.compile(r"\x1B(?:[@-Z\-_]|\[[0-?]*[ -/]*[@-~])")
+
 
 def _enable_windows_colors() -> bool:
     if sys.platform == "win32":
@@ -48,8 +51,6 @@ class Colors:
     RED: ClassVar[str] = "\033[31m"
     GREEN: ClassVar[str] = "\033[32m"
     YELLOW: ClassVar[str] = "\033[33m"
-    BLUE: ClassVar[str] = "\033[34m"
-    MAGENTA: ClassVar[str] = "\033[35m"
     CYAN: ClassVar[str] = "\033[36m"
     WHITE: ClassVar[str] = "\033[37m"
 
@@ -109,10 +110,11 @@ class Logger:
             "enable_can": enable_can,
             "enable_sensor": enable_sensor,
         }
-        with open(self.session_dir / "meta.json", "w") as f:
+        with open(self.session_dir / "meta.json", "w", encoding="utf-8") as f:
             json.dump(self.meta, f, indent=2)
 
         self._modules: dict[str, ModuleInterface] = {}
+        self._backend_module: ModuleInterface | None = None
         self._print_startup()
 
     def _print_startup(self) -> None:
@@ -141,7 +143,7 @@ class Logger:
         return self._modules[name]
 
     def _log_to_backend(self, module_name: str, level: str, msg: str) -> None:
-        if hasattr(self, "_backend_module") and module_name != "backend":
+        if self._backend_module is not None and module_name != "backend":
             self._backend_module._log_from_other(module_name, level, msg)
 
     def close(self) -> None:
@@ -150,7 +152,7 @@ class Logger:
             module.close()
 
         self.meta["closed"] = datetime.now().isoformat()
-        with open(self.session_dir / "meta.json", "w") as f:
+        with open(self.session_dir / "meta.json", "w", encoding="utf-8") as f:
             json.dump(self.meta, f, indent=2)
 
         print(colorize("=" * 60, Colors.BRIGHT_CYAN))
@@ -182,14 +184,6 @@ class ModuleInterface:
         "hardware": Colors.BRIGHT_GREEN,
         "sensor": Colors.BRIGHT_YELLOW,
         "default": Colors.WHITE,
-    }
-
-    LEVEL_COLORS: ClassVar[dict[str, str]] = {
-        "DEBUG": Colors.CYAN,
-        "INFO": Colors.GREEN,
-        "WARNING": Colors.YELLOW,
-        "ERROR": Colors.RED,
-        "CRITICAL": Colors.BRIGHT_RED,
     }
 
     state_file: io.TextIOWrapper | None
@@ -247,8 +241,6 @@ class ModuleInterface:
         try:
             self.state_file = open(self.module_dir / "state.log", "w", encoding="utf-8")
         except OSError as e:
-            import logging
-
             logging.warning(f"Failed to open state log: {e}")
             self.state_file = None
         self.state_lock: threading.Lock = threading.Lock()
@@ -260,8 +252,6 @@ class ModuleInterface:
                 self.module_dir / "sensor.log", "w", encoding="utf-8"
             )
         except OSError as e:
-            import logging
-
             logging.warning(f"Failed to open sensor log: {e}")
             self.sensor_file = None
         self.sensor_lock: threading.Lock = threading.Lock()
@@ -270,13 +260,9 @@ class ModuleInterface:
     def _init_can_log(self) -> None:
         self.can_buffer: deque[str] = deque(maxlen=10000)
         self.can_lock: threading.Lock = threading.Lock()
-        self.can_count: int = 0
-        self._can_flush_count: int = 0
         try:
             self.can_file = open(self.module_dir / "can.log", "w", encoding="utf-8")
         except OSError as e:
-            import logging
-
             logging.warning(f"Failed to open can log: {e}")
             self.can_file = None
             return
@@ -289,24 +275,27 @@ class ModuleInterface:
             time.sleep(0.5)
             try:
                 self._flush_can()
-            except Exception:
+            except Exception as e:
+                logging.warning(f"CAN flush loop exiting after error: {e}")
                 break
 
     def _flush_can(self) -> None:
+        can_file = self.can_file
+        if can_file is None:
+            return
         with self.can_lock:
             batch_count: int = 0
             while self.can_buffer:
                 line: str = self.can_buffer.popleft()
-                self.can_file.write(line + "\n")
+                can_file.write(line + "\n")
                 batch_count += 1
-                self._can_flush_count += 1
 
                 if batch_count >= FLUSH_INTERVAL:
-                    self.can_file.flush()
+                    can_file.flush()
                     batch_count = 0
 
             if batch_count > 0:
-                self.can_file.flush()
+                can_file.flush()
 
     def flush(self) -> None:
         for handler in self.app_log.handlers:
@@ -325,27 +314,42 @@ class ModuleInterface:
             self._flush_can()
 
     def close(self) -> None:
-        if self.can_enabled and hasattr(self, "_can_thread"):
-            self._can_thread.join(timeout=1)
+        if self.can_enabled:
+            can_thread = getattr(self, "_can_thread", None)
+            if can_thread is not None:
+                can_thread.join(timeout=1)
 
         self.flush()
 
         if self.can_enabled:
+            if self.can_file is not None:
+                try:
+                    self.can_file.close()
+                except Exception:
+                    pass
+            self.can_file = None
+
+        if self.state_file is not None:
             try:
-                self.can_file.close()
+                self.state_file.close()
             except Exception:
                 pass
-
-        try:
-            self.state_file.close()
-        except Exception:
-            pass
+        self.state_file = None
 
         if self.sensor_enabled:
+            if self.sensor_file is not None:
+                try:
+                    self.sensor_file.close()
+                except Exception:
+                    pass
+            self.sensor_file = None
+
+        for handler in list(self.app_log.handlers):
             try:
-                self.sensor_file.close()
+                handler.close()
             except Exception:
                 pass
+            self.app_log.removeHandler(handler)
 
     def _log(self, level: str, msg: str) -> None:
         if level == "DEBUG":
@@ -357,8 +361,7 @@ class ModuleInterface:
         elif level == "ERROR":
             self.app_log.error(msg)
 
-        if self.logger and hasattr(self.logger, "_log_to_backend"):
-            self.logger._log_to_backend(self.name, level, msg)
+        self.logger._log_to_backend(self.name, level, msg)
 
         with self._app_lock:
             self._app_count += 1
@@ -374,8 +377,7 @@ class ModuleInterface:
         log_func(f"[{module_name.upper()}] {clean_msg}")
 
     def _strip_ansi(self, text: str) -> str:
-        ansi_escape = re.compile(r"\x1B(?:[@-Z\-_]|\[[0-?]*[ -/]*[@-~])")
-        return ansi_escape.sub("", text)
+        return _ANSI_ESCAPE_RE.sub("", text)
 
     def info(self, msg: str) -> None:
         self._log("INFO", msg)
@@ -384,7 +386,7 @@ class ModuleInterface:
         self._log("WARNING", msg)
 
     def error(self, msg: str) -> None:
-        self.app_log.error(msg)
+        self._log("ERROR", msg)
         for handler in self.app_log.handlers:
             if isinstance(handler, logging.FileHandler):
                 handler.flush()
@@ -406,6 +408,8 @@ class ModuleInterface:
         msg = " ".join(f"{k}={format_value(v)}" for k, v in kwargs.items())
 
         with self.state_lock:
+            if self.state_file is None:
+                return
             self.state_file.write(f"{ts} {msg}\n")
             self._state_count += 1
             if self._state_count >= FLUSH_INTERVAL:
@@ -425,6 +429,8 @@ class ModuleInterface:
                 parts.append(f"{k}={v}")
 
         with self.sensor_lock:
+            if self.sensor_file is None:
+                return
             self.sensor_file.write(f"{ts} {' '.join(parts)}\n")
             self._sensor_count += 1
             if self._sensor_count >= FLUSH_INTERVAL:
@@ -462,7 +468,6 @@ class ColoredConsoleHandler(logging.Handler):
     }
 
     NUMBER_COLOR: ClassVar[str] = Colors.BRIGHT_YELLOW
-    STRING_COLOR: ClassVar[str] = Colors.BRIGHT_WHITE
     KEYWORD_COLOR: ClassVar[str] = Colors.BRIGHT_CYAN
 
     def __init__(self, module_name: str, module_color: str) -> None:
@@ -496,12 +501,9 @@ class ColoredConsoleHandler(logging.Handler):
 
     def _broadcast_to_websocket(self, message: str) -> None:
         try:
-            import sys
-
-            if hasattr(sys, "_log_broadcaster"):
-                broadcaster = sys._log_broadcaster
-                if broadcaster and getattr(broadcaster, "_enabled", False):
-                    broadcaster.broadcast(message)
+            broadcaster: Any = getattr(sys, "_log_broadcaster", None)
+            if broadcaster and getattr(broadcaster, "_enabled", False):
+                broadcaster.broadcast(message)
         except Exception:
             pass
 

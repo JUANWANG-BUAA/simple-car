@@ -1,16 +1,27 @@
 #!/usr/bin/env python3
+"""Query ROS sensor graph via SimpleCar sensor module."""
+
 from __future__ import annotations
-from typing import Any
+
 import argparse
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from sensor.ros_query import RosQueryManager
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Query ROS sensor graph via SimpleCar sensor module.")
+    parser = argparse.ArgumentParser(
+        description="Query ROS sensor graph via SimpleCar sensor module."
+    )
     parser.add_argument(
         "--ros-path",
-        default="/opt/ros/melodic/setup.bash",
+        default=os.environ.get(
+            "SIMPLECAR_SENSOR_ROS_PATH", "/opt/ros/melodic/setup.bash"
+        ),
         help="Path to ROS setup.bash used by RosQueryManager.",
     )
     args = parser.parse_args()

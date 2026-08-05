@@ -5,26 +5,28 @@ import asyncio
 import os
 from pathlib import Path
 import time
-import sys
-from typing import Any, AsyncGenerator, Awaitable, Callable
+from typing import AsyncGenerator, Awaitable, Callable
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.responses import Response
 
-from .core.auth import ensure_auth_configuration, require_http_auth
+from .core.auth import (
+    ensure_auth_configuration,
+    install_token_log_redaction,
+    require_http_auth,
+)
 from .core.hardware import get_hardware_manager
 from .core.log_stream import get_log_broadcaster
 from .core.cleanup import register_cleanup
+from .core.runtime_log import get_backend_logger, set_backend_logger
 from .api import websocket, http
 
-_backend_logger: Any | None = None
-
-
-def get_backend_logger() -> Any | None:
-    global _backend_logger
-    return _backend_logger
+# 兜底安装 uvicorn 访问日志 token 脱敏：入口脚本会调用一次，这里再挂一次
+# 保证绕过入口脚本直接加载本模块时（如 reload worker / 外部 uvicorn.run），
+# 访问日志里的 ?token= 也不会明文落盘。install_* 对同一 logger 幂等。
+install_token_log_redaction()
 
 
 def _request_shutdown() -> None:
@@ -61,43 +63,44 @@ def _resolve_static_asset(file: str) -> Path:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
-    global _backend_logger
-
     ensure_auth_configuration()
 
     register_cleanup(_request_shutdown)
 
     broadcaster = get_log_broadcaster()
     broadcaster.enable()
-    sys._log_broadcaster = broadcaster
 
     hardware = get_hardware_manager()
     hardware.setup_logging()
 
-    _backend_logger = hardware._logger.module('backend') if hardware._logger else None
+    hw_logger = hardware.get_logger()
+    backend_logger = hw_logger.module('backend') if hw_logger else None
+    set_backend_logger(backend_logger)
 
-    if _backend_logger:
-        _backend_logger.info("Backend starting...")
+    if backend_logger:
+        backend_logger.info("Backend starting...")
 
     await hardware.initialize()
 
-    if _backend_logger:
-        _backend_logger.info("Backend ready")
+    if backend_logger:
+        backend_logger.info("Backend ready")
 
     yield
 
-    if _backend_logger:
-        _backend_logger.info("Backend shutting down...")
+    if backend_logger:
+        backend_logger.info("Backend shutting down...")
 
     broadcaster.disable()
     try:
         await asyncio.wait_for(hardware.shutdown(), timeout=5.0)
-    except asyncio.TimeoutError:
-        if _backend_logger:
-            _backend_logger.warning("Hardware shutdown timed out, forcing exit")
+    except (asyncio.TimeoutError, TimeoutError):
+        # Python 3.10 中 asyncio.TimeoutError 与内置 TimeoutError 是不同类，
+        # hardware.shutdown() 内部抛的是内置 TimeoutError，两者都要捕获
+        if backend_logger:
+            backend_logger.warning("Hardware shutdown timed out, forcing exit")
 
-    if _backend_logger:
-        _backend_logger.info("Backend closed")
+    if backend_logger:
+        backend_logger.info("Backend closed")
 
 
 app = FastAPI(
@@ -121,7 +124,7 @@ app.add_middleware(
 async def log_requests(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
     start_time = time.time()
 
-    if request.url.path.startswith("/api/") and request.url.path != "/api/auth/status":
+    if request.url.path.startswith("/api") and request.url.path != "/api/auth/status":
         try:
             require_http_auth(request)
         except HTTPException as exc:
@@ -186,6 +189,6 @@ async def assets(file: str) -> FileResponse:
 
 @app.get("/{path:path}")
 async def spa_catch_all(path: str) -> FileResponse:
-    if path.startswith("api/") or path.startswith("ws"):
+    if path.startswith("api") or path.startswith("ws"):
         raise HTTPException(status_code=404, detail="Not found")
     return FileResponse(static_path / "index.html")

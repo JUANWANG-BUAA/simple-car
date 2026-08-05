@@ -91,7 +91,14 @@ class RecordingBridgeSession:
     def is_healthy(self) -> bool:
         if not self.enabled:
             return True
-        return self.is_running() and self.is_sidecar_alive() and self.is_connected()
+        sample_thread = self._sample_thread
+        sample_alive = sample_thread is not None and sample_thread.is_alive()
+        return (
+            self.is_running()
+            and self.is_sidecar_alive()
+            and self.is_connected()
+            and sample_alive
+        )
 
     def start(self) -> bool:
         if not self.enabled:
@@ -156,6 +163,11 @@ class RecordingBridgeSession:
     def _start_server(self) -> None:
         server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         server.bind(self._config.socket_path)
+        try:
+            # Restrict access so other local users cannot inject samples.
+            os.chmod(self._config.socket_path, 0o600)
+        except OSError as exc:
+            _log_warning(f"Failed to restrict bridge socket permissions: {exc}")
         server.listen(1)
         server.settimeout(0.5)
         self._server_socket = server
@@ -189,15 +201,18 @@ class RecordingBridgeSession:
         ]
         self._sidecar_log_path.parent.mkdir(parents=True, exist_ok=True)
         log_handle = open(self._sidecar_log_path, "ab")
-        self._sidecar_proc = subprocess.Popen(
-            cmd,
-            cwd=str(self._project_root),
-            env=env,
-            stdout=log_handle,
-            stderr=subprocess.STDOUT,
-            preexec_fn=os.setsid if hasattr(os, "setsid") else None,
-        )
-        log_handle.close()
+        try:
+            self._sidecar_proc = subprocess.Popen(
+                cmd,
+                cwd=str(self._project_root),
+                env=env,
+                stdout=log_handle,
+                stderr=subprocess.STDOUT,
+                preexec_fn=os.setsid if hasattr(os, "setsid") else None,
+            )
+        finally:
+            # 无论 Popen 成功与否都要关闭父进程侧句柄，避免启动失败时句柄泄漏
+            log_handle.close()
 
     def _start_threads(self) -> None:
         self._accept_thread = threading.Thread(
@@ -241,10 +256,17 @@ class RecordingBridgeSession:
 
     def _sample_loop(self) -> None:
         interval = max(0.01, 1.0 / max(1.0, self._config.sample_rate_hz))
+        last_warning_ts = 0.0
         while self._running.is_set():
             started = time.time()
-            sample = self._build_sample(started)
-            self._send_sample(sample)
+            try:
+                sample = self._build_sample(started)
+                self._send_sample(sample)
+            except Exception as exc:
+                # Throttle warnings so a persistent failure does not spam the log.
+                if started - last_warning_ts >= 5.0:
+                    last_warning_ts = started
+                    _log_warning(f"Recording bridge sample iteration failed: {exc}")
             elapsed = time.time() - started
             time.sleep(max(0.0, interval - elapsed))
 
@@ -301,7 +323,7 @@ class RecordingBridgeSession:
             with self._client_lock:
                 if self._client_socket is client:
                     try:
-                        self._client_socket.close()
+                        client.close()
                     except OSError:
                         pass
                     self._client_socket = None
@@ -335,6 +357,8 @@ class RecordingBridgeSession:
                     else:
                         proc.kill()
                 except OSError:
+                    # Reap the child in case it already exited to avoid a zombie.
+                    proc.poll()
                     break
 
                 try:
@@ -369,6 +393,19 @@ class RecordingBridgeSession:
             _log_info(f"  {line}")
 
 
+def _resolve_sample_rate_hz() -> float:
+    raw = os.environ.get("SIMPLECAR_RECORD_BRIDGE_HZ", "").strip()
+    if not raw:
+        return DEFAULT_RATE_HZ
+    try:
+        return float(raw)
+    except ValueError:
+        _log_warning(
+            f"Invalid SIMPLECAR_RECORD_BRIDGE_HZ={raw!r}; using default {DEFAULT_RATE_HZ}"
+        )
+        return DEFAULT_RATE_HZ
+
+
 def resolve_bridge_config() -> BridgeConfig:
     enabled_raw = os.environ.get("SIMPLECAR_RECORD_BRIDGE_ENABLED", "").strip().lower()
     enabled = enabled_raw in {"1", "true", "on", "yes"}
@@ -376,6 +413,6 @@ def resolve_bridge_config() -> BridgeConfig:
         socket_path=os.environ.get("SIMPLECAR_RECORD_BRIDGE_SOCKET", DEFAULT_SOCKET_PATH),
         gimbal_topic=os.environ.get("SIMPLECAR_RECORD_GIMBAL_TOPIC", DEFAULT_GIMBAL_TOPIC),
         lift_topic=os.environ.get("SIMPLECAR_RECORD_LIFT_TOPIC", DEFAULT_LIFT_TOPIC),
-        sample_rate_hz=float(os.environ.get("SIMPLECAR_RECORD_BRIDGE_HZ", DEFAULT_RATE_HZ)),
+        sample_rate_hz=_resolve_sample_rate_hz(),
         enabled=enabled,
     )

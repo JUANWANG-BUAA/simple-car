@@ -25,14 +25,14 @@ class CallbackBroadcastService(Generic[T]):
         self._loop_error_message: str = loop_error_message
         self._error_backoff: float = error_backoff
         self._callback_timeout: float = callback_timeout
-        self._callbacks: list[Callable[[T], None]] = []
+        self._callbacks: list[Callable[[T], Any]] = []
         self._task: asyncio.Task[Any] | None = None
 
-    def register_callback(self, callback: Callable[[T], None]) -> None:
+    def register_callback(self, callback: Callable[[T], Any]) -> None:
         if callback not in self._callbacks:
             self._callbacks.append(callback)
 
-    def unregister_callback(self, callback: Callable[[T], None]) -> None:
+    def unregister_callback(self, callback: Callable[[T], Any]) -> None:
         if callback in self._callbacks:
             self._callbacks.remove(callback)
 
@@ -46,19 +46,30 @@ class CallbackBroadcastService(Generic[T]):
         return self._task
 
     async def stop(self) -> None:
-        if not self._task:
+        task = self._task
+        if not task:
             return
-        self._task.cancel()
+        task.cancel()
         try:
-            await self._task
+            await task
         except asyncio.CancelledError:
             pass
         finally:
-            self._task = None
+            # 并发 start() 可能已换掉当前任务，只清空本次 stop 的目标任务
+            if self._task is task:
+                self._task = None
 
     def stop_sync(self) -> None:
-        if self._task and self._task.done():
-            self._task = None
+        """Cancel a running broadcast task and clear the handle.
+
+        Called by ``start()`` to make restart safe: without the cancel a still
+        running loop would keep producing after its task handle is overwritten.
+        The loop breaks on CancelledError, so no exception is left unretrieved.
+        """
+        task = self._task
+        if task and not task.done():
+            task.cancel()
+        self._task = None
 
     async def _broadcast_loop(
         self,

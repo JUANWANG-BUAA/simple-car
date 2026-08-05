@@ -7,6 +7,8 @@ from __future__ import annotations
 from typing import Any
 from dataclasses import dataclass
 
+from .enums import SensorStatus
+
 
 @dataclass
 class ProcessInfo:
@@ -33,7 +35,7 @@ class SensorNodeInfo:
     name: str
     package: str
     launch: str
-    status: SensorStatus  # noqa: F821
+    status: SensorStatus
     process: ProcessInfo
     topics: list[str] | None = None
 

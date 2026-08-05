@@ -9,7 +9,12 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import uvicorn  # noqa: E402
 
+from app.core.auth import install_token_log_redaction  # noqa: E402
+
 if __name__ == "__main__":
+    # 防止 uvicorn 访问日志把 ?token= 明文写入 stdout/journald
+    install_token_log_redaction()
+
     print("=" * 60)
     print("SimpleCar Control System - Backend")
     print("=" * 60)

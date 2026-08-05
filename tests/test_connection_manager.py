@@ -1,7 +1,7 @@
 from __future__ import annotations
-from typing import Any
 """Tests for ConnectionManager singleton and subscription methods."""
 
+import asyncio
 import sys
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
 @pytest.fixture
-def mock_hardware() -> None:
+def mock_hardware() -> MagicMock:
     with patch("web_backend.app.services.websocket.get_hardware_manager") as mock:
         hw = MagicMock()
         hw.register_callback = MagicMock()
@@ -126,3 +126,75 @@ def test_cleanup_sensor_callback(mock_hardware: MagicMock) -> None:
     cm._sensor_callbacks[fake_ws] = MagicMock()
     cm._cleanup_sensor_callback(fake_ws)
     assert fake_ws not in cm._sensor_callbacks
+
+
+def test_has_state_subscription(mock_hardware: MagicMock) -> None:
+    """has_state_subscription 反映注册状态。"""
+    from types import SimpleNamespace
+
+    from web_backend.app.services.websocket import (  # noqa: E402
+        ConnectionManager,
+    )
+
+    mock_hardware.get_state.return_value = SimpleNamespace(
+        to_dict=lambda: {"ok": True}
+    )
+    cm = ConnectionManager()
+    fake_ws = MagicMock()
+    fake_ws.send_json = AsyncMock()
+    assert cm.has_state_subscription(fake_ws) is False
+    asyncio.run(cm.register_state_subscription(fake_ws))
+    assert cm.has_state_subscription(fake_ws) is True
+
+
+def test_register_state_subscription_duplicate_returns_false(mock_hardware: MagicMock) -> None:
+    from types import SimpleNamespace
+
+    from web_backend.app.services.websocket import (  # noqa: E402
+        ConnectionManager,
+    )
+
+    mock_hardware.get_state.return_value = SimpleNamespace(
+        to_dict=lambda: {"ok": True}
+    )
+    cm = ConnectionManager()
+    fake_ws = MagicMock()
+    fake_ws.send_json = AsyncMock()
+    first = asyncio.run(cm.register_state_subscription(fake_ws))
+    second = asyncio.run(cm.register_state_subscription(fake_ws))
+    assert first is True
+    assert second is False
+
+
+def test_state_callback_send_failure_is_swallowed(mock_hardware: MagicMock) -> None:
+    """状态回调向已断开连接发送失败时静默吞掉，不抛异常。"""
+    from types import SimpleNamespace
+
+    from web_backend.app.services.websocket import (  # noqa: E402
+        ConnectionManager,
+    )
+
+    mock_hardware.get_state.return_value = SimpleNamespace(
+        to_dict=lambda: {"ok": True}
+    )
+    cm = ConnectionManager()
+    fake_ws = MagicMock()
+    fake_ws.send_json = AsyncMock()
+    asyncio.run(cm.register_state_subscription(fake_ws))
+    callback = cm._state_callbacks[fake_ws]
+
+    fake_ws.send_json = AsyncMock(side_effect=RuntimeError("socket gone"))
+    # 不应抛出
+    asyncio.run(callback({"ok": True}))
+
+
+def test_send_personal_swallows_send_failure(mock_hardware: MagicMock) -> None:
+    from web_backend.app.services.websocket import (  # noqa: E402
+        ConnectionManager,
+    )
+
+    cm = ConnectionManager()
+    fake_ws = MagicMock()
+    fake_ws.send_json = AsyncMock(side_effect=RuntimeError("socket gone"))
+    # 不应抛出
+    asyncio.run(cm.send_personal(fake_ws, {"type": "status", "data": {}}))

@@ -90,7 +90,11 @@
       "Bash(python analysis/generate_thesis_charts.py)",
       "Bash(python -m flake8 app/ --count --select=E9,F63,F7,F82 --show-source --statistics)",
       "Bash(pytest tests/ --collect-only)",
-      "Bash(npm install *)"
+      "Bash(npm install *)",
+      "Bash(python -m pyright --version)",
+      "Bash(python -m mypy --version)",
+      "Bash(pip install *)",
+      "Bash(python -m pyright .)"
     ]
   }
 }

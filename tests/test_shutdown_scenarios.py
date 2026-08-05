@@ -15,11 +15,11 @@ from typing import Any
 
 import asyncio
 import sys
-import tempfile
 import threading
 import time
 from pathlib import Path
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -71,7 +71,6 @@ async def test_broadcast_service_stop_cancels_running_task() -> None:
         error_backoff=0.1,
     )
     started = threading.Event()
-    cancelled = threading.Event()
 
     async def slow_producer() -> Any:
         started.set()
@@ -185,6 +184,7 @@ class _ModuleLogger:
     def __init__(self) -> None:
         self.errors = []
         self.warnings = []
+        self.infos = []
 
     def module(self, _name: str) -> Any:
         return self
@@ -194,6 +194,9 @@ class _ModuleLogger:
 
     def warning(self, message: Any) -> None:
         self.warnings.append(message)
+
+    def info(self, message: Any) -> None:
+        self.infos.append(message)
 
     def close(self) -> None:
         pass
@@ -213,6 +216,9 @@ def _make_minimal_hardware_manager() -> Any:
     mgr._emergency_timeout = 0.5
     mgr._logger = None
     mgr._project_root = Path(__file__).resolve().parents[1]
+    mgr._hardware_mode = "unknown"
+    mgr._hardware_degraded = False
+    mgr._hardware_degraded_subsystems = []
 
     # Broadcast services
     mgr._broadcast_service = CallbackBroadcastService[dict](
@@ -238,6 +244,18 @@ def _make_minimal_hardware_manager() -> Any:
     from web_backend.app.services.sequence import SequenceService
 
     mgr._sequence_service = SequenceService()
+
+    # Passthrough services mocked for accessor coverage
+    mgr._log_service = MagicMock()
+    mgr._state_service = MagicMock()
+    sensor_control = MagicMock()
+    for name in (
+        "start", "stop", "record", "stop_record", "replay",
+        "stop_replay", "kill_all", "status",
+        "get_recording_folders", "get_folder_contents",
+    ):
+        setattr(sensor_control, name, AsyncMock(return_value=True))
+    mgr._sensor_control_service = sensor_control
 
     return mgr
 
@@ -293,6 +311,8 @@ async def test_hardware_shutdown_with_timeout_on_lock() -> None:
             pass
 
     assert mgr._shutdown_started
+    # 锁超时分支仍须完成整个关闭流程（_shutdown_completed 在 shutdown 末尾置位）
+    assert mgr._shutdown_completed
 
 
 @pytest.mark.asyncio
@@ -412,8 +432,8 @@ async def test_sequence_service_double_start_is_rejected() -> None:
 async def test_sequence_service_stop_timeout_on_stuck_run() -> None:
     """When run() blocks for too long, stop() should raise TimeoutError."""
     class _BlockingOrchestrator:
-        def __init__(self, _: Any="") -> None:
-            pass
+        def __init__(self, _: Any = "") -> None:
+            self._release = threading.Event()
         def load(self, _: Any) -> Any:
             return None
         def start(self) -> None:
@@ -421,7 +441,8 @@ async def test_sequence_service_stop_timeout_on_stuck_run() -> None:
         def stop(self) -> None:
             pass
         def run(self) -> None:
-            time.sleep(5.0)
+            # 阻塞等待测试释放；若不释放，executor 线程会拖住 pytest 退出 ~5s
+            self._release.wait(timeout=5.0)
             return {"status": "completed"}
 
     with patch("web_backend.app.services.sequence.Orchestrator", _BlockingOrchestrator):
@@ -430,9 +451,20 @@ async def test_sequence_service_stop_timeout_on_stuck_run() -> None:
 
         await service.start_background("seq_test.json", auto_enable=False)
         assert service.is_running()
+        # 让任务越过启动期的 _stop_requested 检查并进入阻塞 run()，
+        # 否则 stop() 走新增的竞态窗口快速退出路径，不会触发超时分支
+        await asyncio.sleep(0.1)
 
-        with pytest.raises(TimeoutError, match="timed out"):
-            await service.stop()
+        orch = service._orchestrator
+        try:
+            with pytest.raises(TimeoutError, match="timed out"):
+                await service.stop()
+        finally:
+            # 释放卡死的 run() 并等任务收尾，避免 pending task 告警与线程残留
+            assert orch is not None
+            orch._release.set()
+            if service._task and not service._task.done():
+                await asyncio.wait_for(asyncio.shield(service._task), timeout=2.0)
 
 
 # ============================================================
@@ -656,6 +688,298 @@ async def test_emergency_stop_bypasses_operation_lock() -> None:
         await mgr.emergency_stop()
     finally:
         lock.release()
+
+
+# ============================================================
+# HardwareManager initialize / accessor / sensor-wrapper coverage
+# ============================================================
+
+
+class _NoopBroadcast:
+    """Broadcast service stub whose loop is never started."""
+
+    def start(self, *_args: Any, **_kwargs: Any) -> None:
+        return None
+
+    async def stop(self) -> None:
+        pass
+
+
+def test_hardware_init_skips_when_already_initialized() -> None:
+    """__init__ 对已初始化实例直接返回（单例二次构造路径）。"""
+    mgr = object.__new__(HardwareManager)
+    mgr._initialized = True
+    HardwareManager.__init__(mgr)  # must not raise / must return early
+    assert mgr._initialized is True
+
+
+@pytest.mark.asyncio
+async def test_hardware_sensor_executor_paths() -> None:
+    """传感器专用执行器/锁懒加载与 _exec_sensor_async 的锁/无锁路径。"""
+    mgr = _make_minimal_hardware_manager()
+
+    executor = mgr._get_sensor_executor()
+    assert executor is mgr._get_sensor_executor()  # 缓存命中
+
+    lock = mgr._get_sensor_operation_lock()
+    assert lock is mgr._get_sensor_operation_lock()
+
+    def named_op() -> str:
+        return "ok"
+
+    # use_lock=True 且未给 op_name → 取 func.__name__
+    assert await mgr._exec_sensor_async(named_op, use_lock=True) == "ok"
+    # 显式 op_name 与无锁路径
+    assert await mgr._exec_sensor_async(named_op, use_lock=True, op_name="custom") == "ok"
+    assert await mgr._exec_sensor_async(named_op, use_lock=False) == "ok"
+
+
+def test_hardware_get_logger_returns_none_before_setup() -> None:
+    mgr = _make_minimal_hardware_manager()
+    assert mgr.get_logger() is None
+
+
+def test_hardware_setup_logging(tmp_path: Any) -> None:
+    """setup_logging 配置真实 Logger 并接线各模块日志（set_* 打桩避免全局污染）。"""
+    mgr = _make_minimal_hardware_manager()
+    try:
+        with (
+            patch("web_backend.app.core.hardware.set_damiao_logger"),
+            patch("web_backend.app.core.hardware.set_lift_logger"),
+            patch("web_backend.app.core.hardware.set_chassis_logger"),
+            patch("web_backend.app.core.hardware.set_orchestrator_logger"),
+            patch("web_backend.app.core.hardware.set_sensor_logger"),
+        ):
+            mgr.setup_logging(log_dir=str(tmp_path))
+        assert mgr._logger is not None
+        assert mgr._sequence_service is not None
+    finally:
+        if mgr._logger is not None:
+            mgr._logger.close()
+
+    # log_dir=None → 默认 project_root/log_file/web（project_root 打桩到临时目录）
+    mgr2 = _make_minimal_hardware_manager()
+    mgr2._project_root = tmp_path
+    try:
+        with (
+            patch("web_backend.app.core.hardware.set_damiao_logger"),
+            patch("web_backend.app.core.hardware.set_lift_logger"),
+            patch("web_backend.app.core.hardware.set_chassis_logger"),
+            patch("web_backend.app.core.hardware.set_orchestrator_logger"),
+            patch("web_backend.app.core.hardware.set_sensor_logger"),
+        ):
+            mgr2.setup_logging()
+        assert mgr2._logger is not None
+    finally:
+        if mgr2._logger is not None:
+            mgr2._logger.close()
+
+
+@pytest.mark.asyncio
+async def test_hardware_initialize_auto_mode_marks_degraded() -> None:
+    """auto 模式下全部子系统回退仿真 → degraded=True + 告警日志。"""
+    from web_backend.app.core.hardware_mode import HardwareModePolicy
+
+    mgr = _make_minimal_hardware_manager()
+    logger = _ModuleLogger()
+    mgr._logger = logger
+    mgr._broadcast_service = _NoopBroadcast()
+    mgr._sensor_broadcast_service = _NoopBroadcast()
+
+    policy = HardwareModePolicy(mode="auto", force_simulation=False, auto_sim_fallback=True)
+    sim = SimpleNamespace(simulation=True)
+
+    def _set_mode_raises(_mode: Any) -> None:
+        raise RuntimeError("instance already created")
+
+    fake_lift = SimpleNamespace(set_mode=_set_mode_raises, _get_instance=lambda: sim)
+    fake_motors = SimpleNamespace(_get_instance=lambda: sim)
+    fake_chassis = SimpleNamespace(_get_instance=lambda: sim)
+    fake_sensor = SimpleNamespace(
+        mode="simulation", profile="dummy", workspace="/w", ros_path="/r"
+    )
+
+    with (
+        patch("web_backend.app.core.hardware.resolve_hardware_mode_policy", return_value=policy),
+        patch("web_backend.app.core.hardware.configure_chassis_runtime"),
+        patch("web_backend.app.core.hardware.configure_damiao_runtime"),
+        patch("web_backend.app.core.hardware.configure_lift_runtime"),
+        patch("web_backend.app.core.hardware.lift", fake_lift),
+        patch("web_backend.app.core.hardware.motors", fake_motors),
+        patch("web_backend.app.core.hardware.chassis", fake_chassis),
+        patch("web_backend.app.core.hardware.get_sensor_service", return_value=fake_sensor),
+    ):
+        await mgr.initialize()
+
+    assert mgr._running is True
+    assert mgr._hardware_degraded is True
+    assert set(mgr._hardware_degraded_subsystems) == {"chassis", "gimbal", "lift"}
+    assert any("degraded=True" in w for w in logger.warnings)
+    assert any("All singletons initialized" in i for i in logger.infos)
+
+
+@pytest.mark.asyncio
+async def test_hardware_initialize_simulation_mode_not_degraded() -> None:
+    """simulation 模式（非退化）→ info 日志分支。"""
+    from web_backend.app.core.hardware_mode import HardwareModePolicy
+
+    mgr = _make_minimal_hardware_manager()
+    logger = _ModuleLogger()
+    mgr._logger = logger
+    mgr._broadcast_service = _NoopBroadcast()
+    mgr._sensor_broadcast_service = _NoopBroadcast()
+
+    policy = HardwareModePolicy(mode="simulation", force_simulation=True, auto_sim_fallback=True)
+    sim = SimpleNamespace(simulation=False)
+    fake_lift = SimpleNamespace(set_mode=lambda _mode: None, _get_instance=lambda: sim)
+    fake_motors = SimpleNamespace(_get_instance=lambda: sim)
+    fake_chassis = SimpleNamespace(_get_instance=lambda: sim)
+    fake_sensor = SimpleNamespace(
+        mode="simulation", profile="dummy", workspace="/w", ros_path="/r"
+    )
+
+    with (
+        patch("web_backend.app.core.hardware.resolve_hardware_mode_policy", return_value=policy),
+        patch("web_backend.app.core.hardware.configure_chassis_runtime"),
+        patch("web_backend.app.core.hardware.configure_damiao_runtime"),
+        patch("web_backend.app.core.hardware.configure_lift_runtime"),
+        patch("web_backend.app.core.hardware.lift", fake_lift),
+        patch("web_backend.app.core.hardware.motors", fake_motors),
+        patch("web_backend.app.core.hardware.chassis", fake_chassis),
+        patch("web_backend.app.core.hardware.get_sensor_service", return_value=fake_sensor),
+    ):
+        await mgr.initialize()
+
+    assert mgr._hardware_degraded is False
+    assert any("degraded=False" in i for i in logger.infos)
+
+
+@pytest.mark.asyncio
+async def test_hardware_shutdown_logs_sequence_stop_failure() -> None:
+    """关闭时序列 stop 抛异常 → 记错误但不阻断硬件关闭。"""
+    mgr = _make_minimal_hardware_manager()
+    logger = _ModuleLogger()
+    mgr._logger = logger
+
+    class _BadSequence:
+        async def stop(self) -> None:
+            raise RuntimeError("sequence stuck")
+
+    mgr._sequence_service = _BadSequence()  # type: ignore[assignment]
+
+    await mgr.shutdown()
+
+    assert any("Failed to stop sequence during shutdown" in e for e in logger.errors)
+    assert mgr._shutdown_completed
+    assert any("All hardware closed" in i for i in logger.infos)
+
+
+@pytest.mark.asyncio
+async def test_hardware_shutdown_lock_timeout_logs_warning() -> None:
+    """操作锁持有超时 → 告警后继续关闭流程。"""
+    mgr = _make_minimal_hardware_manager()
+    logger = _ModuleLogger()
+    mgr._logger = logger
+    mgr._emergency_timeout = 0.05
+
+    lock = mgr._get_operation_lock()
+    await lock.acquire()
+    try:
+        await mgr.shutdown()
+    finally:
+        try:
+            lock.release()
+        except RuntimeError:
+            pass
+
+    assert any("failed to acquire operation lock" in w for w in logger.warnings)
+    assert mgr._shutdown_completed
+
+
+@pytest.mark.asyncio
+async def test_hardware_sequence_and_state_accessors() -> None:
+    mgr = _make_minimal_hardware_manager()
+    seq = MagicMock()
+    seq.is_running.return_value = True
+    seq.current_file.return_value = "seq_x.json"
+    seq.stop = AsyncMock()
+    seq.start_background = AsyncMock(return_value=True)
+    mgr._sequence_service = seq  # type: ignore[assignment]
+
+    callback = MagicMock()
+    assert await mgr.start_sequence("seq.json", auto_enable=False, status_callback=callback) is True
+    seq.start_background.assert_awaited_once_with("seq.json", False, callback)
+
+    await mgr.stop_sequence()
+    seq.stop.assert_awaited_once_with()
+    assert mgr.is_sequence_running() is True
+    assert mgr.get_current_sequence_file() == "seq_x.json"
+
+    await mgr.get_state()
+    mgr._state_service.build_state.assert_called_once()
+    assert mgr._do_get_state() is not None
+
+    runtime = mgr.get_hardware_runtime()
+    assert runtime["mode"] == "unknown"
+    assert runtime["degraded"] is False
+
+
+def test_hardware_callback_registration() -> None:
+    mgr = _make_minimal_hardware_manager()
+
+    def callback(_payload: Any) -> None:
+        return None
+
+    mgr.register_callback(callback)
+    mgr.unregister_callback(callback)
+    mgr.register_sensor_callback(callback)
+    mgr.unregister_sensor_callback(callback)
+
+    assert mgr._broadcast_service._callbacks == []
+    assert mgr._sensor_broadcast_service._callbacks == []
+
+
+def test_hardware_log_accessors() -> None:
+    mgr = _make_minimal_hardware_manager()
+    mgr._log_service.get_log_files.return_value = ["a.log"]
+    mgr._log_service.read_log_file.return_value = ["line1"]
+
+    assert mgr.get_log_files() == ["a.log"]
+    assert mgr.read_log_file("chassis/app.log", 5, 1) == ["line1"]
+    mgr._log_service.read_log_file.assert_called_once_with("chassis/app.log", 5, 1)
+
+
+@pytest.mark.asyncio
+async def test_hardware_sensor_wrapper_methods() -> None:
+    mgr = _make_minimal_hardware_manager()
+    sensor_control = mgr._sensor_control_service
+
+    assert await mgr.sensor_start() is True
+    assert await mgr.sensor_stop() is True
+    assert await mgr.sensor_record() is True
+    assert await mgr.sensor_stop_record() is True
+    assert await mgr.sensor_replay("bag.bag", loop=True) is True
+    assert await mgr.sensor_stop_replay() is True
+    assert await mgr.sensor_kill_all() is True
+    assert await mgr.sensor_status() is True
+    assert await mgr.get_recording_folders() is True
+    assert await mgr.get_folder_contents("folder") is True
+
+    sensor_control.replay.assert_awaited_once_with("bag.bag", True)
+
+
+def test_get_hardware_manager_creates_and_caches() -> None:
+    import web_backend.app.core.hardware as hardware_mod
+
+    prior = hardware_mod._hardware_manager
+    hardware_mod._hardware_manager = None
+    try:
+        with patch.object(hardware_mod, "HardwareManager", return_value="fake_mgr"):
+            assert hardware_mod.get_hardware_manager() == "fake_mgr"
+            assert hardware_mod.get_hardware_manager() == "fake_mgr"  # 第二次走缓存
+            assert hardware_mod._hardware_manager == "fake_mgr"
+    finally:
+        hardware_mod._hardware_manager = prior
 
 
 # ============================================================

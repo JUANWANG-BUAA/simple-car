@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 from __future__ import annotations
-from typing import Any
 """
 test_complex_motion.py - 复杂运动测试（damiao + lift）
 模拟数据采集场景的多轴联动

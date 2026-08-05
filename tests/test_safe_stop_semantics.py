@@ -16,7 +16,23 @@ def test_orchestrator_stop_stops_all_motion_subsystems() -> None:
     calls = []
 
     orch = Orchestrator()
-    orch.log = None
+
+    class _NoopLog:
+        """Silent logger stub (orchestrator no longer tolerates log=None)."""
+
+        def info(self, _msg: str) -> None:
+            pass
+
+        def warning(self, _msg: str) -> None:
+            pass
+
+        def error(self, _msg: str) -> None:
+            pass
+
+        def debug(self, _msg: str) -> None:
+            pass
+
+    orch.log = _NoopLog()  # type: ignore[assignment]
 
     with (
         patch("orchestrator.core.chassis.stop", side_effect=lambda: calls.append("chassis")),

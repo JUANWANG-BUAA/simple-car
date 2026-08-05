@@ -57,10 +57,6 @@ def service() -> Any:
 @pytest.mark.asyncio
 async def test_hardware_not_ready_logs_warning(monkeypatch: pytest.MonkeyPatch, service: SequenceService) -> None:
     """When orchestrator.start() returns False, logger gets a warning."""
-    import logging
-    logger = logging.getLogger(__name__)
-    logger.warning = lambda msg: None
-
     monkeypatch.setattr(
         "web_backend.app.services.sequence.Orchestrator",
         _HardwareFailOrchestrator,

@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 from __future__ import annotations
-from typing import Any
 """Unit tests for shared sequence filename validation."""
 
 import sys
@@ -110,6 +109,120 @@ def test_validate_and_normalize_sequence_data_rejects_out_of_range_values() -> N
                         "time": 0,
                         "car": {"speed": 0, "direction": "forward", "steering": 0},
                         "gimbal": {"yaw": 45, "pitch": 0, "roll": 0},
+                    }
+                ]
+            }
+        )
+
+
+def test_normalize_sequence_filename_rejects_empty_and_non_string() -> None:
+    for bad in ("", "   ", None, 123):
+        with pytest.raises(ValueError, match="non-empty"):
+            normalize_sequence_filename(bad)  # type: ignore[arg-type]
+
+
+def test_normalize_sequence_filename_auto_suffix_and_prefix_noops() -> None:
+    # Already has .json -> suffix not appended; already contains "seq" -> no prefix
+    assert (
+        normalize_sequence_filename(
+            "seq_demo.json",
+            allow_auto_json_suffix=True,
+            enforce_seq_prefix=True,
+        )
+        == "seq_demo.json"
+    )
+    # Non-json with auto suffix, no seq prefix enforcement
+    assert normalize_sequence_filename("demo", allow_auto_json_suffix=True) == "demo.json"
+
+
+def test_validate_rejects_root_not_an_object() -> None:
+    with pytest.raises(ValueError, match="sequence must be an object"):
+        validate_and_normalize_sequence_data(["not", "an", "object"])
+
+
+def test_validate_rejects_timeline_not_an_array() -> None:
+    for payload in ({"timeline": "oops"}, {}):
+        with pytest.raises(ValueError, match="timeline must be an array"):
+            validate_and_normalize_sequence_data(payload)
+
+
+def test_validate_rejects_empty_timeline() -> None:
+    with pytest.raises(ValueError, match="timeline must not be empty"):
+        validate_and_normalize_sequence_data({"timeline": []})
+
+
+def test_validate_rejects_negative_time() -> None:
+    with pytest.raises(ValueError, match=r"time must be >= 0"):
+        validate_and_normalize_sequence_data(
+            {
+                "timeline": [
+                    {
+                        "time": -1,
+                        "car": {"speed": 0, "direction": "forward", "steering": 0},
+                        "gimbal": {"yaw": 0, "pitch": 0, "roll": 0},
+                    }
+                ]
+            }
+        )
+
+
+def test_validate_rejects_nonzero_first_time() -> None:
+    with pytest.raises(ValueError, match=r"timeline\[0\]\.time must be 0"):
+        validate_and_normalize_sequence_data(
+            {
+                "timeline": [
+                    {
+                        "time": 1,
+                        "car": {"speed": 0, "direction": "forward", "steering": 0},
+                        "gimbal": {"yaw": 0, "pitch": 0, "roll": 0},
+                    }
+                ]
+            }
+        )
+
+
+def test_validate_rejects_non_number_fields() -> None:
+    base = {
+        "car": {"speed": 0, "direction": "forward", "steering": 0},
+        "gimbal": {"yaw": 0, "pitch": 0, "roll": 0},
+    }
+    cases = [
+        ({"time": "soon", **base}, r"time must be a number"),
+        ({"time": 0, "car": {**base["car"], "speed": True}, "gimbal": base["gimbal"]}, r"car\.speed must be a number"),
+        ({"time": 0, "car": {**base["car"], "steering": "left"}, "gimbal": base["gimbal"]}, r"car\.steering must be a number"),
+        ({"time": 0, "car": base["car"], "gimbal": {**base["gimbal"], "yaw": "high"}}, r"gimbal\.yaw must be a number"),
+        ({"time": 0, "car": base["car"], "gimbal": base["gimbal"], "lift": {"height": "up"}}, r"lift\.height must be a number"),
+    ]
+    for payload, match in cases:
+        with pytest.raises(ValueError, match=match):
+            validate_and_normalize_sequence_data({"timeline": [payload]})
+
+
+def test_validate_rejects_non_dict_sections() -> None:
+    base = {
+        "car": {"speed": 0, "direction": "forward", "steering": 0},
+        "gimbal": {"yaw": 0, "pitch": 0, "roll": 0},
+    }
+    cases = [
+        ({"time": 0, "car": "car", "gimbal": base["gimbal"]}, r"timeline\[0\]\.car must be an object"),
+        ({"time": 0, "car": base["car"], "gimbal": [0]}, r"timeline\[0\]\.gimbal must be an object"),
+        ({"time": 0, "car": base["car"], "gimbal": base["gimbal"], "lift": "up"}, r"timeline\[0\]\.lift must be an object"),
+        (["not", "a", "point"], r"timeline\[0\] must be an object"),
+    ]
+    for point, match in cases:
+        with pytest.raises(ValueError, match=match):
+            validate_and_normalize_sequence_data({"timeline": [point]})
+
+
+def test_validate_rejects_invalid_car_direction() -> None:
+    with pytest.raises(ValueError, match=r"car\.direction must be one of"):
+        validate_and_normalize_sequence_data(
+            {
+                "timeline": [
+                    {
+                        "time": 0,
+                        "car": {"speed": 0, "direction": "sideways", "steering": 0},
+                        "gimbal": {"yaw": 0, "pitch": 0, "roll": 0},
                     }
                 ]
             }

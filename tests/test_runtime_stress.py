@@ -138,7 +138,8 @@ async def test_websocket_command_error_path_survives_repeated_failures(monkeypat
         assert hardware.gimbal_home.await_count == 40
         assert len(manager.personal_messages) == 40
         assert all(
-            message == {"type": "error", "data": {"message": "boom"}}
+            # 内部异常详情不外泄，统一返回通用错误文案
+            message == {"type": "error", "data": {"message": "Command failed"}}
             for _, message in manager.personal_messages
         )
         assert len(logger.errors) == 40

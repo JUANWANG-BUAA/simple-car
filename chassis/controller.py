@@ -6,7 +6,7 @@ import time
 import threading
 import math
 from typing import Any
-from can import Bus, Message
+from can import BusABC, Message
 from .enums import Gear
 from .config import CanId, ControlParams, Defaults, CAN_CHANNEL, BITRATE
 from base import BaseDummyLog, RepeatedLogLimiter
@@ -32,7 +32,6 @@ def _format_gear_label(gear: Gear | str | int | Any) -> str:
         return "?"
 
     return {
-        0: "N",
         int(Gear.P): "P",
         int(Gear.R): "R",
         int(Gear.N): "N",
@@ -123,7 +122,7 @@ class ChassisController:
         self._sim_target_brake: int = 0
 
         if simulation:
-            self.bus: Bus | None = None
+            self.bus: BusABC | None = None
             self.log.info("Simulation mode")
             self._running.set()
             self._sim_thread = threading.Thread(target=self._sim_loop, daemon=True)
@@ -153,6 +152,19 @@ class ChassisController:
         steering_angle: float = 0.0,
         brake: int = 0,
     ) -> bool:
+        """Send one chassis control frame.
+
+        Args:
+            gear: Target gear.
+            speed: Speed in m/s; negative values are normalized per gear.
+            steering_angle: Steering angle in degrees.
+            brake: Deprecated — the chassis protocol (see ``config.py``) defines
+                no brake byte, so this value never goes on the bus; kept only
+                for call-site compatibility.
+
+        Returns:
+            ``True`` if the control frame was sent successfully, ``False`` otherwise.
+        """
         gear_str = {Gear.N: "N", Gear.R: "R", Gear.D: "D", Gear.P: "P"}.get(gear, "?")
         limiter = getattr(self, "_control_log_limiter", None)
         if limiter is None:
@@ -168,6 +180,9 @@ class ChassisController:
             )
         if gear == Gear.D and speed < 0:
             gear = Gear.R
+            speed = abs(speed)
+        elif gear == Gear.R and speed < 0:
+            # R 档负速度对称取绝对值（与 D 档负速度转正一致），避免被静默钳成 0
             speed = abs(speed)
 
         speed_value = int(speed / ControlParams.SPEED_PRECISION)
@@ -194,7 +209,7 @@ class ChassisController:
                 checksum ^= data[i]
             data[7] = checksum
 
-            self._send_frame(CanId.TX_CMD_ID, data, extended=True)
+            ok = self._send_frame(CanId.TX_CMD_ID, data, extended=True)
 
             self._alive_counter = (self._alive_counter + 1) % (
                 ControlParams.ALIVE_COUNTER_MAX + 1
@@ -212,7 +227,7 @@ class ChassisController:
                 "steering": steering_angle,
             }
 
-        return True
+        return ok
 
     def _sim_loop(self) -> None:
         dt = 0.01
@@ -311,7 +326,7 @@ class ChassisController:
             time.sleep(dt)
 
     def _send_frame(
-        self, can_id: int, data: list[int] | bytes, extended: bool = False
+        self, can_id: int, data: list[int] | bytes | bytearray, extended: bool = False
     ) -> bool:
         return send_can_frame(self.bus, self.log, can_id, data, extended)
 
@@ -330,6 +345,8 @@ class ChassisController:
                     self._update_odometry_real(dt)
                     last_time = current_time
             except Exception as e:
+                # 总线掉线后此处会持续报错：仅做节流避免日志风暴，
+                # 恢复依赖上层重建控制器（chassis 暂无 damiao/lift 那样的 recover_bus 模式）
                 self._last_recv_error_log = throttle_error_log(
                     self.log,
                     self._last_recv_error_log,
@@ -354,7 +371,7 @@ class ChassisController:
         elif aid == CanId.RX_WHEEL_FR:
             self._parse_wheel(d, "FR")
 
-    def _parse_battery_info(self, data: bytes) -> None:
+    def _parse_battery_info(self, data: bytes | bytearray) -> None:
         if len(data) < 8:
             return
         current_raw = (data[3] << 8) | data[2]
@@ -365,7 +382,7 @@ class ChassisController:
             self.battery["current"] = current_raw * 0.01
             self.battery["capacity"] = ((data[5] << 8) | data[4]) * 0.01
 
-    def _parse_battery_flag(self, data: bytes) -> None:
+    def _parse_battery_flag(self, data: bytes | bytearray) -> None:
         if len(data) < 8:
             return
         high_temp_raw = ((data[3] << 4) | (data[4] >> 4)) & 0xFFF
@@ -385,11 +402,12 @@ class ChassisController:
             self.battery["high_temp"] = high_temp_raw * 0.1
             self.battery["low_temp"] = low_temp_raw * 0.1
 
-    def _parse_wheel(self, data: bytes, wheel: str) -> None:
+    def _parse_wheel(self, data: bytes | bytearray, wheel: str) -> None:
         if len(data) < 8:
             return
         with self._lock:
             self.wheels[wheel] = {
+                # TODO: 需对照底盘协议手册确认倒车速度编码（12 位补码？），当前按无符号解析
                 "speed": (data[0] << 4) | (data[1] >> 4),
                 "pulse": ((data[1] & 0x0F) << 8) | data[2] | (data[3] << 12),
             }
@@ -401,6 +419,7 @@ class ChassisController:
         steering_angle: float = 0.0,
         brake: int = 0,
     ) -> bool:
+        """Send a single control frame; returns True if the send succeeded."""
         return self.send_control(gear, speed, steering_angle, brake)
 
     def _drive_with_duration(
@@ -410,36 +429,46 @@ class ChassisController:
         steering_angle: float = 0.0,
         brake: int = 0,
         duration: float | None = None,
-    ) -> None:
+    ) -> bool:
+        """Drive for ``duration`` seconds (repeating the command frame).
+
+        Returns:
+            ``True`` only if every frame sent during this call succeeded.
+        """
+        ok = True
         if duration:
             start = time.time()
             while time.time() - start < duration:
-                self.send_control(gear, speed, steering_angle, brake)
+                ok = self.send_control(gear, speed, steering_angle, brake) and ok
                 time.sleep(Defaults.SEND_INTERVAL)
         else:
-            self.send_control(gear, speed, steering_angle, brake)
+            ok = self.send_control(gear, speed, steering_angle, brake)
+        return ok
 
     def forward(
         self, speed: float = Defaults.SPEED, duration: float | None = None
-    ) -> None:
+    ) -> bool:
+        """Drive forward; returns True if all command frames were sent."""
         self.log.info(
             f"Forward: speed={speed:.2f}m/s"
             + (f" duration={duration:.1f}s" if duration else "")
         )
-        self._drive_with_duration(Gear.D, speed, 0, 0, duration)
+        return self._drive_with_duration(Gear.D, speed, 0, 0, duration)
 
     def backward(
         self, speed: float = Defaults.SPEED, duration: float | None = None
-    ) -> None:
+    ) -> bool:
+        """Drive backward; returns True if all command frames were sent."""
         self.log.info(
             f"Backward: speed={speed:.2f}m/s"
             + (f" duration={duration:.1f}s" if duration else "")
         )
-        self._drive_with_duration(Gear.R, speed, 0, 0, duration)
+        return self._drive_with_duration(Gear.R, speed, 0, 0, duration)
 
-    def stop(self, duration: float | None = None) -> None:
+    def stop(self, duration: float | None = None) -> bool:
+        """Stop the vehicle; returns True if the stop frame(s) were sent."""
         self.log.info("Stopped")
-        self._drive_with_duration(Gear.N, 0, 0, 0, duration)
+        return self._drive_with_duration(Gear.N, 0, 0, 0, duration)
 
     def get_battery(self) -> BatteryDict:
         with self._lock:
@@ -447,7 +476,7 @@ class ChassisController:
 
     def get_wheels(self) -> WheelDict:
         with self._lock:
-            return self.wheels.copy()
+            return {k: v.copy() for k, v in self.wheels.items()}
 
     def get_state(self) -> ControlStateDict:
         with self._lock:

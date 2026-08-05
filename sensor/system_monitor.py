@@ -29,7 +29,7 @@ def get_system_resources() -> SystemResources:
     global _last_resource_error
 
     if psutil is None:
-        _log_warning("psutil is not available; returning empty system resources")
+        _throttled_warning("import", ImportError("psutil is not available"))
         return SystemResources()
 
     try:
@@ -70,16 +70,18 @@ def get_system_resources() -> SystemResources:
 def _get_disk_usage() -> Any:
     """Return disk usage with a stdlib fallback for broken psutil builds."""
     disk_path = _disk_usage_path()
-    try:
-        return psutil.disk_usage(disk_path)
-    except Exception:
-        usage = shutil.disk_usage(disk_path)
-        percent = (usage.used / usage.total * 100) if usage.total else 0.0
-        return SystemResourcesDiskUsage(
-            used=usage.used,
-            total=usage.total,
-            percent=percent,
-        )
+    if psutil is not None:
+        try:
+            return psutil.disk_usage(disk_path)
+        except Exception:
+            pass
+    usage = shutil.disk_usage(disk_path)
+    percent = (usage.used / usage.total * 100) if usage.total else 0.0
+    return SystemResourcesDiskUsage(
+        used=usage.used,
+        total=usage.total,
+        percent=percent,
+    )
 
 
 def _disk_usage_path() -> str:

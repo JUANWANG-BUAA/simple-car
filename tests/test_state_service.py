@@ -108,8 +108,8 @@ class TestSystemStateService:
     @pytest.fixture
     def mock_lift(self) -> Any:
         m = MagicMock()
-        m.get_position.return_value = 5000  # pulses → 500mm
-        m.get_target.return_value = 7500    # pulses → 750mm
+        m.get_position.return_value = 5000  # 5000 pulses = 0.5mm（10000 pulses/mm）
+        m.get_target.return_value = 7500    # 7500 pulses = 0.75mm
         m.is_enabled.return_value = True
         return m
 
@@ -166,3 +166,20 @@ class TestSystemStateService:
         assert state.chassis.speed == 0.0
         assert state.chassis.gear == "P"
         assert state.chassis.battery_voltage == 0.0
+
+    def test_build_state_gear_label_int_enum(self, mock_motors: MagicMock, mock_lift: MagicMock, mock_chassis: MagicMock) -> None:
+        """gear 为整型/枚举原始值时映射到字母标签。"""
+        mock_chassis.get_state.return_value = {"gear": 2}
+        svc = SystemStateService()
+        state = svc.build_state(mock_motors, mock_lift, mock_chassis)
+        assert state.chassis.gear == "R"
+
+    def test_build_state_gear_label_invalid_values(self, mock_motors: MagicMock, mock_lift: MagicMock, mock_chassis: MagicMock) -> None:
+        """未知字符串与不可转 int 的 gear 值统一回退为 '?'。"""
+        svc = SystemStateService()
+
+        mock_chassis.get_state.return_value = {"gear": "X"}
+        assert svc.build_state(mock_motors, mock_lift, mock_chassis).chassis.gear == "?"
+
+        mock_chassis.get_state.return_value = {"gear": None}
+        assert svc.build_state(mock_motors, mock_lift, mock_chassis).chassis.gear == "?"

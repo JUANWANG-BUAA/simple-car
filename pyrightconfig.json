@@ -1,0 +1,26 @@
+{
+  "include": [
+    ".",
+  ],
+  "exclude": [
+    "**/__pycache__",
+    "**/node_modules",
+    "ros_dummy",
+    "damiao-rust",
+    ".qwen",
+    "tests",
+    "analysis",
+    "tools",
+    "web_frontend",
+    "ros_bridge_py2"
+  ],
+  "typeCheckingMode": "basic",
+  "reportUnknownParameterType": false,
+  "reportUnknownArgumentType": false,
+  "reportUnknownVariableType": false,
+  "reportUnknownMemberType": false,
+  "reportUnknownLambdaType": false,
+  "reportMissingTypeStubs": false,
+  "reportMissingModuleSource": false,
+  "reportPrivateUsage": false
+}

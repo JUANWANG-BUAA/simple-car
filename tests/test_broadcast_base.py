@@ -184,19 +184,104 @@ async def test_async_callback_support() -> None:
 
 
 @pytest.mark.asyncio
-async def test_close_clears_callbacks() -> None:
+async def test_stop_then_restart_resumes_broadcasting() -> None:
+    """stop() 后重新 start() 必须恢复回调投递（stop 只清任务句柄，不清回调）。"""
     svc = CallbackBroadcastService[int](
-        interval=0.05, callback_error_message="cb_err",
+        interval=0.01, callback_error_message="cb_err",
         loop_error_message="loop_err", error_backoff=0.05)
-    svc.register_callback(lambda v: None)
+    received = []
+
+    def cb(value: Any) -> None:
+        received.append(value)
+
+    svc.register_callback(cb)
 
     async def producer() -> Any:
         return 42
 
     svc.start(producer)
-
-    # Directly manipulate to simulate close behavior
-    svc._callbacks.clear()
-    assert len(svc._callbacks) == 0
-
+    await asyncio.sleep(0.03)
     await svc.stop()
+
+    svc.start(producer)
+    await asyncio.sleep(0.03)
+    await svc.stop()
+
+    assert len(received) >= 2
+
+
+@pytest.mark.asyncio
+async def test_loop_error_backoff_and_recovery() -> None:
+    """producer 抛异常后进入退避重试，恢复后继续投递。"""
+    from types import SimpleNamespace
+
+    svc = CallbackBroadcastService[int](
+        interval=0.01, callback_error_message="cb_err",
+        loop_error_message="loop_err", error_backoff=0.02)
+    logger_errors = []
+    calls = {"n": 0}
+    received = []
+
+    async def producer() -> int:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("producer boom")
+        return 42
+
+    svc.register_callback(received.append)
+    svc.start(producer, logger=SimpleNamespace(error=logger_errors.append))
+    await asyncio.sleep(0.08)
+    await svc.stop()
+
+    assert any("loop_err" in e and "producer boom" in e for e in logger_errors)
+    assert 42 in received
+
+
+@pytest.mark.asyncio
+async def test_sync_callback_error_logged() -> None:
+    """同步回调抛异常被记录，不影响广播循环。"""
+    from types import SimpleNamespace
+
+    svc = CallbackBroadcastService[int](
+        interval=0.01, callback_error_message="cb_err",
+        loop_error_message="loop_err", error_backoff=0.02)
+    logger_errors = []
+
+    def bad_cb(_value: int) -> None:
+        raise RuntimeError("sync cb boom")
+
+    svc.register_callback(bad_cb)
+
+    async def producer() -> int:
+        return 42
+
+    svc.start(producer, logger=SimpleNamespace(error=logger_errors.append))
+    await asyncio.sleep(0.03)
+    await svc.stop()
+
+    assert any("cb_err" in e and "sync cb boom" in e for e in logger_errors)
+
+
+@pytest.mark.asyncio
+async def test_async_callback_error_logged() -> None:
+    """异步回调抛异常经 gather 捕获后记录。"""
+    from types import SimpleNamespace
+
+    svc = CallbackBroadcastService[int](
+        interval=0.01, callback_error_message="cb_err",
+        loop_error_message="loop_err", error_backoff=0.02)
+    logger_errors = []
+
+    async def bad_cb(_value: int) -> None:
+        raise RuntimeError("async cb boom")
+
+    svc.register_callback(bad_cb)
+
+    async def producer() -> int:
+        return 42
+
+    svc.start(producer, logger=SimpleNamespace(error=logger_errors.append))
+    await asyncio.sleep(0.03)
+    await svc.stop()
+
+    assert any("cb_err" in e and "async cb boom" in e for e in logger_errors)

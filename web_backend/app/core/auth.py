@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import hmac
+import logging
 import os
+import re
 
 from fastapi import HTTPException, Request
 
@@ -80,3 +82,33 @@ def require_http_auth(request: Request) -> None:
         detail="Unauthorized",
         headers={"WWW-Authenticate": "Bearer"},
     )
+
+
+_TOKEN_QUERY_RE = re.compile(r"(token=)[^&\s\"']+")
+
+
+class _TokenRedactionFilter(logging.Filter):
+    """Redact ``token=`` query parameters from log records.
+
+    The browser WebSocket API cannot send Authorization headers, so ``/ws``
+    endpoints accept the token via query string; without redaction uvicorn's
+    access/accept logs would persist the secret to stdout/journald.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            message = record.getMessage()
+        except Exception:
+            return True
+        if "token=" in message:
+            record.msg = _TOKEN_QUERY_RE.sub(r"\1***", message)
+            record.args = ()
+        return True
+
+
+def install_token_log_redaction() -> None:
+    """Attach token-redaction filters to uvicorn's loggers (idempotent)."""
+    for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+        target = logging.getLogger(name)
+        if not any(isinstance(f, _TokenRedactionFilter) for f in target.filters):
+            target.addFilter(_TokenRedactionFilter())

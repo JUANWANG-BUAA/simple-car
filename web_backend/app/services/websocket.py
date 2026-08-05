@@ -18,8 +18,8 @@ class ConnectionManager:
     def __init__(self) -> None:
         self.active_connections: set[WebSocket] = set()
         self._broadcast_connections: set[WebSocket] = set()
-        self._state_callbacks: dict[WebSocket, Callable[[dict[str, Any]], None]] = {}
-        self._sensor_callbacks: dict[WebSocket, Callable[[dict[str, Any]], None]] = {}
+        self._state_callbacks: dict[WebSocket, Callable[[dict[str, Any]], Any]] = {}
+        self._sensor_callbacks: dict[WebSocket, Callable[[dict[str, Any]], Any]] = {}
         self._hardware: HardwareManager = get_hardware_manager()
 
     async def connect(self, websocket: WebSocket, subscribe_state: bool = True) -> None:
@@ -36,6 +36,7 @@ class ConnectionManager:
         if websocket in self._state_callbacks:
             return False
 
+        # 防御部分初始化实例（测试经 object.__new__ 构造时无该属性）
         if not hasattr(self, "_broadcast_connections"):
             self._broadcast_connections = set()
 
@@ -67,7 +68,7 @@ class ConnectionManager:
         return websocket in self._sensor_callbacks
 
     def register_sensor_subscription(
-        self, websocket: WebSocket, callback: Callable[[dict[str, Any]], None]
+        self, websocket: WebSocket, callback: Callable[[dict[str, Any]], Any]
     ) -> bool:
         if websocket in self._sensor_callbacks:
             return False
@@ -85,6 +86,7 @@ class ConnectionManager:
             pass
 
     async def broadcast(self, message: dict[str, Any]) -> None:
+        # 防御部分初始化实例（测试经 object.__new__ 构造时无该属性）
         if not hasattr(self, "_broadcast_connections"):
             self._broadcast_connections = set(self.active_connections)
 

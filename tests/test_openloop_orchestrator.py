@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 from __future__ import annotations
-from typing import Any
 """
 开环编排器测试
 
@@ -42,7 +41,7 @@ def test_gimbal_speed_calculation() -> None:
     
     print(f"起点: {start_pos}")
     print(f"终点: yaw={point.yaw}°")
-    print(f"时间: 2.0s")
+    print("时间: 2.0s")
     print(f"计算速度: {speeds}")
     
     # 验证：30° / 2s = 15 deg/s
@@ -56,7 +55,7 @@ def test_gimbal_speed_calculation() -> None:
     point.yaw = 100.0  # 100度，用时1秒
     speeds = orch._calc_gimbal_speeds(start_pos, point, 1.0)
     
-    print(f"\n大距离测试: 0° -> 100°，用时 1s")
+    print("\n大距离测试: 0° -> 100°，用时 1s")
     print(f"理论速度: 100 deg/s，实际速度: {speeds['yaw']} deg/s")
     
     # 应该被限制在 MAX_GIMBAL_VELOCITY_DEG (30 deg/s)
@@ -96,9 +95,9 @@ def test_lift_speed_calculation() -> None:
     speed_param = orch._calc_lift_speed(start_pos, point, 2.0)
     
     target_pulse = mm_to_pulse(point.height)
-    print(f"起点: 0 pulses (0mm)")
+    print("起点: 0 pulses (0mm)")
     print(f"终点: {target_pulse} pulses ({point.height}mm)")
-    print(f"时间: 2.0s")
+    print("时间: 2.0s")
     print(f"计算速度参数: {speed_param}")
     
     # 验证：1,000,000 / (2 * 100) = 5000，但被限制在 1200
@@ -113,7 +112,7 @@ def test_lift_speed_calculation() -> None:
     point.height = 10.0  # 10mm = 100,000 pulses
     speed_param = orch._calc_lift_speed(start_pos, point, 2.0)
     
-    print(f"\n小距离测试: 0mm -> 10mm，用时 2s")
+    print("\n小距离测试: 0mm -> 10mm，用时 2s")
     print(f"计算速度参数: {speed_param}")
     
     # 应该至少为 MIN_LIFT_SPEED_PARAM (1)
@@ -216,7 +215,7 @@ def test_sequence_loading() -> None:
         start_pos = {'yaw': 0, 'pitch': 0, 'roll': 0}
         speeds = orch._calc_gimbal_speeds(start_pos, p1, 2.0)
         
-        print(f"\n从 t=0 到 t=2:")
+        print("\n从 t=0 到 t=2:")
         print(f"  云台: {start_pos} -> yaw={p1.yaw}, pitch={p1.pitch}, roll={p1.roll}")
         print(f"  计算速度: {speeds}")
         

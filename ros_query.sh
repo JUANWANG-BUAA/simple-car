@@ -6,14 +6,14 @@ ROS_SETUP="${SIMPLECAR_SENSOR_ROS_PATH:-/opt/ros/melodic/setup.bash}"
 ROS_WS_SRC="${SIMPLECAR_SENSOR_WORKSPACE:-${ROOT_DIR}/../code/src}"
 ROS_WS_ROOT="$(cd "${ROS_WS_SRC}/.." && pwd)"
 
-if [[ -z "${ROS_DISTRO+x}" ]]; then
-  ROS_DISTRO=""
+if [[ ! -f "${ROS_SETUP}" ]]; then
+  echo "[ros-query] missing ROS setup: ${ROS_SETUP}" >&2
+  exit 1
 fi
-if [[ -z "${ROS_MASTER_URI+x}" ]]; then
-  ROS_MASTER_URI=""
-fi
-if [[ -z "${ROS_VERSION+x}" ]]; then
-  ROS_VERSION=""
+
+if [[ ! -f "${ROS_WS_ROOT}/devel/setup.bash" ]]; then
+  echo "[ros-query] missing workspace setup: ${ROS_WS_ROOT}/devel/setup.bash" >&2
+  exit 1
 fi
 
 source "${ROS_SETUP}"

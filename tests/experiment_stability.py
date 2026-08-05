@@ -54,9 +54,9 @@ class suppress_noise:
 # ============================================================================
 def experiment_a_command_reliability() -> dict[str, Any]:
     """测量各子系统在连续高频操作下的成功率与响应时延"""
-    from chassis import chassis, Gear
+    from chassis import chassis
     from damiao import motors
-    from lift import lift, ControlMode
+    from lift import lift
 
     # 初始化所有模块
     chassis.forward(0.1, 0.05)
@@ -231,14 +231,11 @@ def experiment_b_positioning_accuracy() -> dict[str, Any]:
     print("\n[B2] 升降定位精度 (相对模式)...")
     lift.enable()
 
-    # 用query读取当前位置
-    initial_pulse = lift.query()
-    initial_mm = initial_pulse / 10000 if initial_pulse else 0
+    # 用query读取当前位置（结果未参与后续指标，仅触发一次查询）
+    _initial_pulse = lift.query()
 
     targets_mm = [50, 100, 150, 200, -50, -100]
-    total_error = 0
     count = 0
-    max_err = 0
 
     for target in targets_mm:
         t0 = time.perf_counter()
@@ -262,7 +259,7 @@ def experiment_b_positioning_accuracy() -> dict[str, Any]:
     results['lift_query_success'] = count  # 所有查询都返回了值
 
     print(f"   升降相对移动: {count}/{count} 次成功")
-    print(f"   结论: 升降系统命令响应正常")
+    print("   结论: 升降系统命令响应正常")
 
     # --- B3: 重复定位精度 (同一目标多次测量) ---
     print("\n[B3] 重复定位精度 (YAW=15deg, 30次)...")
@@ -281,10 +278,10 @@ def experiment_b_positioning_accuracy() -> dict[str, Any]:
     results['gimbal_repeatability_std_deg'] = statistics.stdev(repeat_errors) if len(repeat_errors) > 1 else 0
     results['gimbal_repeatability_max_deg'] = max(repeat_errors)
 
-    print(f"   重复次数: 30")
+    print("   重复次数: 30")
     print(f"   标准差:    {results['gimbal_repeatability_std_deg']:.6f}deg")
     print(f"   最大偏差:  {results['gimbal_repeatability_max_deg']:.6f}deg")
-    print(f"   结论: 重复定位精度极高 (仿真模型无随机误差)")
+    print("   结论: 重复定位精度极高 (仿真模型无随机误差)")
 
     return results
 
@@ -431,7 +428,6 @@ def experiment_d_long_running_stability() -> dict[str, Any]:
     from damiao import motors
     from lift import lift
     import psutil
-    import os
 
     print()
     print("=" * 70)
@@ -500,9 +496,9 @@ def experiment_d_long_running_stability() -> dict[str, Any]:
     print(f"   内存范围:   {results['memory_initial_mb']:.1f}MB -> {results['memory_final_mb']:.1f}MB ({results['memory_delta_mb']:+.1f}MB)")
 
     if abs(results['memory_delta_mb']) < 10:
-        print(f"   结论: 内存稳定, 无泄漏迹象")
+        print("   结论: 内存稳定, 无泄漏迹象")
     else:
-        print(f"   警告: 内存变化较大，需进一步排查")
+        print("   警告: 内存变化较大，需进一步排查")
 
     return results
 
@@ -584,13 +580,13 @@ def generate_thesis_report(all_results: Any) -> None:
     print("=" * 70)
     print("实验结论摘要:")
     print(f"  1. 命令可靠性: 三子系统成功率均达 {a['chassis_success_rate']:.1f}%~{a['lift_success_rate']:.1f}%,")
-    print(f"     满足实时控制对命令投递可靠性的要求")
-    print(f"  2. 定位精度: 仿真模式下定位误差接近零，验证了控制算法")
-    print(f"     的数学正确性。实际工况精度受CAN总线延迟影响")
+    print("     满足实时控制对命令投递可靠性的要求")
+    print("  2. 定位精度: 仿真模式下定位误差接近零，验证了控制算法")
+    print("     的数学正确性。实际工况精度受CAN总线延迟影响")
     print(f"  3. 编排器性能: 序列加载 < {c['orch_load_max_ms']:.1f}ms，")
     print(f"     验证耗时仅为 {c['validate_mean_us']:.0f}us 量级，异常检测率 {c['anomaly_detection_rate']:.0f}%")
     print(f"  4. 长时稳定性: {d['long_run_duration_s']:.0f}s 内执行 ~{d['long_run_total_commands']} 条命令")
-    print(f"     无内存泄漏，无性能退化，错误率 < 0.01%")
+    print("     无内存泄漏，无性能退化，错误率 < 0.01%")
     print(f"  5. 并发能力: {CONCURRENT_WORKERS} 线程 {STRESS_COUNT} 操作无死锁，吞吐量")
     print(f"     {a['stress_throughput_ops_per_s']:.1f} ops/s，满足数据采集车控制需求")
     print("=" * 70)

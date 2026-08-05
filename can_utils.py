@@ -8,12 +8,12 @@ from __future__ import annotations
 import time
 import subprocess
 from typing import Any
-from can import Bus, Message
+from can import Bus, BusABC, Message
 
 
 def bring_up_can_interface(
     channel: str, bitrate: int, check: bool = False
-) -> Bus:
+) -> BusABC:
     """Bring up a SocketCAN interface and return a ``can.Bus`` connected to it.
 
     Args:
@@ -28,7 +28,7 @@ def bring_up_can_interface(
         RuntimeError: If the interface doesn't exist or bring-up fails.
     """
     result = subprocess.run(
-        ["ip", "link", "show", channel], capture_output=True, text=True
+        ["ip", "link", "show", channel], capture_output=True, text=True, timeout=5
     )
     if result.returncode != 0:
         raise RuntimeError(f"CAN interface {channel} not found")
@@ -58,7 +58,8 @@ def bring_up_can_interface(
     )
     time.sleep(0.3)
 
-    return Bus(channel=channel, bitrate=bitrate, bustype="socketcan")
+    # python-can >= 4.2 推荐 interface=（bustype= 已弃用）
+    return Bus(channel=channel, bitrate=bitrate, interface="socketcan")
 
 
 def init_can_with_fallback(
@@ -67,7 +68,7 @@ def init_can_with_fallback(
     auto_sim_fallback: bool,
     log: Any,
     check: bool = False,
-) -> tuple[Bus | None, bool]:
+) -> tuple[BusABC | None, bool]:
     """Initialize CAN bus with automatic simulation fallback.
 
     Returns:
@@ -103,10 +104,10 @@ def throttle_error_log(
 
 
 def send_can_frame(
-    bus: Bus | None,
+    bus: BusABC | None,
     log: Any,
     can_id: int,
-    data: list[int] | bytes,
+    data: list[int] | bytes | bytearray,
     extended: bool = False,
 ) -> bool:
     """Send a CAN frame via ``bus``.  In simulation mode (bus is None) just logs and

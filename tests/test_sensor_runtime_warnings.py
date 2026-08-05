@@ -4,11 +4,7 @@ from __future__ import annotations
 from typing import Any
 import pytest
 
-import sys
-from pathlib import Path
 from types import SimpleNamespace
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sensor.core import SensorManagerV2
 from sensor import core as sensor_core
@@ -269,3 +265,213 @@ def test_sensor_manager_destructor_logs_close_failure(monkeypatch: pytest.Monkey
     SensorManagerV2.__del__(manager)
 
     assert warnings == ["Sensor manager destructor close failed: close boom"]
+
+# ---------------------------------------------------------------------------
+# Updater lifecycle: broadcast threads, executor recycling, sim graph
+# ---------------------------------------------------------------------------
+
+class _FakeThread:
+    """Recording stand-in for threading.Thread that never runs the target."""
+
+    def __init__(self, target: Any = None, args: Any = (), daemon: bool = False, name: str = "") -> None:
+        self.target = target
+        self.args = args
+        self.daemon = daemon
+        self.name = name
+        self._joined = False
+
+    def start(self) -> None:
+        pass
+
+    def is_alive(self) -> bool:
+        return False
+
+    def join(self, timeout: float = None) -> None:
+        self._joined = True
+
+
+class _AliveThread:
+    def __init__(self) -> None:
+        self._joined = False
+
+    def start(self) -> None:
+        pass
+
+    def is_alive(self) -> bool:
+        return True
+
+    def join(self, timeout: float = None) -> None:
+        self._joined = True
+
+
+def test_get_ros_graph_returns_snapshot_dict() -> None:
+    updater = _build_updater()
+    updater.set_ros_graph([{"name": "/a"}], [{"name": "/t"}])
+
+    graph = updater.get_ros_graph()
+
+    assert graph == {"nodes": [{"name": "/a"}], "topics": [{"name": "/t"}]}
+
+
+def test_register_and_unregister_callbacks() -> None:
+    updater = _build_updater()
+    callback = lambda data: None
+
+    updater.register_callback(callback)
+    updater.register_callback(callback)  # duplicate ignored
+    updater.unregister_callback(callback)
+    updater.unregister_callback(callback)  # absent -> no-op
+
+    with updater._callback_lock:
+        assert updater._status_callbacks == []
+
+
+def test_start_status_broadcast_starts_thread(monkeypatch: pytest.MonkeyPatch) -> None:
+    owner = SimpleNamespace(is_closing_or_closed=lambda: False)
+    updater = SensorUpdater(owner)
+    created: list[Any] = []
+    monkeypatch.setattr(sensor_updater.threading, "Thread", lambda **kw: created.append(kw) or _FakeThread(**kw))
+
+    updater.start_status_broadcast(0.5)
+    updater.start_status_broadcast(0.5)  # previous fake thread is "dead" -> restart
+
+    assert len(created) == 2
+
+    updater.stop_status_broadcast()
+
+    assert updater._status_thread is None
+
+
+def test_start_status_broadcast_skips_when_thread_alive(monkeypatch: pytest.MonkeyPatch) -> None:
+    owner = SimpleNamespace(is_closing_or_closed=lambda: False)
+    updater = SensorUpdater(owner)
+    created: list[Any] = []
+    monkeypatch.setattr(sensor_updater.threading, "Thread", lambda **kw: created.append(kw) or _AliveThread())
+
+    updater.start_status_broadcast(1.0)
+    updater.start_status_broadcast(1.0)
+
+    assert len(created) == 1
+
+
+def test_start_status_broadcast_noop_when_closing(monkeypatch: pytest.MonkeyPatch) -> None:
+    owner = SimpleNamespace(is_closing_or_closed=lambda: True)
+    updater = SensorUpdater(owner)
+    created: list[Any] = []
+    monkeypatch.setattr(sensor_updater.threading, "Thread", lambda **kw: created.append(kw) or _FakeThread(**kw))
+
+    updater.start_status_broadcast(1.0)
+
+    assert created == []
+
+
+def test_start_auto_update_recycles_executor(monkeypatch: pytest.MonkeyPatch) -> None:
+    owner = SimpleNamespace(is_closing_or_closed=lambda: False)
+    updater = SensorUpdater(owner)
+    created_threads: list[Any] = []
+    shutdowns: list[Any] = []
+
+    class _FakeExecutor:
+        def __init__(self, max_workers: int = 2) -> None:
+            pass
+
+        def shutdown(self, wait: Any = False) -> None:
+            shutdowns.append(wait)
+
+    monkeypatch.setattr(sensor_updater.threading, "Thread", lambda **kw: created_threads.append(kw) or _FakeThread(**kw))
+    monkeypatch.setattr(sensor_updater.concurrent.futures, "ThreadPoolExecutor", _FakeExecutor)
+
+    updater.start_auto_update()
+    updater.start_auto_update()
+
+    assert len(created_threads) == 2
+    assert shutdowns == [False]
+    assert updater._auto_update_running is True
+
+    updater.stop_auto_update()
+
+
+def test_start_auto_update_logs_executor_shutdown_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    owner = SimpleNamespace(is_closing_or_closed=lambda: False)
+    updater = SensorUpdater(owner)
+    warnings: list[str] = []
+
+    class _BrokenExecutor:
+        def __init__(self, max_workers: int = 2) -> None:
+            pass
+
+        def shutdown(self, wait: Any = False) -> None:
+            raise RuntimeError("shutdown boom")
+
+    monkeypatch.setattr(sensor_updater.threading, "Thread", lambda **kw: _FakeThread(**kw))
+    monkeypatch.setattr(sensor_updater.concurrent.futures, "ThreadPoolExecutor", _BrokenExecutor)
+    monkeypatch.setattr(sensor_updater, "_log_warning", warnings.append)
+
+    updater.start_auto_update()
+    updater.start_auto_update()
+
+    assert warnings == ["Auto update executor shutdown failed: shutdown boom"]
+
+
+def test_start_auto_update_noop_when_closing(monkeypatch: pytest.MonkeyPatch) -> None:
+    owner = SimpleNamespace(is_closing_or_closed=lambda: True)
+    updater = SensorUpdater(owner)
+    created: list[Any] = []
+    monkeypatch.setattr(sensor_updater.threading, "Thread", lambda **kw: created.append(kw) or _FakeThread(**kw))
+
+    updater.start_auto_update()
+
+    assert created == []
+
+
+def test_stop_auto_update_joins_thread(monkeypatch: pytest.MonkeyPatch) -> None:
+    owner = SimpleNamespace(is_closing_or_closed=lambda: False)
+    updater = SensorUpdater(owner)
+    thread = _FakeThread()
+    updater._auto_update_thread = thread
+    monkeypatch.setattr(sensor_updater, "_log_info", lambda msg: None)
+
+    updater.stop_auto_update()
+
+    assert thread._joined is True
+    assert updater._auto_update_thread is None
+
+
+def test_release_ros_info_update_lock_ignores_release_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    owner = SimpleNamespace(is_closing_or_closed=lambda: False)
+    updater = SensorUpdater(owner)
+
+    class _FakeLock:
+        def locked(self) -> bool:
+            return True
+
+        def release(self) -> None:
+            raise RuntimeError("cannot release un-acquired lock")
+
+    updater._ros_info_update_lock = _FakeLock()
+
+    updater._release_ros_info_update_lock()  # release error swallowed
+
+
+def test_start_auto_update_skips_when_thread_alive(monkeypatch: pytest.MonkeyPatch) -> None:
+    owner = SimpleNamespace(is_closing_or_closed=lambda: False)
+    updater = SensorUpdater(owner)
+    created: list[Any] = []
+    monkeypatch.setattr(sensor_updater.threading, "Thread", lambda **kw: created.append(kw) or _AliveThread())
+
+    updater.start_auto_update()
+    updater.start_auto_update()
+
+    assert len(created) == 1
+
+
+def test_close_clears_callbacks(monkeypatch: pytest.MonkeyPatch) -> None:
+    owner = SimpleNamespace(is_closing_or_closed=lambda: False)
+    updater = SensorUpdater(owner)
+    updater.register_callback(lambda data: None)
+    monkeypatch.setattr(sensor_updater, "_log_info", lambda msg: None)
+
+    updater.close()
+
+    with updater._callback_lock:
+        assert updater._status_callbacks == []

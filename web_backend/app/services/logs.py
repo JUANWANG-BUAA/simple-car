@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import deque
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 
@@ -29,13 +29,18 @@ class LogService:
             if len(parts) >= 2:
                 session = parts[-3] if len(parts) >= 3 else parts[0]
                 module = parts[-2]
+                try:
+                    size = log_file.stat().st_size
+                except OSError:
+                    # 日志文件可能在遍历期间被轮转/删除，单文件失败不应拖垮整个列表
+                    continue
                 files.append(
                     {
                         "session": session,
                         "module": module,
                         "file": log_file.name,
                         "path": str(rel_path).replace("\\", "/"),
-                        "size": log_file.stat().st_size,
+                        "size": size,
                     }
                 )
 
@@ -53,7 +58,8 @@ class LogService:
 
         try:
             rel_path = Path(path)
-            if rel_path.is_absolute():
+            # Windows 风格绝对路径在任何宿主平台上一致拦截
+            if rel_path.is_absolute() or PureWindowsPath(path).is_absolute():
                 return ["Error: Absolute paths are not allowed"]
         except Exception as e:
             return [f"Error: Invalid path format - {e}"]
@@ -74,7 +80,8 @@ class LogService:
 
         try:
             safe_lines = max(1, min(int(lines), 5000))
-            safe_offset = max(0, int(offset_from_tail))
+            # offset 上限防止超大窗口把整个文件读入内存
+            safe_offset = max(0, min(int(offset_from_tail), 100_000))
             window = safe_lines + safe_offset
             result = deque(maxlen=window)
             with open(full_path, "r", encoding="utf-8") as f:

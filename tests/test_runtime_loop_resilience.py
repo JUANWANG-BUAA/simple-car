@@ -13,7 +13,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from chassis.controller import ChassisController
 from damiao.controller import MotorController
-from lift.config import CanId
 from lift.controller import LiftController
 from sensor.system_monitor import get_system_resources
 

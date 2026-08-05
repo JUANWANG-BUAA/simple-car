@@ -1,5 +1,4 @@
 from __future__ import annotations
-from typing import Any
 """
 Protective tests for DRY refactoring safety.
 
@@ -15,10 +14,12 @@ Covers:
   - Context manager protocol (__enter__ / __exit__)
 """
 
+import platform
 import pytest
 import threading
-import platform
-import time
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import Mock, patch
 
 
 # ============================================================================
@@ -93,22 +94,32 @@ class TestChassisSingletonLifecycle:
         from chassis import _ChassisSingleton
         cls = type('_TestCopy', (_ChassisSingleton,), {'_instance': None})
         assert cls._instance is None
+        # _get_instance 缓存实例、close 清空引用，构成完整生命周期契约
+        inst = cls._get_instance()
+        assert cls._instance is inst
+        cls.close()
+        assert cls._instance is None
 
     def test_configure_before_init_does_not_raise(self) -> None:
         from chassis import configure_chassis_runtime
         from chassis import _ChassisSingleton
-        # Reset to allow config
         _ChassisSingleton._instance = None
         try:
             configure_chassis_runtime(force_simulation=True, auto_sim_fallback=False)
+            assert _ChassisSingleton._force_simulation is True
+            assert _ChassisSingleton._auto_sim_fallback is False
         finally:
+            # 恢复默认运行时策略，避免污染会话内后续测试
             _ChassisSingleton._instance = None
+            _ChassisSingleton._force_simulation = None
+            _ChassisSingleton._auto_sim_fallback = True
 
     def test_set_logger_before_init(self) -> None:
         from chassis import set_chassis_logger, _ChassisSingleton
         _ChassisSingleton._instance = None
         try:
             set_chassis_logger(None)  # Should not crash
+            assert _ChassisSingleton._logger is None
         finally:
             _ChassisSingleton._instance = None
 
@@ -117,6 +128,7 @@ class TestChassisSingletonLifecycle:
         _ChassisSingleton._instance = None
         _ChassisSingleton.close()
         _ChassisSingleton.close()  # Second close should not raise
+        assert _ChassisSingleton._instance is None
 
 
 class TestDamiaoSingletonLifecycle:
@@ -127,14 +139,20 @@ class TestDamiaoSingletonLifecycle:
         _MotorsSingleton._instance = None
         try:
             configure_damiao_runtime(force_simulation=True, auto_sim_fallback=False)
+            assert _MotorsSingleton._force_simulation is True
+            assert _MotorsSingleton._auto_sim_fallback is False
         finally:
+            # 恢复默认运行时策略，避免污染会话内后续测试
             _MotorsSingleton._instance = None
+            _MotorsSingleton._force_simulation = None
+            _MotorsSingleton._auto_sim_fallback = True
 
     def test_set_logger_before_init(self) -> None:
         from damiao import set_damiao_logger, _MotorsSingleton
         _MotorsSingleton._instance = None
         try:
             set_damiao_logger(None)
+            assert _MotorsSingleton._logger is None
         finally:
             _MotorsSingleton._instance = None
 
@@ -143,6 +161,7 @@ class TestDamiaoSingletonLifecycle:
         _MotorsSingleton._instance = None
         _MotorsSingleton.close()
         _MotorsSingleton.close()
+        assert _MotorsSingleton._instance is None
 
 
 class TestLiftSingletonLifecycle:
@@ -153,14 +172,20 @@ class TestLiftSingletonLifecycle:
         _LiftSingleton._instance = None
         try:
             configure_lift_runtime(force_simulation=True, auto_sim_fallback=False)
+            assert _LiftSingleton._force_simulation is True
+            assert _LiftSingleton._auto_sim_fallback is False
         finally:
+            # 恢复默认运行时策略，避免污染会话内后续测试
             _LiftSingleton._instance = None
+            _LiftSingleton._force_simulation = None
+            _LiftSingleton._auto_sim_fallback = True
 
     def test_set_logger_before_init(self) -> None:
         from lift import set_lift_logger, _LiftSingleton
         _LiftSingleton._instance = None
         try:
             set_lift_logger(None)
+            assert _LiftSingleton._logger is None
         finally:
             _LiftSingleton._instance = None
 
@@ -169,6 +194,7 @@ class TestLiftSingletonLifecycle:
         _LiftSingleton._instance = None
         _LiftSingleton.close()
         _LiftSingleton.close()
+        assert _LiftSingleton._instance is None
 
 
 # ============================================================================
@@ -468,3 +494,133 @@ class TestCanErrorRecovery:
             assert hasattr(ctrl, '_last_recv_error_log')
         finally:
             ctrl.close()
+
+
+# ============================================================================
+# base.HardwareSingleton / RepeatedLogLimiter direct unit tests
+# ============================================================================
+
+class TestHardwareSingletonBase:
+    """Direct coverage of base.HardwareSingleton edge paths."""
+
+    def test_create_controller_raises_not_implemented(self) -> None:
+        from base import HardwareSingleton
+        with pytest.raises(NotImplementedError):
+            HardwareSingleton._create_controller(True)
+
+    def test_set_logger_updates_existing_instance(self) -> None:
+        from base import HardwareSingleton
+
+        class Demo(HardwareSingleton):
+            _instance = None
+            _lock = threading.Lock()
+            _logger = None
+
+            @classmethod
+            def _create_controller(cls, simulation: bool) -> Any:
+                return SimpleNamespace(log=None, close=lambda: None)
+
+        try:
+            inst = Demo._get_instance()
+            Demo.set_logger("custom-logger")
+            assert Demo._logger == "custom-logger"
+            assert inst.log == "custom-logger"
+        finally:
+            Demo.close()
+
+    def test_configure_after_init_raises(self) -> None:
+        from base import HardwareSingleton
+
+        class Demo(HardwareSingleton):
+            _instance = None
+            _lock = threading.Lock()
+            _force_simulation = None
+            _auto_sim_fallback = True
+
+            @classmethod
+            def _create_controller(cls, simulation: bool) -> Any:
+                return SimpleNamespace(close=lambda: None)
+
+        try:
+            Demo._get_instance()
+            with pytest.raises(RuntimeError, match="after initialization"):
+                Demo.configure_runtime(force_simulation=True, auto_sim_fallback=False)
+        finally:
+            Demo.close()
+
+    def test_close_clears_instance_even_if_close_raises(self) -> None:
+        from base import HardwareSingleton
+
+        class Boom:
+            def close(self) -> None:
+                raise RuntimeError("close boom")
+
+        class Demo(HardwareSingleton):
+            _instance = None
+            _lock = threading.Lock()
+
+            @classmethod
+            def _create_controller(cls, simulation: bool) -> Any:
+                return Boom()
+
+        Demo._get_instance()
+        with pytest.raises(RuntimeError, match="close boom"):
+            Demo.close()
+        # 即使 close() 抛异常，实例引用也必须被清空（base.py 的 finally 语义）
+        assert Demo._instance is None
+
+
+class TestRepeatedLogLimiter:
+    """RepeatedLogLimiter interval-elapsed / key-change paths."""
+
+    def test_check_returns_suppressed_count_after_interval(self) -> None:
+        from base import RepeatedLogLimiter
+        limiter = RepeatedLogLimiter(interval=0.01)
+        with patch("base.time.monotonic", side_effect=[100.0, 100.0, 101.0, 101.0]):
+            assert limiter.check("name", "key1") == (True, 0)      # 新 key → 首次必打
+            assert limiter.check("name", "key1") == (False, 0)     # 间隔内 → 抑制
+            assert limiter.check("name", "key1") == (True, 1)      # 间隔已过 → 带抑制计数
+            assert limiter.check("name", "key2") == (True, 0)      # key 变化 → 新槽
+
+
+# ============================================================================
+# can_utils direct unit tests
+# ============================================================================
+
+class TestThrottleErrorLog:
+    """throttle_error_log 节流分支."""
+
+    def test_logs_when_interval_elapsed(self) -> None:
+        from can_utils import throttle_error_log
+        log = Mock()
+        with patch("can_utils.time.time", return_value=200.0):
+            updated = throttle_error_log(log, 199.0, "boom")
+        assert updated == 200.0
+        log.warning.assert_called_once_with("boom")
+
+    def test_skips_log_when_interval_not_elapsed(self) -> None:
+        from can_utils import throttle_error_log
+        log = Mock()
+        with patch("can_utils.time.time", return_value=100.0):
+            updated = throttle_error_log(log, 99.9, "boom")
+        assert updated == 99.9
+        log.warning.assert_not_called()
+
+
+class TestSendFrameFailure:
+    """send_can_frame 发送失败 / 仿真模式分支."""
+
+    def test_send_frame_returns_false_on_bus_error(self) -> None:
+        from can_utils import send_can_frame
+        bus = Mock()
+        bus.send = Mock(side_effect=RuntimeError("send failed"))
+        log = Mock()
+        assert send_can_frame(bus, log, 0x100, [1, 2, 3]) is False
+        log.error.assert_called_once()
+        log.can_tx.assert_called_once()
+
+    def test_send_frame_simulation_returns_true(self) -> None:
+        from can_utils import send_can_frame
+        log = Mock()
+        assert send_can_frame(None, log, 0x100, [1, 2, 3]) is True
+        assert log.can_tx.call_count == 1

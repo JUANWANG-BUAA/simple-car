@@ -1,0 +1,28 @@
+# Coverage configuration for SimpleCar.
+# Consumed by pytest-cov (see requirements-dev.txt) and the `coverage` CLI.
+# Baseline report: docs/COVERAGE_BASELINE.md
+#
+# Run with:
+#   python -m pytest tests -q --cov=chassis --cov=damiao --cov=lift \
+#       --cov=sensor --cov=web_backend --cov=orchestrator --cov=log \
+#       --cov=base.py --cov=can_utils.py --cov-report=term-missing
+
+[run]
+# Exclude non-shipping code and generated/build output from coverage
+# measurement. Patterns with a leading wildcard match anywhere in the tree.
+omit =
+    */tests/*
+    */web_frontend/*
+    */web_backend/app/static/*
+    */damiao-rust/*
+    */ros_bridge_py2/*
+    */ros_dummy/*
+    */log_file/*
+    */build/*
+    */analysis/*
+    */tools/*
+    */skills/*
+    */.venv/*
+    */venv/*
+    */__pycache__/*
+    */*.egg-info/*

@@ -11,14 +11,14 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from pathlib import Path
 from types import TracebackType
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 from chassis import chassis, Gear
 from damiao import motors
 from lift import lift, mm_to_pulse
 from log import ModuleInterface
 from base import BaseDummyLog
-from web_backend.app.services.sequence_validation import (
+from .sequence_validation import (
     normalize_sequence_filename,
     validate_and_normalize_sequence_data,
 )
@@ -94,6 +94,7 @@ class Orchestrator:
         sequence_file: str | None = None,
         logger: ModuleInterface | None = None,
     ) -> None:
+        """Initialize the orchestrator, optionally loading a sequence file."""
         self.timeline: list[Point] = []
         self._running: bool = False
         self._stopped: threading.Event = threading.Event()
@@ -113,44 +114,42 @@ class Orchestrator:
 
     def start(self) -> bool:
         """Check hardware enable status (call before ``run()``)."""
-        if self.log:
-            self.log.info("Checking hardware status...")
+        self.log.info("Checking hardware status...")
 
         gimbal_enabled = motors.is_enabled()
         lift_enabled = lift.is_enabled()
 
-        if self.log:
-            self.log.info(
-                f"Gimbal enabled: {gimbal_enabled}, Lift enabled: {lift_enabled}"
-            )
+        self.log.info(
+            f"Gimbal enabled: {gimbal_enabled}, Lift enabled: {lift_enabled}"
+        )
 
         if not gimbal_enabled:
-            if self.log:
-                self.log.warning(
-                    "Gimbal not enabled! Please enable before running sequence."
-                )
+            self.log.warning(
+                "Gimbal not enabled! Please enable before running sequence."
+            )
 
         if not lift_enabled:
-            if self.log:
-                self.log.warning(
-                    "Lift not enabled! Please enable before running sequence."
-                )
+            self.log.warning(
+                "Lift not enabled! Please enable before running sequence."
+            )
 
         return gimbal_enabled and lift_enabled
 
     def stop(self) -> None:
-        """Emergency stop all motion."""
+        """Emergency stop all motion.
+
+        ``_running`` is intentionally left untouched: it is only reset in
+        ``run()``'s finally block, so a second ``run()`` is rejected while the
+        previous one is still winding down (closes the stop->run race window).
+        """
         self._stopped.set()
-        self._running = False
         self._stop_all_motion()
 
-        if self.log:
-            self.log.info("Orchestrator stopped")
+        self.log.info("Orchestrator stopped")
 
     def _stop_all_motion(self) -> None:
         """Stop all motion subsystems controlled by the orchestrator."""
-        if self.log:
-            self.log.info("Stopping all motion subsystems (chassis, gimbal, lift)...")
+        self.log.info("Stopping all motion subsystems (chassis, gimbal, lift)...")
         stop_actions = (
             ("chassis", chassis.stop),
             ("motors", motors.stop),
@@ -160,14 +159,12 @@ class Orchestrator:
             try:
                 action()
             except Exception as e:
-                if self.log:
-                    self.log.warning(f"Failed to stop {name}: {e}")
+                self.log.warning(f"Failed to stop {name}: {e}")
 
     def close(self) -> None:
         """Close the orchestrator."""
         self.stop()
-        if self.log:
-            self.log.info("Orchestrator closed (hardware remains active)")
+        self.log.info("Orchestrator closed (hardware remains active)")
 
     def _wait(self, wait_time: float) -> None:
         """Wait for the specified time, respecting stop signals."""
@@ -204,8 +201,7 @@ class Orchestrator:
                 )
             )
 
-        if self.log:
-            self.log.info(f"Loaded {len(self.timeline)} points from {path}")
+        self.log.info(f"Loaded {len(self.timeline)} points from {path}")
 
         return self
 
@@ -253,47 +249,45 @@ class Orchestrator:
         """
         if not self.timeline:
             msg = "No sequence loaded"
-            if self.log:
-                self.log.warning(msg)
+            self.log.warning(msg)
             return {"status": "error", "message": msg}
 
         if self._running:
             msg = "Sequence already running"
-            if self.log:
-                self.log.warning(msg)
+            self.log.warning(msg)
             return {"status": "error", "message": msg}
 
-        self._running = True
         self._stopped.clear()
+        self._running = True
+        if self._stopped.is_set():
+            # stop() 恰好在启动竞态窗口内被调用：不执行任何动作，直接返回停止状态
+            self._running = False
+            msg = "Sequence stopped before execution started"
+            self.log.info(msg)
+            return {"status": "stopped", "message": msg}
 
-        if self.log:
-            self.log.info(f"Starting sequence: {len(self.timeline)} points")
+        self.log.info(f"Starting sequence: {len(self.timeline)} points")
 
         try:
             result = self._position_to_first_point()
             if result is not None:
-                self._running = False
                 return result
 
             self._execute_timeline_loop()
 
         except Exception as e:
-            if self.log:
-                self.log.error(f"Sequence error: {e}")
-            self._running = False
+            self.log.error(f"Sequence error: {e}")
             return {"status": "error", "message": str(e)}
 
         finally:
             try:
                 chassis.stop()
             except Exception as e:
-                if self.log:
-                    self.log.warning(f"Failed to stop chassis in finally block: {e}")
+                self.log.warning(f"Failed to stop chassis in finally block: {e}")
             self._running = False
 
         status = "stopped" if self._stopped.is_set() else "completed"
-        if self.log:
-            self.log.info(f"Sequence {status}")
+        self.log.info(f"Sequence {status}")
         return {"status": status, "message": f"Sequence {status}"}
 
     def _position_to_first_point(self) -> dict[str, Any] | None:
@@ -302,8 +296,7 @@ class Orchestrator:
         Returns ``None`` on success, or an error dict on failure.
         """
         first_point = self.timeline[0]
-        if self.log:
-            self.log.info("Moving to initial position (t=0)...")
+        self.log.info("Moving to initial position (t=0)...")
 
         current_gimbal = self._normalize_gimbal_positions(motors.get_all_pos())
         current_lift = lift.get_position()
@@ -322,30 +315,32 @@ class Orchestrator:
             for future, name in futures.items():
                 try:
                     if future.result() is False:
-                        if self.log:
-                            self.log.error(
-                                f"{name} failed to reach initial position within timeout"
+                        if self._stopped.is_set():
+                            # 用户主动停止导致的 False 不算定位超时，走正常停止路径
+                            self.log.info(
+                                f"Sequence stopped during {name} initial positioning"
                             )
+                            return {"status": "stopped", "message": "Sequence stopped"}
+                        self.log.error(
+                            f"{name} failed to reach initial position within timeout"
+                        )
                         return {
                             "status": "error",
                             "message": f"{name} initial positioning timeout",
                         }
                 except Exception as e:
-                    if self.log:
-                        self.log.error(
-                            f"{name} error during initial positioning: {e}"
-                        )
+                    self.log.error(
+                        f"{name} error during initial positioning: {e}"
+                    )
                     return {"status": "error", "message": str(e)}
 
         if self._stopped.is_set():
-            if self.log:
-                self.log.info("Sequence stopped during initial positioning")
+            self.log.info("Sequence stopped during initial positioning")
             return {"status": "stopped", "message": "Sequence stopped"}
 
-        if self.log:
-            self.log.info(
-                "Initial position reached. Starting timeline execution..."
-            )
+        self.log.info(
+            "Initial position reached. Starting timeline execution..."
+        )
         return None
 
     @staticmethod
@@ -379,75 +374,75 @@ class Orchestrator:
         }
         prev_lift_pos = mm_to_pulse(first_point.height)
 
-        for i, point in enumerate(self.timeline):
-            if self._stopped.is_set():
-                if self.log:
+        # 整个 run 复用同一个线程池，避免每个时间点重复创建/销毁 3 个线程
+        with ThreadPoolExecutor(
+            max_workers=3, thread_name_prefix="sequence-exec"
+        ) as executor:
+            for i, point in enumerate(self.timeline):
+                if self._stopped.is_set():
                     self.log.info("Sequence stopped by user")
-                break
+                    break
 
-            if i == 0:
-                if self.log:
+                if i == 0:
                     self.log.info(
                         f"Point 1/{len(self.timeline)}: t=0s (initial position)"
                     )
-                continue
+                    continue
 
-            prev_point = self.timeline[i - 1]
-            target_time = point.time
-            duration = target_time - prev_point.time
+                prev_point = self.timeline[i - 1]
+                target_time = point.time
+                duration = target_time - prev_point.time
 
-            elapsed = time.time() - start_time
-            wait_time = target_time - duration - elapsed
-            if wait_time > 0:
-                if self.log:
+                elapsed = time.time() - start_time
+                wait_time = target_time - duration - elapsed
+                if wait_time > 0:
                     self.log.info(
                         f"Wait {wait_time:.1f}s before moving to t={point.time}s"
                     )
-                self._wait(wait_time)
+                    self._wait(wait_time)
 
-            if self._stopped.is_set():
-                break
+                if self._stopped.is_set():
+                    break
 
-            if self.log:
                 self.log.info(
                     f"Point {i + 1}/{len(self.timeline)}: t={point.time}s, duration={duration:.1f}s"
                 )
 
-            gimbal_speeds = self._calc_gimbal_speeds(
-                prev_gimbal_pos, point, duration
-            )
-            lift_speed_param = self._calc_lift_speed(prev_lift_pos, point, duration)
+                gimbal_speeds = self._calc_gimbal_speeds(
+                    prev_gimbal_pos, point, duration
+                )
+                lift_speed_param = self._calc_lift_speed(prev_lift_pos, point, duration)
 
-            with ThreadPoolExecutor(3) as executor:
-                car_future = executor.submit(
-                    self._send_car_command, prev_point, duration
-                )
-                gimbal_future = executor.submit(
-                    self._send_gimbal_command, point, gimbal_speeds
-                )
-                lift_future = executor.submit(
-                    self._send_lift_command, point, lift_speed_param
-                )
-                _done, not_done = wait(
-                    [car_future, gimbal_future, lift_future],
-                    timeout=max(duration * 2, 10.0),
-                )
+                # 车辆按"区间起始态保持"模型执行：在 [t_{i-1}, t_i) 内保持上一个点的车状态
+                # （末点无后续区间，车状态由 run() 的 finally 统一停车收尾）。
+                # 注意不要改成 point——那会让车辆在 t=0 就跳变到下一时间点的状态。
+                futures = [
+                    executor.submit(self._send_car_command, prev_point, duration),
+                    executor.submit(self._send_gimbal_command, point, gimbal_speeds),
+                    executor.submit(self._send_lift_command, point, lift_speed_param),
+                ]
+                _done, not_done = wait(futures, timeout=max(duration * 2, 10.0))
                 if not_done:
-                    if self.log:
+                    # 超时只告警；随后逐个取回结果时仍会阻塞等超时任务收尾，
+                    # 保持旧语义"下一拍命令不重叠"，并让线程池不再吞掉任务异常
+                    self.log.warning(
+                        f"Timeout waiting for futures at t={point.time}s"
+                    )
+                for future in futures:
+                    try:
+                        future.result()
+                    except Exception as e:
                         self.log.warning(
-                            f"Timeout waiting for futures at t={point.time}s"
+                            f"Command error at t={point.time}s: {e}"
                         )
-                    for f in not_done:
-                        f.cancel()
 
-            prev_gimbal_pos = {
-                "yaw": point.yaw,
-                "pitch": point.pitch,
-                "roll": point.roll,
-            }
-            prev_lift_pos = mm_to_pulse(point.height)
+                prev_gimbal_pos = {
+                    "yaw": point.yaw,
+                    "pitch": point.pitch,
+                    "roll": point.roll,
+                }
+                prev_lift_pos = mm_to_pulse(point.height)
 
-            if self.log:
                 self.log.info(f"Completed point {i + 1} at t={point.time}s")
 
     def _calc_gimbal_speeds(
@@ -475,8 +470,8 @@ class Orchestrator:
         distance = abs(target - start_pos)
 
         if duration > 0:
-            # speed_param * 100 = actual speed (pps)
-            speed_param = int(distance / (duration * 100))
+            # speed_param * 100 = actual speed (pps)；向上取整避免开环速度偏小
+            speed_param = math.ceil(distance / (duration * 100))
         else:
             speed_param = 1000
 
@@ -488,14 +483,19 @@ class Orchestrator:
 
     def _send_car_command(self, point: Point, duration: float) -> None:
         """Send car command (open-loop)."""
+        if point.car_direction == "stop":
+            # "stop" 方向表示本拍车辆保持停止，不能像 "backward" 那样换算成倒挡指令
+            self.log.info("[Car] Command: stop (held during the point duration)")
+            chassis.stop()
+            return
+
         speed = (
             point.car_speed if point.car_direction == "forward" else -point.car_speed
         )
 
-        if self.log:
-            self.log.info(
-                f"[Car] Command: speed={speed:.2f}m/s, steering={point.car_steering}°, duration={duration:.2f}s"
-            )
+        self.log.info(
+            f"[Car] Command: speed={speed:.2f}m/s, steering={point.car_steering}°, duration={duration:.2f}s"
+        )
 
         start = time.time()
         while time.time() - start < duration:
@@ -505,15 +505,15 @@ class Orchestrator:
             chassis.move(gear, abs(speed), point.car_steering)
             time.sleep(0.01)
 
-        if self.log:
-            self.log.info(f"[Car] Command completed: speed={speed:.2f}m/s for {duration:.2f}s")
+        self.log.info(
+            f"[Car] Command completed: speed={speed:.2f}m/s for {duration:.2f}s"
+        )
 
     def _send_gimbal_command(self, point: Point, speeds: dict[str, float]) -> None:
         """Send gimbal command (open-loop)."""
         targets = {"yaw": point.yaw, "pitch": point.pitch, "roll": point.roll}
 
-        if self.log:
-            self.log.info(f"[Gimbal] Command: targets={targets}, speeds={speeds}")
+        self.log.info(f"[Gimbal] Command: targets={targets}, speeds={speeds}")
 
         for axis, target_val in targets.items():
             motors.set_pos(axis, target_val, velocity=speeds[axis])
@@ -522,24 +522,21 @@ class Orchestrator:
         """Send lift command (open-loop)."""
         target = mm_to_pulse(point.height)
 
-        if self.log:
-            self.log.info(
-                f"[Lift] Command: target={point.height:.1f}mm ({target} pulses), speed_param={speed_param}"
-            )
+        self.log.info(
+            f"[Lift] Command: target={point.height:.1f}mm ({target} pulses), speed_param={speed_param}"
+        )
 
         lift.move_to(target, speed=speed_param)
 
     def _move_car_to_target(self, point: Point, timeout: float = 2.0) -> bool:
         """Car initial positioning (sets initial state, no actual motion)."""
-        if self.log:
-            self.log.info(
-                f"[Car] Initial position: speed={point.car_speed:.2f}m/s (will start at t=0)"
-            )
+        self.log.info(
+            f"[Car] Initial position: speed={point.car_speed:.2f}m/s (will start at t=0)"
+        )
 
         chassis.stop()
 
-        if self.log:
-            self.log.info("[Car] Initial position ready (stopped, waiting for t=0)")
+        self.log.info("[Car] Initial position ready (stopped, waiting for t=0)")
         return True
 
     def _move_gimbal_to_target(
@@ -550,8 +547,7 @@ class Orchestrator:
         start_pos = self._normalize_gimbal_positions(start_pos)
         start = time.time()
 
-        if self.log:
-            self.log.info(f"[Gimbal] Initial move: {start_pos} -> {targets}")
+        self.log.info(f"[Gimbal] Initial move: {start_pos} -> {targets}")
 
         while True:
             if self._stopped.is_set():
@@ -563,15 +559,14 @@ class Orchestrator:
             done = False
             if all(currents[axis] is not None for axis in targets):
                 errors = {
-                    axis: targets[axis] - float(currents[axis]) for axis in targets
+                    axis: targets[axis] - cast(float, currents[axis]) for axis in targets
                 }
                 done = all(
                     abs(errors[axis]) < self.THRESHOLD_GIMBAL for axis in targets
                 )
             if done:
-                if self.log:
-                    finals = self._normalize_gimbal_positions(motors.get_all_pos())
-                    self.log.info(f"[Gimbal] Initial position reached: {finals}")
+                finals = self._normalize_gimbal_positions(motors.get_all_pos())
+                self.log.info(f"[Gimbal] Initial position reached: {finals}")
                 return True
 
             if elapsed >= timeout:
@@ -593,11 +588,12 @@ class Orchestrator:
         target = mm_to_pulse(point.height)
         start = time.time()
 
-        if self.log:
-            self.log.info(
-                f"[Lift] Initial move: {start_pos / 1e4:.1f}mm -> {point.height:.1f}mm"
-            )
+        self.log.info(
+            f"[Lift] Initial move: {start_pos / 1e4:.1f}mm -> {point.height:.1f}mm"
+        )
 
+        # 绝对目标只需下发一次（发送失败才重发），避免每拍重发引起驱动器抖动
+        sent = False
         while True:
             if self._stopped.is_set():
                 return False
@@ -607,11 +603,10 @@ class Orchestrator:
             error = target - current
 
             if abs(error) < self.THRESHOLD_LIFT:
-                if self.log:
-                    final = lift.get_position()
-                    self.log.info(
-                        f"[Lift] Initial position reached: {final / 1e6:.3f}m"
-                    )
+                final = lift.get_position()
+                self.log.info(
+                    f"[Lift] Initial position reached: {final / 1e6:.3f}m"
+                )
                 return True
 
             if elapsed >= timeout:
@@ -621,7 +616,8 @@ class Orchestrator:
                 )
                 return False
 
-            lift.move_to(target, speed=1000)
+            if not sent:
+                sent = lift.move_to(target, speed=1000)
             time.sleep(0.05)
 
     def __enter__(self) -> Orchestrator:

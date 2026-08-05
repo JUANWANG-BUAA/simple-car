@@ -5,7 +5,7 @@ import time
 import threading
 import platform
 from typing import Any
-from can import Bus, Message
+from can import BusABC, Message
 from base import BaseDummyLog, RepeatedLogLimiter
 from can_utils import init_can_with_fallback, send_can_frame, throttle_error_log
 
@@ -25,19 +25,6 @@ class _DummyLog(BaseDummyLog):
 
     def __init__(self) -> None:
         super().__init__("[Lift]")
-
-    def state(self, **kwargs: Any) -> None:
-        if "target_pos" in kwargs:
-            print(
-                f"{self.GREEN}{self._prefix} Position reached: "
-                f"{kwargs['target_pos'] / 1000000:.3f}m "
-                f"({kwargs['target_pos']} pulses){self.RESET}"
-            )
-        elif "position" in kwargs:
-            print(
-                f"{self.BLUE}{self._prefix} Pos: {kwargs['position'] / 1000000:.3f}m "
-                f"Speed: {kwargs.get('speed', 0)} pps{self.RESET}"
-            )
 
 
 class LiftController:
@@ -69,6 +56,8 @@ class LiftController:
         self._position: int = 0
         self._target_position: int = 0
         self._speed: int = 0
+        # 驱动器会驻留上次下发的速度；记录上次实际发送成功的速度值，避免漏发/重发
+        self._last_sent_speed: int | None = None
 
         self._enabled: bool = False
 
@@ -81,7 +70,7 @@ class LiftController:
             else bool(simulation)
         )
 
-        self.bus: Bus | None
+        self.bus: BusABC | None
         if self.simulation:
             self.bus = None
             self._running.set()
@@ -105,24 +94,35 @@ class LiftController:
 
         self._init_driver()
 
-    def _init_driver(self) -> None:
+    def _init_driver(self) -> bool:
+        """Send mode init frames and the default speed frame.
+
+        Returns:
+            ``True`` only if every init/speed frame was sent successfully.
+        """
         init_frames = (
             SDOCommands.INIT_ABSOLUTE
             if self.mode == ControlMode.ABSOLUTE
             else SDOCommands.INIT_RELATIVE
         )
 
+        ok = True
         for frame in init_frames:
-            self._send_frame(CanId.TX_SDO_ID, frame)
+            ok = self._send_frame(CanId.TX_SDO_ID, frame) and ok
             time.sleep(ControlParams.INIT_FRAME_DELAY)
 
-        self._send_speed_frame(self.default_speed)
+        if self._send_speed_frame(self.default_speed):
+            self._last_sent_speed = self.default_speed
+        else:
+            ok = False
         time.sleep(ControlParams.INIT_FRAME_DELAY)
 
+        # 使能状态必须反映初始化帧的实际发送结果：发送失败时不能谎称已使能
         with self._lock:
-            self._enabled = True
+            self._enabled = ok
 
         self.log.info(f"Initialized (mode={'ABS' if self.mode else 'REL'})")
+        return ok
 
     def _build_speed_frame(self, speed: int) -> list[int]:
         speed = max(ControlParams.SPEED_MIN, min(ControlParams.SPEED_MAX, speed))
@@ -189,8 +189,9 @@ class LiftController:
         stop_ok = bool(self.stop())
         steps.append({"name": "stop", "success": stop_ok})
 
-        self._init_driver()
-        steps.append({"name": "init_driver", "success": True})
+        # 初始化帧发送失败必须反映到步骤结果，不能硬编码 True
+        init_ok = bool(self._init_driver())
+        steps.append({"name": "init_driver", "success": init_ok})
 
         position = self.query()
         query_ok = position is not None
@@ -232,8 +233,9 @@ class LiftController:
         self._start_runtime_thread()
         steps.append({"name": "start_feedback_thread", "success": True})
 
-        self._init_driver()
-        steps.append({"name": "init_driver", "success": True})
+        # 初始化帧发送失败必须反映到步骤结果，不能硬编码 True
+        init_ok = bool(self._init_driver())
+        steps.append({"name": "init_driver", "success": init_ok})
 
         position = self.query()
         query_ok = position is not None
@@ -388,10 +390,18 @@ class LiftController:
             return self._position
 
     def up(self, distance: int = 100000, speed: int | None = None) -> bool:
+        """Move up by ``distance`` pulses.
+
+        Returns:
+            ``True`` only if every frame involved (speed + move) was sent.
+            ``False`` for non-positive distance, disabled driver, or send failure.
+        """
         if not self._ensure_motion_enabled("move up"):
             return False
 
-        distance = max(ControlParams.DISTANCE_MIN, distance)
+        if distance <= 0:
+            self.log.error(f"Up distance must be positive, got {distance}")
+            return False
         speed = speed if speed else self.default_speed
 
         start_pos = self.query()
@@ -405,27 +415,40 @@ class LiftController:
         with self._lock:
             self._target_position = target
 
-        if speed != self.default_speed:
-            self._send_speed_frame(speed)
+        ok = True
+        # 仅在本次速度与上次实际下发不同才重发速度帧（驱动器驻留上次速度）
+        if speed != self._last_sent_speed:
+            if self._send_speed_frame(speed):
+                self._last_sent_speed = speed
+            else:
+                ok = False
             time.sleep(0.1)
 
         if self.mode == ControlMode.RELATIVE:
-            self._send_move_frame(distance)
+            ok = self._send_move_frame(distance) and ok
         else:
-            self._send_move_frame(target)
+            ok = self._send_move_frame(target) and ok
 
         if self.simulation:
             if not self._start_sim_motion(target, speed):
                 return False
 
         self.log.info(f"Up: {start_pos} -> {target} (dist: {distance})")
-        return True
+        return ok
 
     def down(self, distance: int = 100000, speed: int | None = None) -> bool:
+        """Move down by ``distance`` pulses.
+
+        Returns:
+            ``True`` only if every frame involved (speed + move) was sent.
+            ``False`` for non-positive distance, disabled driver, or send failure.
+        """
         if not self._ensure_motion_enabled("move down"):
             return False
 
-        distance = max(ControlParams.DISTANCE_MIN, distance)
+        if distance <= 0:
+            self.log.error(f"Down distance must be positive, got {distance}")
+            return False
         speed = speed if speed else self.default_speed
 
         start_pos = self.query()
@@ -439,23 +462,33 @@ class LiftController:
         with self._lock:
             self._target_position = target
 
-        if speed != self.default_speed:
-            self._send_speed_frame(speed)
+        ok = True
+        # 仅在本次速度与上次实际下发不同才重发速度帧（驱动器驻留上次速度）
+        if speed != self._last_sent_speed:
+            if self._send_speed_frame(speed):
+                self._last_sent_speed = speed
+            else:
+                ok = False
             time.sleep(0.1)
 
         if self.mode == ControlMode.RELATIVE:
-            self._send_move_frame(-distance)
+            ok = self._send_move_frame(-distance) and ok
         else:
-            self._send_move_frame(target)
+            ok = self._send_move_frame(target) and ok
 
         if self.simulation:
             if not self._start_sim_motion(target, speed):
                 return False
 
         self.log.info(f"Down: {start_pos} -> {target} (dist: {distance})")
-        return True
+        return ok
 
     def move_to(self, position: int, speed: int | None = None) -> bool:
+        """Move to an absolute ``position`` (pulses).
+
+        Returns:
+            ``True`` only if every frame involved (speed + move) was sent.
+        """
         if self.mode != ControlMode.ABSOLUTE:
             self.log.error("move_to requires absolute mode")
             return False
@@ -473,11 +506,16 @@ class LiftController:
         with self._lock:
             self._target_position = position
 
-        if speed != self.default_speed:
-            self._send_speed_frame(speed)
+        ok = True
+        # 仅在本次速度与上次实际下发不同才重发速度帧（驱动器驻留上次速度）
+        if speed != self._last_sent_speed:
+            if self._send_speed_frame(speed):
+                self._last_sent_speed = speed
+            else:
+                ok = False
             time.sleep(0.1)
 
-        self._send_move_frame(position)
+        ok = self._send_move_frame(position) and ok
 
         if self.simulation:
             if not self._start_sim_motion(position, speed):
@@ -494,13 +532,21 @@ class LiftController:
             self.log.info(
                 f"Move to: {position / 10000:.1f}mm (speed: {speed}){suffix}"
             )
-        return True
+        return ok
 
     def stop(self) -> bool:
+        """Stop and hold the current position.
+
+        Warning: RELATIVE mode has no halt/controlword stop frame defined in
+        ``SDOCommands``, so stop falls back to a "relative move 0" request —
+        the driver may not abort an in-progress segment reliably.
+
+        Returns:
+            ``True`` only if the hold frame and query frame were sent.
+        """
         with self._lock:
             enabled = self._enabled
             current_pos = self._position
-            was_moving = self._speed != 0
             self._speed = 0
             self._target_position = current_pos
 
@@ -509,48 +555,66 @@ class LiftController:
             return False
 
         if self.mode == ControlMode.ABSOLUTE:
-            self._send_move_frame(current_pos)
+            ok = self._send_move_frame(current_pos)
         else:
-            self._send_move_frame(0)
-        self._send_frame(CanId.TX_SDO_ID, SDOCommands.QUERY)
+            # RELATIVE 模式：协议（config.SDOCommands）未定义 controlword halt 停止帧，
+            # 只能发"相对移动 0"请驱动器保持；对进行中的相对段不一定可靠，勿凭空造协议帧
+            ok = self._send_move_frame(0)
+        ok = self._send_frame(CanId.TX_SDO_ID, SDOCommands.QUERY) and ok
         self.log.info("Stopped")
-        return True
+        return ok
 
     def enable(self) -> bool:
-        """Reinitialize driver without closing CAN connection."""
-        self._init_driver()
+        """Reinitialize driver without closing CAN connection.
+
+        Returns:
+            ``True`` only if every init frame was sent successfully.
+        """
+        ok = self._init_driver()
+        # 与 _init_driver 保持一致：发送失败时保持 disabled，避免谎报已使能
         with self._lock:
-            self._enabled = True
+            self._enabled = ok
         self.log.info("Driver enabled (reinitialized)")
-        return True
+        return ok
 
     def disable(self) -> bool:
         """Disable driver (cuts current).
 
         Warning: motor loses holding force, platform may slide down!
         Only use when safe or before system shutdown.
+
+        Returns:
+            ``True`` if the disable frame was sent successfully.
         """
         disable_frame = [0x2B, 0x40, 0x60, 0x00, 0x00, 0x00, 0x00, 0x00]
-        self._send_frame(CanId.TX_SDO_ID, disable_frame)
+        ok = self._send_frame(CanId.TX_SDO_ID, disable_frame)
         with self._lock:
             self._enabled = False
             self._speed = 0
             self._target_position = self._position
         self.log.info("Driver disabled (current off)")
-        return True
+        return ok
 
-    def home(self) -> None:
+    def home(self) -> bool:
+        """Return to position 0.
+
+        Returns:
+            ``True`` when already home or when the homing command was sent.
+        """
         self.log.info("Homing to position 0...")
         if self.mode == ControlMode.ABSOLUTE:
-            self.move_to(0, self.default_speed)
-        else:
-            current = self.query()
-            if current is not None and current > 0:
-                self.down(current, self.default_speed)
-            elif current is None:
-                self.log.error("Cannot home: query failed")
-            else:
-                self.log.info("Already at home position")
+            return self.move_to(0, self.default_speed)
+        current = self.query()
+        if current is None:
+            self.log.error("Cannot home: query failed")
+            return False
+        if current > 0:
+            return self.down(current, self.default_speed)
+        if current < 0:
+            # 支持负位置区间：负位置回零需向上走
+            return self.up(-current, self.default_speed)
+        self.log.info("Already at home position")
+        return True
 
     def get_position(self) -> int:
         with self._lock:

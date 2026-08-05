@@ -15,6 +15,9 @@ import os
 from dataclasses import dataclass
 from typing import Any
 
+# 保留模块级 `xmlrpclib` 别名（测试经 monkeypatch 修改其属性；py2 fallback 兼容）。
+# 声明为 Any：该绑定在 py2 fallback 下由外部模块提供，无法静态解析。
+xmlrpclib: Any
 try:
     import xmlrpc.client as xmlrpclib
 except ImportError:  # pragma: no cover

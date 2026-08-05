@@ -40,11 +40,7 @@ class ControlParams:
     SPEED_MIN: int = 1
     SPEED_MAX: int = 1200
     SPEED_DEFAULT: int = 1000
-    DISTANCE_MIN: int = 10000
-    TOLERANCE_DEFAULT: int = 50
     QUERY_TIMEOUT: float = 1.0
-    MOVE_TIMEOUT: float = 60.0
-    CONTROL_INTERVAL: float = 0.2
     INIT_FRAME_DELAY: float = 0.1
 
 
@@ -57,12 +53,5 @@ class Units:
 
 class PositionLimits:
     """Position limits (negative positions supported)."""
-    MIN_POSITION_MM: int = -500
-    MAX_POSITION_MM: int = 1000
-    HOME_POSITION_MM: int = 0
-
     MIN_POSITION_PULSE: int = -5000000
     MAX_POSITION_PULSE: int = 10000000
-
-    NEGATIVE_RANGE_MM: int = 500
-    TOTAL_RANGE_MM: int = 1500

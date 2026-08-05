@@ -1,0 +1,27 @@
+# Ruff 配置（仅启用"真 bug"类规则，避免全仓格式 churn）。
+#
+# - E9: 语法 / 逻辑级错误（SyntaxError、UndefinedName、AssertionError 等运行时错误类）
+# - F:  pyflakes（未使用 import / 变量、未定义名、死代码、重复定义等）
+#
+# 格式 / 风格类规则（E/W/I/S/C4 等）有意不启用：仓库没有统一格式化历史，
+# 放宽规则以保持既有代码风格，防止引入大规模无意义 diff。
+#
+# 用法：
+#   ruff check .            # 检查
+#   ruff check . --fix      # 自动修复可安全修复项（如 F401 未使用 import）
+
+target-version = "py310"
+line-length = 120
+
+# 这些目录属于其他职责范围（ros 侧车文件、实验 Rust 移植），统一排除，
+# 与 pyrightconfig.json 的 exclude 保持一致。
+exclude = [
+    "ros_bridge_py2",
+    "ros_dummy",
+    "damiao-rust",
+    "web_frontend",
+    "web_backend/app/static",
+]
+
+[lint]
+select = ["E9", "F"]

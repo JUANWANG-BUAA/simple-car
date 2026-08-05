@@ -3,13 +3,9 @@ from __future__ import annotations
 from typing import Any
 
 import asyncio
-import sys
 import unittest
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from web_backend.app.services.sensor_control import SensorControlService  # noqa: E402
+from web_backend.app.services.sensor_control import SensorControlService
 
 
 class _FakeSensorService:

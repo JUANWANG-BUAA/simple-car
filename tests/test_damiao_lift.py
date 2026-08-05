@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 from __future__ import annotations
-from typing import Any
 """
 test_damiao_lift.py - 达妙电机和升降系统联动测试
 """

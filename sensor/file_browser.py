@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
+import time
 from typing import Any
 
 from .utils import _log_warning
@@ -15,8 +16,11 @@ from .utils import _log_warning
 class RecordingFileBrowser:
     """录制文件浏览器"""
 
+    _BAG_FILES_CACHE_TTL_S: float = 5.0
+
     def __init__(self, bag_path: str) -> None:
         self.bag_path: str = bag_path
+        self._bag_files_cache: tuple[float, list[str]] | None = None
 
     def _parse_folder_time(self, folder_name: str) -> tuple[float, str]:
         """从文件夹名解析时间，返回 (timestamp, time_str)"""
@@ -36,17 +40,13 @@ class RecordingFileBrowser:
             folders: list[dict[str, Any]] = []
             for folder in base_path.iterdir():
                 if folder.is_dir() and '_' in folder.name:
-                    try:
-                        _ = folder.stat()
-                        parsed_ts, parsed_str = self._parse_folder_time(folder.name)
-                        folders.append({
-                            'name': folder.name,
-                            'path': str(folder),
-                            'created': parsed_ts,
-                            'created_str': parsed_str
-                        })
-                    except OSError:
-                        continue
+                    parsed_ts, parsed_str = self._parse_folder_time(folder.name)
+                    folders.append({
+                        'name': folder.name,
+                        'path': str(folder),
+                        'created': parsed_ts,
+                        'created_str': parsed_str
+                    })
 
             folders.sort(key=lambda x: x['created'], reverse=True)
             return folders
@@ -131,10 +131,27 @@ class RecordingFileBrowser:
             return f"{size_bytes / (1024 * 1024 * 1024):.2f}G"
 
     def get_bag_files(self) -> list[str]:
-        """获取bag文件列表"""
+        """获取bag文件列表（按修改时间排序取最新，带短TTL缓存避免每拍全树扫描）"""
+        now = time.time()
+        cache = self._bag_files_cache
+        if cache is not None and now - cache[0] < self._BAG_FILES_CACHE_TTL_S:
+            return list(cache[1])
+
+        result: list[str] = []
         try:
             base_path = Path(self.bag_path)
-            files = sorted([f for f in base_path.rglob("*.bag") if f.is_file()])
-            return [str(f) for f in files[-5:]]
+            entries: list[tuple[float, Path]] = []
+            for candidate in base_path.rglob("*.bag"):
+                if not candidate.is_file():
+                    continue
+                try:
+                    entries.append((candidate.stat().st_mtime, candidate))
+                except OSError:
+                    continue
+            entries.sort(key=lambda item: item[0])
+            result = [str(path) for _mtime, path in entries[-5:]]
         except OSError:
-            return []
+            result = []
+
+        self._bag_files_cache = (now, result)
+        return list(result)

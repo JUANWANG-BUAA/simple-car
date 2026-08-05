@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import time
-from typing import Any
 
 from fastapi import WebSocket
 
 from ..core.auth import extract_bearer_token
 from ..core.log_stream import LogStreamBroadcaster
+# Re-export for compat (websocket_commands / websocket import it from here).
+# `as` 别名形式是显式 re-export 标记，避免 ruff F401 误报。
+from ..core.runtime_log import get_backend_logger as get_backend_logger
 
 
 def extract_websocket_token(websocket: WebSocket) -> str | None:
@@ -16,13 +18,6 @@ def extract_websocket_token(websocket: WebSocket) -> str | None:
     if query_token:
         return query_token.strip() or None
     return extract_bearer_token(websocket.headers.get("Authorization"))
-
-
-def get_backend_logger() -> Any | None:
-    """Delay import to avoid circular imports with app.main."""
-    from ..main import get_backend_logger as _get_logger
-
-    return _get_logger()
 
 
 def broadcast_ws_log(log_broadcaster: LogStreamBroadcaster, message: str, msg_type: str = "INFO") -> None:

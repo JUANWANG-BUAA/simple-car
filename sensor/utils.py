@@ -39,9 +39,3 @@ def _log_error(msg: str) -> None:
         _SENSOR_LOGGER.error(msg)
     else:
         print(f"[SENSOR] ERROR: {msg}")
-
-
-def _log_state(**kwargs: Any) -> None:
-    """输出状态日志"""
-    if _SENSOR_LOGGER:
-        _SENSOR_LOGGER.state(**kwargs)

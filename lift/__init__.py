@@ -70,16 +70,19 @@ class _LiftSingleton(HardwareSingleton):
             cls._mode = mode
 
     @classmethod
-    def up(cls, distance: int = 100000, speed: int | None = None) -> None:
-        cls._get_instance().up(distance, speed)
+    def up(cls, distance: int = 100000, speed: int | None = None) -> bool:
+        """Move up by ``distance`` pulses; True if all frames were sent."""
+        return cls._get_instance().up(distance, speed)
 
     @classmethod
-    def down(cls, distance: int = 100000, speed: int | None = None) -> None:
-        cls._get_instance().down(distance, speed)
+    def down(cls, distance: int = 100000, speed: int | None = None) -> bool:
+        """Move down by ``distance`` pulses; True if all frames were sent."""
+        return cls._get_instance().down(distance, speed)
 
     @classmethod
-    def move_to(cls, position: int, speed: int | None = None) -> None:
-        cls._get_instance().move_to(position, speed)
+    def move_to(cls, position: int, speed: int | None = None) -> bool:
+        """Move to absolute ``position`` pulses; True if all frames were sent."""
+        return cls._get_instance().move_to(position, speed)
 
     @classmethod
     def query(cls) -> int | None:
@@ -94,21 +97,26 @@ class _LiftSingleton(HardwareSingleton):
         return cls._get_instance().get_target()
 
     @classmethod
-    def stop(cls) -> None:
-        cls._get_instance().stop()
+    def stop(cls) -> bool:
+        """Stop and hold current position; True if the hold frame was sent."""
+        return cls._get_instance().stop()
 
     @classmethod
-    def enable(cls) -> None:
-        cls._get_instance().enable()
+    def enable(cls) -> bool:
+        """Reinitialize the driver; True if all init frames were sent."""
+        return cls._get_instance().enable()
 
     @classmethod
     def is_enabled(cls) -> bool:
         return cls._get_instance().is_enabled()
 
     @classmethod
-    def disable(cls) -> None:
-        """Disable driver (cuts current). Warning: platform may slide down!"""
-        cls._get_instance().disable()
+    def disable(cls) -> bool:
+        """Disable driver (cuts current). Warning: platform may slide down!
+
+        Returns True if the disable frame was sent successfully.
+        """
+        return cls._get_instance().disable()
 
     @classmethod
     def recover_driver(cls) -> dict[str, Any]:
@@ -119,11 +127,18 @@ class _LiftSingleton(HardwareSingleton):
         return cls._get_instance().recover_bus()
 
     @classmethod
-    def home(cls) -> None:
-        cls._get_instance().home()
+    def home(cls) -> bool:
+        """Return to position 0; True when homing command(s) were sent."""
+        return cls._get_instance().home()
 
     @classmethod
     def close(cls, disable_on_close: bool = True) -> None:
+        """Close the singleton instance.
+
+        ``disable_on_close=True``（默认）在关闭时卸流断电：保护电机避免长时间
+        堵转过热，代价是失去保持力、平台可能下滑——这是调用方选择的已知权衡；
+        若平台带载且断电下滑不可接受，传 False 仅停止运动并保持驱动器使能。
+        """
         with cls._lock:
             if cls._instance:
                 cls._instance.close(disable_on_close=disable_on_close)

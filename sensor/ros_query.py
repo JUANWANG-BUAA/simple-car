@@ -12,7 +12,7 @@ from __future__ import annotations
 import shlex
 import subprocess
 import time
-from typing import Any
+from typing import Any, Callable, cast
 
 from .providers.xmlrpc_query import RosMasterXmlRpcQuery
 from .utils import _log_warning
@@ -30,7 +30,10 @@ class RosQueryManager:
 
     def query_ros_nodes(self) -> list[dict[str, Any]]:
         """Query ROS nodes and their graph relationships."""
-        system_state_getter = getattr(self._xmlrpc, "system_state_map", None)
+        system_state_getter = cast(
+            "Callable[[], dict[str, dict[str, list[str]]]] | None",
+            getattr(self._xmlrpc, "system_state_map", None),
+        )
         system_state = system_state_getter() if callable(system_state_getter) else {}
         if any(system_state.values()):
             node_map = self._build_node_graph(system_state)
@@ -74,8 +77,14 @@ class RosQueryManager:
 
     def query_ros_topics(self) -> list[dict[str, Any]]:
         """Query ROS topics and their current publisher/subscriber sets."""
-        topic_type_getter = getattr(self._xmlrpc, "topic_type_map", None)
-        system_state_getter = getattr(self._xmlrpc, "system_state_map", None)
+        topic_type_getter = cast(
+            "Callable[[], dict[str, str]] | None",
+            getattr(self._xmlrpc, "topic_type_map", None),
+        )
+        system_state_getter = cast(
+            "Callable[[], dict[str, dict[str, list[str]]]] | None",
+            getattr(self._xmlrpc, "system_state_map", None),
+        )
         topic_types = topic_type_getter() if callable(topic_type_getter) else {}
         system_state = system_state_getter() if callable(system_state_getter) else {}
         if topic_types or any(system_state.values()):
@@ -98,20 +107,6 @@ class RosQueryManager:
 
         return self._query_ros_topics_shell()
 
-    def _get_topic_info(self, topic_name: str) -> dict[str, Any] | None:
-        """Get a single topic's type and relationships."""
-        topic_types = self._xmlrpc.topic_type_map()
-        system_state = self._xmlrpc.system_state_map()
-        if topic_types or any(system_state.values()):
-            return {
-                "name": topic_name,
-                "type": topic_types.get(topic_name, "unknown"),
-                "publishers": system_state["publishers"].get(topic_name, []),
-                "subscribers": system_state["subscribers"].get(topic_name, []),
-            }
-
-        return self._get_topic_info_shell(topic_name)
-
     def _query_ros_nodes_shell(self) -> list[dict[str, Any]]:
         try:
             result = subprocess.run(
@@ -130,7 +125,7 @@ class RosQueryManager:
                 if node_info:
                     nodes.append(node_info)
             return nodes
-        except (subprocess.TimeoutExpired, Exception) as exc:
+        except Exception as exc:
             _log_warning(f"Failed to query ROS nodes: {exc}")
             return []
 
@@ -174,7 +169,7 @@ class RosQueryManager:
                 "services": services,
                 "alive": True,
             }
-        except (subprocess.TimeoutExpired, Exception):
+        except Exception:
             return None
 
     def _query_ros_topics_shell(self) -> list[dict[str, Any]]:
@@ -195,7 +190,7 @@ class RosQueryManager:
                 if topic_info:
                     topics.append(topic_info)
             return topics
-        except (subprocess.TimeoutExpired, Exception) as exc:
+        except Exception as exc:
             _log_warning(f"Failed to query ROS topics: {exc}")
             return []
 
@@ -244,15 +239,8 @@ class RosQueryManager:
                 "publishers": publishers,
                 "subscribers": subscribers,
             }
-        except (subprocess.TimeoutExpired, Exception):
+        except Exception:
             return None
-
-    def _filter_relationships(self, relation_map: dict[str, list[str]], node_name: str) -> list[str]:
-        related: list[str] = []
-        for relation_name, node_names in relation_map.items():
-            if node_name in node_names:
-                related.append(relation_name)
-        return related
 
     def _build_node_graph(self, system_state: dict[str, dict[str, list[str]]]) -> dict[str, dict[str, list[str]]]:
         node_map: dict[str, dict[str, list[str]]] = {}

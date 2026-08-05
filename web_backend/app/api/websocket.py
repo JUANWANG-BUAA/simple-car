@@ -69,6 +69,8 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
         broadcast_ws_log(f"Connection error from {client_host}: {e}", "ERROR")
         if logger:
             logger.error(f"WebSocket connection error: {e}")
+        # connect 成功后 setup 失败也必须释放连接表项，避免泄漏
+        await manager.disconnect(websocket)
         return
 
     try:
@@ -221,42 +223,25 @@ register_default_commands(
 async def handle_command(websocket: WebSocket, message: dict[str, Any]) -> None:
     """处理前端命令"""
     cmd_type = message.get("type")
-    data = ensure_data_dict(message.get("data") or {})
-    handler = COMMAND_REGISTRY.get(cmd_type)
+    handler = COMMAND_REGISTRY.get(cmd_type or "")
 
     if handler is None:
         await _send_message(websocket, "error", {"message": f"Unknown command: {cmd_type}"})
         return
 
     try:
+        data = ensure_data_dict(message.get("data") or {})
         await handler(websocket, data)
     except PayloadValidationError as e:
         await _send_message(websocket, "error", {"message": f"Invalid payload: {e}"})
+    except TimeoutError as e:
+        # 超时文案由后端生成（操作名+时长），可安全回传，便于前端提示
+        logger = get_backend_logger()
+        if logger:
+            logger.error(f"Command timed out ({cmd_type}): {e}")
+        await _send_message(websocket, "error", {"message": str(e)})
     except Exception as e:
         logger = get_backend_logger()
         if logger:
-            logger.error(f"Command error ({cmd_type}): {e}")
-        await _send_message(websocket, "error", {"message": str(e)})
-
-
-async def run_sequence_task(sequence_file: str) -> None:
-    """兼容旧测试/旧调用路径的序列后台任务包装。"""
-
-    async def status_callback(update: dict[str, Any]) -> None:
-        await manager.broadcast({
-            "type": "sequence.update",
-            "data": update,
-        })
-
-    try:
-        await hardware.run_sequence(sequence_file, status_callback=status_callback)
-    except Exception as e:
-        await manager.broadcast({
-            "type": "sequence.update",
-            "data": {
-                "status": "error",
-                "error": str(e),
-                "running": False,
-                "file": sequence_file,
-            },
-        })
+            logger.error(f"Command error ({cmd_type}): {type(e).__name__}: {e}")
+        await _send_message(websocket, "error", {"message": "Command failed"})

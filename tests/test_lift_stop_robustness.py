@@ -5,13 +5,11 @@ where frontend mouse events triggered redundant lift.stop commands.
 """
 from typing import Any
 
-import pytest
 import time
 from unittest.mock import Mock, patch
 
 from lift.controller import LiftController
 from lift.enums import ControlMode
-from lift.config import CanId, SDOCommands
 
 
 class TestLiftStopIdempotency:
@@ -71,8 +69,8 @@ class TestLiftMoveToLogging:
     @patch('can_utils.Bus')
     @patch('can_utils.subprocess.run')
     @patch('os.system')
-    def test_move_to_logs_position_and_speed(self, mock_os: Any, mock_sp_run: Any, mock_bus_class: Any, mock_platform: Any) -> None:
-        """move_to() should log target position in mm at INFO level."""
+    def test_move_to_absolute_mode_sets_target(self, mock_os: Any, mock_sp_run: Any, mock_bus_class: Any, mock_platform: Any) -> None:
+        """move_to() in absolute mode should set the target position."""
         mock_bus = Mock()
         mock_bus.send = Mock(return_value=None)
         mock_bus.recv = Mock(return_value=None)

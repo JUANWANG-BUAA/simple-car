@@ -8,10 +8,7 @@ from enum import Enum
 class SensorStatus(Enum):
     """传感器状态"""
     STOPPED = "stopped"
-    STARTING = "starting"
     RUNNING = "running"
-    ERROR = "error"
-    SIMULATION = "simulation"
 
 
 class RecordStatus(Enum):

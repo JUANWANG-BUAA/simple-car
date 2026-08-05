@@ -32,7 +32,6 @@ class LogStreamBroadcaster:
         self._subscribers_lock = threading.Lock()
         self._buffer: deque[str] = deque(maxlen=max_buffer_size)
         self._buffer_lock = threading.Lock()
-        self._original_handlers: dict[str, Any] = {}
         self._initialized = True
         self._enabled = False
 
@@ -40,7 +39,7 @@ class LogStreamBroadcaster:
         self._enabled = True
         import sys
 
-        sys._log_broadcaster = self
+        setattr(sys, "_log_broadcaster", self)
 
     def disable(self) -> None:
         self._enabled = False
@@ -150,11 +149,12 @@ class WebSocketLogHandler:
     async def start(self) -> None:
         self._running = True
         self._sender_task = asyncio.create_task(self._sender_loop())
-        self._loop = asyncio.get_event_loop()
+        loop = asyncio.get_event_loop()
+        self._loop = loop
 
         def callback(message: str) -> None:
             try:
-                self._loop.call_soon_threadsafe(self._enqueue_message, message)
+                loop.call_soon_threadsafe(self._enqueue_message, message)
             except Exception:
                 pass
 
@@ -204,52 +204,3 @@ class WebSocketLogHandler:
             self.broadcaster.unsubscribe(self._callback)
             self._callback = None
 
-
-class StreamCapture:
-    """Mirror stdout/stderr to the broadcaster."""
-
-    def __init__(self, stream: Any, broadcaster: LogStreamBroadcaster | None = None) -> None:
-        self.stream = stream
-        self.broadcaster = broadcaster or get_log_broadcaster()
-        self._line_buffer = ""
-
-    def write(self, data: str) -> None:
-        self.stream.write(data)
-        self.stream.flush()
-        if data:
-            self.broadcaster.broadcast(data)
-
-    def flush(self) -> None:
-        self.stream.flush()
-
-    def isatty(self) -> bool:
-        return self.stream.isatty()
-
-
-def install_stream_capture() -> None:
-    """Install stdout/stderr wrappers that also broadcast output."""
-    import sys
-
-    broadcaster = get_log_broadcaster()
-    broadcaster.enable()
-
-    if not hasattr(sys, "_original_stdout"):
-        sys._original_stdout = sys.stdout
-    if not hasattr(sys, "_original_stderr"):
-        sys._original_stderr = sys.stderr
-
-    sys.stdout = StreamCapture(sys._original_stdout, broadcaster)
-    sys.stderr = StreamCapture(sys._original_stderr, broadcaster)
-
-
-def uninstall_stream_capture() -> None:
-    """Restore original stdout/stderr streams."""
-    import sys
-
-    if hasattr(sys, "_original_stdout"):
-        sys.stdout = sys._original_stdout
-    if hasattr(sys, "_original_stderr"):
-        sys.stderr = sys._original_stderr
-
-    broadcaster = get_log_broadcaster()
-    broadcaster.disable()

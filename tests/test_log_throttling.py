@@ -2,11 +2,7 @@ from __future__ import annotations
 """Regression tests for repeated control-log throttling."""
 from typing import Any
 
-import sys
 import time
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from base import RepeatedLogLimiter  # noqa: E402
 from chassis.controller import ChassisController  # noqa: E402
@@ -49,7 +45,7 @@ def test_repeated_log_limiter_reports_suppressed_count() -> None:
     assert limiter.check("move", ("D", 0.1)) == (True, 0)
     assert limiter.check("move", ("D", 0.1)) == (False, 0)
 
-    time.sleep(0.06)
+    time.sleep(0.12)
     assert limiter.check("move", ("D", 0.1)) == (True, 1)
 
 
@@ -66,7 +62,7 @@ def test_chassis_control_log_is_throttled_for_duplicate_commands() -> None:
             "Control: gear=D speed=0.10m/s steer=0.0deg brake=0"
         ]
 
-        time.sleep(0.06)
+        time.sleep(0.12)
         ctrl.send_control(Gear.D, 0.1, 0.0, 0)
         assert any("suppressed 1 repeats" in msg for msg in logger.info_messages)
     finally:
@@ -86,7 +82,7 @@ def test_lift_move_to_log_is_throttled_for_duplicate_commands() -> None:
             "Move to: 100.0mm (speed: 1000)"
         ]
 
-        time.sleep(0.06)
+        time.sleep(0.12)
         ctrl.move_to(1000000, speed=1000)
         assert any("suppressed 1 repeats" in msg for msg in logger.info_messages)
     finally:
@@ -110,7 +106,7 @@ def test_damiao_move_log_is_throttled_for_duplicate_commands() -> None:
             "Motor 0x001: pos=5.7deg vel=11.5deg/s"
         ]
 
-        time.sleep(0.06)
+        time.sleep(0.12)
         ctrl.set_pos_vel(0x001, 0.1, 0.2)
         assert any("suppressed 1 repeats" in msg for msg in logger.info_messages)
     finally:

@@ -1,0 +1,15 @@
+# Development-only dependencies for SimpleCar.
+# Install together with the runtime deps:
+#   pip install -r requirements.txt -r requirements-dev.txt
+#
+# pytest-asyncio >= 0.23 is required for the
+# asyncio_default_fixture_loop_scope option in pytest.ini.
+#
+# pyright: CI 类型检查门禁（R3 清零后启用，见 .github/workflows/ci.yml）。
+# 版本与本地开发环境一致（pyrightconfig.json：basic 模式，排除 tests/ 等）。
+
+pytest>=8,<10
+pytest-asyncio>=0.23
+pytest-cov>=4
+ruff>=0.16
+pyright==1.1.410

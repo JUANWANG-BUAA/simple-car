@@ -6,7 +6,7 @@ State snapshot helpers for sensor runtime status assembly.
 from __future__ import annotations
 
 import os
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from .enums import RecordStatus, SensorStatus
 from .models import ProcessInfo, SensorManagerState, SensorNodeInfo
@@ -224,7 +224,7 @@ class SensorStateView:
             record_status=snapshot["record_status"],
             record_process=snapshot["record_process"],
             replay_process=snapshot["replay_process"],
-            bag_files=bag_files,
+            bag_files=cast("list[str]", bag_files),
             ros_nodes=snapshot["ros_nodes"],
             ros_topics=snapshot["ros_topics"],
             system_resources=get_system_resources(),
