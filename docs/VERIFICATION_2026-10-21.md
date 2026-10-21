@@ -24,7 +24,7 @@ git diff --check
 | 项目 | 结果 | 证明范围 |
 |---|---|---|
 | Python 3.13 软件门禁 | 998 passed，99.54% coverage，131.71s；Ruff、Pyright 通过 | 包含最终停止契约补充的全量回归 |
-| Python 3.10 最低版本 | 997 passed，133.64s | 相同控制修复在独立 3.10 环境兼容；最终停止补充另测 |
+| Python 3.10 最低版本 | 998 passed，135.18s | 包含最终停止补充的独立环境全量回归 |
 | 前端 | type-check / lint / stylelint / format / build / quality 通过 | 静态、格式和产物生成；没有宣称完整浏览器交互验收 |
 | 服务冒烟 | Python 3.13 与 3.10 均通过 | 真实子进程首页、HTTP 鉴权/状态、控制和日志 WebSocket、心跳归属、传感器仿真 |
 | 启动准备 | setup-only --dev、skip-install、自定义端口实际启动/退出通过 | strict 环境被本地入口覆盖为 simulation、首页可用、退出释放端口；Windows 仍须 runner 验证 |
@@ -33,6 +33,7 @@ git diff --check
 | npm 全依赖 | 10 个 high 条目，均来自同一公告 | 无补丁 braces 公告，限开发工具、精确 URL、2026-11-21 到期例外 |
 | Actions 配置 | actionlint 无错误 | YAML / 事件 / 表达式静态检查，不证明 runner 执行 |
 | 新工具类型检查 | Pyright 0 errors | bootstrap/check/smoke/build_release/audit_frontend |
+| 交付包 | `284fb75dc438` 版本 344 文件、23 静态资源；校验与解压启动通过 | ZIP CRC、提交号、文件 SHA256、首页资源引用与本地环境排除；解压副本使用已安装的同一解释器运行完整服务冒烟 |
 
 覆盖率测量为九个 Python 软件来源的语句覆盖率，详见 [COVERAGE_BASELINE.md](COVERAGE_BASELINE.md)。旧文档中的 928 项是历史基线。本轮首先复现全局环境测试，再发现全新环境缺少 TestClient 依赖导致 API 测试失败，因此将 httpx/httpx2 明确写入开发依赖，并在隔离环境复测。
 
@@ -48,6 +49,10 @@ git diff --check
 - 既有未提交日志、有限数字校验、清理隔离改动一并审查；临时截图、演示稿、虚拟环境不提交。
 
 可沿 `tests/test_p0_safety_hardening.py`、`test_chassis.py`、`test_orchestrator_stop.py`、`test_sequence_service_lifecycle.py` 与服务冒烟查看具体断言。
+
+## 提交与平台接入
+
+本轮按控制修复（`e4bb579`）、序列收尾（`23e81d3`）、学习文档（`6eb29bf`）、Windows / CI/CD 工程（`284fb75`）分阶段提交，再补此核验记录。推送目标为配置的 Gitee `origin/main`，使用正常快进 push，不改写远端历史。push 后应核对 `git ls-remote origin refs/heads/main` 与本地 HEAD 一致；这是源码交付证据，不是 CI 构建记录。
 
 ## 当前验收边界
 
