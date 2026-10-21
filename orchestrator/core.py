@@ -268,28 +268,40 @@ class Orchestrator:
 
         self.log.info(f"Starting sequence: {len(self.timeline)} points")
 
+        result: dict[str, Any] = {"status": "error", "message": "Sequence did not finish"}
+        stop_error: str | None = None
         try:
-            result = self._position_to_first_point()
-            if result is not None:
-                return result
-
-            self._execute_timeline_loop()
+            positioning_result = self._position_to_first_point()
+            if positioning_result is not None:
+                result = positioning_result
+            else:
+                self._execute_timeline_loop()
+                status = "stopped" if self._stopped.is_set() else "completed"
+                result = {"status": status, "message": f"Sequence {status}"}
 
         except Exception as e:
             self.log.error(f"Sequence error: {e}")
+            self._stopped.set()
             self._stop_all_motion()
-            return {"status": "error", "message": str(e)}
+            result = {"status": "error", "message": str(e)}
 
         finally:
             try:
-                chassis.stop()
+                if chassis.stop() is False:
+                    stop_error = "Final chassis stop was not delivered"
             except Exception as e:
-                self.log.warning(f"Failed to stop chassis in finally block: {e}")
+                stop_error = f"Final chassis stop failed: {e}"
+            if stop_error:
+                self.log.error(stop_error)
+                self._stopped.set()
+                self._stop_all_motion()
             self._running = False
 
-        status = "stopped" if self._stopped.is_set() else "completed"
-        self.log.info(f"Sequence {status}")
-        return {"status": status, "message": f"Sequence {status}"}
+        if stop_error:
+            message = f"{result['message']}; {stop_error}" if result["status"] == "error" else stop_error
+            result = {"status": "error", "message": message}
+        self.log.info(f"Sequence {result['status']}")
+        return result
 
     def _position_to_first_point(self) -> dict[str, Any] | None:
         """Move all subsystems to the first timeline point (t=0).
@@ -325,6 +337,7 @@ class Orchestrator:
                         self.log.error(
                             f"{name} failed to reach initial position within timeout"
                         )
+                        self.stop()
                         return {
                             "status": "error",
                             "message": f"{name} initial positioning timeout",
@@ -333,6 +346,7 @@ class Orchestrator:
                     self.log.error(
                         f"{name} error during initial positioning: {e}"
                     )
+                    self.stop()
                     return {"status": "error", "message": str(e)}
 
         if self._stopped.is_set():

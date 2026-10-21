@@ -430,6 +430,9 @@ class TestRun:
         result = orch.run()
         assert result["status"] == "error"
         assert "initial positioning timeout" in result["message"]
+        hw.motors.stop.assert_called()
+        hw.lift.stop.assert_called()
+        assert orch._stopped.is_set()
 
     def test_run_exception_during_initial_positioning(
         self, hw: SimpleNamespace, fake_clock: _FakeClock, monkeypatch: pytest.MonkeyPatch
@@ -444,6 +447,9 @@ class TestRun:
         result = orch.run()
         assert result["status"] == "error"
         assert "car exploded" in result["message"]
+        hw.motors.stop.assert_called()
+        hw.lift.stop.assert_called()
+        assert orch._stopped.is_set()
 
     def test_run_exception_in_timeline_loop(
         self, hw: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
@@ -459,19 +465,25 @@ class TestRun:
         assert result["status"] == "error"
         assert "timeline boom" in result["message"]
 
-    def test_run_finally_tolerates_chassis_stop_failure(
-        self, hw: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+    @pytest.mark.parametrize("failure", [False, RuntimeError("final stop failed")])
+    def test_run_finally_reports_chassis_stop_failure(
+        self, hw: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, failure: Any
     ) -> None:
         orch = Orchestrator(logger=MagicMock())
         orch.timeline = [_point()]
         monkeypatch.setattr(orch, "_position_to_first_point", lambda: None)
         monkeypatch.setattr(orch, "_execute_timeline_loop", lambda: None)
-        hw.chassis.stop.side_effect = RuntimeError("final stop failed")
+        if isinstance(failure, Exception):
+            hw.chassis.stop.side_effect = failure
+        else:
+            hw.chassis.stop.return_value = failure
         result = orch.run()
-        assert result["status"] == "completed"
-        orch.log.warning.assert_any_call(
-            "Failed to stop chassis in finally block: final stop failed"
-        )
+        assert result["status"] == "error"
+        assert "Final chassis stop" in result["message"]
+        assert orch._running is False
+        assert orch._stopped.is_set()
+        hw.motors.stop.assert_called_once()
+        hw.lift.stop.assert_called_once()
 
 
 class TestPositionToFirstPoint:
