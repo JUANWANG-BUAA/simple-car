@@ -1,6 +1,6 @@
 # 工控机部署验证指南
 
-> 先阅读 [RUNTIME_CONFIGURATION.md](/abs/path/F:/SimpleCar/docs/RUNTIME_CONFIGURATION.md:1)。本文只回答“如何把当前版本真正跑起来并验证可用”。
+> 先阅读 [RUNTIME_CONFIGURATION.md](RUNTIME_CONFIGURATION.md)。本文只回答“如何把当前版本真正跑起来并验证可用”。
 
 ---
 
@@ -21,11 +21,13 @@
 
 ### 2.1 运行环境
 
-- Ubuntu 18.04+ / Jetson
-- Python 3.10+
-- Node.js + npm
+- Linux / Jetson；历史设备为 Ubuntu 18.04 / ROS Melodic，本轮未在该设备上重验
+- Python 3.10+，确认目标 ARM64 与系统库能安装当前 requirements
+- 构建前端需要 Node 22.12+ 或 24 LTS + npm；使用已构建交付包时目标机不需要 Node
 - CAN 接口权限已就绪
 - 如果使用真实传感器：ROS 环境路径可用
+
+旧版 Jetson 系统库与现代 Python wheel / Node 可能不兼容。先在目标机隔离环境验证依赖安装和最小启动；可在开发机或 CI 构建前端再传输静态文件。Python 3 主进程与 Melodic 的 Python 2 ROS sidecar 分开管理，不要替换系统 Python。此次桌面仿真核验不构成旧版 Jetson 已兼容的承诺。
 
 ### 2.2 环境变量
 
@@ -41,7 +43,9 @@
 - Linux 联调：`auto`
 - 实车或正式现场：`real-strict`
 
-如果使用 `real-strict`，必须配置 `SIMPLECAR_AUTH_TOKEN`。
+如果使用 `real-strict`，必须配置 `SIMPLECAR_AUTH_TOKEN`。该模式严格控制 CAN fallback；ROS 传感器有独立环境检测，须检查实际节点、数据发布和落盘，不能把模式名称当作传感器真实性证明。
+
+`start.bat` / `tools/bootstrap.py` 只用于本地仿真，会强制 simulation，实车使用下述入口。
 
 ---
 
@@ -56,7 +60,7 @@ source venv/bin/activate
 pip install -r requirements.txt
 
 cd web_frontend
-npm install
+npm ci
 ```
 
 ### 3.2 构建前端

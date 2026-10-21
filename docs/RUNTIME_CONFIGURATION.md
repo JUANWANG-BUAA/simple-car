@@ -15,6 +15,10 @@ ROS bridge / KITTI 录制链的完整说明见：
 
 项目根目录提供了示例文件：[.env.example](../.env.example)。
 
+`main.py` 不自动读取 `.env`；请在 shell 导出变量，或使用 systemd `EnvironmentFile`。Windows 学习演示直接使用 [快速启动](WINDOWS_QUICKSTART.md) 的 `start.bat`，脚本强制 simulation、关闭 ROS bridge、仅监听本机；保留已有认证 token。
+
+`python main.py --host 127.0.0.1 --port 8001` 可修改监听地址和端口；不传参数时保持 `0.0.0.0:8000`。前端热更新访问 5173，前端构建后的单进程页面访问后端端口。
+
 当前实际使用到的变量如下：
 
 | 变量 | 作用 | 默认值 |
@@ -43,11 +47,13 @@ ROS bridge / KITTI 录制链的完整说明见：
 `SIMPLECAR_HARDWARE_MODE` 支持三个值：
 
 - `simulation`
-  始终运行仿真模式，适合 Windows / macOS 开发机和无硬件联调。
+  CAN 设备与传感器均明确运行软件仿真；Linux 即使已安装 ROS 也不探测/启动 ROS。
 - `auto`
   Windows / macOS 上自动走仿真；Linux 上优先真实硬件，必要时允许回退。
 - `real-strict`
   禁止仿真兜底，要求真实硬件链路可用，并且必须配置 `SIMPLECAR_AUTH_TOKEN`。
+
+上述 strict 由 CAN 硬件策略与认证边界执行；传感器仍独立探测 ROS 可用性，不能仅凭 strict 或 `degraded=false` 推断真实传感器均在线。传感器需要单独核对其 mode、ROS 图和数据发布。
 
 答辩场景建议：
 

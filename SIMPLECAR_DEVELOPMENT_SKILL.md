@@ -37,12 +37,12 @@
 
 ## 3. 接手时的推荐阅读顺序
 
-1. `README.md`
-2. `AGENTS.md`
-3. `SIMPLECAR_DEVELOPMENT_SKILL.md`
-4. `docs/RUNTIME_CONFIGURATION.md`
-5. `docs/API_REFERENCE.md`
-6. `docs/PROJECT_OPTIMIZATION_TODOLIST.md`
+1. `README.md`、`docs/WINDOWS_QUICKSTART.md`
+2. `docs/LEARNING_HANDOFF.md`
+3. `AGENTS.md`、本文
+4. `docs/RUNTIME_CONFIGURATION.md`、`docs/API_REFERENCE.md`
+5. `docs/ENGINEERING.md`、`docs/VERIFICATION_2026-10-21.md`
+6. `docs/PROJECT_OPTIMIZATION_TODOLIST.md` 顶部
 
 如果你只看一个文件就开始改代码，后面大概率会误判当前系统边界。
 
@@ -289,60 +289,29 @@ CAN / ROS / Linux process
 
 ## 8. 当前版本的实际验证门槛
 
-截至 `2026-05-07`，当前主线已经验证过：
+2026-10-21 在 macOS / Python 3.13 隔离环境：998 项测试通过，语句覆盖率 99.54%；Ruff、Pyright、前端门禁和真实服务冒烟通过。详细命令和平台限制见 [核验记录](docs/VERIFICATION_2026-10-21.md)，不要把它解释为实车或 Windows 已完成现场验收。
 
-- `python -m pytest tests -q` -> `265 passed`
-- `npm.cmd run type-check` -> 通过
-- `npm.cmd run build` -> 通过
-
-这说明当前系统已经达到：
-
-- 可演示
-- 可答辩
-- 可继续小步收口
-
-而不是还停留在“架构试验中”。
-
-### 8.1 接手后第一轮必须自己再过的命令
-
-Windows / macOS 开发机：
+### 8.1 接手后自己复现
 
 ```bash
-python -m pytest tests -q
-cd web_frontend
-npm run type-check
-npm run build
+python tools/bootstrap.py --setup-only --dev
+.venv/bin/python tools/check.py all
+.venv/bin/python -m pip_audit
+.venv/bin/python tools/audit_frontend.py
 ```
 
-Linux / Jetson：
-
-```bash
-python -m pytest tests -q
-cd web_frontend
-npm run build
-cd ../web_backend
-python run.py
-```
+Windows 用 `start.bat --setup-only --dev` 和 `.\.venv\Scripts\python.exe`。真实设备另走 [部署验证](docs/DEPLOYMENT_VERIFICATION.md)。CI 与本地共用统一脚本，覆盖率下限 95%，Pyright 已是门禁。
 
 ---
 
 ## 9. 当前继续开发时最有价值的方向
 
-如果你现在继续接这个项目，不要再搞大重构，优先看高 ROI 收口。
+1. 在 Windows runner 与真实 Gitee/Jenkins 中执行流水线并保存运行证据。
+2. 完善 request ID、命令 pending/结果和手动/序列执行权仲裁。
+3. 在真实 Jetson 上记录停止延迟、CAN 故障、恢复与开环误差，再决定控制优化。
+4. 完善 Python 依赖锁定和目标平台兼容性，按期复审开发工具审计例外。
 
-当前仍值得做的方向：
-
-1. 统一前端命令生命周期反馈
-   - `pending / success / backend error / timeout / busy`
-2. 修正底盘 `Gear` 调试日志映射
-3. 明确依赖声明
-4. 持续刷新当前有效文档
-
-不建议继续做的方向：
-
-1. 为了“更高级”重做整体架构
-2. 为了“更炫”重做前端风格
-3. 在没有更强反馈模型前，仓促改成全闭环编排
+底盘 Gear 日志映射和缺失测试依赖已经修复，不再作为待办。详细优先级、验收条件见 [优化队列](docs/PROJECT_OPTIMIZATION_TODOLIST.md) 顶部。扩展时保留清晰分层和现有视觉设计；闭环改造需先明确反馈和时序契约。
 
 ---
 

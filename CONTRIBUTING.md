@@ -1,124 +1,49 @@
-# 贡献指南（Contributing Guide）
+# 贡献指南
 
-欢迎参与 SimpleCar 开发。本仓库是一个毕业设计项目（数据采集车控制系统），采用「AI 代理协作 + 人工评审」的工作方式，以下约定保证多代理并行改动不冲突、质量可验证。
+SimpleCar 是数据采集车上位机控制项目。先阅读 [文档导航](docs/DOCUMENTATION_GUIDE.md)、[设计学习交接](docs/LEARNING_HANDOFF.md) 和 [AGENTS.md](AGENTS.md)，再定位相关代码与测试。
 
-## 1. 环境搭建
+## 环境准备
 
-### Python（后端）
-
-```bash
-python3.10 -m venv venv
-source venv/bin/activate          # Windows: venv\Scripts\activate
-pip install -r requirements.txt -r requirements-dev.txt
-```
-
-运行时依赖见 `requirements.txt`；开发/测试依赖（pytest、pytest-asyncio、pytest-cov、ruff）见 `requirements-dev.txt`。
-
-### 前端
+Python 最低 3.10，开发建议 3.12/3.13；Node 22.12+ 或 24 LTS。首次准备：
 
 ```bash
-cd web_frontend
-npm install                        # Node >= 16.20
+python tools/bootstrap.py --setup-only --dev
 ```
 
-## 2. 运行
+Windows 可用 `start.bat --setup-only --dev`。之后直接指定虚拟环境解释器，不要求激活 shell，也不要求修改 PowerShell 策略。
+
+运行演示用 `python tools/bootstrap.py` 或 Windows 双击 `start.bat`。这两个入口明确强制 simulation。前端热更新页面是 `5173`，后端服务与构建页面是 `8000`，详见 [Windows 手册](docs/WINDOWS_QUICKSTART.md)。
+
+## 提交前门禁
 
 ```bash
-# 终端 1 —— 后端（任选其一）
-python main.py
-# 或：cd web_backend && python run.py
-
-# 终端 2 —— 前端 dev server（热更新，代理到 :8000）
-cd web_frontend && npm run dev
-
-# 浏览器：http://localhost:8000
+.venv/bin/python tools/check.py all
+.venv/bin/python -m pip_audit
+.venv/bin/python tools/audit_frontend.py
 ```
 
-开发机（Windows/macOS）自动进入**模拟模式**，无需真实 CAN/ROS 硬件即可全功能联调。
+Windows 把 `.venv/bin/python` 替换为 `.\.venv\Scripts\python.exe`。
 
-## 3. 测试与检查
+统一脚本依次执行 Ruff E9/F、Pyright basic、全量 pytest + 95% coverage、前端类型/规范/格式/构建和真实服务冒烟。可用 `python`、`frontend`、`smoke` 参数缩小调试范围；运动或生命周期改动完成后仍需跑完整回归。报告在 `reports/`；不要同时在同一工作区运行两个覆盖率会话。
 
-后端测试（pytest.ini 已配置 `pythonpath=.`、`testpaths=tests`）：
+前端依赖使用 `npm ci`；Python 测试依赖须安装 `requirements-dev.txt`，不要用全局环境补齐缺失包。审计例外必须精确到公告、有理由和到期日期，见 [ENGINEERING.md](docs/ENGINEERING.md)。
 
-```bash
-python -m pytest tests -q                    # 全量测试
-pytest tests/test_damiao.py                  # 单模块
-```
+## 实现与测试约定
 
-覆盖率基线口径（模块名写法，勿写成 `base.py`）：
+- Python 参数、返回值和属性带类型；新增模块使用 `from __future__ import annotations`。英文 docstring，必要的业务行内注释用中文并解释原因。
+- 设备配置放模块 `config.py`，枚举放 `enums.py`。新增设备接口应同时定义真实和仿真行为，以及 stop/close 契约。
+- Vue 使用 `<script setup lang="ts">`、Pinia Composition API、统一 WebSocket 单例与设计 token；硬件安全策略和认证归后端。
+- 清理资源用 `try/finally`；用事件和有界轮询协调并发测试。CAN/ROS 使用 mock 或仿真，不依赖实车。
+- 测试应验证契约与失败场景。对运动改动尤其验证发送失败、断连、超时、并发接管、停止与任务退出，不能只断言函数被调用。
+- 保留升降失能可能下滑等安全注释；不要把 disable 当作通用 stop。
+- LF / UTF-8，Python 4 空格、前端 2 空格；Windows `.bat` 通过 `.gitattributes` 使用 CRLF。
 
-```bash
-python -m pytest tests -q \
-    --cov=chassis --cov=damiao --cov=lift --cov=sensor \
-    --cov=web_backend --cov=orchestrator --cov=log \
-    --cov=base --cov=can_utils \
-    --cov-report=term-missing
-```
+## 提交、评审与交付
 
-静态检查：
+建议从 `main` 创建功能分支，以问题/验证为单位小步提交；维护者已明确授权直接提交的工作可按授权执行。提交信息使用 `fix:`、`feat:`、`docs:`、`ci:`、`chore:` 等前缀。
 
-```bash
-ruff check .            # 仅 E9/F 规则（配置见 ruff.toml）
-pyright                 # basic 模式；存量报错清零前不作为门禁
-```
+PR 或交接说明写最终行为、失败路径、验证命令和限制。修改接口或启动流程时，同步更新当前文档；不要把日期化历史报告改成今天的结论。测试产物、虚拟环境、token、日志、录制与个人演示素材不加入版本控制。
 
-前端质量门（与 CI 完全一致）：
+仓库提供 GitHub Actions 与 Gitee + Jenkins 两条接入路径，但实际分支保护、必需检查由维护者在对应平台配置。接入、产物留存、打包与回滚见 [工程流程](docs/ENGINEERING.md)。真实车辆部署另走 [设备验证](docs/DEPLOYMENT_VERIFICATION.md)，本地仿真绿灯不替代现场验收。
 
-```bash
-cd web_frontend
-npm run type-check      # vue-tsc
-npm run lint            # eslint
-npm run stylelint       # scss/vue 样式
-npm run build           # vite build
-npm run quality         # 质量报告（scripts/frontend_quality_report.mjs --verify）
-```
-
-## 4. 代码风格
-
-### Python
-
-- 全量类型注解；每个模块顶部 `from __future__ import annotations`
-- Docstring 用英文、简洁；业务逻辑行内注释用中文，解释 **why** 而非 what
-- 命名：类 `PascalCase`、函数 `snake_case`、常量 `UPPER_SNAKE_CASE`、私有成员 `_leading_underscore`
-- 配置放各模块 `config.py`（纯类），枚举放 `enums.py`
-- 行尾 LF；缩进 4 空格（见 `.editorconfig`）
-
-### 前端
-
-- 全部 Vue 组件使用 `<script setup lang="ts">`
-- Pinia 采用 Composition API 风格；WebSocket 只通过 `utils/websocket.ts` 单例
-- 路径别名 `@/` → `src/`；样式 token 一律走设计系统（见 `web_frontend/DESIGN_SPEC.md`）
-- 缩进 2 空格；提交前过 prettier / eslint
-
-### 测试约定
-
-- 硬件清理用 `try/finally` 或上下文管理器；可处理 `KeyboardInterrupt`
-- 测试跑在模拟模式，**不依赖真实 CAN/ROS/网络**
-- 外部依赖用 `unittest.mock`/`monkeypatch`；禁止在测试中硬等 `time.sleep`（用事件/轮询）
-- 禁止删除/改名既有测试；优先扩展现有测试文件
-
-## 5. 分支与提交规范
-
-- 主分支：`main`，所有改动经 PR 合入
-- Commit message 使用 conventional-style 英文：`feat:` / `fix:` / `refactor:` / `test:` / `docs:` / `chore:` 等
-- 每个 PR 需通过：
-  1. `python -m pytest tests -q` 全绿
-  2. `ruff check .` 无违规
-  3. 前端四道门（type-check / lint / stylelint / build）+ `npm run quality`
-- PR 标题简述改动意图；描述区贴关键验证输出（测试通过数、覆盖率数字）
-
-## 6. PR 流程
-
-1. 从 `main` 拉取最新，新建分支（如 `feat/xxx`、`fix/xxx`）
-2. 小步提交，保持每个 commit 可独立验证
-3. 推送到自己的 fork / 分支，创建 PR（模板见 `.github/PULL_REQUEST_TEMPLATE.md`）
-4. CI（Python + Frontend 两个 workflow）全部通过后，由评审人合入
-5. 合入后同步更新相关文档（`AGENTS.md`、`docs/` 中被改动模块的说明）
-
-## 7. 责任边界
-
-仓库以多代理协作方式推进，各模块职责范围明确（如 `ros_bridge_py2/`、`ros_dummy/`、`damiao-rust/` 为独立范围）。改动静默越界的目录前，先与维护者确认，避免与其他并行工作冲突。
-
-## 8. 报告漏洞
-
-安全问题请勿公开讨论，按 `SECURITY.md` 中的流程私下上报。
+安全问题按 [SECURITY.md](SECURITY.md) 报告；讨论与协作遵循 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)。

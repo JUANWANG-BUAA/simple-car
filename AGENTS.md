@@ -42,10 +42,10 @@ SimpleCar is a Python-based control system for an automated data collection vehi
 |-----------|------------|---------|
 | Language | Python | 3.10+ |
 | CAN Communication | python-can | 4.6.1 |
-| Web Backend | FastAPI + Uvicorn | 0.109.0 / 0.27.0 |
-| Web Frontend | Vue.js + TypeScript | 3.4.0 |
+| Web Backend | FastAPI + Uvicorn | 0.156.4 / 0.54.0 |
+| Web Frontend | Vue.js + TypeScript | 3.5.x / 5.9.x |
 | State Management | Pinia (+ persistedstate) | 2.1.0 |
-| Frontend Build | Vite | 4.5.14 (Node >= 16.20) |
+| Frontend Build | Vite | 7.3.x (Node 22.12+ or 24 LTS) |
 | 3D Visualization | three | 0.184 |
 | Target Hardware | NVIDIA Jetson (ARM64) | Ubuntu 18.04+, ROS Melodic |
 
@@ -64,7 +64,8 @@ SimpleCar is a Python-based control system for an automated data collection vehi
 - **`ros_query.sh`** — Shell helper that sources ROS env for graph queries
 - **`ruff.toml`** — Ruff 配置：仅启用 E9/F 规则，排除 ros 侧与实验目录（见 §5）
 - **`.editorconfig`** — LF / UTF-8 / 缩进统一（py 4 空格、前端 2 空格）
-- **`.github/workflows/ci.yml` / `frontend.yml`** — Python / Frontend CI 双流水线（见 §5）
+- **`.github/workflows/{ci,frontend,delivery}.yml` / `Jenkinsfile`** — 跨平台 CI 与仿真交付；Gitee 接入方式见 `docs/ENGINEERING.md`。配置存在不代表远端已执行。
+- **`start.bat` / `tools/bootstrap.py` / `tools/check.py`** — 本地仿真准备启动和统一门禁；`.venv` 不提交。
 - **`.github/dependabot.yml`** — pip + npm 依赖更新（weekly）
 - **`LICENSE` / `CONTRIBUTING.md` / `CODE_OF_CONDUCT.md` / `SECURITY.md`** — 开源社区文件
 
@@ -235,7 +236,7 @@ python3.10 -m venv venv
 source venv/bin/activate        # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 
-cd web_frontend && npm install  # Node >= 16.20
+cd web_frontend && npm ci       # Node 22.12+ or 24 LTS
 
 # CAN interfaces (Linux only, needs root)
 sudo ip link set can1 type can bitrate 250000 && sudo ip link set can1 up
@@ -253,7 +254,7 @@ python main.py                  # from repo root
 # Terminal 2 — frontend dev server (hot reload, proxy to :8000)
 cd web_frontend && npm run dev
 
-# Browser: http://localhost:8000  (backend serves built SPA; dev uses :5173)
+# Browser: http://localhost:5173 for Vite; :8000 serves the built SPA
 ```
 
 ### Run (production-style)
@@ -283,13 +284,14 @@ pyright              # uses pyrightconfig.json (basic mode, repo root)
 
 ### CI / engineering gates
 
-- **CI 双流水线**（`.github/workflows/`，push/PR 到 main 触发；均在 `SIMPLECAR_HARDWARE_MODE=simulation` 下运行，无需真实硬件）：
-  - `ci.yml` — Python **3.10 + 3.13** 双版本：`pip install -r requirements.txt -r requirements-dev.txt` → `ruff check .` → pytest 覆盖率门禁（同 §7 权威命令，`--cov-fail-under=95`）
-  - `frontend.yml` — Node 20：`npm ci` → `type-check` / `lint` / `stylelint` / `build` / `quality`
-- **Ruff**：`ruff check .`，仅启用 E9/F 规则（见 `ruff.toml`）。全仓（含 tests/）全绿，已作为 CI 门禁。
-- **Pyright 门禁**：`pyright`（basic 模式，版本 `pyright==1.1.410` 固定于 requirements-dev.txt）已清零并启用为 CI 门禁，失败即红。
-- **README 徽章**：CI（Python/Frontend）与 License 徽章为占位 URL（`<owner>/<repo>`），仓库推送到 GitHub 后替换为实际 owner/repo 即点亮，见 `README.md` 顶部注释。
-- **dependabot**（`.github/dependabot.yml`）：pip（weekly）与 npm（weekly）依赖更新。
+- 统一入口：`python tools/bootstrap.py --setup-only --dev`，再用 `.venv/bin/python tools/check.py all`；Windows 使用 `start.bat` 与 `.venv\Scripts\python.exe`。
+- `ci.yml`：Python 3.10 / 3.13 × Ubuntu / Windows，Ruff → Pyright → pytest + 95% coverage，保存 XML。
+- `frontend.yml`：Ubuntu Node 22、Windows Node 24，安装 lock、类型/规范/格式/构建与依赖审计。
+- `delivery.yml`：实际 bootstrap、完整门禁与服务冒烟；Linux 审计后打包含源码、前端、提交号和 SHA256 的 zip。
+- `Jenkinsfile`：Gitee SCM 轮询 + Linux 同一门禁/审计/打包，需维护者一次性配置 Jenkins 节点；Gitee push 不运行 GitHub Actions。
+- Ruff 仍为 E9/F；Pyright basic 已启用门禁。使用当前虚拟环境解释器，排除 `.venv`、`.tmp`、生成物等。
+- 每周 Dependabot 覆盖 pip / npm / Actions（仅 GitHub 生效）。`tools/audit_frontend.py` 强制运行依赖通过；开发工具无补丁公告只按精确 URL 与到期日期放行，详见 `docs/ENGINEERING.md`。
+- `.env.example` 为参考，应用不自动加载 `.env`。本地 bootstrap 强制 simulation，仅监听 127.0.0.1。
 
 ---
 
@@ -345,13 +347,13 @@ python tests/test_openloop_orchestrator.py
 
 测试基建：共享 fixture 集中在 `tests/conftest.py`（如 `mock_can_bus`）；`pytest.ini` 配置 `pythonpath = .`、`testpaths = tests`、`asyncio_mode = auto`。
 
-### Latest local verification (2026-08-05, macOS)
+### Latest local verification (2026-10-21, macOS)
 
-`python -m pytest tests -q` → **928 passed**（全绿，124.57s）；`ruff check .` 全绿；`pyright` 0 errors；前端 `npm run type-check` / `lint` / `stylelint` / `build` / `quality` 全部通过。
+在隔离 `.venv` 中运行 `tools/check.py python`：**998 passed**，131.71s；Ruff 全绿，Pyright 0 errors；前端类型/规范/样式/格式/构建/quality、真实服务冒烟通过。
 
-覆盖率基线：**99%**（6079 stmts / 20 miss，按模块明细见 `docs/COVERAGE_BASELINE.md`；剩余未覆盖仅 dev 入口 `web_backend/run.py` 与 5 处防御性/降级分支）。Previous baselines: 423 passed @ 2026-07-18（~40s，覆盖率 72%）；265 passed @ 2026-05-07（`docs/DOCUMENTATION_GUIDE.md`）。
+覆盖率 **99.54%**（6239 stmts / 29 miss），详见 `docs/COVERAGE_BASELINE.md` 与 `docs/VERIFICATION_2026-10-21.md`。这是软件仿真证据，Windows/Linux runner 和真实 Jetson 尚需对应执行记录。
 
-此前 2 个 Windows-only 测试假设（`test_p0_safety_hardening.py` 的 SIGBREAK、`test_log_service.py` 的 Windows 绝对路径拦截）已在 2026-07-18 优化轮修复，测试现为全平台通过。
+此前 Windows-only 信号/路径测试假设已修复。根目录 `seq_test_save.json` / `seq_test_roundtrip.json` 是测试临时文件，当前未被跟踪，无需 `git rm --cached`。历史测试数字保留于日期化迭代说明。
 
 ### Test inventory (all in `tests/`)
 
@@ -370,7 +372,7 @@ python tests/test_openloop_orchestrator.py
 1. Use `try/finally` or context managers for hardware cleanup; handle `KeyboardInterrupt`
 2. Tests run in simulation mode on dev machines — never require real CAN/ROS
 3. Log activities and verify final state
-4. `test_api_integration.py` 运行时会创建并清理根目录 `seq_test_save.json` / `seq_test_roundtrip.json`（`unlink(missing_ok=True)`）。这两个文件仍被 git 跟踪但属测试产物：运行测试后 `git status` 会显示它们为 deleted，属预期；提交时应 `git rm --cached` 删除跟踪，避免每次跑完测试都产生删除噪音。
+4. `test_api_integration.py` 创建并清理根目录 `seq_test_save.json` / `seq_test_roundtrip.json`；它们当前未被跟踪，不要提交测试产物。
 
 ---
 
@@ -455,7 +457,7 @@ Target: NVIDIA Jetson / Ubuntu 18.04+ with ROS Melodic. Steps:
 
 1. `pip install -r requirements.txt` (venv or conda env `car`)
 2. Bring up `can1`/`can2`/`can3` (see §5)
-3. `cd web_frontend && npm install && npm run build`
+3. `cd web_frontend && npm ci && npm run build`
 4. `python main.py` or `./start.sh` (sources ROS + workspace + conda, exports `SIMPLECAR_*`)
 
 **systemd** example lives in `docs/RUNTIME_CONFIGURATION.md` (Environment injection of `SIMPLECAR_HARDWARE_MODE=real-strict`, token, origins; `ExecStart=<venv>/python run.py` from `web_backend/` with `PYTHONPATH` at repo root).
@@ -498,3 +500,5 @@ Target: NVIDIA Jetson / Ubuntu 18.04+ with ROS Melodic. Steps:
 - **`web_frontend/src/views/AGENTS.md`** — view component conventions, Pinia usage, UI patterns (top action bar, cards, ANSI log rendering, ROS graph tree)
 
 When editing inside those directories, their local rules take precedence over this file.
+
+- **2026-10-21 控制契约与交接交付轮**：审查原有未提交改动，补齐发送失败、手动租约归属/过期、看门狗/接管互斥、急停停止序列、序列 monotonic/异常与 stop 竞态回归；显式 simulation 不探测 ROS。新增 `docs/LEARNING_HANDOFF.md`、Windows 快速启动、统一门禁、跨平台流水线、Gitee Jenkinsfile、服务冒烟与版本化交付。Python 3.13 实测 998 项 / 99.54%，平台限制与依赖例外以 `docs/VERIFICATION_2026-10-21.md` 和 `docs/ENGINEERING.md` 为准。
