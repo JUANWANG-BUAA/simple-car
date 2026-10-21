@@ -9,6 +9,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -19,8 +20,17 @@ concurrency:
 
 jobs:
   frontend:
-    name: Frontend (Node 20)
-    runs-on: ubuntu-latest
+    name: Frontend (Node ${{ matrix.node-version }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            node-version: '22'
+          - os: windows-latest
+            node-version: '24'
 
     defaults:
       run:
@@ -31,7 +41,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: ${{ matrix.node-version }}
           cache: npm
           cache-dependency-path: web_frontend/package-lock.json
 
@@ -52,3 +62,18 @@ jobs:
 
       - name: Quality gate
         run: npm run quality
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Dependency audit with a narrow, expiring exception
+        working-directory: .
+        run: python tools/audit_frontend.py
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontend-report-${{ matrix.os }}
+          path: docs/FRONTEND_CODE_QUALITY_REPORT.md
+          retention-days: 14

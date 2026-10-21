@@ -3,22 +3,27 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
+import { createRequire } from 'node:module'
 
 const frontendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const projectRoot = path.resolve(frontendRoot, '..')
 const reportPath = path.join(projectRoot, 'docs', 'FRONTEND_CODE_QUALITY_REPORT.md')
 const verify = process.argv.includes('--verify')
+const require = createRequire(import.meta.url)
 
 function localBin(name) {
-  return path.join(frontendRoot, 'node_modules', '.bin', `${name}${process.platform === 'win32' ? '.cmd' : ''}`)
+  const manifestPath = require.resolve(`${name}/package.json`)
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  const bin = typeof manifest.bin === 'string' ? manifest.bin : manifest.bin[name]
+  return path.resolve(path.dirname(manifestPath), bin)
 }
 
 function run(command, args) {
-  const result = spawnSync(command, args, {
+  const result = spawnSync(process.execPath, [command, ...args], {
     cwd: frontendRoot,
     encoding: 'utf8',
-    env: { ...process.env, HTTP_PROXY: '', HTTPS_PROXY: '' },
-    shell: process.platform === 'win32'
+    env: process.env,
+    shell: false
   })
 
   return {

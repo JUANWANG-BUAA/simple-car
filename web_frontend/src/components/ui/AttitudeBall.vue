@@ -141,12 +141,7 @@ const applyThemeColors = () => {
 let themeObserver: MutationObserver | null = null
 
 /** 在指定环上放置一个高对比标记点，让环的自身旋转可见（对称环的旋转不可辨）。 */
-const addRingMark = (
-  parent: Group,
-  material: MeshBasicMaterial,
-  radius: number,
-  axis: 'x' | 'y' | 'z'
-) => {
+const addRingMark = (parent: Group, material: MeshBasicMaterial, radius: number, axis: 'x' | 'y' | 'z') => {
   const mark = new Mesh(new SphereGeometry(0.035, 10, 8), material)
   mark.position[axis] = radius
   parent.add(mark)

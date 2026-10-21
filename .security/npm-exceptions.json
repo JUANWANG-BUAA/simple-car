@@ -1,0 +1,7 @@
+[
+  {
+    "advisory": "https://github.com/advisories/GHSA-vfj7-8cjw-p6xm",
+    "expires": "2026-11-21",
+    "reason": "No patched braces release. Only Stylelint's development file-glob path reaches it; application dependencies must pass a separate production audit. CI uses fixed repository globs. Reassess monthly and remove after upstream fixes it."
+  }
+]

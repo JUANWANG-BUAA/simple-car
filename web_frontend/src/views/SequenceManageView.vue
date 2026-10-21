@@ -94,7 +94,9 @@ const selectedPoint = computed(() => {
 })
 
 // 显式布尔化：sequenceData 为 null 时可选链得到 undefined，子组件 prop 要求 Boolean
-const canSave = computed(() => Boolean(sequenceData.value?.name && fileName.value && sequenceData.value?.timeline?.length > 0))
+const canSave = computed(() =>
+  Boolean(sequenceData.value?.name && fileName.value && sequenceData.value?.timeline?.length > 0)
+)
 const runningSequenceName = computed(() => {
   const seq = sequences.value.find((s) => s.file === hardware.selectedSequenceFile)
   return seq?.name || hardware.selectedSequenceFile

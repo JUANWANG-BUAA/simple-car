@@ -1,6 +1,6 @@
 # Frontend Code Quality Report
 
-Generated: 2026-08-05
+Generated: 2026-10-21
 
 This report records static checks and build verification for the SimpleCar Vue frontend. The data is intended for engineering documentation and can be cited in the thesis as frontend quality evidence.
 
@@ -11,7 +11,7 @@ This report records static checks and build verification for the SimpleCar Vue f
 | TypeScript 类型检查 | vue-tsc | src/**/*.ts, src/**/*.vue | 通过 | 0 errors |
 | 代码规范检查 | ESLint | src/**/*.{ts,vue,js} | 通过 | 0 errors / 0 warnings |
 | 样式规范检查 | Stylelint | src/**/*.{vue,scss} | 通过 | 0 errors / 0 warnings |
-| 格式一致性 | Prettier | src, index.html, vite.config.ts | 未通过 | 存在格式差异 |
+| 格式一致性 | Prettier | src, index.html, vite.config.ts | 通过 | 格式一致 |
 | 生产构建 | Vite | 全量前端 | 通过 | 构建成功 |
 
 ## Code Metrics
@@ -22,16 +22,16 @@ This report records static checks and build verification for the SimpleCar Vue f
 | Vue 单文件组件数 | 25 |
 | TypeScript 模块数 | 24 |
 | SCSS 样式文件数 | 4 |
-| 源码总行数 | 12443 |
-| 非空源码行数 | 10883 |
-| Vue 组件平均行数 | 392 |
+| 源码总行数 | 12464 |
+| 非空源码行数 | 10901 |
+| Vue 组件平均行数 | 393 |
 | TypeScript strict 模式 | 启用 |
 
 ## Largest Source Files
 
 | 文件 | 行数 |
 |---|---:|
-| web_frontend/src/views/LogsView.vue | 830 |
+| web_frontend/src/views/LogsView.vue | 838 |
 | web_frontend/src/components/sensor/RosGraphPanel.vue | 782 |
 | web_frontend/src/views/LiftView.vue | 772 |
 | web_frontend/src/components/sensor/RecordingPanel.vue | 712 |
@@ -41,11 +41,11 @@ This report records static checks and build verification for the SimpleCar Vue f
 
 | 构建产物 | 大小 |
 |---|---:|
-| vendor-three-BagEnl7i.js | 534.21 KB |
-| vendor-three-D8G3rvJ2.js | 534.20 KB |
-| vendor-three-B9GC2qkV.js | 533.66 KB |
-| vendor-three-CYJc2c8v.js | 501.10 KB |
-| vendor-vue-CJievMHN.js | 94.68 KB |
+| vendor-three-C3P38ixp.js | 523.88 KB |
+| vendor-vue-BA42YOyM.js | 113.58 KB |
+| view-sensors-DZbR1kK9.css | 87.89 KB |
+| view-sensors-DQINtpit.js | 40.25 KB |
+| view-sequence-D3C0YVFR.css | 33.95 KB |
 
 ## Thesis-Ready Summary
 

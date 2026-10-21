@@ -1,0 +1,65 @@
+name: CI - Simulation delivery
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: delivery-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  delivery:
+    name: Bootstrap and smoke (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      SIMPLECAR_HARDWARE_MODE: simulation
+      PYTHONUTF8: '1'
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: 'requirements*.txt'
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: web_frontend/package-lock.json
+      - name: Prepare the same environment as the local launcher
+        run: python tools/bootstrap.py --setup-only --dev
+      - name: Windows launcher entrypoint
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: start.bat --setup-only --skip-install
+      - name: Quality gates and smoke test (Windows)
+        if: runner.os == 'Windows'
+        run: .venv/Scripts/python tools/check.py all
+      - name: Quality gates, audit, and package (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          .venv/bin/python tools/check.py all
+          .venv/bin/python -m pip_audit
+          .venv/bin/python tools/audit_frontend.py
+          .venv/bin/python tools/build_release.py
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: simplecar-simulation-${{ github.sha }}
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 14

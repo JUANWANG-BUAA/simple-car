@@ -39,15 +39,14 @@ body {
      Dark mode keeps the dark grid lines (never inverted); the radial shifts
      to the darker accent value at lower opacity. */
   background:
-    radial-gradient(
-      circle at top right,
-      color-mix(in srgb, var(--accent) 6%, transparent),
-      transparent 28%
-    ),
+    radial-gradient(circle at top right, color-mix(in srgb, var(--accent) 6%, transparent), transparent 28%),
     linear-gradient(90deg, rgba(24, 21, 19, 0.018) 1px, transparent 1px),
-    linear-gradient(rgba(24, 21, 19, 0.018) 1px, transparent 1px),
-    var(--bg);
-  background-size: auto, 26px 26px, 26px 26px, auto;
+    linear-gradient(rgba(24, 21, 19, 0.018) 1px, transparent 1px), var(--bg);
+  background-size:
+    auto,
+    26px 26px,
+    26px 26px,
+    auto;
   background-attachment: fixed;
   min-height: 100vh;
   overflow-x: hidden;

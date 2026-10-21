@@ -299,7 +299,15 @@ async function selectFile(file: LogFileEntry) {
       return line
     })
   } catch (e) {
-    logLines.value = [{ number: 1, text: 'Error: Failed to load log file', level: 'ERROR', timestamp: '', original: 'Error: Failed to load log file' }]
+    logLines.value = [
+      {
+        number: 1,
+        text: 'Error: Failed to load log file',
+        level: 'ERROR',
+        timestamp: '',
+        original: 'Error: Failed to load log file'
+      }
+    ]
   } finally {
     loading.value = false
   }

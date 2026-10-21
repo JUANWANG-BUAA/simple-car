@@ -12,11 +12,7 @@ interface RawSequencePoint {
  * Normalize a raw sequence payload from the backend.
  * legacy gimbal.height → lift.height 迁移与后端 orchestrator/sequence_validation.py 对齐
  */
-export function normalizeSequenceData(data: {
-  name?: string
-  description?: string
-  timeline?: unknown
-}): SequenceData {
+export function normalizeSequenceData(data: { name?: string; description?: string; timeline?: unknown }): SequenceData {
   return {
     name: data.name || '未命名序列',
     description: data.description || '',

@@ -3,10 +3,10 @@
 # For ARM64 Linux (NVIDIA Jetson) / Windows/macOS (Simulation Mode)
 
 # ========== Web Backend ==========
-fastapi==0.109.0
-uvicorn[standard]==0.27.0
-python-multipart==0.0.6
-websockets==12.0
+fastapi==0.156.4
+starlette>=1.3.1,<2
+uvicorn[standard]==0.54.0
+websockets==16.0
 pydantic>=2,<3
 
 # ========== CAN Communication ==========
