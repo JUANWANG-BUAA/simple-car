@@ -124,11 +124,17 @@ async def get_sequences() -> list[dict[str, Any]]:
             except Exception as e:
                 logger.warning("Failed to read sequence metadata from %s: %s", file.name, e)
 
+            try:
+                size = file.stat().st_size
+            except OSError:
+                # 文件可能在遍历期间被删除/轮转：跳过该文件，避免整个接口 500
+                continue
+
             sequences.append(
                 {
                     "name": name,
                     "file": str(rel_path).replace("\\", "/"),
-                    "size": file.stat().st_size,
+                    "size": size,
                     "steps": steps,
                     "duration": duration,
                     "description": description,

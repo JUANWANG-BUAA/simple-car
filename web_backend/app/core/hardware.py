@@ -387,19 +387,29 @@ class HardwareManager(MotionFacadeMixin):
             self._mark_shutdown_completed()
 
     def _do_shutdown(self) -> None:
-        """同步关闭"""
+        """同步关闭：逐项隔离异常，任一子系统关闭失败不阻断其余清理。"""
+
+        def _safe_close(name: str, action: Callable[[], Any]) -> None:
+            try:
+                action()
+            except Exception as exc:
+                if self._logger:
+                    self._logger.module('hardware').error(
+                        f"Failed to close {name} during shutdown: {exc}"
+                    )
+
         if getattr(self, "_chassis", None):
-            self._chassis.stop()
+            _safe_close("chassis", self._chassis.stop)
         if getattr(self, "_motors", None):
-            self._motors.close()
+            _safe_close("gimbal", self._motors.close)
         if getattr(self, "_lift", None):
-            self._lift.close()
+            _safe_close("lift", self._lift.close)
         if getattr(self, "_chassis", None):
-            self._chassis.close()
+            _safe_close("chassis", self._chassis.close)
 
         # 关闭传感器管理器
         if self._sensor_service:
-            self._sensor_service.close()
+            _safe_close("sensor service", self._sensor_service.close)
 
         if self._logger:
             self._logger.module('hardware').info("HardwareManager: All hardware closed")

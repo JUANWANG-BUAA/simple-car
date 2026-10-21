@@ -1,6 +1,6 @@
 # SimpleCar API 参考
 
-本文档描述 `2026-05-07` 当前主线代码暴露出来的 HTTP / WebSocket 接口边界。  
+本文档描述 `2026-10-21` 核验的 HTTP / WebSocket 接口边界。
 如果与旧报告冲突，以 `web_backend/app/api/` 下的代码为准。
 
 ---
@@ -33,6 +33,14 @@
   "data": {}
 }
 ```
+
+### 1.4 发送结果与停止语义
+
+硬件命令的 `*.result.data.success=false` 表示驱动拒绝或发送失败；`true` 表示该命令处理/发送成功，不代表机械设备已到达目标。位置、速度等实际状态通过独立状态通道观察。
+
+手动底盘运动仅由最后成功发送运动指令的连接续租，其他连接发送 `chassis.heartbeat` 得到 `refreshed=false`。默认心跳 250 ms，租约 0.8 s，过期后控制器尝试停车并在发送失败时重试；过期心跳不能恢复租约。成功停车清空归属，失败保留保护关系；序列下发成功的非手动指令接管后解除原手动租约。
+
+急停同时尝试停止硬件和序列任务。序列发送失败/工作任务异常终止执行并通知 `sequence.update` 的 error，空闲 stop 不影响下一次明确 run。软件保护仍依赖进程和总线可用。
 
 ---
 
@@ -194,7 +202,15 @@
 |--------|--------|
 | `chassis.move` | `{ "direction": "forward", "speed": 0.5, "steering": 0 }` |
 | `chassis.stop` | `{}` |
+| `chassis.heartbeat` | `{}` — dead-man 续期，见下方说明 |
 | `chassis.reset_odometry` | `{}` |
+
+> **Dead-man 安全语义（手动底盘运动）**：经 `chassis.move` 下达的非停止运动
+> 会在控制器层武装一个 0.8 s 的运动租约（`chassis/config.py` `Watchdog`）。
+> 操作端在按住方向键期间每 250 ms 发送 `chassis.heartbeat` 续期；心跳超时、
+> 操作连接断开（ConnectionManager 立即下发 `chassis.stop`）都会使车辆自动
+> 停止。序列执行（10 ms 连发，`manual=False`）不受租约约束。心跳命令为
+> 静默命令，不进入命令日志。空闲时心跳返回 `refreshed: false`，不是错误。
 
 #### 序列
 

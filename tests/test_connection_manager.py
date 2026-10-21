@@ -198,3 +198,127 @@ def test_send_personal_swallows_send_failure(mock_hardware: MagicMock) -> None:
     fake_ws.send_json = AsyncMock(side_effect=RuntimeError("socket gone"))
     # 不应抛出
     asyncio.run(cm.send_personal(fake_ws, {"type": "status", "data": {}}))
+
+
+# ---------------------------------------------------------------------------
+# 手动运动持有者：断连立即停车（dead-man 租约为兜底）
+# ---------------------------------------------------------------------------
+
+def _fresh_cm_with_stop(mock_hardware: MagicMock):
+    from web_backend.app.services.websocket import ConnectionManager
+
+    mock_hardware.chassis_stop = AsyncMock(return_value=None)
+    return ConnectionManager()
+
+
+def test_motion_owner_disconnect_stops_chassis(mock_hardware: MagicMock) -> None:
+    cm = _fresh_cm_with_stop(mock_hardware)
+    owner = MagicMock()
+    cm.claim_chassis_motion(owner)
+    assert cm.has_chassis_motion_owner() is True
+
+    asyncio.run(cm.disconnect(owner))
+
+    mock_hardware.chassis_stop.assert_awaited_once_with()
+    assert cm.has_chassis_motion_owner() is False
+
+
+def test_non_owner_disconnect_does_not_stop_chassis(mock_hardware: MagicMock) -> None:
+    cm = _fresh_cm_with_stop(mock_hardware)
+    owner = MagicMock()
+    other = MagicMock()
+    cm.claim_chassis_motion(owner)
+
+    asyncio.run(cm.disconnect(other))
+
+    mock_hardware.chassis_stop.assert_not_awaited()
+    assert cm.has_chassis_motion_owner() is True
+
+
+def test_release_chassis_motion_only_matches_owner(mock_hardware: MagicMock) -> None:
+    from web_backend.app.services.websocket import (  # noqa: E402
+        ConnectionManager,
+    )
+
+    cm = ConnectionManager()
+    owner = MagicMock()
+    other = MagicMock()
+    cm.claim_chassis_motion(owner)
+
+    cm.release_chassis_motion(other)
+    assert cm.has_chassis_motion_owner() is True
+
+    cm.release_chassis_motion(owner)
+    assert cm.has_chassis_motion_owner() is False
+
+
+def test_clear_chassis_motion_drops_any_owner(mock_hardware: MagicMock) -> None:
+    from web_backend.app.services.websocket import (  # noqa: E402
+        ConnectionManager,
+    )
+
+    cm = ConnectionManager()
+    owner = MagicMock()
+    cm.claim_chassis_motion(owner)
+
+    cm.clear_chassis_motion()
+    assert cm.has_chassis_motion_owner() is False
+
+
+def test_owner_disconnect_stop_failure_is_contained(
+    mock_hardware: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """断连后的停车失败不能打断连接清理，且要有错误日志（租约看门狗兜底）。"""
+    from types import SimpleNamespace
+
+    import web_backend.app.services.websocket as ws_service
+
+    mock_hardware.chassis_stop = AsyncMock(side_effect=RuntimeError("bus down"))
+    errors: list[str] = []
+    monkeypatch.setattr(
+        ws_service,
+        "get_backend_logger",
+        lambda: SimpleNamespace(
+            info=lambda _m: None,
+            warning=lambda _m: None,
+            error=errors.append,
+        ),
+    )
+
+    cm = _fresh_cm_with_stop(mock_hardware)
+    cm._hardware.chassis_stop = AsyncMock(side_effect=RuntimeError("bus down"))
+    owner = MagicMock()
+    cm.claim_chassis_motion(owner)
+
+    # 不应抛出
+    asyncio.run(cm.disconnect(owner))
+
+    assert cm.has_chassis_motion_owner() is False
+    assert any("owner disconnect failed" in e for e in errors)
+
+
+def test_owner_stop_success_logs_warning(
+    mock_hardware: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from types import SimpleNamespace
+
+    import web_backend.app.services.websocket as ws_service
+
+    warnings: list[str] = []
+    monkeypatch.setattr(
+        ws_service,
+        "get_backend_logger",
+        lambda: SimpleNamespace(
+            info=lambda _m: None,
+            warning=warnings.append,
+            error=lambda _m: None,
+        ),
+    )
+
+    cm = _fresh_cm_with_stop(mock_hardware)
+    owner = MagicMock()
+    cm.claim_chassis_motion(owner)
+
+    asyncio.run(cm.disconnect(owner))
+
+    assert any("chassis stopped" in w for w in warnings)

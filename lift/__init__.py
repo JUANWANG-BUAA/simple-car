@@ -141,8 +141,12 @@ class _LiftSingleton(HardwareSingleton):
         """
         with cls._lock:
             if cls._instance:
-                cls._instance.close(disable_on_close=disable_on_close)
-                cls._instance = None
+                try:
+                    cls._instance.close(disable_on_close=disable_on_close)
+                finally:
+                    # 与 base.HardwareSingleton.close 语义一致：close 抛异常也必须
+                    # 清空引用，避免后续 _get_instance() 拿到半关闭的控制器
+                    cls._instance = None
 
 
 lift = _LiftSingleton

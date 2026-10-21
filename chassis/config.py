@@ -34,3 +34,16 @@ class Defaults:
 
     SPEED: float = 0.5
     SEND_INTERVAL: float = 0.01
+
+
+class Watchdog:
+    """Dead-man watchdog parameters for manual (web) chassis motion.
+
+    Manual motion frames arm a lease that must be refreshed by
+    ``heartbeat()`` before it expires; the watchdog thread otherwise
+    auto-stops the chassis. Sequence/orchestrator motion (continuous
+    10 ms re-send) does not arm the lease.
+    """
+
+    HEARTBEAT_TIMEOUT_S: float = 0.8
+    POLL_INTERVAL_S: float = 0.2

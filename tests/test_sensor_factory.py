@@ -149,3 +149,17 @@ def test_set_sensor_logger_routes_log_calls(monkeypatch: pytest.MonkeyPatch) -> 
         assert entries == {"info": ["i"], "warning": ["w"], "error": ["e"]}
     finally:
         utils._SENSOR_LOGGER = original
+
+
+def test_explicit_simulation_never_probes_ros(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unittest.mock import Mock
+    from sensor.core import SensorManagerV2
+
+    monkeypatch.setenv("SIMPLECAR_HARDWARE_MODE", "simulation")
+    monkeypatch.setattr("sensor.core.platform.system", lambda: "Linux")
+    probe = Mock(side_effect=AssertionError("simulation must not start ROS commands"))
+    monkeypatch.setattr("sensor.core.subprocess.run", probe)
+    service = object.__new__(SensorManagerV2)
+    service.ros_path = "/opt/ros/melodic/setup.bash"
+    assert service._detect_mode() == "simulation"
+    probe.assert_not_called()

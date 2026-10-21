@@ -32,6 +32,9 @@ manager = get_connection_manager()
 hardware = get_hardware_manager()
 log_broadcaster = get_log_broadcaster()
 
+# 高频 keep-alive 命令：不写命令日志/日志流，否则按住方向键期间每 250ms 刷一行
+QUIET_COMMANDS: frozenset[str] = frozenset({"chassis.heartbeat"})
+
 
 get_backend_logger = _get_backend_logger
 
@@ -101,9 +104,15 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                 )
                 continue
 
-            if cmd_type and not cmd_type.endswith(".result"):
+            is_quiet = isinstance(cmd_type, str) and cmd_type in QUIET_COMMANDS
+            if (
+                isinstance(cmd_type, str)
+                and cmd_type
+                and not cmd_type.endswith(".result")
+                and not is_quiet
+            ):
                 broadcast_ws_log(f"Command from {client_host}: {cmd_type}", "CMD")
-            if logger:
+            if logger and not is_quiet:
                 logger.info(f"WebSocket recv: {cmd_type} from {client_host}")
             await handle_command(websocket, message)
     except WebSocketDisconnect:

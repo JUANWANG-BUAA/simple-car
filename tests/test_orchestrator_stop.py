@@ -110,7 +110,7 @@ class _FakeClock:
 def fake_clock(monkeypatch: pytest.MonkeyPatch) -> _FakeClock:
     clock = _FakeClock()
     monkeypatch.setattr(
-        orch_core, "time", SimpleNamespace(time=clock.time, sleep=clock.sleep)
+        orch_core, "time", SimpleNamespace(time=clock.time, monotonic=clock.time, sleep=clock.sleep)
     )
     return clock
 
@@ -356,13 +356,14 @@ class TestRun:
     def test_run_stop_race_window(
         self, hw: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """stop() arriving inside the clear()/check window returns 'stopped'."""
+        """A stop before executor scheduling must prevent any motion."""
         orch = Orchestrator(logger=MagicMock())
         orch.timeline = [_point()]
         orch._stopped.set()
-        monkeypatch.setattr(orch._stopped, "clear", lambda: None)  # keep it set
         result = orch.run()
         assert result["status"] == "stopped"
+        hw.chassis.send_control.assert_not_called()
+        hw.motors.set_pos.assert_not_called()
 
     def test_run_completed_full_flow(
         self, hw: SimpleNamespace, fake_clock: _FakeClock
@@ -582,15 +583,13 @@ class TestExecuteTimelineLoop:
         orch = Orchestrator(logger=MagicMock())
         orch.timeline = [_point(), _point(t=2.0, speed=0.5)]
 
-        def fake_wait(futures: Any, timeout: float) -> tuple[Any, Any]:
+        def fake_wait(futures: Any, timeout: float, **kwargs: Any) -> tuple[Any, Any]:
             return set(), set(futures)
 
         monkeypatch.setattr(orch_core, "wait", fake_wait)
-        orch._execute_timeline_loop()
-        assert any(
-            "Timeout waiting for futures" in str(call.args)
-            for call in orch.log.warning.call_args_list
-        )
+        with pytest.raises(TimeoutError, match="Timeout waiting for futures"):
+            orch._execute_timeline_loop()
+        assert orch._stopped.is_set()
 
     def test_loop_command_exception_warns(
         self, hw: SimpleNamespace, fake_clock: _FakeClock, monkeypatch: pytest.MonkeyPatch
@@ -602,11 +601,9 @@ class TestExecuteTimelineLoop:
             raise RuntimeError("send failed")
 
         monkeypatch.setattr(orch, "_send_car_command", boom)
-        orch._execute_timeline_loop()
-        assert any(
-            "Command error at t=2.0s" in str(call.args)
-            for call in orch.log.warning.call_args_list
-        )
+        with pytest.raises(RuntimeError, match="Command error at t=2.0s"):
+            orch._execute_timeline_loop()
+        assert orch._stopped.is_set()
 
 
 class TestSpeedCalc:
@@ -745,3 +742,33 @@ class TestMoveLiftToTarget:
         orch._stopped.set()
         point = _point(t=1.0, height=100.0)
         assert orch._move_lift_to_target(point, mm_to_pulse(0.0)) is False
+
+
+class TestSequenceDeliveryFailures:
+    @pytest.mark.parametrize("target", ["car", "gimbal", "lift"])
+    def test_send_failure_aborts_command(self, target: str, hw: SimpleNamespace, fake_clock: _FakeClock) -> None:
+        orch = Orchestrator(logger=MagicMock())
+        point = _point(t=1, speed=0.2, yaw=5, height=10)
+        hw.chassis.move.return_value = False
+        hw.motors.set_pos.return_value = False
+        hw.lift.move_to.return_value = False
+        with pytest.raises(RuntimeError, match="not delivered"):
+            if target == "car":
+                orch._send_car_command(point, 0.1)
+            elif target == "gimbal":
+                orch._send_gimbal_command(point, {"yaw": 1, "pitch": 1, "roll": 1})
+            else:
+                orch._send_lift_command(point, 100)
+
+    def test_initial_car_stop_failure_is_not_ready(self, hw: SimpleNamespace) -> None:
+        hw.chassis.stop.return_value = False
+        orch = Orchestrator(logger=MagicMock())
+        assert orch._move_car_to_target(_point()) is False
+
+    def test_cancelled_sequence_sends_no_gimbal_or_lift_commands(self, hw: SimpleNamespace) -> None:
+        orch = Orchestrator(logger=MagicMock())
+        orch._stopped.set()
+        orch._send_gimbal_command(_point(), {"yaw": 1, "pitch": 1, "roll": 1})
+        orch._send_lift_command(_point(), 100)
+        hw.motors.set_pos.assert_not_called()
+        hw.lift.move_to.assert_not_called()

@@ -41,6 +41,22 @@ def test_get_recent_logs_returns_newest_first_page() -> None:
         broadcaster.disable()
 
 
+def test_get_recent_logs_limit_zero_returns_empty_history() -> None:
+    broadcaster = _fresh_broadcaster()
+    try:
+        for i in range(3):
+            broadcaster.broadcast(f"line {i}")
+
+        payload = broadcaster.get_recent_logs(limit=0)
+
+        assert payload["content"] == []
+        assert payload["limit"] == 0
+        assert payload["total"] == 3
+    finally:
+        broadcaster.clear_history()
+        broadcaster.disable()
+
+
 def test_subscribe_skips_history_by_default_but_receives_live_logs() -> None:
     broadcaster = _fresh_broadcaster()
     received = []

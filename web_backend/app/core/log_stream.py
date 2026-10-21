@@ -46,7 +46,7 @@ class LogStreamBroadcaster:
 
     def get_recent_logs(self, limit: int = 200, offset: int = 0) -> dict[str, Any]:
         """Return buffered history in newest-first order."""
-        safe_limit = max(1, min(int(limit), 1000))
+        safe_limit = max(0, min(int(limit), 1000))
         safe_offset = max(0, int(offset))
         with self._buffer_lock:
             items = list(self._buffer)

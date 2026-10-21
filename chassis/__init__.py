@@ -6,7 +6,7 @@ import threading
 from typing import Any, ClassVar
 from base import HardwareSingleton
 from .enums import Gear
-from .config import CanId, ControlParams, Defaults, CAN_CHANNEL, BITRATE
+from .config import CanId, ControlParams, Defaults, Watchdog, CAN_CHANNEL, BITRATE
 from .controller import (
     ChassisController,
     BatteryDict,
@@ -20,6 +20,7 @@ __all__ = [
     "CanId",
     "ControlParams",
     "Defaults",
+    "Watchdog",
     "CAN_CHANNEL",
     "BITRATE",
     "ChassisController",
@@ -53,8 +54,9 @@ class _ChassisSingleton(HardwareSingleton):
         speed: float,
         steering_angle: float = 0.0,
         brake: int = 0,
+        manual: bool = False,
     ) -> bool:
-        return cls._get_instance().move(gear, speed, steering_angle, brake)
+        return cls._get_instance().move(gear, speed, steering_angle, brake, manual=manual)
 
     @classmethod
     def forward(
@@ -74,6 +76,11 @@ class _ChassisSingleton(HardwareSingleton):
     def stop(cls, duration: float | None = None) -> bool:
         """Stop the vehicle; returns True if the stop frame(s) were sent."""
         return cls._get_instance().stop(duration)
+
+    @classmethod
+    def heartbeat(cls) -> bool:
+        """Refresh the manual-motion dead-man lease (see controller)."""
+        return cls._get_instance().heartbeat()
 
     @classmethod
     def get_battery(cls) -> BatteryDict:

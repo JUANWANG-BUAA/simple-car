@@ -161,6 +161,8 @@ class SensorManagerV2:
         return self.SENSOR_NODES
 
     def _detect_mode(self) -> str:
+        if os.environ.get("SIMPLECAR_HARDWARE_MODE", "").strip().lower() == "simulation":
+            return 'simulation'
         if platform.system() in {'Windows', 'Darwin'}:
             return 'simulation'
 

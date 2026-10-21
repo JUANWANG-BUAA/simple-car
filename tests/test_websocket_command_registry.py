@@ -29,6 +29,8 @@ class FakeManager:
         self.broadcast_messages = []
         self.sensor_callbacks = {}
         self.sensor_register_count = 0
+        self.chassis_motion_owner: Any = None
+        self.motion_owner_events: list[tuple[str, Any]] = []
 
     async def send_personal(self, websocket: Any, message: Any) -> None:
         self.personal_messages.append((websocket, message))
@@ -45,6 +47,22 @@ class FakeManager:
         self.sensor_callbacks[websocket] = callback
         self.sensor_register_count += 1
         return True
+
+    def claim_chassis_motion(self, websocket: Any) -> None:
+        self.chassis_motion_owner = websocket
+        self.motion_owner_events.append(("claim", websocket))
+
+    def release_chassis_motion(self, websocket: Any) -> None:
+        if self.chassis_motion_owner is websocket:
+            self.chassis_motion_owner = None
+        self.motion_owner_events.append(("release", websocket))
+
+    def clear_chassis_motion(self) -> None:
+        self.chassis_motion_owner = None
+        self.motion_owner_events.append(("clear", None))
+
+    def owns_chassis_motion(self, websocket: Any) -> bool:
+        return self.chassis_motion_owner is websocket
 
 
 class FakeState:
@@ -811,6 +829,9 @@ def test_get_state_payload_includes_hardware_mode() -> None:
         ("gimbal.set_multi", {"positions": {"yaw": "x"}}, "Invalid payload: positions.yaw must be a number"),
         ("chassis.move", {"direction": "sideways", "speed": 1}, "Invalid payload: direction must be one of: forward, backward, stop"),
         ("chassis.move", {"direction": "forward", "speed": 1, "steering": "wide"}, "Invalid payload: steering must be a number"),
+        ("gimbal.set_pos", {"axis": "yaw", "degrees": float("nan")}, "Invalid payload: degrees must be a finite number"),
+        ("lift.move_to", {"position_mm": float("inf")}, "Invalid payload: position_mm must be a finite number"),
+        ("gimbal.set_multi", {"positions": {"yaw": float("nan")}}, "Invalid payload: positions.yaw must be a finite number"),
         ("lift.move_to", {"position_mm": 100, "speed": 2.5}, "Invalid payload: speed must be an integer"),
         ("sensor.replay", {"bag_file": "x.bag", "loop": "yes"}, "Invalid payload: loop must be a boolean"),
         ("chassis.stop", 5, "Invalid payload: data must be an object"),
@@ -1545,3 +1566,245 @@ def test_handle_command_exception_logs_detail_with_logger() -> None:
     finally:
         restore()
         ws_api.get_backend_logger = old_get_logger
+
+
+# ---------------------------------------------------------------------------
+# 底盘 dead-man：心跳命令与手动运动持有者跟踪
+# ---------------------------------------------------------------------------
+
+def test_chassis_heartbeat_command_dispatches_and_reports_refreshed() -> None:
+    manager = FakeManager()
+    websocket = object()
+    hardware = SimpleNamespace(chassis_heartbeat=AsyncMock(return_value=True))
+    manager.claim_chassis_motion(websocket)
+    restore = _swap_command_context(manager, hardware)
+    try:
+        run_async(ws_api.handle_command(websocket, {"type": "chassis.heartbeat", "data": {}}))
+        hardware.chassis_heartbeat.assert_awaited_once_with()
+        assert manager.personal_messages == [
+            (
+                websocket,
+                {"type": "chassis.heartbeat.result", "data": {"success": True, "refreshed": True}},
+            )
+        ]
+    finally:
+        restore()
+
+
+def test_chassis_heartbeat_on_idle_chassis_is_not_an_error() -> None:
+    """底盘空闲时心跳没有租约可续：success 仍为 True，refreshed=False。"""
+    manager = FakeManager()
+    websocket = object()
+    hardware = SimpleNamespace(chassis_heartbeat=AsyncMock(return_value=False))
+    restore = _swap_command_context(manager, hardware)
+    try:
+        run_async(ws_api.handle_command(websocket, {"type": "chassis.heartbeat", "data": {}}))
+        assert manager.personal_messages == [
+            (
+                websocket,
+                {"type": "chassis.heartbeat.result", "data": {"success": True, "refreshed": False}},
+            )
+        ]
+    finally:
+        restore()
+
+
+def test_chassis_move_claims_motion_owner_and_stop_releases() -> None:
+    manager = FakeManager()
+    websocket = object()
+    hardware = SimpleNamespace(chassis_move=AsyncMock(return_value=None))
+    restore = _swap_command_context(manager, hardware)
+    try:
+        run_async(
+            ws_api.handle_command(
+                websocket,
+                {"type": "chassis.move", "data": {"direction": "forward", "speed": 0.4, "steering": 0}},
+            )
+        )
+        assert manager.chassis_motion_owner is websocket
+
+        run_async(
+            ws_api.handle_command(
+                websocket,
+                {"type": "chassis.move", "data": {"direction": "stop", "speed": 0}},
+            )
+        )
+        assert manager.chassis_motion_owner is None
+        assert ("claim", websocket) in manager.motion_owner_events
+        assert ("clear", None) in manager.motion_owner_events
+    finally:
+        restore()
+
+
+def test_chassis_stop_command_releases_motion_owner() -> None:
+    manager = FakeManager()
+    websocket = object()
+    hardware = SimpleNamespace(chassis_stop=AsyncMock(return_value=None))
+    restore = _swap_command_context(manager, hardware)
+    try:
+        manager.claim_chassis_motion(websocket)
+        run_async(ws_api.handle_command(websocket, {"type": "chassis.stop", "data": {}}))
+        assert manager.chassis_motion_owner is None
+    finally:
+        restore()
+
+
+def test_emergency_stop_clears_motion_owner() -> None:
+    manager = FakeManager()
+    websocket = object()
+    hardware = SimpleNamespace(emergency_stop=AsyncMock(return_value=None))
+    restore = _swap_command_context(manager, hardware)
+    try:
+        manager.claim_chassis_motion(websocket)
+        run_async(ws_api.handle_command(websocket, {"type": "emergency_stop", "data": {}}))
+        assert manager.chassis_motion_owner is None
+        assert ("clear", None) in manager.motion_owner_events
+    finally:
+        restore()
+
+
+def test_sequence_run_clears_motion_owner_when_started() -> None:
+    """序列接管车辆运动：其前建立的手动持有关系必须清除，避免断连误停序列。"""
+    manager = FakeManager()
+    websocket = object()
+    hardware = SimpleNamespace(start_sequence=AsyncMock(return_value=True))
+    restore = _swap_command_context(manager, hardware)
+    try:
+        manager.claim_chassis_motion(websocket)
+        run_async(
+            ws_api.handle_command(websocket, {"type": "sequence.run", "data": {"file": "seq_demo.json"}})
+        )
+        assert manager.chassis_motion_owner is None
+    finally:
+        restore()
+
+
+def test_sequence_run_already_running_keeps_motion_owner() -> None:
+    manager = FakeManager()
+    websocket = object()
+    hardware = SimpleNamespace(start_sequence=AsyncMock(return_value=False))
+    restore = _swap_command_context(manager, hardware)
+    try:
+        manager.claim_chassis_motion(websocket)
+        run_async(
+            ws_api.handle_command(websocket, {"type": "sequence.run", "data": {"file": "seq_demo.json"}})
+        )
+        assert manager.chassis_motion_owner is websocket
+    finally:
+        restore()
+
+
+def test_websocket_endpoint_heartbeat_is_quiet_in_logs() -> None:
+    """高频 chassis.heartbeat 不写命令日志与日志流，避免按住方向键期间刷屏。"""
+    endpoint_manager = FakeEndpointManager()
+    websocket = EndpointWebSocket(
+        messages=[{"type": "chassis.heartbeat", "data": {}}],
+        terminal_error=WebSocketDisconnect(),
+    )
+    handle_command = AsyncMock()
+    logger = _RecordingLogger()
+    ws_log_messages = []
+
+    old_manager = ws_api.manager
+    old_handle_command = ws_api.handle_command
+    old_get_logger = ws_api.get_backend_logger
+    old_ws_log = ws_api.broadcast_ws_log
+    try:
+        ws_api.manager = endpoint_manager
+        ws_api.handle_command = handle_command
+        ws_api.get_backend_logger = lambda: logger
+        ws_api.broadcast_ws_log = lambda msg, *_a, **_k: ws_log_messages.append(msg)
+
+        run_async(ws_api.websocket_endpoint(websocket))
+
+        assert handle_command.await_count == 1
+        assert handle_command.await_args.args[1]["type"] == "chassis.heartbeat"
+        assert not any("chassis.heartbeat" in i for i in logger.infos)
+        assert not any("chassis.heartbeat" in m for m in ws_log_messages)
+    finally:
+        ws_api.manager = old_manager
+        ws_api.handle_command = old_handle_command
+        ws_api.get_backend_logger = old_get_logger
+        ws_api.broadcast_ws_log = old_ws_log
+
+
+def test_websocket_endpoint_non_quiet_command_still_logged() -> None:
+    """普通命令的日志行为不受 QUIET_COMMANDS 影响（回归保护）。"""
+    endpoint_manager = FakeEndpointManager()
+    websocket = EndpointWebSocket(
+        messages=[{"type": "sensor.status", "data": {}}],
+        terminal_error=WebSocketDisconnect(),
+    )
+    handle_command = AsyncMock()
+    logger = _RecordingLogger()
+    ws_log_messages = []
+
+    old_manager = ws_api.manager
+    old_handle_command = ws_api.handle_command
+    old_get_logger = ws_api.get_backend_logger
+    old_ws_log = ws_api.broadcast_ws_log
+    try:
+        ws_api.manager = endpoint_manager
+        ws_api.handle_command = handle_command
+        ws_api.get_backend_logger = lambda: logger
+        ws_api.broadcast_ws_log = lambda msg, *_a, **_k: ws_log_messages.append(msg)
+
+        run_async(ws_api.websocket_endpoint(websocket))
+
+        assert any("WebSocket recv: sensor.status" in i for i in logger.infos)
+        assert any("Command from 127.0.0.1: sensor.status" in m for m in ws_log_messages)
+    finally:
+        ws_api.manager = old_manager
+        ws_api.handle_command = old_handle_command
+        ws_api.get_backend_logger = old_get_logger
+        ws_api.broadcast_ws_log = old_ws_log
+
+
+@pytest.mark.parametrize("cmd", [
+    "gimbal.home", "gimbal.stop", "gimbal.enable", "gimbal.disable",
+    "lift.home", "lift.stop", "lift.enable", "lift.disable", "chassis.stop",
+])
+def test_motion_delivery_failure_is_reported(cmd: str) -> None:
+    manager = FakeManager()
+    websocket = object()
+    manager.claim_chassis_motion(websocket)
+    hardware = SimpleNamespace(**{cmd.replace(".", "_"): AsyncMock(return_value=False)})
+    restore = _swap_command_context(manager, hardware)
+    try:
+        run_async(ws_api.handle_command(websocket, {"type": cmd, "data": {}}))
+        assert manager.personal_messages[-1][1] == {
+            "type": f"{cmd}.result", "data": {"success": False}
+        }
+        assert manager.chassis_motion_owner is websocket
+    finally:
+        restore()
+
+
+def test_failed_move_does_not_transfer_owner() -> None:
+    manager = FakeManager()
+    owner, observer = object(), object()
+    manager.claim_chassis_motion(owner)
+    hardware = SimpleNamespace(chassis_move=AsyncMock(return_value=False))
+    restore = _swap_command_context(manager, hardware)
+    try:
+        run_async(ws_api.handle_command(observer, {
+            "type": "chassis.move", "data": {"direction": "forward", "speed": 0.4}
+        }))
+        assert manager.chassis_motion_owner is owner
+        assert manager.personal_messages[-1][1]["data"]["success"] is False
+    finally:
+        restore()
+
+
+def test_observer_heartbeat_cannot_renew_owners_motion() -> None:
+    manager = FakeManager()
+    owner, observer = object(), object()
+    manager.claim_chassis_motion(owner)
+    hardware = SimpleNamespace(chassis_heartbeat=AsyncMock(return_value=True))
+    restore = _swap_command_context(manager, hardware)
+    try:
+        run_async(ws_api.handle_command(observer, {"type": "chassis.heartbeat", "data": {}}))
+        hardware.chassis_heartbeat.assert_not_awaited()
+        assert manager.personal_messages[-1][1]["data"]["refreshed"] is False
+    finally:
+        restore()

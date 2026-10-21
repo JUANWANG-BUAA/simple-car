@@ -83,29 +83,29 @@ def register_default_commands(
     @register_command("gimbal.home")
     async def handle_gimbal_home(websocket: WebSocket, _data: dict[str, Any]) -> None:
         hardware = hardware_getter()
-        await hardware.gimbal_home()
-        await send_success_result(websocket, "gimbal.home")
+        result = await hardware.gimbal_home()
+        await send_success_result(websocket, "gimbal.home", result is not False)
 
     @register_command("gimbal.stop")
     async def handle_gimbal_stop(websocket: WebSocket, _data: dict[str, Any]) -> None:
         hardware = hardware_getter()
         _log_info("[WS] gimbal.stop")
-        await hardware.gimbal_stop()
-        await send_success_result(websocket, "gimbal.stop")
+        result = await hardware.gimbal_stop()
+        await send_success_result(websocket, "gimbal.stop", result is not False)
 
     @register_command("gimbal.enable")
     async def handle_gimbal_enable(websocket: WebSocket, _data: dict[str, Any]) -> None:
         hardware = hardware_getter()
         _log_info("[WS] gimbal.enable")
-        await hardware.gimbal_enable()
-        await send_success_result(websocket, "gimbal.enable")
+        result = await hardware.gimbal_enable()
+        await send_success_result(websocket, "gimbal.enable", result is not False)
 
     @register_command("gimbal.disable")
     async def handle_gimbal_disable(websocket: WebSocket, _data: dict[str, Any]) -> None:
         hardware = hardware_getter()
         _log_info("[WS] gimbal.disable")
-        await hardware.gimbal_disable()
-        await send_success_result(websocket, "gimbal.disable")
+        result = await hardware.gimbal_disable()
+        await send_success_result(websocket, "gimbal.disable", result is not False)
 
     @register_command("gimbal.recover")
     async def handle_gimbal_recover(websocket: WebSocket, data: dict[str, Any]) -> None:
@@ -128,8 +128,8 @@ def register_default_commands(
     @register_command("lift.home")
     async def handle_lift_home(websocket: WebSocket, _data: dict[str, Any]) -> None:
         hardware = hardware_getter()
-        await hardware.lift_home()
-        await send_success_result(websocket, "lift.home")
+        result = await hardware.lift_home()
+        await send_success_result(websocket, "lift.home", result is not False)
 
     @register_command("lift.stop")
     async def handle_lift_stop(websocket: WebSocket, data: dict[str, Any]) -> None:
@@ -137,20 +137,20 @@ def register_default_commands(
         data = validate_lift_stop(data)
         reason = data.get("reason") or "unspecified"
         _log_info(f"[WS] lift.stop reason={reason}")
-        await hardware.lift_stop()
-        await send_success_result(websocket, "lift.stop")
+        result = await hardware.lift_stop()
+        await send_success_result(websocket, "lift.stop", result is not False)
 
     @register_command("lift.enable")
     async def handle_lift_enable(websocket: WebSocket, _data: dict[str, Any]) -> None:
         hardware = hardware_getter()
-        await hardware.lift_enable()
-        await send_success_result(websocket, "lift.enable")
+        result = await hardware.lift_enable()
+        await send_success_result(websocket, "lift.enable", result is not False)
 
     @register_command("lift.disable")
     async def handle_lift_disable(websocket: WebSocket, _data: dict[str, Any]) -> None:
         hardware = hardware_getter()
-        await hardware.lift_disable()
-        await send_success_result(websocket, "lift.disable")
+        result = await hardware.lift_disable()
+        await send_success_result(websocket, "lift.disable", result is not False)
 
     @register_command("lift.recover")
     async def handle_lift_recover(websocket: WebSocket, data: dict[str, Any]) -> None:
@@ -162,24 +162,51 @@ def register_default_commands(
     @register_command("chassis.move")
     async def handle_chassis_move(websocket: WebSocket, data: dict[str, Any]) -> None:
         hardware = hardware_getter()
+        manager = manager_getter()
         data = validate_chassis_move(data)
         _log_info(
             f"[WS] chassis.move dir={data['direction']}"
             f" speed={data['speed']} steer={data.get('steering', 0)}"
         )
-        await hardware.chassis_move(
+        result = await hardware.chassis_move(
             direction=data["direction"],
             speed=data["speed"],
             steering=data.get("steering", 0.0),
         )
-        await send_success_result(websocket, "chassis.move")
+        # 记录手动运动持有连接：该连接断开时 ConnectionManager 立即停车
+        if result is not False:
+            if data["direction"] == "stop" or data["speed"] == 0:
+                manager.clear_chassis_motion()
+            else:
+                manager.claim_chassis_motion(websocket)
+        await send_success_result(websocket, "chassis.move", result is not False)
 
     @register_command("chassis.stop")
     async def handle_chassis_stop(websocket: WebSocket, _data: dict[str, Any]) -> None:
         hardware = hardware_getter()
+        manager = manager_getter()
         _log_info("[WS] chassis.stop")
-        await hardware.chassis_stop()
-        await send_success_result(websocket, "chassis.stop")
+        result = await hardware.chassis_stop()
+        if result is not False:
+            manager.clear_chassis_motion()
+        await send_success_result(websocket, "chassis.stop", result is not False)
+
+    @register_command("chassis.heartbeat")
+    async def handle_chassis_heartbeat(websocket: WebSocket, _data: dict[str, Any]) -> None:
+        """Dead-man keep-alive sent by the operator UI while a motion key is held."""
+        hardware = hardware_getter()
+        manager = manager_getter()
+        refreshed = (
+            await hardware.chassis_heartbeat()
+            if manager.owns_chassis_motion(websocket)
+            else False
+        )
+        # 底盘空闲时的心跳不是失败：success 表示命令已处理，refreshed 表示是否续了租约
+        await send_message(
+            websocket,
+            "chassis.heartbeat.result",
+            {"success": True, "refreshed": bool(refreshed)},
+        )
 
     @register_command("chassis.reset_odometry")
     async def handle_chassis_reset_odometry(websocket: WebSocket, _data: dict[str, Any]) -> None:
@@ -194,6 +221,8 @@ def register_default_commands(
         log = get_backend_logger()
         if log:
             log.warning("[WS] EMERGENCY STOP triggered by user")
+        # 急停后任何手动运动持有关系都失效，避免持有连接稍后断开时再触发一次停车
+        manager.clear_chassis_motion()
         await hardware.emergency_stop()
         await manager.broadcast(
             {"type": "emergency_stop", "data": {"triggered": True, "by": "user"}}
@@ -222,6 +251,8 @@ def register_default_commands(
                 {"success": False, "error": "Sequence already running"},
             )
             return
+        # 序列接管车辆运动：手动持有关系失效，其连接断开不应打断序列
+        manager.clear_chassis_motion()
         await send_message(websocket, "sequence.run.result", {"success": True, "started": True})
 
     @register_command("sequence.status")

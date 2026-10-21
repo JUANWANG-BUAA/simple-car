@@ -96,7 +96,7 @@ def throttle_error_log(
     Returns the updated ``last_log_time`` (or the original value if throttled).
     Callers should persist the returned float for the next call.
     """
-    now = time.time()
+    now = time.monotonic()
     if now - last_log_time >= interval:
         log.warning(message)
         return now
@@ -113,10 +113,10 @@ def send_can_frame(
     """Send a CAN frame via ``bus``.  In simulation mode (bus is None) just logs and
     returns True.  Returns ``True`` on success, ``False`` on send failure.
     """
-    log.can_tx(can_id, bytes(data))
-    if bus is None:
-        return True
     try:
+        log.can_tx(can_id, bytes(data))
+        if bus is None:
+            return True
         msg = Message(arbitration_id=can_id, data=data, is_extended_id=extended)
         bus.send(msg)
         return True

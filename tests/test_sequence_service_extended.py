@@ -148,3 +148,14 @@ async def test_on_task_done_handles_cancelled(service: SequenceService) -> None:
 
     service._on_task_done(task)
     assert service._task is None
+
+@pytest.mark.asyncio
+async def test_idle_stop_does_not_cancel_next_run(monkeypatch: pytest.MonkeyPatch, service: SequenceService) -> None:
+    monkeypatch.setattr("web_backend.app.services.sequence.Orchestrator", _FakeOrchestrator)
+    await service.stop()
+    updates: list[dict[str, Any]] = []
+    assert await service.start_background("seq_test.json", auto_enable=False, status_callback=updates.append)
+    task = service._task
+    assert task is not None
+    await task
+    assert [update["status"] for update in updates] == ["running", "completed"]

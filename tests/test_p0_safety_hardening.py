@@ -488,6 +488,7 @@ def test_damiao_can_init_can_fail_without_silent_simulation(mock_subprocess_run:
 def _build_motion_manager() -> Any:
     """Minimal manager whose subsystems are MagicMocks for wrapper tests."""
     manager = _build_manager()
+    manager._exec_timeout = 2.0
     manager._motors = MagicMock()
     manager._lift = MagicMock()
     manager._chassis = MagicMock()
@@ -546,8 +547,8 @@ async def test_motion_lift_wrappers_clamp_and_convert() -> None:
     await mgr.lift_move_to(2000, speed=5000)  # clamp to 1000mm / 1200
     mgr._lift.move_to.assert_called_with(10_000_000, 1200)
 
-    await mgr.lift_move_to(-600, speed=-3)  # clamp to -500mm / 0
-    mgr._lift.move_to.assert_called_with(-5_000_000, 0)
+    await mgr.lift_move_to(-600, speed=-3)  # clamp to -500mm / 1
+    mgr._lift.move_to.assert_called_with(-5_000_000, 1)
 
     await mgr.lift_move_to(100, speed=None)
     mgr._lift.move_to.assert_called_with(1_000_000, None)
@@ -586,13 +587,18 @@ async def test_motion_chassis_wrappers() -> None:
     mgr._chassis.stop.assert_called_once_with()
 
     await mgr.chassis_move("forward", 0.5, steering=3.0)
-    mgr._chassis.move.assert_called_once_with(Gear.D, 0.5, 3.0)
+    # manual=True：Web 手动运动纳入 dead-man 租约（心跳超时看门狗自动停车）
+    mgr._chassis.move.assert_called_once_with(Gear.D, 0.5, 3.0, manual=True)
 
     await mgr.chassis_move("backward", 1.2)
-    mgr._chassis.move.assert_called_with(Gear.R, 1.2, 0.0)
+    mgr._chassis.move.assert_called_with(Gear.R, 1.2, 0.0, manual=True)
 
     await mgr.chassis_stop()
     assert mgr._chassis.stop.call_count == 2
+
+    mgr._chassis.heartbeat = MagicMock(return_value=True)
+    assert await mgr.chassis_heartbeat() is True
+    mgr._chassis.heartbeat.assert_called_once_with()
 
     await mgr.chassis_reset_odometry()
     mgr._chassis.reset_odometry.assert_called_once_with()
@@ -978,3 +984,53 @@ def test_resolve_static_asset_missing_file_returns_404(
     with pytest.raises(HTTPException) as exc_info:
         _resolve_static_asset("missing.js")
     assert exc_info.value.status_code == 404
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("enabled", [True, False])
+async def test_enable_all_propagates_false_delivery(enabled: bool) -> None:
+    mgr = _build_motion_manager()
+    action = "enable" if enabled else "disable"
+    setattr(mgr._motors, action, MagicMock(return_value=False))
+    setattr(mgr._lift, action, MagicMock(return_value=False))
+    result = await (mgr.enable_all() if enabled else mgr.disable_all())
+    assert result == {"gimbal": False, "lift": False}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("operation", [
+    "gimbal_home", "gimbal_stop", "gimbal_enable", "gimbal_disable",
+    "lift_home", "lift_stop", "lift_enable", "lift_disable", "chassis_stop",
+])
+async def test_motion_facade_preserves_delivery_failure(operation: str) -> None:
+    mgr = _build_motion_manager()
+    target, action = operation.split("_", 1)
+    subsystem = {"gimbal": mgr._motors, "lift": mgr._lift, "chassis": mgr._chassis}[target]
+    if operation == "lift_home":
+        action = "move_to"
+    setattr(subsystem, action, MagicMock(return_value=False))
+    assert await getattr(mgr, operation)() is False
+
+
+@pytest.mark.asyncio
+async def test_emergency_stop_also_stops_sequence() -> None:
+    from unittest.mock import AsyncMock
+
+    mgr = _build_motion_manager()
+    mgr._sequence_service = SimpleNamespace(stop=AsyncMock())
+    await mgr.emergency_stop()
+    mgr._sequence_service.stop.assert_awaited_once()
+    mgr._chassis.stop.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_emergency_stop_attempts_hardware_when_sequence_stop_fails() -> None:
+    from unittest.mock import AsyncMock
+
+    mgr = _build_motion_manager()
+    mgr._sequence_service = SimpleNamespace(stop=AsyncMock(side_effect=TimeoutError("sequence busy")))
+    with pytest.raises(RuntimeError, match="sequence busy"):
+        await mgr.emergency_stop()
+    mgr._chassis.stop.assert_called_once()
+    mgr._motors.stop.assert_called_once()
+    mgr._lift.stop.assert_called_once()

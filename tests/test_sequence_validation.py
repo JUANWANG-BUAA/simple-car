@@ -166,6 +166,21 @@ def test_validate_rejects_negative_time() -> None:
         )
 
 
+def test_validate_rejects_non_finite_time() -> None:
+    with pytest.raises(ValueError, match=r"time must be a finite number"):
+        validate_and_normalize_sequence_data(
+            {
+                "timeline": [
+                    {
+                        "time": float("nan"),
+                        "car": {"speed": 0, "direction": "forward", "steering": 0},
+                        "gimbal": {"yaw": 0, "pitch": 0, "roll": 0},
+                    }
+                ]
+            }
+        )
+
+
 def test_validate_rejects_nonzero_first_time() -> None:
     with pytest.raises(ValueError, match=r"timeline\[0\]\.time must be 0"):
         validate_and_normalize_sequence_data(
@@ -192,6 +207,9 @@ def test_validate_rejects_non_number_fields() -> None:
         ({"time": 0, "car": {**base["car"], "steering": "left"}, "gimbal": base["gimbal"]}, r"car\.steering must be a number"),
         ({"time": 0, "car": base["car"], "gimbal": {**base["gimbal"], "yaw": "high"}}, r"gimbal\.yaw must be a number"),
         ({"time": 0, "car": base["car"], "gimbal": base["gimbal"], "lift": {"height": "up"}}, r"lift\.height must be a number"),
+        ({"time": 0, "car": {**base["car"], "speed": float("nan")}, "gimbal": base["gimbal"]}, r"car\.speed must be a finite number"),
+        ({"time": 0, "car": base["car"], "gimbal": {**base["gimbal"], "pitch": float("inf")}}, r"gimbal\.pitch must be a finite number"),
+        ({"time": 0, "car": base["car"], "gimbal": base["gimbal"], "lift": {"height": float("nan")}}, r"lift\.height must be a finite number"),
     ]
     for payload, match in cases:
         with pytest.raises(ValueError, match=match):

@@ -675,3 +675,17 @@ class TestLiftSingletonAPI:
             assert lift.home() is True
         finally:
             _LiftSingleton.close()
+
+    def test_singleton_close_clears_instance_even_when_close_raises(self) -> None:
+        """close() 抛异常时也必须清空单例引用，避免后续拿到半关闭实例。"""
+        from lift import _LiftSingleton
+        _LiftSingleton._instance = None
+        ctrl = LiftController(simulation=True)
+        _LiftSingleton._instance = ctrl
+        try:
+            with patch.object(ctrl, "close", side_effect=RuntimeError("boom")):
+                with pytest.raises(RuntimeError, match="boom"):
+                    _LiftSingleton.close(disable_on_close=False)
+            assert _LiftSingleton._instance is None
+        finally:
+            _LiftSingleton._instance = None

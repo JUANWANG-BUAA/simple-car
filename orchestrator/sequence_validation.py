@@ -8,6 +8,7 @@ backend reaches it through a compatibility re-export at
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Any
 
@@ -67,7 +68,10 @@ def _require_dict(value: Any, field: str) -> dict[str, Any]:
 def _require_number(value: Any, field: str) -> float:
     if not isinstance(value, (int, float)) or isinstance(value, bool):
         raise ValueError(f"{field} must be a number")
-    return float(value)
+    result = float(value)
+    if not math.isfinite(result):
+        raise ValueError(f"{field} must be a finite number")
+    return result
 
 
 def _get_number(

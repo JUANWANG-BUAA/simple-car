@@ -593,7 +593,7 @@ class TestThrottleErrorLog:
     def test_logs_when_interval_elapsed(self) -> None:
         from can_utils import throttle_error_log
         log = Mock()
-        with patch("can_utils.time.time", return_value=200.0):
+        with patch("can_utils.time.monotonic", return_value=200.0):
             updated = throttle_error_log(log, 199.0, "boom")
         assert updated == 200.0
         log.warning.assert_called_once_with("boom")
@@ -601,7 +601,7 @@ class TestThrottleErrorLog:
     def test_skips_log_when_interval_not_elapsed(self) -> None:
         from can_utils import throttle_error_log
         log = Mock()
-        with patch("can_utils.time.time", return_value=100.0):
+        with patch("can_utils.time.monotonic", return_value=100.0):
             updated = throttle_error_log(log, 99.9, "boom")
         assert updated == 99.9
         log.warning.assert_not_called()

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from ..services.sequence_validation import (
@@ -32,7 +33,10 @@ def require_number(data: dict[str, Any], field: str) -> float:
     value = data.get(field)
     if not isinstance(value, (int, float)) or isinstance(value, bool):
         raise PayloadValidationError(f"{field} must be a number")
-    return float(value)
+    number = float(value)
+    if not math.isfinite(number):
+        raise PayloadValidationError(f"{field} must be a finite number")
+    return number
 
 
 def optional_number(data: dict[str, Any], field: str) -> float | None:
@@ -41,7 +45,10 @@ def optional_number(data: dict[str, Any], field: str) -> float | None:
         return None
     if not isinstance(value, (int, float)) or isinstance(value, bool):
         raise PayloadValidationError(f"{field} must be a number")
-    return float(value)
+    number = float(value)
+    if not math.isfinite(number):
+        raise PayloadValidationError(f"{field} must be a finite number")
+    return number
 
 
 def optional_bool(data: dict[str, Any], field: str, default: bool = False) -> bool:
@@ -88,7 +95,10 @@ def validate_gimbal_set_multi(data: dict[str, Any]) -> dict[str, Any]:
             raise PayloadValidationError("positions keys must be yaw, pitch, or roll")
         if not isinstance(value, (int, float)) or isinstance(value, bool):
             raise PayloadValidationError(f"positions.{axis} must be a number")
-        normalized[axis] = float(value)
+        number = float(value)
+        if not math.isfinite(number):
+            raise PayloadValidationError(f"positions.{axis} must be a finite number")
+        normalized[axis] = number
     return {
         "positions": normalized,
         "velocity": optional_number(data, "velocity"),

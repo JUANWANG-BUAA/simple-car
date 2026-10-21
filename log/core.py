@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import logging
+from logging.handlers import RotatingFileHandler
 import json
 import re
 from datetime import datetime
@@ -221,7 +222,12 @@ class ModuleInterface:
         self.app_log.setLevel(logging.INFO)
         self.app_log.handlers = []
 
-        fh: logging.FileHandler = logging.FileHandler(self.module_dir / "app.log", encoding="utf-8")
+        fh: logging.Handler = RotatingFileHandler(
+            self.module_dir / "app.log",
+            encoding="utf-8",
+            maxBytes=10 * 1024 * 1024,
+            backupCount=5,
+        )
         fh.setFormatter(
             logging.Formatter(
                 "%(asctime)s [%(name)s] %(levelname)s %(message)s", datefmt="%H:%M:%S"

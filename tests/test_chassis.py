@@ -541,3 +541,246 @@ class TestChassisSingletonAPI:
             assert chassis.get_odometry()["distance"] == 0.0
         finally:
             _ChassisSingleton.close()
+
+    def test_singleton_manual_move_and_heartbeat_passthrough(self) -> None:
+        from chassis import _ChassisSingleton, chassis
+        _ChassisSingleton._instance = None
+        try:
+            assert chassis.heartbeat() is False
+            assert chassis.move(Gear.D, 0.3, manual=True) is True
+            assert chassis._get_instance()._lease_expires is not None
+            assert chassis.heartbeat() is True
+            assert chassis.stop() is True
+            assert chassis.heartbeat() is False
+        finally:
+            _ChassisSingleton.close()
+
+
+class TestChassisDeadman:
+    """dead-man 看门狗：Web 手动运动租约超时自动停车（仅 manual=True 路径武装）"""
+
+    @staticmethod
+    def _make() -> tuple[ChassisController, Mock]:
+        log = Mock()
+        ctrl = ChassisController(
+            simulation=True,
+            logger=log,
+            heartbeat_timeout_s=0.15,
+            watchdog_poll_s=0.03,
+        )
+        return ctrl, log
+
+    @staticmethod
+    def _wait_until(pred: Any, timeout: float = 2.0) -> bool:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if pred():
+                return True
+            time.sleep(0.01)
+        return bool(pred())
+
+    @staticmethod
+    def _deadman_warnings(log: Mock) -> list[str]:
+        return [
+            str(c.args[0])
+            for c in log.warning.call_args_list
+            if "Dead-man triggered" in str(c.args[0])
+        ]
+
+    def test_defaults_come_from_config(self) -> None:
+        from chassis.config import Watchdog
+        ctrl = ChassisController(simulation=True)
+        try:
+            assert ctrl._heartbeat_timeout_s == Watchdog.HEARTBEAT_TIMEOUT_S
+            assert ctrl._watchdog_poll_s == Watchdog.POLL_INTERVAL_S
+            assert ctrl._watchdog_thread.is_alive()
+        finally:
+            ctrl.close()
+        assert not ctrl._watchdog_thread.is_alive()
+
+    def test_manual_move_arms_lease(self) -> None:
+        ctrl, _ = self._make()
+        try:
+            assert ctrl.move(Gear.D, 0.5, manual=True) is True
+            assert ctrl._lease_expires is not None
+        finally:
+            ctrl.close()
+
+    def test_non_manual_move_does_not_arm_lease(self) -> None:
+        """编排器 10ms 连发路径（manual=False）不受 dead-man 约束"""
+        ctrl, log = self._make()
+        try:
+            ctrl.move(Gear.D, 0.5)
+            assert ctrl._lease_expires is None
+            time.sleep(0.4)
+            assert ctrl.get_state()["speed"] == 0.5
+            assert self._deadman_warnings(log) == []
+        finally:
+            ctrl.close()
+
+    def test_lease_expiry_auto_stops_and_warns(self) -> None:
+        ctrl, log = self._make()
+        try:
+            ctrl.move(Gear.D, 0.5, manual=True)
+            assert self._wait_until(lambda: ctrl.get_state()["speed"] == 0.0)
+            assert ctrl.get_state()["gear"] == Gear.N
+            assert ctrl._lease_expires is None
+            assert ctrl._deadman_active is False
+            assert len(self._deadman_warnings(log)) == 1
+        finally:
+            ctrl.close()
+
+    def test_heartbeat_keeps_motion_alive(self) -> None:
+        ctrl, log = self._make()
+        try:
+            ctrl.move(Gear.D, 0.5, manual=True)
+            # 持续心跳跨越 3 个以上超时周期，车辆必须保持运动
+            deadline = time.monotonic() + 0.5
+            while time.monotonic() < deadline:
+                assert ctrl.heartbeat() is True
+                time.sleep(0.05)
+            assert ctrl.get_state()["speed"] == 0.5
+            assert self._deadman_warnings(log) == []
+        finally:
+            ctrl.close()
+
+    def test_heartbeat_without_lease_returns_false(self) -> None:
+        ctrl, _ = self._make()
+        try:
+            assert ctrl.heartbeat() is False
+            ctrl.move(Gear.R, 0.2, manual=True)
+            assert ctrl.heartbeat() is True
+            ctrl.stop()
+            assert ctrl.heartbeat() is False
+        finally:
+            ctrl.close()
+
+    def test_stop_disarms_lease(self) -> None:
+        ctrl, log = self._make()
+        try:
+            ctrl.move(Gear.D, 0.5, manual=True)
+            assert ctrl.stop() is True
+            assert ctrl._lease_expires is None
+            time.sleep(0.4)
+            assert self._deadman_warnings(log) == []
+        finally:
+            ctrl.close()
+
+    def test_non_manual_stop_frame_also_disarms_lease(self) -> None:
+        """编排器/急停的 chassis.stop()（manual=False）同样解除手动租约，避免多余告警"""
+        ctrl, log = self._make()
+        try:
+            ctrl.move(Gear.D, 0.5, manual=True)
+            assert ctrl.send_control(Gear.N, 0.0) is True
+            assert ctrl._lease_expires is None
+            time.sleep(0.4)
+            assert self._deadman_warnings(log) == []
+        finally:
+            ctrl.close()
+
+    def test_manual_zero_speed_does_not_arm(self) -> None:
+        ctrl, _ = self._make()
+        try:
+            assert ctrl.move(Gear.D, 0.0, manual=True) is True
+            assert ctrl._lease_expires is None
+        finally:
+            ctrl.close()
+
+    def test_failed_move_does_not_arm_lease(self) -> None:
+        """帧未送达则车辆未收到运动指令，不应武装租约"""
+        ctrl, _ = self._make()
+        try:
+            with patch.object(ctrl, "_send_frame", return_value=False):
+                assert ctrl.move(Gear.D, 0.5, manual=True) is False
+            assert ctrl._lease_expires is None
+        finally:
+            ctrl.close()
+
+    def test_deadman_retries_until_stop_frame_delivered(self) -> None:
+        ctrl, log = self._make()
+        try:
+            ctrl.move(Gear.D, 0.5, manual=True)
+            with patch.object(ctrl, "_send_frame", return_value=False):
+                # 租约过期但停车帧送不出去：进入重试态并保持
+                assert self._wait_until(lambda: ctrl._deadman_active is True)
+                time.sleep(0.12)
+                assert ctrl._deadman_active is True
+                assert len(self._deadman_warnings(log)) == 1
+            # 总线恢复：下个 tick 停车帧送达，重试态清除
+            assert self._wait_until(lambda: ctrl._deadman_active is False)
+            assert ctrl.get_state()["speed"] == 0.0
+            assert len(self._deadman_warnings(log)) == 1
+            retry_notes = [
+                str(c.args[0])
+                for c in log.warning.call_args_list
+                if "not delivered, retrying" in str(c.args[0])
+            ]
+            assert retry_notes
+        finally:
+            ctrl.close()
+
+    def test_new_manual_move_cancels_pending_retry(self) -> None:
+        """重试期间操作员重新下达运动指令：视为明确接管，退出重试态并重新武装"""
+        ctrl, _ = self._make()
+        try:
+            ctrl.move(Gear.D, 0.5, manual=True)
+            with patch.object(ctrl, "_send_frame", return_value=False):
+                assert self._wait_until(lambda: ctrl._deadman_active is True)
+            assert ctrl.move(Gear.D, 0.5, manual=True) is True
+            assert ctrl._deadman_active is False
+            assert ctrl._lease_expires is not None
+        finally:
+            ctrl.close()
+
+    def test_watchdog_tick_exception_is_contained(self) -> None:
+        """看门狗自身异常不得让线程退出（否则保护静默消失）"""
+        ctrl, log = self._make()
+        try:
+            with patch.object(ctrl, "_watchdog_tick", side_effect=RuntimeError("boom")):
+                time.sleep(0.1)
+            assert ctrl._watchdog_thread.is_alive()
+            assert any(
+                "watchdog tick failed" in str(c.args[0]) for c in log.error.call_args_list
+            )
+        finally:
+            ctrl.close()
+
+class TestManualLeaseBoundaries:
+    def test_expired_heartbeat_cannot_revive_motion(self) -> None:
+        ctrl = ChassisController(simulation=True, logger=Mock())
+        try:
+            ctrl.move(Gear.D, 0.4, manual=True)
+            with ctrl._lock:
+                ctrl._lease_expires = time.monotonic() - 1
+                expired = ctrl._lease_expires
+                assert ctrl.heartbeat() is False
+                assert ctrl._lease_expires == expired
+                ctrl._watchdog_tick()
+                assert ctrl.get_state()["speed"] == 0
+        finally:
+            ctrl.close()
+
+    def test_sequence_takeover_clears_manual_lease(self) -> None:
+        ctrl = ChassisController(simulation=True, logger=Mock())
+        try:
+            ctrl.move(Gear.D, 0.4, manual=True)
+            assert ctrl.move(Gear.D, 0.6, manual=False) is True
+            assert ctrl._lease_expires is None
+            assert ctrl._deadman_active is False
+            ctrl._watchdog_tick()
+            assert ctrl.get_state()["speed"] == 0.6
+        finally:
+            ctrl.close()
+
+    def test_failed_send_preserves_last_delivered_command(self) -> None:
+        ctrl = ChassisController(simulation=True, logger=Mock())
+        try:
+            ctrl.move(Gear.D, 0.4, manual=True)
+            delivered = ctrl.get_state()
+            with patch.object(ctrl, "_send_frame", return_value=False):
+                assert ctrl.stop() is False
+            assert ctrl.get_state() == delivered
+            assert ctrl._sim_target_speed == 0.4
+            assert ctrl._lease_expires is not None
+        finally:
+            ctrl.close()

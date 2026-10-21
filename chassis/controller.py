@@ -8,7 +8,7 @@ import math
 from typing import Any
 from can import BusABC, Message
 from .enums import Gear
-from .config import CanId, ControlParams, Defaults, CAN_CHANNEL, BITRATE
+from .config import CanId, ControlParams, Defaults, Watchdog, CAN_CHANNEL, BITRATE
 from base import BaseDummyLog, RepeatedLogLimiter
 from can_utils import init_can_with_fallback, send_can_frame, throttle_error_log
 
@@ -74,6 +74,8 @@ class ChassisController:
         simulation: bool = False,
         auto_sim_fallback: bool = True,
         logger: Any | None = None,
+        heartbeat_timeout_s: float | None = None,
+        watchdog_poll_s: float | None = None,
     ) -> None:
         self.channel: str = channel
         self.bitrate: int = bitrate
@@ -83,6 +85,19 @@ class ChassisController:
         self._lock: threading.RLock = threading.RLock()
         self._alive_counter: int = 0
         self._last_recv_error_log: float = 0.0
+
+        # dead-man 租约：仅 Web 手动运动武装（manual=True），编排器连发路径不参与
+        self._heartbeat_timeout_s: float = (
+            Watchdog.HEARTBEAT_TIMEOUT_S
+            if heartbeat_timeout_s is None
+            else heartbeat_timeout_s
+        )
+        self._watchdog_poll_s: float = (
+            Watchdog.POLL_INTERVAL_S if watchdog_poll_s is None else watchdog_poll_s
+        )
+        self._lease_expires: float | None = None
+        self._deadman_active: bool = False
+        self._deadman_error_log: float = 0.0
 
         self.log: Any = logger if logger else _DummyLog()
         self._control_log_limiter: RepeatedLogLimiter = RepeatedLogLimiter(interval=1.5)
@@ -145,12 +160,20 @@ class ChassisController:
                 )
                 self._recv_thread.start()
 
+        self._watchdog_thread = threading.Thread(
+            target=self._watchdog_loop,
+            daemon=True,
+            name="chassis-deadman-watchdog",
+        )
+        self._watchdog_thread.start()
+
     def send_control(
         self,
         gear: Gear,
         speed: float,
         steering_angle: float = 0.0,
         brake: int = 0,
+        manual: bool = False,
     ) -> bool:
         """Send one chassis control frame.
 
@@ -161,6 +184,10 @@ class ChassisController:
             brake: Deprecated — the chassis protocol (see ``config.py``) defines
                 no brake byte, so this value never goes on the bus; kept only
                 for call-site compatibility.
+            manual: Mark this as a web-manual motion command. A successful
+                nonzero-speed frame arms/refreshes the dead-man lease, which
+                ``heartbeat()`` must keep alive or the watchdog auto-stops the
+                vehicle. Sequence motion (continuous re-send) passes False.
 
         Returns:
             ``True`` if the control frame was sent successfully, ``False`` otherwise.
@@ -215,17 +242,28 @@ class ChassisController:
                 ControlParams.ALIVE_COUNTER_MAX + 1
             )
 
-            if self.simulation:
+            if ok and self.simulation:
                 self._sim_target_gear = gear
                 self._sim_target_speed = speed
                 self._sim_target_steering = steering_angle
                 self._sim_target_brake = brake
 
-            self._last_state = {
-                "gear": gear,
-                "speed": speed,
-                "steering": steering_angle,
-            }
+            if ok:
+                self._last_state = {
+                    "gear": gear,
+                    "speed": speed,
+                    "steering": steering_angle,
+                }
+                if manual and speed > 0:
+                    # 武装/续期 dead-man 租约：手动运动必须靠 heartbeat() 持续续期
+                    self._lease_expires = (
+                        time.monotonic() + self._heartbeat_timeout_s
+                    )
+                    self._deadman_active = False
+                else:
+                    # 序列接管或停车成功后，原手动租约不应再干预车辆。
+                    self._lease_expires = None
+                    self._deadman_active = False
 
         return ok
 
@@ -418,9 +456,10 @@ class ChassisController:
         speed: float,
         steering_angle: float = 0.0,
         brake: int = 0,
+        manual: bool = False,
     ) -> bool:
         """Send a single control frame; returns True if the send succeeded."""
-        return self.send_control(gear, speed, steering_angle, brake)
+        return self.send_control(gear, speed, steering_angle, brake, manual=manual)
 
     def _drive_with_duration(
         self,
@@ -469,6 +508,57 @@ class ChassisController:
         """Stop the vehicle; returns True if the stop frame(s) were sent."""
         self.log.info("Stopped")
         return self._drive_with_duration(Gear.N, 0, 0, 0, duration)
+
+    def heartbeat(self) -> bool:
+        """Refresh the manual-motion dead-man lease.
+
+        Returns ``True`` when an armed lease was refreshed, ``False`` when the
+        chassis is not currently under a manual motion lease (nothing to keep
+        alive — not an error).
+        """
+        with self._lock:
+            now = time.monotonic()
+            if self._lease_expires is None or now >= self._lease_expires:
+                return False
+            self._lease_expires = now + self._heartbeat_timeout_s
+            return True
+
+    def _watchdog_loop(self) -> None:
+        while self._running.is_set():
+            time.sleep(self._watchdog_poll_s)
+            try:
+                self._watchdog_tick()
+            except Exception as e:
+                # 看门狗自身故障绝不能带着异常退出，否则 dead-man 保护静默消失
+                self.log.error(f"Dead-man watchdog tick failed: {e}")
+
+    def _watchdog_tick(self) -> None:
+        with self._lock:
+            now = time.monotonic()
+            expired = (
+                self._lease_expires is not None and now >= self._lease_expires
+            )
+            retrying = self._deadman_active
+            if not (expired or retrying):
+                return
+            if expired:
+                self._lease_expires = None
+            self._deadman_active = True
+            first_trigger = expired and not retrying
+
+            if first_trigger:
+                self.log.warning(
+                    "Dead-man triggered: no heartbeat within "
+                    f"{self._heartbeat_timeout_s:.2f}s while moving — auto-stopping chassis"
+                )
+
+            # 检查与停车共用 RLock，避免过期检查后误停刚接管的序列或新手动命令。
+            if not self.send_control(Gear.N, 0.0, 0.0, 0):
+                self._deadman_error_log = throttle_error_log(
+                    self.log,
+                    self._deadman_error_log,
+                    "Dead-man auto-stop frame not delivered, retrying",
+                )
 
     def get_battery(self) -> BatteryDict:
         with self._lock:
@@ -553,6 +643,8 @@ class ChassisController:
         else:
             if hasattr(self, "_recv_thread"):
                 self._recv_thread.join(timeout=1.0)
+        if hasattr(self, "_watchdog_thread"):
+            self._watchdog_thread.join(timeout=1.0)
         if self.bus:
             self.bus.shutdown()
         self.log.info("Closed")

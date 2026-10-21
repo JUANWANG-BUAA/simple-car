@@ -171,6 +171,23 @@ useLocalStorage('chassis_settings', { speed, steering }, { speed: 0.5, steering:
 
 const { sendCommand } = useCommandSender()
 
+// dead-man：后端手动运动租约 0.8s 过期，按住期间持续续期；松手/断连/切页即停车
+const HEARTBEAT_INTERVAL_MS = 250
+let heartbeatTimer: ReturnType<typeof setInterval> | undefined
+
+function startHeartbeat() {
+  if (heartbeatTimer !== undefined) return
+  heartbeatTimer = setInterval(() => {
+    wsClient.send('chassis.heartbeat')
+  }, HEARTBEAT_INTERVAL_MS)
+}
+
+function stopHeartbeat() {
+  if (heartbeatTimer === undefined) return
+  clearInterval(heartbeatTimer)
+  heartbeatTimer = undefined
+}
+
 function startMove(direction: string, event?: PointerEvent) {
   if (event?.currentTarget instanceof HTMLElement) {
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -194,10 +211,13 @@ function startMove(direction: string, event?: PointerEvent) {
     )
   ) {
     activeDirection.value = null
+    return
   }
+  startHeartbeat()
 }
 
 function stopMove() {
+  stopHeartbeat()
   const wasMoving = activeDirection.value !== null
   activeDirection.value = null
   if (!wasMoving) {
@@ -237,6 +257,7 @@ onMounted(() => {
 onUnmounted(() => {
   document.removeEventListener('visibilitychange', handleVisibilityChange)
   stopIfMoving()
+  stopHeartbeat()
 })
 </script>
 

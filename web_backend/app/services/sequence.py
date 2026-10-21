@@ -64,9 +64,6 @@ class SequenceService:
             Orchestrator(sequence_file)
             self._current_file = sequence_file
 
-            # stop() 可能在拿到本锁之前已执行：记录其停止意愿并传给任务，
-            # 否则下面无条件清空标志会把"先 stop 后 run"的停止请求吞掉
-            stop_pending = self._stop_requested
             self._running = True
             self._stop_requested = False
 
@@ -76,7 +73,6 @@ class SequenceService:
                     auto_enable,
                     status_callback,
                     started=True,
-                    stop_pending=stop_pending,
                 )
             )
             self._task.add_done_callback(self._on_task_done)
@@ -175,6 +171,8 @@ class SequenceService:
             self._current_file = None
 
     async def stop(self) -> None:
+        if not self.is_running():
+            return
         loop = asyncio.get_running_loop()
         # 记录停止请求：即使 run() 尚未首次调度，启动阶段也会消费该标志立即退出
         self._stop_requested = True

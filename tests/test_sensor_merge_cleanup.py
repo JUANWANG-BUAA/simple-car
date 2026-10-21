@@ -55,6 +55,7 @@ def test_stop_returns_false_when_command_lock_busy() -> None:
 
 
 def test_detect_mode_uses_subprocess_on_linux(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SIMPLECAR_HARDWARE_MODE", "auto")
     manager = _build_manager()
     manager.ros_path = "/opt/ros/melodic/setup.bash"
 
@@ -241,6 +242,7 @@ def test_constructor_tolerates_bag_dir_creation_failure(tmp_path: Path, monkeypa
 
 
 def test_detect_mode_linux_without_ros_returns_simulation(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SIMPLECAR_HARDWARE_MODE", "auto")
     manager = _build_manager()
     manager.ros_path = "/opt/ros/melodic/setup.bash"
 
@@ -251,6 +253,7 @@ def test_detect_mode_linux_without_ros_returns_simulation(monkeypatch: pytest.Mo
 
 
 def test_detect_mode_linux_roscore_missing_returns_simulation(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SIMPLECAR_HARDWARE_MODE", "auto")
     manager = _build_manager()
     manager.ros_path = "/opt/ros/melodic/setup.bash"
 
@@ -265,6 +268,7 @@ def test_detect_mode_linux_roscore_missing_returns_simulation(monkeypatch: pytes
 
 
 def test_detect_mode_linux_subprocess_exception_returns_simulation(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SIMPLECAR_HARDWARE_MODE", "auto")
     manager = _build_manager()
     manager.ros_path = "/opt/ros/melodic/setup.bash"
 
