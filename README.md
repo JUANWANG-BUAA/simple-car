@@ -2,7 +2,7 @@
 
 SimpleCar 将底盘、三轴云台、升降平台和 ROS 传感器统一到 Web 操作台，支持手动控制、JSON 时间线编排、状态监控、录制管理和日志追踪。真实设备运行在 Linux / Jetson；Windows、macOS 和 Linux 可用相同后端运行软件仿真。
 
-代码仓库：[Gitee / simple-car](https://gitee.com/juanwangshere/simple-car)。后端为 Python + FastAPI，前端为 Vue 3 + TypeScript + Pinia，设备通过 CAN 与 ROS 接入。
+代码仓库：[GitHub / simple-car](https://github.com/JUANWANG-BUAA/simple-car) · [Gitee / simple-car](https://gitee.com/juanwangshere/simple-car)。后端为 Python + FastAPI，前端为 Vue 3 + TypeScript + Pinia，设备通过 CAN 与 ROS 接入。
 
 ## 给接手学习的同学
 
