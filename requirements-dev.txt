@@ -10,7 +10,7 @@
 
 pytest>=8,<10
 pytest-asyncio>=0.24,<2
-pytest-cov>=4
+pytest-cov>=7.1.0
 ruff>=0.16
 pyright==1.1.410
 httpx>=0.28,<1
