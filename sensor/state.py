@@ -6,6 +6,7 @@ State snapshot helpers for sensor runtime status assembly.
 from __future__ import annotations
 
 import os
+import sys
 from typing import TYPE_CHECKING, Any, cast
 
 from .enums import RecordStatus, SensorStatus
@@ -128,7 +129,7 @@ class SensorStateView:
             return proc.pid if proc else None
 
         def get_pgid(pid: int | None) -> int | None:
-            if pid is None:
+            if pid is None or sys.platform == "win32":
                 return None
             try:
                 return os.getpgid(pid)

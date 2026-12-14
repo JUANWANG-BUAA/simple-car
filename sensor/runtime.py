@@ -9,6 +9,7 @@ import os
 import shlex
 import signal
 import subprocess
+import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterable
 
@@ -36,7 +37,7 @@ class SensorRuntime:
         log_handle = None
         try:
             kwargs: dict[str, Any] = {}
-            if hasattr(os, "setsid"):
+            if sys.platform != "win32" and hasattr(os, "setsid"):
                 kwargs["preexec_fn"] = os.setsid
             if log_path is not None:
                 log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -62,6 +63,16 @@ class SensorRuntime:
             return
 
         try:
+            if sys.platform == "win32" or not (hasattr(os, "getpgid") and hasattr(os, "killpg")):
+                proc.terminate()
+                try:
+                    proc.wait(timeout=2)
+                    return
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait(timeout=1)
+                    return
+
             pgid = os.getpgid(proc.pid)
             _log_info(f"Stopping [{name}] PID: {proc.pid}, PGID: {pgid}")
 
@@ -79,7 +90,8 @@ class SensorRuntime:
             except subprocess.TimeoutExpired:
                 pass
 
-            os.killpg(pgid, signal.SIGKILL)
+            kill_signal = getattr(signal, "SIGKILL", signal.SIGTERM)
+            os.killpg(pgid, kill_signal)
             try:
                 proc.wait(timeout=1)
             except subprocess.TimeoutExpired:
@@ -112,7 +124,7 @@ class SensorRuntime:
     def limited_cleanup(self) -> dict[str, bool]:
         cleanup_parts: list[str] = []
         # Restrict pkill to the current user so other sessions' processes survive.
-        user_scope = f" -u {os.getuid()}" if hasattr(os, "getuid") else ""
+        user_scope = f" -u {os.getuid()}" if (sys.platform != "win32" and hasattr(os, "getuid")) else ""
         for pattern in self._owner.LIMITED_CLEANUP_PATTERNS:
             quoted_pattern = shlex.quote(pattern)
             cleanup_parts.append(f"pkill -15{user_scope} -f {quoted_pattern} 2>/dev/null || true")
@@ -122,7 +134,7 @@ class SensorRuntime:
         proc: subprocess.Popen[Any] | None = None
         try:
             popen_kwargs: dict[str, Any] = {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE}
-            if hasattr(os, "setsid"):
+            if sys.platform != "win32" and hasattr(os, "setsid"):
                 popen_kwargs["preexec_fn"] = os.setsid
             proc = subprocess.Popen(["bash", "-c", "\n".join(cleanup_parts)], **popen_kwargs)
             proc.communicate(timeout=10)
@@ -133,7 +145,7 @@ class SensorRuntime:
                 return {"ok": False, "timed_out": True, "forced_kill": False}
             kill_signal = getattr(signal, "SIGKILL", signal.SIGTERM)
             try:
-                if hasattr(os, "getpgid") and hasattr(os, "killpg"):
+                if sys.platform != "win32" and hasattr(os, "getpgid") and hasattr(os, "killpg"):
                     os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
                 else:
                     proc.terminate()
@@ -141,7 +153,7 @@ class SensorRuntime:
                 return {"ok": False, "timed_out": True, "forced_kill": False}
             except (subprocess.TimeoutExpired, OSError):
                 try:
-                    if hasattr(os, "getpgid") and hasattr(os, "killpg"):
+                    if sys.platform != "win32" and hasattr(os, "getpgid") and hasattr(os, "killpg"):
                         os.killpg(os.getpgid(proc.pid), kill_signal)
                     else:
                         proc.kill()
