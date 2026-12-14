@@ -579,12 +579,14 @@ def test_main_app_lifespan_shutdown_timeout_logs_warning(monkeypatch: pytest.Mon
     assert ("warning", "Hardware shutdown timed out, forcing exit") in recorder.messages
 
 
-def test_main_app_middleware_requires_token(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_main_app_middleware_requires_token(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """启用 token 后：缺失/错误 token → 401（带 WWW-Authenticate），正确 token 放行。"""
     from fastapi.testclient import TestClient
 
     from web_backend.app import main as main_app
 
+    (tmp_path / "index.html").write_text("<html></html>", encoding="utf-8")
+    monkeypatch.setattr(main_app, "static_path", tmp_path)
     hw, _ = _build_main_app_hardware()
     monkeypatch.setenv("SIMPLECAR_HARDWARE_MODE", "simulation")
     monkeypatch.setenv("SIMPLECAR_AUTH_TOKEN", "sekret")
