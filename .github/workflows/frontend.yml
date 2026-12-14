@@ -71,7 +71,7 @@ jobs:
         working-directory: .
         run: python tools/audit_frontend.py
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: frontend-report-${{ matrix.os }}

@@ -56,7 +56,7 @@ jobs:
           .venv/bin/python -m pip_audit
           .venv/bin/python tools/audit_frontend.py
           .venv/bin/python tools/build_release.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: runner.os == 'Linux'
         with:
           name: simplecar-simulation-${{ github.sha }}
